@@ -321,3 +321,26 @@ for(const owner of [true,false])test('V1 mobile contextual group actions and exa
     await page.keyboard.press('Escape');
   }
 });
+
+test('V1 offline room locks already-open ready dialog and never submits on reconnect',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await roomFixture(page,true,false);
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  await page.getByRole('button',{name:'Xác nhận chọn xong',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:/Chốt món/});
+  const confirm=dialog.getByRole('button',{name:'Chốt món',exact:true});
+  await expect(confirm).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(confirm).toBeDisabled();
+  expect(state.requests).toBe(0);
+  await expect(dialog.getByRole('status')).toContainText('Chờ kết nối lại');
+  if(process.env.CAPTURE_GROUP_OFFLINE)await page.screenshot({path:'/tmp/group-offline-'+process.env.CAPTURE_GROUP_OFFLINE+'.png'});
+  state.qty=3;state.revision++;
+  await page.context().setOffline(false);
+  await expect(confirm).toBeEnabled();
+  await expect(dialog).toContainText('3 đơn vị');
+  expect(state.requests).toBe(0);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.requests).toBe(1);
+});

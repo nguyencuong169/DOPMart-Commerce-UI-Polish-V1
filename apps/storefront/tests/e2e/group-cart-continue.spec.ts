@@ -424,9 +424,9 @@ test('wishlist controls fit the phone panel and recent-shelf heading can wrap', 
   for (const width of [320, 390]) {
     await page.setViewportSize({width,height:850});
     await page.goto('/account?tab=payments');
-    const heading = page.locator('.commerce218-page-heading');
-    await expect(heading.getByRole('heading', {name:'Phương thức thanh toán'})).toBeVisible();
-    expect(await heading.locator('h1').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const heading = page.getByRole('heading', {name:'Hồ sơ & cài đặt',exact:true,level:1});
+    await expect(heading).toBeVisible();
+    expect(await heading.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
     await page.goto('/account?tab=wishlist');
     const panel = page.locator('.customer26-search-row.v1-wish-search-actions');
@@ -491,8 +491,9 @@ test('payment settings show one page title and keep the COD details', async ({pa
     await page.setViewportSize({width,height:900});
     await page.goto('/account?tab=payments');
     const account = page.locator('#account-view');
-    await expect(account.getByRole('heading', {name:'Phương thức thanh toán',exact:true})).toHaveCount(1);
-    await expect(account.getByRole('heading', {name:'Thanh toán',exact:true})).toHaveCount(0);
+    await expect(account.getByRole('heading', {name:'Hồ sơ & cài đặt',exact:true,level:1})).toHaveCount(1);
+    await expect(account.locator('h1')).toHaveCount(1);
+    await expect(account.getByRole('heading', {name:'Thanh toán',exact:true,level:2})).toHaveCount(1);
     await expect(account.getByText('Thanh toán khi nhận hàng (COD)',{exact:true})).toBeVisible();
     await expect(account.getByText('Không cần lưu thông tin thẻ.',{exact:true})).toBeVisible();
   }
@@ -772,4 +773,22 @@ for(const width of [320,390,430,768,1440])test(`V1 group cart exact large money 
     await page.screenshot({path:testInfo.outputPath('large-money.png'),animations:'disabled'});
     if(width<768){await page.locator('.gs-roster .cart25-row').scrollIntoViewIfNeeded();await page.screenshot({path:testInfo.outputPath('large-money-peer.png')});}
   }
+});
+
+test('V1 group shopping pauses immediately offline with no personal fallback',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const {writes,personalWrites}=await fixture(page,false,true);
+  await page.goto('/group-order/lunch?ui=v1');
+  await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
+  const mode=page.getByTestId('group-shopping-mode');
+  await expect(mode).toHaveText('Đang mua cho nhóm');
+  const card=page.locator('.commerce-product-card').filter({has:page.getByRole('link',{name:/^Bánh gạo DOP/})}).first();
+  await expect(card.locator('.card-qty-value')).toHaveText('4');
+  await page.context().setOffline(true);
+  await expect(mode).toHaveText('Chưa thể thêm món vào nhóm');
+  expect(writes).toEqual([]);expect(personalWrites).toEqual([]);
+  await page.context().setOffline(false);
+  await expect(mode).toHaveText('Đang mua cho nhóm');
+  await expect(card.locator('.card-qty-value')).toHaveText('4');
+  expect(writes).toEqual([]);expect(personalWrites).toEqual([]);
 });

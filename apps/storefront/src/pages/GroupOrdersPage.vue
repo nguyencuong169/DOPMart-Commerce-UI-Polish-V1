@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { normalizeOrderStatus } from "../utils/customerOrders";
-import { computed,onMounted,ref,watch } from 'vue';
+import { computed,onMounted,onUnmounted,ref,watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
+import DopTaskHeading from '../components/common/DopTaskHeading.vue';
+import { useCheckoutConnectivity } from '../composables/useCheckoutConnectivity';
 import CartGroupEntry from '../components/common/CartGroupEntry.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import { createGroupWithRecovery, pendingGroupCreate } from '../utils/groupCreation';
@@ -20,6 +22,8 @@ import { groupCreateNotice, groupStageEntry, isGroupFinished, parseGroupInvite, 
 const loading=ref(true);
 const router=useRouter();
 const v2=__STOREFRONT_DESIGN__ !== 'v1';
+const online=useCheckoutConnectivity(!v2);
+const loadedActive=ref(false);
 const signedIn=customer.connected;
 const remote=customer.remote;
 const groupName=ref('');
@@ -107,24 +111,54 @@ const historyRows = computed(() => history.value.map(group=>{
     :remaining!==null?'Tổng phần đơn không hủy':order?.sellerOrders?.some(part=>part.status==='cancelled')?'Tổng lúc đặt':'';
   return {...group,displayTotal:remaining??order?.total,amountLabel};
 }));
+const mountGroupEntry=computed(()=>!current.value&&(loadedActive.value||(!loading.value&&!roomsError.value)));
+const showGroupEntry=computed(()=>mountGroupEntry.value&&!roomsError.value);
 let loadSequence=0;
 async function loadGroups() {
   const sequence=++loadSequence,session=customer.sessionRevision();
   loading.value = true;
-  roomsError.value = historyError.value = false;
-  if(!signedIn.value){rooms.value=[];loading.value=false;return;}
+  if(!signedIn.value){rooms.value=[];loadedActive.value=false;roomsError.value=historyError.value=false;loading.value=false;return;}
+  if(!online.value){loading.value=false;return;}
   const [active, histories] = await Promise.allSettled([
     !v2 ? customer.request<ActiveRoom[]>('/commerce/group-orders/active') : Promise.resolve([]),
     refreshGroupHistory(), activeGroup.value ? refreshGroup() : restoreGroup(),
   ]);
-  if(sequence!==loadSequence||session!==customer.sessionRevision()||!signedIn.value)return;
-  if(active.status==='fulfilled')rooms.value=active.value;
-  else roomsError.value=true;
+  if(sequence!==loadSequence||session!==customer.sessionRevision()||!signedIn.value||!online.value)return;
+  roomsError.value=active.status==='rejected';
+  if(active.status==='fulfilled'){rooms.value=active.value;loadedActive.value=true;}
   historyError.value=histories.status==='rejected'||!histories.value;
   loading.value=false;
 }
-onMounted(loadGroups);
-watch(signedIn,()=>{if(!v2){rooms.value=[];void loadGroups();}});
+let stopCommerce: (()=>void)|undefined;
+let refreshQueued=false;
+function refreshVisible(){
+  if(!online.value||!signedIn.value||document.visibilityState!=='visible')return;
+  if(loading.value){refreshQueued=true;return;}
+  void loadGroups();
+}
+watch(loading,value=>{
+  if(!value&&refreshQueued){refreshQueued=false;refreshVisible();}
+});
+
+onMounted(()=>{
+  void loadGroups();
+  if(!v2){
+    stopCommerce=customer.subscribeCustomerCommerce(kind=>{if(kind==='customer-orders'||kind==='customer-resync')refreshVisible();});
+    window.addEventListener('focus',refreshVisible);
+    document.addEventListener('visibilitychange',refreshVisible);
+  }
+});
+onUnmounted(()=>{
+  loadSequence++;refreshQueued=false;stopCommerce?.();
+  window.removeEventListener('focus',refreshVisible);
+  document.removeEventListener('visibilitychange',refreshVisible);
+});
+watch(online,connected=>{
+  if(!connected){loadSequence++;loading.value=false;}
+  else void loadGroups();
+});
+
+watch(signedIn,()=>{if(!v2){rooms.value=[];loadedActive.value=false;void loadGroups();}});
 watch(()=>activeGroup.value?.id,(id,previous)=>{
   if(!v2&&previous&&!id&&signedIn.value){
     rooms.value=rooms.value.filter(room=>room.id!==previous);
@@ -239,14 +273,19 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
   <main v-else id="group-orders-view" class="purchase-page group-history-page">
     <div class="container v1-group-page">
       <BreadcrumbTrail current="Nhóm của tôi" :parents="[{ label:'Giỏ hàng', to:'/cart' }]" />
+      <section class="purchase-panel v1-group-workspace" aria-label="Nhóm của tôi">
       <header class="v1-group-header">
-        <h1 class="commerce-page-title">Nhóm của tôi</h1>
+        <DopTaskHeading level="h1" :icon="UsersRound" title="Nhóm của tôi" class="commerce-page-title" />
         <RouterLink v-if="!current" to="/products" class="purchase-text-link" @click="setShoppingMode('personal')">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         <RouterLink v-else to="/cart" class="purchase-text-link"><ArrowLeft :size="16" aria-hidden="true" /> Về giỏ hàng</RouterLink>
       </header>
 
-      <section v-if="current || otherRooms.length" class="purchase-panel v1-group-panel" aria-labelledby="group-active-title">
-        <div class="purchase-panel-heading"><h2 id="group-active-title">Nhóm đang hoạt động</h2></div>
+      <EmptyState v-if="!online||roomsError||historyError" class="v1-group-feedback" compact variant="error" title="Chưa tải được danh sách nhóm"
+        :message="!online ? 'Mất kết nối mạng. Danh sách hiện có chưa được cập nhật.' : 'Kiểm tra kết nối và thử lại.'" action-label="Thử lại" :action-busy="loading" :action-disabled="!online||loading" @action="loadGroups" />
+      <p v-else-if="loading" class="v1-group-feedback" role="status">Đang tải nhóm…</p>
+      <div class="v1-group-board" :class="{'has-entry':showGroupEntry,'has-history':history.length,'has-active':current||otherRooms.length}">
+      <section v-if="current || otherRooms.length" class="v1-group-panel v1-group-active" aria-labelledby="group-active-title">
+        <div class="purchase-panel-heading"><DopTaskHeading id="group-active-title" level="h2" :icon="UsersRound" title="Nhóm đang hoạt động" /></div>
         <RouterLink v-if="current" class="v1-group-list-row" :to="{name:'group-order',params:{code:current.inviteCode}}">
           <UsersRound class="v1-group-icon" :size="22" aria-hidden="true" />
           <span class="v1-group-list-copy"><strong>{{ current.name }}</strong><small>{{ current.members.length }} người · {{ current.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small></span>
@@ -255,7 +294,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
         </RouterLink>
         <div v-if="current?.status==='OPEN'" class="v1-group-actions">
           <button type="button" class="purchase-btn purchase-btn-outline" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
-          <RouterLink v-if="canAddGroup()" class="purchase-btn purchase-btn-primary" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
+          <RouterLink v-if="online&&canAddGroup()" class="purchase-btn purchase-btn-primary" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
         </div>
         <RouterLink v-for="room in otherRooms" :key="room.id" class="v1-group-list-row"
           :to="{name:'group-order',params:{code:room.inviteCode}}">
@@ -267,27 +306,26 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
           <ArrowRight :size="18" aria-hidden="true" />
         </RouterLink>
       </section>
-      <EmptyState v-if="roomsError||historyError" variant="error" title="Chưa tải được danh sách nhóm"
-        message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadGroups" />
-      <p v-else-if="loading" class="purchase-panel" role="status">Đang tải nhóm…</p>
-      <template v-if="!loading && !roomsError && !current">
+      <EmptyState v-if="mountGroupEntry && online && !loading && !roomsError && !historyError && !history.length && !otherRooms.length" class="v1-group-empty" compact heading-level="h2" icon="cart"
+        :title="signedIn ? 'Chưa có nhóm đang hoạt động' : 'Bạn chưa đăng nhập'"
+        :message="signedIn ? 'Tạo nhóm hoặc dùng mã mời để bắt đầu.' : 'Đăng nhập để xem nhóm và lịch sử đặt hàng của bạn.'">
+        <template v-if="!signedIn" #actions>
+          <RouterLink :to="{ name:'login', query:{ redirect:'/group-orders' } }" class="purchase-btn purchase-btn-outline">Đăng nhập</RouterLink>
+        </template>
+      </EmptyState>
+      <aside v-if="mountGroupEntry" v-show="showGroupEntry" class="v1-group-entry-area" aria-label="Tạo hoặc vào nhóm">
         <CartGroupEntry group-hub />
-        <EmptyState v-if="!historyError && !history.length && !otherRooms.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
-          :title="signedIn ? 'Chưa có nhóm đang hoạt động' : 'Bạn chưa đăng nhập'"
-          :message="signedIn ? 'Tạo nhóm hoặc dùng mã mời ở trên để bắt đầu.' : 'Đăng nhập để xem nhóm và lịch sử đặt hàng của bạn.'">
-          <template v-if="!signedIn" #actions>
-            <RouterLink :to="{ name:'login', query:{ redirect:'/group-orders' } }" class="purchase-btn purchase-btn-outline">Đăng nhập</RouterLink>
-          </template>
-        </EmptyState>
-      </template>
+      </aside>
 
-      <section v-if="history.length" class="purchase-panel v1-group-panel" aria-labelledby="group-history-title">
-        <div class="purchase-panel-heading"><h2 id="group-history-title">Lịch sử đơn nhóm</h2></div>
+      <section v-if="history.length" class="v1-group-panel v1-group-history" aria-labelledby="group-history-title">
+        <div class="purchase-panel-heading"><DopTaskHeading id="group-history-title" level="h2" :icon="Clock3" title="Lịch sử đơn nhóm" /></div>
         <RouterLink v-for="g in historyRows" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
           <UsersRound class="v1-group-icon" :size="21" aria-hidden="true"/>
           <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small><span class="v1-group-state" :data-status="g.order?.status">{{labels[g.order?.status??'']||'Đã đặt hàng'}}</span> · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}<template v-if="g.amountLabel"> · {{g.amountLabel}}</template></small></span>
           <strong v-if="g.displayTotal!==undefined" class="v1-group-total">{{formatMoney(g.displayTotal)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
+      </section>
+      </div>
       </section>
     </div>
   </main>

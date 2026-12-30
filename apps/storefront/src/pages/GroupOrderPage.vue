@@ -200,7 +200,7 @@ let inviteCopyTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshedGroupOrder='';
 async function refreshOwnerCart(){
   const g=group.value;
-  if(!g?.isOwner||g.status!=='ORDERED'||ownerCartRefreshing.value)return;
+  if(!g?.isOwner||g.status!=='ORDERED'||ownerCartRefreshing.value||!checkoutOnline.value)return;
   ownerCartRefreshing.value=true;ownerCartRefreshError.value=false;
   try{await reloadRemoteCart();}
   catch{ownerCartRefreshError.value=true;}
@@ -389,6 +389,7 @@ function stopStream(){
 function startStream(){
   stopStream();
   const id=group.value?.id;
+  if(!checkoutOnline.value)return;
   if(disposed||!id||!group.value?.isMember||!customer.connected.value){setGroupPageStreamOwner(null);return;}
   setGroupPageStreamOwner(id);
   const controller=new AbortController();streamAbort=controller;lastEvent=Date.now();
@@ -427,6 +428,11 @@ let pendingRefresh: { silent: boolean; promise: Promise<void> } | null = null;
 let unresolvedMutation: { room:Group; session:number; matches:(current:Group)=>boolean; mismatch:string; onConfirmed?:()=>void; onMismatch?:()=>void } | null = null;
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
+  if(!checkoutOnline.value){
+    synchronized.value=false;loading.value=false;
+    if(!group.value)failure.value="Mất kết nối mạng. Kết nối lại để tải nhóm.";
+    return;
+  }
   if(inFlight){
     if(pendingRefresh){pendingRefresh.silent=pendingRefresh.silent&&silent;return pendingRefresh.promise;}
     const queued={silent,promise:Promise.resolve()};
@@ -437,13 +443,13 @@ async function loadGroup(silent=false):Promise<void>{
     pendingRefresh=queued;
     return queued.promise;
   }
-  const requestedCode=code.value, session=customer.sessionRevision();
+  const requestedCode=code.value, session=customer.sessionRevision(), networkEpoch=checkoutNetworkEpoch;
   const task=async()=>{
     if(!group.value)loading.value=true;
     if(!silent){failure.value="";inviteUnavailable.value=false;}
     try{
       const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
-      if(requestedCode===code.value&&!disposed&&session===customer.sessionRevision()){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();
+      if(requestedCode===code.value&&!disposed&&session===customer.sessionRevision()&&checkoutOnline.value&&networkEpoch===checkoutNetworkEpoch){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();
         const unresolved=unresolvedMutation;
         if(unresolved&&mutationRoomIsCurrent(unresolved.room,unresolved.session)){
           unresolvedMutation=null;
@@ -451,7 +457,7 @@ async function loadGroup(silent=false):Promise<void>{
           else {failure.value=unresolved.mismatch;unresolved.onMismatch?.();}
         }}
     }catch(error){
-      if(requestedCode!==code.value||disposed||session!==customer.sessionRevision())return;
+      if(requestedCode!==code.value||disposed||session!==customer.sessionRevision()||networkEpoch!==checkoutNetworkEpoch)return;
       synchronized.value=false;
       if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
       if(!silent){
@@ -858,8 +864,15 @@ watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 const groupOffline=ref(typeof navigator!=="undefined"&&navigator.onLine === false);
 function markGroupOffline(){groupOffline.value=true;}
-watch(checkoutOnline, online=>{checkoutNetworkEpoch++;if(!online&&v1Review.value){quote.value=null;synchronized.value=false;}}, {flush:"sync"});
-function refreshVisible(){groupOffline.value=typeof navigator!=="undefined"&&navigator.onLine === false;if(checkoutOnline.value&&document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
+watch(checkoutOnline, online=>{
+  checkoutNetworkEpoch++;
+  if(!online){
+    synchronized.value=false;
+    stopStream();
+    if(v1Review.value)quote.value=null;
+  }
+}, {flush:"sync"});
+function refreshVisible(){groupOffline.value=typeof navigator!=="undefined"&&navigator.onLine === false;if(checkoutOnline.value&&document.visibilityState==="visible"){now.value=Date.now();void loadGroup(groupStage || !!group.value);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exitIntent.value=null;exitCompleted.value=null;removeTarget.value="";removingMember.value=null;unresolvedMutation=null;}});
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
@@ -936,7 +949,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
     <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
       <span role="alert">{{failure}}</span>
       <RouterLink v-if="inviteUnavailable" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
-      <DopAsyncButton v-else-if="!groupStage" class="gs-button" variant="outline" icon="refresh" label="Thử lại" phase="retry" @click="loadGroup()" />
+      <DopAsyncButton v-else-if="!groupStage" class="gs-button" variant="outline" icon="refresh" label="Thử lại" phase="retry" :disabled="!checkoutOnline||loading" @click="loadGroup()" />
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
     </div>
     <template v-else-if="group">
@@ -972,7 +985,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
 
             <div v-if="!placedV1" id="gs-placed-actions-slot" :hidden="!wide"></div>
             <p v-if="ownerCartRefreshError" class="gs-cart-sync" role="status">Đơn đã đặt. Chưa đồng bộ được giỏ cá nhân.
-              <DopAsyncButton v-if="!groupStage" class="gs-link" variant="ghost" icon="refresh" :label="ownerCartRefreshing?'Đang làm mới…':'Làm mới giỏ'" :phase="ownerCartRefreshing?'checking':'retry'" @click="refreshOwnerCart"/>
+              <DopAsyncButton v-if="!groupStage" class="gs-link" variant="ghost" icon="refresh" :label="ownerCartRefreshing?'Đang làm mới…':'Làm mới giỏ'" :phase="ownerCartRefreshing?'checking':'retry'" :disabled="!checkoutOnline" @click="refreshOwnerCart"/>
               <button v-else type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
             </p>
           </div>

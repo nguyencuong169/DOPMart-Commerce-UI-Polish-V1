@@ -97,8 +97,7 @@ html[data-storefront-design="v1"] #prepaid-view .prepaid-shell {
 /* Align functional cards without changing the height of sticky actions. */
 html[data-storefront-design="v1"] .storefront-content :is(
   #cart-view :is(.cart25-items,.purchase-summary),
-  #cart-group-order,
-  #group-orders-view .v1-group-panel,
+  #cart-group-order:not(.cart-group-entry--hub),
   #orders-view .customer26-order,
   #account-view .customer26-content > section.purchase-panel,
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame .prepaid-panel
