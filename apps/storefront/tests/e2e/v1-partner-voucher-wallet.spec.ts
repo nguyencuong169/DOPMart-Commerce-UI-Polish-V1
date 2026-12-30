@@ -362,7 +362,7 @@ test('V1 saved voucher confirms green then offers golden next action; use reads 
  release();
  await expect(button).toHaveAttribute('data-phase','success');
  await expect(button).toBeDisabled();
- expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--status-success-text)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
  if(preview)await card.screenshot({path:preview+'/voucher-success.png'});
  const use=card.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
  await expect(use).toBeEnabled();await expect(use).toHaveAttribute('data-phase','next');
@@ -403,7 +403,7 @@ test('V1 DOP voucher keeps semantic green and gold even with reduced-motion hove
  const button=card.locator('button.dop-async-button');
  await card.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
  await expect(button).toHaveAttribute('data-phase','success');
- expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--status-success-text)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
  await expect(button).toHaveAttribute('data-phase','next');await expect(button).toBeEnabled();
  // Hover styling may darken the gold token slightly, but may never become inherited white.
  const rgb=await button.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));

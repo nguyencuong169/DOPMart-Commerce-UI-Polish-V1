@@ -293,8 +293,10 @@ function choosePartnerOffer(p:PartnerOffer){
   const represented=commerce.cart.some(line=>products.find(prod=>prod.id===line.productId)?.partnerStoreId===p.partnerStoreId);
   void router.push(represented?'/cart':{name:'partner-market',query:{shop:p.partnerStoreId}});
 }
+let focusedVoucher: string | undefined;
 watch(()=>[router.currentRoute.value.query.partnerVoucher,dealsState.partnerLoading||dealsState.walletLoading] as const,async ([raw,loading])=>{
-  if(!issuerWallet||loading||typeof raw!=='string')return;
+  if(raw!==focusedVoucher)focusedVoucher=undefined;
+  if(!issuerWallet||loading||typeof raw!=='string'||focusedVoucher===raw)return;
   const target=dealsState.partnerOffers.find(p=>p.id===raw&&p.saved);
   if(!target)return;
   walletIssuer.value='partner';
@@ -302,6 +304,7 @@ watch(()=>[router.currentRoute.value.query.partnerVoucher,dealsState.partnerLoad
   if(found)walletTab.value=found;
   await nextTick();
   const card=document.getElementById('partner-voucher-'+raw);
+  if(card)focusedVoucher=raw;
   card?.focus({preventScroll:true});
   card?.scrollIntoView({block:'center'});
 },{immediate:true});

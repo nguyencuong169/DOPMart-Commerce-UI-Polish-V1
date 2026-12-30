@@ -1706,6 +1706,12 @@ html[data-storefront-design="v1"] .customer26-voucher-panel .customer216-voucher
   background:var(--voucher-tint); border-color:var(--voucher-accent); color:var(--voucher-accent);
 }
 :is(#deals-view.v1-deals-refresh .deals-wallet-shelf,.market-v1 .partner-voucher-shelf) .btn-save-code.dop-async-button { min-inline-size:110px; min-block-size:var(--btn-height-md); }
+/* The saved voucher action is distinct from the red save button. */
+html[data-storefront-design="v1"] :is(.customer216-voucher-actions,.voucher-ticket,.partner-voucher-shelf) .dop-async-button[data-phase="next"] {
+  --cta-primary-bg:var(--accent);
+  --cta-primary-hover:var(--accent);
+  --cta-primary-text:var(--v1-gift-gold-ink);
+}
 :is(#deals-view.v1-deals-refresh .deals-wallet-shelf,.market-v1 .partner-voucher-shelf) .btn-save-code[data-phase="next"]:not(:disabled) {
   background:var(--cta-primary-bg); color:var(--cta-primary-text); border-color:var(--cta-primary-bg);
 }

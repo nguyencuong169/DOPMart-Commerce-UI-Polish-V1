@@ -1,7 +1,7 @@
 # Graph Report - auditmaster  (2026-12-30)
 
 ## Corpus Check
-- 1410 files · ~1,358,866 words
+- 1410 files · ~1,358,894 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f3d69046`
+- Built from commit: `360ff647`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1923,15 +1923,15 @@ Nodes (5): compilerOptions, lib, types, extends, include
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `resolveSaleUnit()` connect `partner-store.controller.ts` to `storefront/src/types/index.ts`, `commerce.controller.ts`, `CommerceController`, `PartnerStoreAdminController`, `showOrder`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `RequireRoles` be split into smaller, more focused modules?**
   _Cohesion score 0.0456140350877193 - nodes in this community are weakly interconnected._
-- **Why does `Product` connect `storefront/src/types/index.ts` to `runtime/storefront.ts`, `ProductDetailPage.vue`, `SiteHeader.vue`, `OrdersPage.vue`, `CartPage.vue`, `GroupOrderPage.vue`, `design-v3/StageHome.vue`, `design-v3/packTone.ts`, `customer.ts`, `packCardDesign.ts`, `HomeCommunity.vue`, `ProductArtworkImage.vue`, `storefront/src/components/ProductCard.vue`, `ComboArtwork.vue`, `GroupOrderBanner.vue`, `stores/catalog.ts`, `productArtwork.ts`, `design-v2/StageHome.vue`, `ref_node_fs`, `ref_playwright_test`, `deals-v1-reliability.spec.ts`, `guest-checkout-recovery-v1.spec.ts`, `home-visible-card-rows.spec.ts`, `order-confirmation-v1.spec.ts`, `visualFixture.ts`, `deal-studio.spec.ts`, `catalog-group3.spec.ts`, `v1-deals-sections.spec.ts`, `masthead-polish.spec.ts`, `promo-banner.spec.ts`, `v1-audit-remediation.spec.ts`, `catalog-group2.spec.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `createNativeCommerce()` connect `createNativeCommerce` to `runtime/storefront.ts`, `storefront/src/types/index.ts`, `startStorefront`, `ProductDetailPage.vue`, `OrdersPage.vue`, `drawGroup`, `PrepaidPage.vue`, `itemFor`, `account`, `nativeCommerce.js`, `drawGroup`, `notificationDestination.ts`, `showOrder`, `VoucherPage.vue`, `showOrder`, `ref_vue`, `watchOrderUpdates`?**
+  _High betweenness centrality (0.022) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `runtime/storefront.ts` be split into smaller, more focused modules?**
