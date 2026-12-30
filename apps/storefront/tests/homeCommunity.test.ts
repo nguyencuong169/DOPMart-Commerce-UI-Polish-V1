@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PartnerStorePublic, Product, ProductUnit } from '../src/types';
-import { selectHomeCommunityOffers, selectHomeMarketPreviews, selectHomeBoardPreviews, selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeBoardPreview } from '../src/utils/homeCommunity';
+import { selectHomeCommunityOffers, selectHomeMarketPreviews, selectHomeBoardPreviews, selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, homeMarketObservationConflict, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeBoardPreview } from '../src/utils/homeCommunity';
 
 function product(id: string, partnerStoreId: string, availableQuantity = 5): Product {
   const unit = (unitId: string, multiplier: number, price: number): ProductUnit => ({
@@ -134,6 +134,20 @@ describe('V1 market stalls and purchase guard', () => {
     expect(homeMarketRowTones([{store:null,offers:[]},{store:first,offers:[]}])).toEqual(['community','navy']);
     expect(new Set(homeMarketRowTones([{store:first,offers:[]},{store:{...second,themeTone:'navy'},offers:[]}])).size).toBe(2);
     expect(new Set(homeMarketRowTones([{store:null,offers:[]},{store:null,offers:[]}])).size).toBe(2);
+  });
+  it('keys conflicts by actual source values and does not turn a deleted pack into global sold-out',()=>{
+    const p=product('single','one',20);
+    const shown=selectHomeMarketPreviews([store('one',[p])],'new')[0]!;
+    const exact={unitId:shown.unitId,unitName:shown.unitName,unitMultiplier:1,unitPrice:shown.price,stock:20};
+    expect(homeMarketObservationConflict(shown,p,exact)).toBe('');
+    expect(homeMarketObservationConflict(shown,{...p,inventory:{quantity:20,availableQuantity:1}}, {...exact,stock:1}))
+      .not.toBe(homeMarketObservationConflict(shown,{...p,inventory:{quantity:20,availableQuantity:2}}, {...exact,stock:2}));
+    expect(homeMarketObservationConflict(shown,{...p,units:p.units!.filter(unit=>unit.multiplier===1),inventory:{quantity:20,availableQuantity:0}},
+      {unitId:'single-pack',unitMultiplier:1,stock:0})).toBe('');
+    expect(homeMarketObservationConflict(shown,{...p,active:false})).toContain('active');
+    expect(homeMarketObservationConflict(shown,{...p,partnerStoreId:null,partnerStore:null})).toContain('seller');
+    expect(homeMarketObservationConflict(shown,{...p,partnerStore:{...store('one',[]),isOpenNow:false}})).toContain('sellerOpen');
+    expect(homeMarketObservationConflict(shown,{...p,units:p.units!.map(unit=>({...unit,oldPrice:12000}))})).toContain('oldPrice');
   });
   it('requires the advertised exact unit, price, seller and sufficient fresh stock', () => {
     const p=product('single','one');

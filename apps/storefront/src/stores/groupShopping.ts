@@ -1,10 +1,10 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
 import { products } from './catalog';
-import type { CartItem } from '../types';
+import type { CartItem, Product } from '../types';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
-type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;unitMultiplier?:number|null;quantity:number;product?:{price:number;unit:string;inventory?:{quantity:number}}}[]}[] };
+type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;unitMultiplier?:number|null;availableUnitStock?:number;quantity:number;product?:Partial<Product> & {price:number;unit:string;active?:boolean}}[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number;sellerOrders?:{status:string;total:number}[]}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));

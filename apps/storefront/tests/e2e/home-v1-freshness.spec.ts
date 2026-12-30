@@ -1074,3 +1074,102 @@ test('H18 group room refreshes after a missed stream event on Home resume',async
  expect(groupReads).toBeGreaterThan(priorGroup);
  await expect(mood.locator('.mood-destination')).not.toHaveText('Giỏ nhóm');
 });
+
+{
+const productId='qa19-market',storeId='qa19-shop',unitId='qa19-single';
+const marketH19Base:Product={id:productId,name:'Snack gian hàng QA19',price:9000,oldPrice:15000,category:'snacks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Gói',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null};
+const marketH19Shop={id:storeId,name:'Gian hàng QA19',status:'ACTIVE',themeTone:'navy',isOpenNow:true,availability:'open'};
+const marketCases = [
+  ...['price','stock-zero','stock-limited','disabled','shop-paused','unit-name','old-price','additional-smaller-unit','unchanged','stale-public','invalid-unit'].map(scenario=>({scenario,group:false})),
+  ...['stock-limited','shop-paused','unchanged'].map(scenario=>({scenario,group:true})),
+];
+for(const {scenario,group} of marketCases) test('H19 linked shelf '+(group?'group':'personal')+' observation '+scenario,async({page})=>{
+ await page.addInitScript(group=>{
+  localStorage.setItem('dop_customer_access_token','qa19-owner');
+  if(group)localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa19',mode:'group',target:'qa19'}));
+  const original=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith(group?'/group-orders/qa19-group/events':'/commerce/notifications/events'))return original(input,opts);
+   return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){(window as any).qa19Sync=()=>c.enqueue(new TextEncoder().encode('data: '+JSON.stringify({kind:group?'sync':'customer-cart'})+'\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+  };
+ },group);
+ let changed=false,quantity=1,storeReads=0,cartReads=0,writes=0,secondChange=false;
+ const available=()=>changed&&scenario==='stock-zero'?0:changed&&(scenario==='stock-limited'||scenario==='stale-public')?(secondChange?2:1):20;
+ const snapshot=()=>({...marketH19Base,price:changed&&scenario==='price'?14000:9000,oldPrice:changed&&scenario==='old-price'?null:15000,partnerStoreId:storeId,
+   partnerStore:{...marketH19Shop,...(changed&&scenario==='shop-paused'?{isOpenNow:false,status:'PAUSED',availability:'paused'}:{})},
+   active:!(changed&&(scenario==='disabled'||scenario==='shop-paused')),inventory:{quantity:available(),availableQuantity:available()},
+   units:[{id:changed&&scenario==='invalid-unit'?'qa19-replacement':unitId,productId,name:changed&&scenario==='unit-name'?'Hộp':'Gói',price:changed&&scenario==='price'?14000:9000,oldPrice:changed&&scenario==='old-price'?null:15000,multiplier:scenario==='additional-smaller-unit'?2:1,isDefault:true,sortOrder:0,imagePath:null},
+     ...(changed&&scenario==='additional-smaller-unit'?[{id:'qa19-less',productId,name:'Miếng',price:5000,oldPrice:null,multiplier:1,isDefault:false,sortOrder:1,imagePath:null}]:[])]});
+ const initialSnapshot=snapshot();
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname,method=r.request().method();
+  if(path==='/api/products')return r.fulfill({json:snapshot().active?[snapshot()]:[]});
+  if(path==='/api/partner-stores'){
+    storeReads++;
+    if(changed&&scenario==='stale-public')return r.fulfill({json:[{...initialSnapshot.partnerStore,previewProducts:[initialSnapshot]}]});
+    return r.fulfill({json:[{...snapshot().partnerStore,previewProducts:snapshot().active&&available()>0?[snapshot()]:[]}]});
+  }
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa19-owner',name:'QA',email:'qa@example.test'}});
+  const current=snapshot(), invalid=changed&&scenario==='invalid-unit';
+  if(path==='/api/commerce/cart'){
+    if(group)return r.fulfill({json:[]});
+    cartReads++;
+    return r.fulfill({json:quantity?[{productId,unitId,quantity,unitPrice:current.price,unitMultiplier:scenario==='additional-smaller-unit'?2:1,availableUnitStock:invalid?0:Math.floor(available()/(scenario==='additional-smaller-unit'?2:1)),product:invalid?{...current,inventory:{quantity:20,availableQuantity:0}}:current}]:[]});
+  }
+  if(path.endsWith('/invite/qa19')){
+    cartReads++;
+    const {units,...product}=current;
+    const items=[{id:productId,productId,unitId,quantity,unitPrice:current.price,unitMultiplier:1,availableUnitStock:available(),product:{...product,inventory:{quantity:20}}}];
+    return r.fulfill({json:{id:'qa19-group',inviteCode:'qa19',name:'Nhóm QA',status:'OPEN',revision:changed?2:1,expiresAt:new Date(Date.now()+180000).toISOString(),isOwner:true,isMember:true,members:[{id:'qa19-member',customerId:'qa19-owner',isMe:true,customer:{id:'qa19-owner',name:'QA'},items,readyAt:null}],items,total:9000,itemCount:1}});
+  }
+  if(method==='PUT'&&(path.includes('/commerce/cart/')||path.includes('/group-orders/qa19-group/items/'))){writes++;quantity=r.request().postDataJSON().quantity;return r.fulfill({json:{ok:true}});}
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const block=page.locator('#home-market-community'); await block.scrollIntoViewIfNeeded();
+ const card=block.locator('.commerce-product-card').first(), plus=card.locator('.card-qty-btn--plus');
+ await expect(plus).toBeEnabled();await expect(card.locator('.price-was')).toHaveText('15.000đ');await expect.poll(()=>page.evaluate(()=>typeof (window as any).qa19Sync)).toBe('function');
+ await page.waitForTimeout(400);
+ const before=storeReads,cartBefore=cartReads;
+ changed=true;await page.evaluate(()=>(window as any).qa19Sync());
+ await expect.poll(()=>cartReads).toBeGreaterThan(cartBefore);
+ await page.waitForTimeout(1000);
+
+ expect(writes).toBe(0);
+ if(['stock-zero','disabled','shop-paused'].includes(scenario)) {
+   await expect.poll(async()=> (await card.count())===0 || !await plus.isEnabled().catch(()=>false),{timeout:1500}).toBe(true);
+ }else if(scenario==='stock-limited'){
+   await expect(plus).toBeDisabled({timeout:1500});
+ }else if(scenario==='price'){
+   await expect(card.locator('.price-now')).toHaveText('14.000đ');
+ }else if(scenario==='unit-name'){
+   await expect(card).toContainText('Hộp',{timeout:1500});
+ }else if(scenario==='old-price'){
+   await expect(card.locator('.price-was')).toHaveCount(0,{timeout:1500});
+ }else if(scenario==='additional-smaller-unit'){
+   await expect(card.locator('.price-now')).toHaveText('5.000đ');
+   await expect(card).toContainText('Miếng');
+ }else if(scenario==='unchanged'){
+   await expect(plus).toBeEnabled();
+   expect(storeReads).toBe(before);
+ }else if(scenario==='invalid-unit'){
+   await expect.poll(()=>storeReads).toBeGreaterThan(before);
+   await expect(card.locator('.price-now')).toHaveText('9.000đ');
+   await expect(card.locator('.cart-add-btn')).toBeDisabled();
+ }else{
+   await expect(plus).toBeDisabled();
+   await expect(card).toContainText('Giá chưa xác nhận');
+   await expect(card.locator('.price-was')).toHaveCount(0);
+   await expect(card.locator('.card-qty-btn').first()).toBeEnabled();
+   await page.waitForTimeout(600);
+   const count=storeReads;
+   await page.waitForTimeout(500);
+   expect(storeReads).toBe(count); // unchanged conflict must not spin
+   secondChange=true;
+   await page.evaluate(()=>(window as any).qa19Sync());
+   await expect.poll(()=>storeReads).toBeGreaterThan(count);
+   expect(writes).toBe(0);
+ }
+});
+
+}

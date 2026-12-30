@@ -3,17 +3,18 @@ import { ArrowLeft, ArrowRight, Gift, Heart, MessageCircle, Search, Store, Tag, 
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, type LocationQueryRaw } from 'vue-router';
 import {
-  hasPartnerStoresSnapshot, loadPartnerStores, partnerStores, products, refreshProducts,
+  hasCatalogSnapshot, hasPartnerStoresSnapshot, loadPartnerStores, partnerStores, products, refreshProducts,
   partnerStoresError, partnerStoresLoading,
 } from '../../stores/catalog';
 import { connected, checkoutOwner, request, sessionReady, sessionRevision } from '../../services/customer';
 import type { ClassifiedSnapshot } from '../../services/classifieds';
 import { classifiedAgo, classifiedShortName } from '../../utils/classifiedTime';
 import { filtersToQuery } from '../../utils/classifiedFilters';
-import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, selectHomeBoardPreviews, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
+import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, homeMarketObservationConflict, selectHomeBoardPreviews, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
 import ProductCard from '../ProductCard.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
-import { actions, personalCartSession } from '../../runtime/storefront';
+import { activeGroup, groupFresh, groupSnapshotLines, refreshGroup } from '../../stores/groupShopping';
+import { actions, personalCartSession, reloadRemoteCart } from '../../runtime/storefront';
 import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../../utils/productPurchase';
 import { readStageMarketShop } from '../../utils/stageSellerDiscovery';
 import type { PartnerStorePublic } from '../../types';
@@ -61,30 +62,60 @@ function marketUnit(offer: HomeMarketPreview) {
   return offer.product.units?.find(unit => unit.id === offer.unitId);
 }
 function marketPlan(offer: HomeMarketPreview) {
-  return purchasePlan(offer.product, basketLines.value, 1, marketUnit(offer));
+  const own=purchasePlan(offer.product,basketLines.value,1,marketUnit(offer));
+  if(!v1 || !target.value)return own;
+  // Group stock is shared, but the stepper always displays only my quantity.
+  const combined=purchasePlan(offer.product,[...basketLines.value,...groupSnapshotLines(target.value,false)],1,marketUnit(offer));
+  return {...own,canAdd:combined.canAdd};
 }
-// Compare the exact unit, not the SKU's default pack. The public shelf and
-// authoritative basket are independent snapshots; never enable another add
-// while they disagree, even if a stale public read completes successfully.
-function marketTermsUnconfirmed(offer: HomeMarketPreview) {
-  if (!v1) return false;
-  const unit = marketUnit(offer);
-  if (!unit) return false;
-  const current = products.find(product=>product.id===offer.productId)?.units?.find(row=>row.id===offer.unitId);
-  if (current && (current.price!==unit.price || current.multiplier!==unit.multiplier)) return true;
-  // Guest cart totals are repriced from the catalogue, not persisted hints.
-  if (!connected.value && !target.value) return false;
-  const exact = basketLines.value.filter(line=>line.qty>0 && belongsToProduct(line,offer.product) &&
-    canonicalCartUnit(line,offer.product)===offer.unitId);
-  return exact.some(line=>line.unitPrice!==unit.price || line.unitMultiplier!==unit.multiplier);
+// Absence after a known catalogue observation means a listing may have been
+// disabled. An independently loaded public preview is not inherently invalid.
+const knownCatalogIds = new Set<string>();
+watch(()=>products.map(product=>product.id), ids=>ids.forEach(id=>knownCatalogIds.add(id)),{immediate:true,flush:'sync'});
+function marketConflict(offer: HomeMarketPreview) {
+  if (!v1) return '';
+  const current=products.find(product=>product.id===offer.productId);
+  const conflicts:string[]=[];
+  if(current){
+    const conflict=homeMarketObservationConflict(offer,current);
+    if(conflict)conflicts.push('catalog:'+conflict);
+  } else if(hasCatalogSnapshot.value && knownCatalogIds.has(offer.productId)) conflicts.push('catalog:removed');
+  if(target.value){
+    if(groupFresh.value && activeGroup.value?.inviteCode===target.value){
+      for(const row of activeGroup.value.members.flatMap(member=>member.items)){
+        if(row.productId!==offer.productId || row.quantity<=0)continue;
+        const unitId=row.unitId||canonicalCartUnit({id:row.productId,qty:row.quantity,stock:0,checked:true},offer.product);
+        const conflict=homeMarketObservationConflict(offer,row.product??{},{
+          unitId,unitName:row.product?.unit,unitMultiplier:row.unitMultiplier,unitPrice:row.product?.price,stock:row.availableUnitStock,
+        });
+        if(conflict)conflicts.push('group:'+unitId+':'+conflict);
+      }
+    }
+  } else if(connected.value){
+    for(const line of basketLines.value){
+      if(line.qty<=0 || !belongsToProduct(line,offer.product))continue;
+      const unitId=canonicalCartUnit(line,offer.product);
+      const conflict=homeMarketObservationConflict(offer,line.product??{},{
+        unitId,unitName:line.unitName,unitMultiplier:line.unitMultiplier,unitPrice:line.unitPrice,stock:line.stock,
+      });
+      if(conflict)conflicts.push('cart:'+unitId+':'+conflict);
+    }
+  }
+  return conflicts.sort().join('|');
 }
-const marketConflicts = computed(()=>marketRows.value.flatMap(row=>row.offers.filter(marketTermsUnconfirmed)
-  .map(offer=>JSON.stringify([offer.productId,offer.unitId,offer.price]))).sort().join('|'));
+function marketTermsUnconfirmed(offer: HomeMarketPreview) { return !!marketConflict(offer); }
+const marketConflicts = computed(()=>marketRows.value.flatMap(row=>row.offers.flatMap(offer=>{
+  const conflict=marketConflict(offer);
+  return conflict?[JSON.stringify([offer.productId,offer.unitId,conflict])]:[];
+})).sort().join('|'));
 function marketUnavailable(offer: HomeMarketPreview) {
-  if (marketTermsUnconfirmed(offer)) return 'Giá hoặc quy cách chưa xác nhận';
+  if (marketTermsUnconfirmed(offer)) return 'Thông tin món chưa xác nhận';
   if (partnerStoresError.value || partnerStoresLoading.value || marketRefreshPending.value) return 'Chưa xác nhận';
   if (!marketUnit(offer)?.id) return 'Chưa có quy cách';
   if (groupBlocked.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
+  if (v1 && basketLines.value.some(line=>line.qty>0 && belongsToProduct(line,offer.product) &&
+      !offer.product.units?.some(unit=>unit.id===canonicalCartUnit(line,offer.product))))
+    return 'Kiểm tra quy cách trong giỏ';
   if (!marketPlan(offer).canAdd) return 'Đã đủ';
   return '';
 }
@@ -114,10 +145,10 @@ async function addMarket(offer: HomeMarketPreview) {
     await loadPartnerStores(true);
     if (!alive) return false;
     if (partnerStoresError.value) return report('Chưa xác nhận được tình trạng của quầy. Vui lòng thử lại.');
-    const fresh = freshHomeMarketOffer(partnerStores, offer);
+    const fresh = freshHomeMarketOffer(partnerStores, offer, v1);
     if (!fresh) return report('Quầy, món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
     if (marketUnavailable(fresh)) return report(marketUnavailable(fresh) + '. Chưa thêm món.');
-    const catalogMatches = () => products.some(product => matchesHomeMarketOffer(fresh, product));
+    const catalogMatches = () => products.some(product => matchesHomeMarketOffer(fresh, product, v1));
     if (!catalogMatches()) await refreshProducts();
     if (!alive) return false;
     if (destination !== target.value || wasSignedIn !== connected.value || session !== sessionRevision() ||
@@ -187,7 +218,10 @@ function drainCommunityRefresh() {
     if (isMarket.value && partnerStoresLoading.value) refreshQueued = true;
     const task = isMarket.value
       ? (v1 && marketConflicts.value
-        ? Promise.all([loadPartnerStores(true),refreshProducts()]).then(()=>undefined)
+        ? Promise.all([loadPartnerStores(true),refreshProducts(),
+          addingSku.value ? Promise.resolve() : target.value ? refreshGroup(target.value).catch(()=>undefined)
+            : connected.value ? reloadRemoteCart(true).catch(()=>undefined) : Promise.resolve(),
+        ]).then(()=>undefined)
         : loadPartnerStores(true))
       : refreshBoard();
     refreshTask = task;
@@ -365,7 +399,7 @@ onBeforeUnmount(() => {
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
                   :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
-                    quantity:marketPlan(offer).inCart, availabilityUnconfirmed:marketAvailabilityUnconfirmed || marketTermsUnconfirmed(offer), add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
+                    quantity:marketPlan(offer).inCart, priceUnconfirmed:marketTermsUnconfirmed(offer), availabilityUnconfirmed:marketAvailabilityUnconfirmed || marketTermsUnconfirmed(offer), add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
                   @wish="actions.toggleWish" />
               </div>
               <button v-if="row.offers.length>2" type="button" class="community-swipe-cue"

@@ -37,7 +37,7 @@ import ComboArtwork from './common/ComboArtwork.vue';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; priceUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -443,7 +443,7 @@ onBeforeUnmount(() => {
   >
     <div class="commerce-card-visual">
       <div class="product-top">
-        <span v-if="badge" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>
+        <span v-if="badge && !purchaseGuard?.priceUnconfirmed" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>
         <span v-else class="badge-spacer" aria-hidden="true"></span>
         <button
           type="button"
@@ -515,7 +515,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div ref="bottomEl" class="product-bottom" :class="{ 'card-wide-price': !v2 && (inCart >= 100 || [displayed.price, displayed.oldPrice].some(amount => amount != null && formatMoney(amount).length > 7)) }">
-      <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
+      <div v-if="purchaseGuard?.priceUnconfirmed" class="price-col"><span class="price-unit" role="status">Giá chưa xác nhận</span></div>
+      <PriceDisplay v-else :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
 
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">

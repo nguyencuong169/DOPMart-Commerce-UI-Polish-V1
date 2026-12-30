@@ -443,3 +443,94 @@ test('H9-04 confirmed canonical default alias merge does not strand the second M
   expect(writes).toEqual([{id:milk.id,quantity:1,unitId:'single',expectedQuantity:0},{id:snack.id,quantity:1,unitId:'',expectedQuantity:0}]);
   expect(cart.map(({productId,quantity,unitId})=>({productId,quantity,unitId}))).toEqual([{productId:milk.id,quantity:2,unitId:'single'},{productId:snack.id,quantity:1,unitId:''}]);
 });
+
+{
+const base:Product={id:'qa19-drink',name:'Nước QA19',price:10000,oldPrice:null,category:'drinks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Lon',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null};
+const drink={...base,units:[],active:true};
+const snack={...base,id:'qa19-snack',name:'Snack QA19',category:'snacks',unit:'Gói',price:12000,units:[],active:true};
+const unrelated={...snack,id:'qa19-unrelated',name:'Kẹo QA19',category:'candy',price:1000};
+for(const group of [false,true])for(const scenario of ['price','removed','unchanged'] as const)test('H19 completed '+(group?'group':'personal')+' Mood reflects independently changed basket '+scenario,async({page})=>{
+ await page.addInitScript(group=>{
+  localStorage.setItem('dop_customer_access_token','qa19-owner');
+  if(group)localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa19',mode:'group',target:'qa19'}));
+  const original=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith(group?'/group-orders/qa19-group/events':'/commerce/notifications/events'))return original(input,opts);
+   return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){(window as any).qa19Sync=()=>c.enqueue(new TextEncoder().encode('data: '+JSON.stringify({kind:group?'sync':'customer-cart'})+'\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+  };
+ },group);
+ let changed=false,cartReads=0,writes=0,nextRevision=0;
+ const qty=new Map<string,number>();
+ const current=(id:string)=>id===drink.id?{...drink,price:changed&&scenario==='price'?45000:10000}:id===snack.id?snack:unrelated;
+ const cart=()=>[...qty].map(([id,quantity])=>({id,productId:id,unitId:'',unitName:current(id).unit,unitMultiplier:1,unitPrice:current(id).price,availableUnitStock:20,quantity,product:current(id)}));
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  const method=r.request().method();
+  if(path==='/api/products')return r.fulfill({json:[current(drink.id),snack,unrelated]});
+  if(path==='/api/categories')return r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]});
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa19-owner',name:'QA',email:'qa@example.test'}});
+  if(path.endsWith('/cart')){if(!group)cartReads++;return r.fulfill({json:group?[]:cart()});}
+  const room=()=>({id:'qa19-group',inviteCode:'qa19',name:'Nhóm QA',status:'OPEN',revision:writes+(changed?1:0)+nextRevision,expiresAt:new Date(Date.now()+180000).toISOString(),isOwner:true,isMember:true,members:[{id:'qa19-member',customerId:'qa19-owner',isMe:true,customer:{id:'qa19-owner',name:'QA'},items:cart(),readyAt:null}],items:cart(),total:cart().reduce((sum,row)=>sum+row.quantity*row.unitPrice,0),itemCount:cart().length});
+  if(path.endsWith('/invite/qa19')){cartReads++;return r.fulfill({json:room()});}
+  if(method==='PUT'&&(path.includes('/commerce/cart/')||path.includes('/group-orders/qa19-group/items/'))){writes++; const id=decodeURIComponent(path.split('/').at(-1)!);qty.set(id,r.request().postDataJSON().quantity);return r.fulfill({json:group?room():{ok:true}});}
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const mood=page.locator('#home-mood');
+ await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();await mood.getByRole('button',{name:'Thêm 2 món'}).click();
+ await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();
+ await expect(mood.locator('.mood-total')).toHaveText('22.000đ');expect(writes).toBe(2);
+ await expect.poll(()=>page.evaluate(()=>typeof (window as any).qa19Sync)).toBe('function');
+ const initial=cartReads;
+ changed=true;if(scenario==='removed')qty.delete(drink.id);
+ if(scenario==='unchanged')qty.set(unrelated.id,1);
+ await page.evaluate(()=>(window as any).qa19Sync());await expect.poll(()=>cartReads).toBeGreaterThan(initial);await page.waitForTimeout(1000);
+
+ expect(writes).toBe(2);
+ // Historical acknowledgement is valid; an unlabeled current estimate is not.
+ if(scenario==='unchanged'){
+   await expect(mood.locator('.mood-total')).toHaveText('22.000đ');
+   await expect(mood.getByRole('link',{name:'Mở giỏ'})).toBeVisible();
+   await expect(mood.locator('.mood-remaining')).toContainText('8.000đ');
+   // The same destination can change unrelated items without invalidating the
+   // historical successful pair; a subsequent relevant change must do so.
+   const nextReads=cartReads;
+   qty.delete(drink.id);nextRevision++;
+   await page.evaluate(()=>(window as any).qa19Sync());
+   await expect.poll(()=>cartReads).toBeGreaterThan(nextReads);
+   await expect(mood.locator('.mood-total')).toHaveText('—');
+   await expect(mood.getByRole('link',{name:'Kiểm tra giỏ'})).toBeVisible();
+ }else{
+   await expect(mood.locator('.mood-total')).toHaveText('—');
+   await expect(mood.locator('.mood-notice')).toContainText('Đã thêm 2 món trước đó');
+   await expect(mood.getByRole('progressbar')).toHaveCount(0);
+   await expect(mood.getByRole('link',{name:'Kiểm tra giỏ'})).toBeVisible();
+   await mood.getByRole('button',{name:'Chọn lại gợi ý'}).click();
+   expect(writes).toBe(2); // explicit reselection does not replay the completed add
+ }
+ expect(writes).toBe(2);
+ expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('dop.home-mood.v1:')))).toEqual([]);
+});
+
+}
+test('H19 completed guest Mood estimate changes after fresh catalogue',async({page})=>{
+ const drink:Product={id:'qa19-drink',name:'Nước QA19',price:10000,oldPrice:null,category:'drinks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Lon',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null,units:[]};
+ const snack={...drink,id:'qa19-snack',name:'Snack QA19',category:'snacks',unit:'Gói',price:12000};
+ let changed=false,reads=0;
+ await page.route('**/api/**',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/api/products'){reads++;return r.fulfill({json:[{...drink,price:changed?45000:10000},snack]});}
+  if(path==='/api/categories')return r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]});
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const mood=page.locator('#home-mood');
+ await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();await mood.getByRole('button',{name:'Thêm 2 món'}).click();
+ await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();await expect(mood.locator('.mood-total')).toHaveText('22.000đ');
+ const before=reads;changed=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect.poll(()=>reads).toBeGreaterThan(before);
+ await page.waitForTimeout(1000);
+
+ await expect(mood.locator('.mood-total')).toHaveText('—');
+ await expect(mood.locator('.mood-notice')).toContainText('Đã thêm 2 món trước đó');
+});

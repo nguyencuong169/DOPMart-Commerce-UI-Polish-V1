@@ -61,6 +61,25 @@ export function confirmedMoodPicksMatch(
   });
 }
 
+/** Completed acknowledgement is immutable; its displayed estimate is not.
+ * Only compare meaningful current terms and capacity of the acknowledged
+ * quantities, not whether another item could be added. */
+export function completedMoodPicksMatch(
+  confirmed: readonly MoodConfirmedPick[], products: readonly Product[], lines: readonly CartItem[], guest: boolean,
+): boolean {
+  return confirmedMoodPicksMatch(confirmed,products,lines,guest) && confirmed.every(({pick,quantity})=>{
+    const product=products.find(item=>item.id===pick.product.id);
+    if(!product)return false;
+    const current=homeUnitDisplay(product);
+    const stock=product.inventory?.availableQuantity??product.inventory?.quantity;
+    const exact=lines.find(line=>belongsToProduct(line,product) && canonicalCartUnit(line,product)===pick.unitId);
+    return current.name===pick.product.name && current.unit===pick.product.unit &&
+      (current.oldPrice??null)===(pick.product.oldPrice??null) &&
+      typeof stock==='number' && stock>=quantity*pick.multiplier &&
+      (guest || !!exact && exact.stock>=quantity);
+  });
+}
+
 export function selectMoodPairs(products: readonly Product[], lines: readonly CartItem[], intent: MoodIntent, budget: number): MoodPair[] {
   const categories = moodIntents.find(i => i.id === intent)?.categories;
   if (!categories || !moodBudgets.some(value => value === budget)) return [];

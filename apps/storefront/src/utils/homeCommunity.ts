@@ -147,11 +147,11 @@ export function homeMarketRowTones(rows: readonly HomeMarketRow[]): PartnerStore
 
 /** Re-read the actual public seller snapshot at the time of a cart increase.
  * The exact advertised sale unit, including its identity, must still agree. */
-export function freshHomeMarketOffer(stores: readonly PartnerStorePublic[], shown: HomeMarketPreview): HomeMarketPreview | undefined {
+export function freshHomeMarketOffer(stores: readonly PartnerStorePublic[], shown: HomeMarketPreview, strict = true): HomeMarketPreview | undefined {
   const offer = collectMarketPreviews(stores).find(row => row.storeId === shown.storeId && row.productId === shown.productId);
-  return offer && matchesHomeMarketOffer(shown, offer.product) ? offer : undefined;
+  return offer && matchesHomeMarketOffer(shown, offer.product, strict) ? offer : undefined;
 }
-export function matchesHomeMarketOffer(shown: HomeMarketPreview, current: Product): boolean {
+export function matchesHomeMarketOffer(shown: HomeMarketPreview, current: Product, strict = true): boolean {
   const a = shown.product.units?.find(unit => unit.id === shown.unitId);
   const b = smallestHomeUnit(current);
   const available = current.inventory?.availableQuantity;
@@ -160,7 +160,54 @@ export function matchesHomeMarketOffer(shown: HomeMarketPreview, current: Produc
     current.partnerStore?.isOpenNow !== false &&
     (current as Product & {active?:boolean}).active !== false &&
     b.id === shown.unitId && a.name === b.name && a.multiplier === b.multiplier && a.price === b.price &&
-    typeof available === 'number' && Number.isFinite(available) && available >= b.multiplier;
+    typeof available === 'number' && Number.isFinite(available) && available >= b.multiplier &&
+    (!strict || !homeMarketObservationConflict(shown,current));
+}
+
+// Compare only fields the authoritative source actually carries. Group rows
+// carry selected-unit terms (not catalogue units), while cart/cat rows carry
+// complete unit definitions. A removed explicit pack does not mean every
+// other unit has zero stock. Return the observed values, not just a boolean,
+// so a second newer change under the same displayed offer schedules a read.
+type MarketObservation = Partial<Product> & {active?:boolean};
+export function homeMarketObservationConflict(
+  shown: HomeMarketPreview, current: MarketObservation,
+  selected?: {unitId:string; unitName?:string; unitMultiplier?:number|null; unitPrice?:number; stock?:number},
+): string {
+  const a = shown.product.units?.find(unit=>unit.id===shown.unitId);
+  if(!a)return 'missing-shown-unit';
+  const changes: [string,unknown][]=[];
+  const compare=(field:string,observed:unknown,expected:unknown)=>{
+    if(observed!==undefined && observed!==expected)changes.push([field,observed]);
+  };
+  const exact=selected?.unitId===shown.unitId;
+  const invalidSelected=!!selected?.unitId &&
+    (selected.unitMultiplier===null || (current.units!==undefined && !current.units.some(u=>u.id===selected.unitId)));
+  const b = current.units===undefined ? undefined : smallestHomeUnit({category:current.category??shown.product.category,units:current.units});
+  // Group active includes whether *its selected unit* resolves, not just SKU activity.
+  if(!invalidSelected || exact)compare('active',current.active,true);
+  compare('name',current.name,shown.productName);
+  compare('seller',current.partnerStoreId??current.partnerStore?.id??
+    (current.partnerStoreId===null || current.partnerStore===null ? null : undefined),shown.storeId);
+  compare('sellerOpen',current.partnerStore?.isOpenNow,true);
+  compare('sellerStatus',current.partnerStore?.status,'ACTIVE');
+  compare('sellerAvailability',current.partnerStore?.availability,'open');
+  if(current.units!==undefined){
+    compare('smallest',b?.id??null,shown.unitId);
+    if(b?.id===a.id){
+      compare('unitName',b.name,a.name);compare('multiplier',b.multiplier,a.multiplier);
+      compare('price',b.price,a.price);compare('oldPrice',b.oldPrice??null,a.oldPrice??null);
+      compare('unitImage',b.imagePath??null,a.imagePath??null);
+    }
+  }
+  const expectedStock=shown.product.inventory?.availableQuantity;
+  if(!invalidSelected)compare('availableBase',current.inventory?.availableQuantity,expectedStock);
+  if(exact && selected){
+    compare('lineName',selected.unitName,a.name);compare('lineMultiplier',selected.unitMultiplier,a.multiplier);
+    compare('linePrice',selected.unitPrice,a.price);
+    if(typeof expectedStock==='number')compare('lineStock',selected.stock,Math.floor(expectedStock/a.multiplier));
+  }
+  return changes.length?JSON.stringify(changes):'';
 }
 
 // Validate the public preview contract before replacing an authenticated snapshot.

@@ -6,13 +6,13 @@ import { Sparkles, CupSoda, Soup, Cookie, Wallet, RefreshCw, ShoppingCart, Users
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { products, refreshProducts, loading, error } from '../../stores/catalog';
 import { personalCartSession, personalCartStatus, refreshGuestCart, reloadRemoteCart } from '../../runtime/storefront';
-import { activeGroup, groupFresh, refreshGroup } from '../../stores/groupShopping';
+import { activeGroup, groupFresh, myGroupMember, refreshGroup } from '../../stores/groupShopping';
 import * as customer from '../../services/customer';
 import { readGuestCart, withGuestBasketLock } from '../../utils/guestCart';
 import { cartUnitQuantity } from '../../utils/productPurchase';
 import { createId } from '../../utils/createId';
 import { formatMoney } from '../../utils/formatMoney';
-import { addMoodPair, confirmedMoodPicksMatch, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodConfirmedPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
+import { addMoodPair, confirmedMoodPicksMatch, completedMoodPicksMatch, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodConfirmedPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
 import { clearMoodRecovery, moodRecoveryKey, readMoodRecovery, writeMoodRecovery, type MoodRecovery } from '../../utils/homeMoodRecovery';
 import ProductCard from '../ProductCard.vue';
 import DopSelect from '../common/DopSelect.vue';
@@ -33,6 +33,8 @@ const checking = ref(false);
 const result = ref<'idle' | 'added' | 'review'>('idle');
 const notice = ref('');
 const attemptPair = ref<MoodPair>();
+const completedPicks = ref<readonly MoodConfirmedPick[]>([]);
+const completedChanged = ref(false);
 // A review must refer to the basket that received the attempted writes, not the
 // currently selected browse basket. Never expose a previous account's room.
 const attemptBasket = ref<{ code: string; connected: boolean; session: number; cartSession: number; owner: string }>();
@@ -217,7 +219,24 @@ async function reconcileReview() {
 
 const choices = computed(() => selectMoodPairs(products, lines.value, intent.value, budget.value));
 const selectedPair = computed(() => choices.value.find(p => p.key === selectedKey.value) ?? choices.value[0]);
-const displayed = computed(() => attemptPair.value ?? (result.value === 'review' ? undefined : selectedPair.value));
+// A successfully completed add is historical. Keep the acknowledgement but
+// withdraw its price/budget/card projection once a later snapshot disagrees.
+const completedStillMatches = computed(()=>!durable || result.value!=='added' ||
+  (attemptSessionMatches.value && attemptBasket.value?.code===target.value &&
+    completedPicks.value.length===2 &&
+    completedMoodPicksMatch(completedPicks.value,products,lines.value,!customer.connected.value&&!target.value) &&
+    (!target.value || completedPicks.value.every(({pick,quantity})=>{
+      const row=myGroupMember.value?.items.find(item=>item.productId===pick.product.id &&
+        (item.unitId??'')===pick.unitId);
+      return !row || row.availableUnitStock===undefined || row.availableUnitStock>=quantity;
+    }))));
+watch(completedStillMatches, matches=>{
+  if(!matches && result.value==='added'){
+    completedChanged.value=true;
+    notice.value='Đã thêm 2 món trước đó. Giá, quy cách hoặc giỏ vừa thay đổi; kiểm tra giỏ trước khi tiếp tục.';
+  }
+});
+const displayed = computed(() => completedChanged.value ? undefined : attemptPair.value ?? (result.value === 'review' ? undefined : selectedPair.value));
 // Exclude what the shopper sees, including a review pair, rather than every candidate.
 watch(displayed, pair => emit('shown-products', pair?.items.map(pick => pick.product.id) ?? []), { immediate: true });
 const controlsLocked = computed(() => pending.value || checking.value || recoveryError.value || result.value === 'review');
@@ -229,7 +248,7 @@ const intentIcons = { pair: CupSoda, meal: Soup, sweet: Cookie } as const;
 const budgetUsed = computed(() => Math.min(100, ((displayed.value?.total ?? 0) / budget.value) * 100));
 
 function resetResult() {
-  result.value = 'idle'; notice.value = ''; attemptPair.value = undefined; attemptBasket.value = undefined;
+  result.value = 'idle'; notice.value = ''; attemptPair.value = undefined; attemptBasket.value = undefined; completedPicks.value=[]; completedChanged.value=false;
 }
 function selectIntent(next: MoodIntent) {
   if (controlsLocked.value || intent.value === next) return;
@@ -387,6 +406,7 @@ async function runPair() {
       attemptPair.value = undefined;
       notice.value = 'Đã xác nhận thêm ' + journal.confirmed + ' món trước đó. Giá, quy cách hoặc số lượng trong giỏ vừa thay đổi hoặc chưa xác minh được. Kiểm tra giỏ trước khi tiếp tục.';
     } else if (completed) {
+      completedPicks.value=confirmedPicks.slice();
       result.value = 'added'; notice.value = 'Đã thêm 2 món vào giỏ.';
     } else if (outcome.review) {
       result.value = 'review';
@@ -446,7 +466,7 @@ async function runPair() {
             </template>
           </template>
           <p v-else class="mood-empty" role="status">
-            {{ loading || catalogPending ? 'Đang tải gợi ý…' : error ? 'Chưa tải được gợi ý. Vui lòng thử lại khi có kết nối.' : 'Chưa có cặp món phù hợp. Thử nhu cầu khác hoặc tăng ngân sách.' }}
+            {{ completedChanged ? 'Giỏ đã thay đổi. Kiểm tra giỏ hoặc chọn lại gợi ý.' : loading || catalogPending ? 'Đang tải gợi ý…' : error ? 'Chưa tải được gợi ý. Vui lòng thử lại khi có kết nối.' : 'Chưa có cặp món phù hợp. Thử nhu cầu khác hoặc tăng ngân sách.' }}
           </p>
         </div>
 
@@ -456,7 +476,7 @@ async function runPair() {
             <ShoppingCart v-else :size="14" aria-hidden="true" />
             {{ displayedGroup ? 'Giỏ nhóm' : 'Giỏ cá nhân' }}
           </span>
-          <span class="mood-total-label">{{ displayed ? '2 món · tạm tính' : 'Chưa chọn món' }}</span>
+          <span class="mood-total-label">{{ completedChanged ? 'Giỏ đã thay đổi' : displayed ? '2 món · tạm tính' : 'Chưa chọn món' }}</span>
           <strong class="mood-total">{{ displayed ? formatMoney(displayed.total) : '—' }}</strong>
           <div v-if="displayed" class="mood-allowance">
             <div class="mood-meter" role="progressbar" aria-label="Ngân sách tạm tính"
@@ -468,7 +488,7 @@ async function runPair() {
           </div>
           <div class="mood-actions">
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="btn-primary mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
-              <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
+              <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' && !completedChanged ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
             <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
           </div>
@@ -476,6 +496,7 @@ async function runPair() {
             {{ notice }}
             <button v-if="durable && result==='idle' && (recoveryError || (!forGroup && personalCartStatus!=='ready') || blocked)" type="button"
               class="purchase-text-link" :disabled="checking" @click="retryMoodBasket">{{ checking ? 'Đang kiểm tra…' : 'Thử lại' }}</button>
+            <button v-if="durable && result==='added' && completedChanged" type="button" class="purchase-text-link" @click="resetResult">Chọn lại gợi ý</button>
             <button v-if="durable && result==='review' && attemptRoute && attemptBasket?.code===target" type="button"
               class="purchase-text-link" :disabled="checking" @click="reviewAndRestart()">{{ checking ? 'Đang kiểm tra…' : 'Đã xem giỏ, chọn lại' }}</button>
             <button v-if="durable && result==='review' && attemptSessionMatches && attemptBasket?.code && attemptBasket.code!==target" type="button"

@@ -547,7 +547,11 @@ export async function reloadRemoteCart(background = false){
       };
     });
     // The complete response was validated and transformed before mutation.
-    if(!v2)for(const row of rows)if(row.product)observeCartProduct(catalogObservation,row.product);
+    if(!v2)for(const row of rows)if(row.product){
+      const invalidSelected=__STOREFRONT_DESIGN__==='v1' && row.product.active && !!row.unitId &&
+        row.product.units!==undefined && !row.product.units.some(unit=>unit.id===row.unitId);
+      observeCartProduct(catalogObservation,invalidSelected?{...row.product,inventory:undefined}:row.product);
+    }
     commerce.cart=nextCart;
     verifiedCart = true;
     cartReadPhase.value = 'ready';
