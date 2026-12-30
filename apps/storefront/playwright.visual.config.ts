@@ -39,6 +39,7 @@ export default defineConfig({
         'home-v1-discovery.spec.ts',
         'v1-smart-cart-control.spec.ts',
         'pdp-pair-recovery-v1.spec.ts',
+        'v1-product-detail-recovery.spec.ts',
         'notification-preferences.spec.ts',
         'notifications.spec.ts',
         'cart-v1-stock-review.spec.ts',
@@ -65,6 +66,7 @@ export default defineConfig({
       grep: /v1/i, grepInvert: /v2|v3|v43/i,
     },
     { name: 'v1-account-menu-history', testMatch: 'v1-audit-followup.spec.ts', grep: /V1 account menu navigates all personal tabs/ },
+    { name: 'v1-pdp-navigation-recovery', testMatch: 'v1-audit-followup.spec.ts', grep: /V1.*(detail|pair subtotal|PDP|wishlist Back|filtered catalog page two Back|image 404)/i },
     {
       name: 'v1-confirmation-regression',
       testMatch: ['prepaid-cards.spec.ts',

@@ -7,7 +7,7 @@ import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from 
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
-import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted } from "vue";
+import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted, provide } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -18,6 +18,7 @@ import {
   PackageCheck,
   ShoppingCart,
   Truck,
+  Store,
   Plus,
   Check,
   ZoomIn,
@@ -39,7 +40,7 @@ import {
   categories,
   loadProducts,
   refreshProducts,
-  error as catalogError,
+  error as catalogError, catalogOffline, catalogBrowsePurchaseReason,
   loadCategories,
   comboComposition,
   comboCardArtwork,
@@ -48,6 +49,7 @@ import {
   loadCombos,
 } from "../stores/catalog";
 import { catalogService } from "../services/catalog";
+import { validCatalogProduct } from "../utils/catalogSnapshot";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
@@ -83,12 +85,16 @@ function onVariantKeydown(event: KeyboardEvent, index: number) {
   const ids = p.value?.variants?.map(v => v.id) ?? [];
   handleRadioKeys(event, index, ids, id => { if (p.value?.id !== id) switchVariant(id); });
 }
+function chooseDetailUnit(id:string){
+  selectedUnitId.value=id;
+  if(!v2)detailSelectionReview.value="";
+}
 function onUnitKeydown(event: KeyboardEvent, index: number) {
   const units = p.value?.units ?? [];
   const usable = units.filter(u => !unitShort(u));
   const at = usable.findIndex(u => u.id === units[index]?.id);
   if (at < 0) return;
-  handleRadioKeys(event, at, usable.map(u => u.id), id => { selectedUnitId.value = id; });
+  handleRadioKeys(event, at, usable.map(u => u.id), chooseDetailUnit);
 }
 
 const route = useRoute(), router = useRouter();
@@ -98,7 +104,7 @@ const phoneMedia = !v2 && typeof window !== 'undefined' ? window.matchMedia('(ma
 const v1Mobile = ref(phoneMedia?.matches ?? false);
 const syncPhone = () => { v1Mobile.value = phoneMedia?.matches ?? false; };
 const mobileInfoExpanded = ref(false);
-const mobileBasketControl = ref<HTMLElement|null>(null);
+const basketControl = ref<HTMLElement|null>(null);
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
   : null;
@@ -112,6 +118,11 @@ const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
   pending = ref(false);
+const detailReading=ref(false),detailUnverified=ref(false),detailSelectionReview=ref("");
+const detailOffline=ref(!v2&&typeof navigator!=="undefined"&&!navigator.onLine);
+if(!v2)catalogOffline.value=detailOffline.value;
+const detailReason=computed(()=>v2?'':detailOffline.value?'Mất kết nối mạng':detailReading.value?'Đang cập nhật giá và tồn kho':detailUnverified.value?'Chưa xác nhận được giá và tồn kho':detailSelectionReview.value?'Quy cách đã thay đổi':'');
+if(!v2)provide('catalog-browse-purchase-reason',computed(()=>detailReason.value||catalogBrowsePurchaseReason.value));
 const missingStage = computed(() => v2 && !loading.value && !p.value && !loadError.value);
 const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : v2 ? "Món này không có trên kệ." : "Không tìm thấy sản phẩm");
 const pendingAction = ref<"add" | "buy" | "bundle" | null>(null);
@@ -170,21 +181,21 @@ const visibleQuantity = computed({
 });
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
-// Mobile is a live basket control, not a second staged add quantity.
+// V1 has one live basket control on every viewport, never a second staged quantity.
 const selectedBasketLine = computed(() => {
   const id = p.value?.id, unitId = selectedUnit.value?.id || "";
   return basketLines.value.find(line => line.id === (unitId ? id + ":" + unitId : id)
     || (line.productId === id && (line.unitId || "") === unitId));
 });
-const mobileSellerClosed = computed(() => p.value?.partnerStore?.isOpenNow === false);
-const mobileCanAdd = computed(() => plan.value.canAdd && !mobileSellerClosed.value);
-const mobileCount = computed(() => inCart.value || (mobileCanAdd.value ? 1 : 0));
-const mobileCanBuy = computed(() => !forGroup.value && mobileCount.value > 0
-  && mobileCount.value <= plan.value.limit && !mobileSellerClosed.value);
-const mobileTotal = computed(() => currentUnitPrice.value * mobileCount.value);
-const focusMobileBasket = async () => {
+const sellerClosed = computed(() => p.value?.partnerStore?.isOpenNow === false);
+const liveCanAdd = computed(() => plan.value.canAdd && !sellerClosed.value && !detailReason.value);
+const liveCount = computed(() => inCart.value || (liveCanAdd.value ? 1 : 0));
+const liveCanBuy = computed(() => !forGroup.value && liveCount.value > 0
+  && liveCount.value <= plan.value.limit && !sellerClosed.value && !detailReason.value);
+const liveTotal = computed(() => currentUnitPrice.value * liveCount.value);
+const focusBasketControl = async () => {
   await nextTick();
-  const control = mobileBasketControl.value;
+  const control = basketControl.value;
   // After replacing add with a stepper (or removing the last unit), keep
   // a focused keyboard control in the same purchase area.
   if (control && document.activeElement === document.body)
@@ -277,7 +288,7 @@ const pairStatus = computed(() => {
 });
 const pairLabel = computed(() => pairPending.value ? "Đang thêm " + Math.min(2, pairConfirmed.value + 1) + "/2…"
   : pairComplete.value ? "Mở giỏ" : pairAttempt.value ? "Kiểm tra giỏ" : forGroup.value ? "Thêm cả hai vào giỏ nhóm" : "Thêm cả hai");
-const canStartPair = computed(() => !!pairStorageKey.value && !busy.value && bundle.value.canAdd &&
+const canStartPair = computed(() => !!pairStorageKey.value && !busy.value && !detailReason.value && bundle.value.canAdd &&
   (forGroup.value || personalCartStatus.value === "ready"));
 function attemptedArtwork(pick: PdpPairPick) {
   const item = products.find(row => row.id === pick.productId);
@@ -414,16 +425,66 @@ let confirmedDetailRequest = 0;
 let refreshRequest = 0;
 let lastRefreshAt = 0;
 function isUsableDetail(product: Product | null | undefined, id: string) {
-  if (product === null) return true; // A missing product is a valid response.
-  if (!product || product.id !== id || typeof product.name !== "string" || !product.name.trim()
-    || typeof product.category !== "string" || !product.category.trim()
-    || !Number.isFinite(product.price) || product.price < 0) return false;
-  return product.units === undefined || (Array.isArray(product.units) && product.units.every(unit =>
-    unit && typeof unit.id === "string" && unit.id.trim()
-    && typeof unit.name === "string" && unit.name.trim()
-    && Number.isSafeInteger(unit.multiplier) && unit.multiplier > 0
-    && Number.isFinite(unit.price) && unit.price >= 0
-  ));
+  return product===null || validCatalogProduct(product) && product.id===id;
+}
+let detailMounted=false,detailRefreshQueued=false,detailRefreshScheduled=false;
+function drainDetailRefresh(){
+  if(!detailMounted||v2||document.hidden||detailOffline.value||detailReading.value||pending.value||!detailRefreshQueued||detailRefreshScheduled)return;
+  detailRefreshScheduled=true;
+  queueMicrotask(()=>{
+    detailRefreshScheduled=false;
+    if(!detailMounted||document.hidden||detailOffline.value||detailReading.value||pending.value||!detailRefreshQueued||route.name!=='pdp')return;
+    detailRefreshQueued=false;
+    if(p.value)void refreshVerifiedDetail();
+    else if(loadError.value)void loadProduct();
+  });
+}
+function refreshVisibleDetail(event?:Event){
+  if(v2){void refreshLinkedProduct();return;}
+  if(!detailMounted||document.hidden||route.name!=='pdp')return;
+  detailOffline.value=!navigator.onLine;catalogOffline.value=detailOffline.value;
+  if(detailOffline.value)return;
+  // Initial page focus must not duplicate its load. An actual reconnect
+  // while a read is pending still gets a trailing fresh observation.
+  if(!p.value&&!loadError.value&&event?.type!=='online')return;
+  if(detailReading.value&&confirmedDetailRequest!==requestId&&event?.type!=='online')return;
+  detailRefreshQueued=true;drainDetailRefresh();
+}
+function markDetailOffline(){detailOffline.value=true;catalogOffline.value=true;}
+if(!v2)watch(pending,busy=>{if(!busy)drainDetailRefresh();});
+async function refreshVerifiedDetail(){
+  const id=productId.value,seq=requestId;
+  if(!id||route.name!=='pdp'||detailReading.value||detailOffline.value)return;
+  detailReading.value=true;
+  try{
+    const listing=refreshProducts();
+    const next=await catalogService.detail(id);
+    await listing;
+    if(seq!==requestId||route.name!=='pdp'||productId.value!==id)return;
+    if(!isUsableDetail(next,id)){detailUnverified.value=true;return;}
+    const previousUnit=selectedUnit.value;
+    currentProduct.value=next;confirmedDetailRequest=seq;detailUnverified.value=false;loadError.value=false;
+    if(next&&previousUnit&&selectedUnit.value?.id!==previousUnit.id)detailSelectionReview.value=previousUnit.name;
+    if(next){
+      const index=products.findIndex(item=>item.id===next.id);
+      if(index<0)products.push(next);else products.splice(index,1,next);
+    }else{
+      const index=products.findIndex(item=>item.id===id);
+      if(index>=0)products.splice(index,1);
+    }
+    if(next?.category==='combo')void loadCombos(true);
+  }catch{
+    if(seq===requestId&&!v2){detailUnverified.value=true;if(!p.value)loadError.value=true;}
+  }finally{
+    if(seq===requestId){detailReading.value=false;drainDetailRefresh();}
+  }
+}
+async function retryDetail(){
+  if(detailReading.value||detailOffline.value)return;
+  if(detailSelectionReview.value&&!detailUnverified.value){
+    chooseDetailUnit(selectedUnit.value?.id||"");return;
+  }
+  if(p.value)await refreshVerifiedDetail();else await loadProduct();
 }
 async function refreshLinkedProduct() {
   const id = typeof route.query.id === "string" ? route.query.id : "";
@@ -457,6 +518,8 @@ function switchVariant(targetId: string) {
 async function loadProduct() {
   const seq = ++requestId;
   const id = productId.value;
+  if(!v2){detailReading.value=!!id;detailUnverified.value=false;detailSelectionReview.value="";detailRefreshQueued=false;}
+
   if (!id) {
     loading.value = false;
     currentProduct.value = null;
@@ -516,9 +579,15 @@ async function loadProduct() {
       });
     }
   } catch {
-    if (seq === requestId && !currentProduct.value) loadError.value = true;
+    if (seq === requestId) {
+      if (!currentProduct.value) loadError.value = true;
+      else if(!v2)detailUnverified.value=true;
+    }
   } finally {
-    if (seq === requestId) loading.value = false;
+    if (seq === requestId) {
+      loading.value = false;
+      if(!v2){detailReading.value=false;drainDetailRefresh();}
+    }
   }
 }
 watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit]) => {
@@ -527,17 +596,27 @@ watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit
   void loadProduct();
 }, { immediate: true });
 onMounted(() => {
+  detailMounted=true;
   phoneMedia?.addEventListener("change", syncPhone);
-  window.addEventListener("focus", refreshLinkedProduct);
-  window.addEventListener("pageshow", refreshLinkedProduct);
-  document.addEventListener("visibilitychange", refreshLinkedProduct);
+  window.addEventListener("focus", refreshVisibleDetail);
+  window.addEventListener("pageshow", refreshVisibleDetail);
+  document.addEventListener("visibilitychange", refreshVisibleDetail);
+  if(!v2){
+    window.addEventListener("online",refreshVisibleDetail);
+    window.addEventListener("offline",markDetailOffline);
+  }
 });
 onBeforeUnmount(() => {
+  detailMounted=false;detailRefreshQueued=false;
   phoneMedia?.removeEventListener("change", syncPhone);
   requestId++;
-  window.removeEventListener("focus", refreshLinkedProduct);
-  window.removeEventListener("pageshow", refreshLinkedProduct);
-  document.removeEventListener("visibilitychange", refreshLinkedProduct);
+  window.removeEventListener("focus", refreshVisibleDetail);
+  window.removeEventListener("pageshow", refreshVisibleDetail);
+  document.removeEventListener("visibilitychange", refreshVisibleDetail);
+  if(!v2){
+    window.removeEventListener("online",refreshVisibleDetail);
+    window.removeEventListener("offline",markDetailOffline);
+  }
   closeZoom();
 });
 watch(maxQty, (max) => {
@@ -552,7 +631,7 @@ async function addProduct(buy = false) {
     intent = plan.value,
     unitId = selectedUnit.value?.id || "",
     seq = requestId, destination = target.value;
-  if (!product || busy.value || (buy ? !!destination || !intent.canBuy : !intent.canAdd)) return;
+  if (!product || busy.value || detailReason.value || (buy ? !!destination || !intent.canBuy : !intent.canAdd)) return;
   pending.value = true;
   pendingAction.value = buy ? "buy" : "add";
   clearAdded();
@@ -578,10 +657,10 @@ async function addProduct(buy = false) {
     pendingAction.value = null;
   }
 }
-async function mobilePurchase(buy = false) {
+async function livePurchase(buy = false) {
   const product = p.value, unitId = selectedUnit.value?.id || "", seq = requestId, destination = target.value;
-  if (!product || busy.value || (buy ? !mobileCanBuy.value : !!inCart.value || !mobileCanAdd.value)) return;
-  const restoreFocus = mobileBasketControl.value?.contains(document.activeElement) ?? false;
+  if (!product || busy.value || (buy ? !liveCanBuy.value : !!inCart.value || !liveCanAdd.value)) return;
+  const restoreFocus = basketControl.value?.contains(document.activeElement) ?? false;
   pending.value = true;
   pendingAction.value = buy ? "buy" : "add";
   clearAdded();
@@ -598,20 +677,20 @@ async function mobilePurchase(buy = false) {
   } finally {
     pending.value = false;
     pendingAction.value = null;
-    if (!buy && restoreFocus && seq === requestId) void focusMobileBasket();
+    if (!buy && restoreFocus && seq === requestId) void focusBasketControl();
   }
 }
-async function stepMobileBasket(quantity: number) {
+async function stepLiveBasket(quantity: number) {
   const line = selectedBasketLine.value;
   if (!line || busy.value || !Number.isSafeInteger(quantity)) return;
   const delta = quantity - line.qty;
-  if (Math.abs(delta) !== 1 || quantity < 0 || (delta > 0 && !mobileCanAdd.value)) return;
-  const restoreFocus = mobileBasketControl.value?.contains(document.activeElement) ?? false;
+  if (Math.abs(delta) !== 1 || quantity < 0 || (delta > 0 && !liveCanAdd.value)) return;
+  const restoreFocus = basketControl.value?.contains(document.activeElement) ?? false;
   const seq = requestId;
   pending.value = true;
   try { await step(line, delta); } finally {
     pending.value = false;
-    if (restoreFocus && seq === requestId) void focusMobileBasket();
+    if (restoreFocus && seq === requestId) void focusBasketControl();
   }
 }
 async function addBundle() {
@@ -665,7 +744,7 @@ async function addBundle() {
       // membership or target change pauses the original pair; never substitute.
       if (!await refreshBasket()) break;
       await refreshProducts();
-      if (!sameContext() || groupBlocked.value || customer.busy.value || catalogError.value ||
+      if (!sameContext() || groupBlocked.value || customer.busy.value || detailReason.value || catalogError.value ||
           !attempt.items.slice(index).every(item => stillMatchesPdpPairPick(item, products, basketLines.value))) break;
       const previous = pdpPairQuantity(pick, basketLines.value);
       // Persist the ambiguous state BEFORE sending a write (including guest
@@ -781,7 +860,7 @@ void refreshComboContents();
               >
                 <ChevronLeft :size="20" aria-hidden="true" />
               </RouterLink>
-              <button v-if="v1Mobile" type="button" class="btn-ghost purchase-btn pdp25-favorite pdp25-stage-favorite"
+              <button v-if="!v2" type="button" class="btn-ghost purchase-btn pdp25-favorite pdp25-stage-favorite"
                 :aria-pressed="favorite" :aria-label="'Yêu thích ' + p.name"
                 :disabled="busy || wishlistPending !== null" :aria-busy="wishing || undefined"
                 @click="actions.toggleWish(p.id)">
@@ -789,9 +868,9 @@ void refreshComboContents();
                 <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
               </button>
               <span v-if="v1Mobile && p.inventory" class="pdp25-stock pdp25-stage-stock"
-                :class="{ out: soldOut || mobileSellerClosed }" aria-live="polite">
+                :class="{ out: !detailReason && (soldOut || sellerClosed), unverified: !!detailReason }" :data-tone="detailReading&&!detailOffline?'info':'warning'" aria-live="polite">
                 <span class="pdp25-stock-dot" aria-hidden="true" />
-                {{ mobileSellerClosed ? 'Quầy chưa nhận đơn' : soldOut ? 'Hết hàng' : 'Còn hàng' }}
+                {{ detailReason ? (detailSelectionReview&&!detailReading&&!detailUnverified&&!detailOffline?'Quy cách thay đổi':'Chưa xác nhận') : sellerClosed ? 'Quầy chưa nhận đơn' : soldOut ? 'Hết hàng' : 'Còn hàng' }}
               </span>
               <button
                 v-if="hasArtwork"
@@ -806,10 +885,6 @@ void refreshComboContents();
             </div>
             <div v-if="!v2 && !hasArtwork" class="pdp211-photo-caption">
               <span>Chưa có hình ảnh sản phẩm</span>
-            </div>
-            <div v-if="!v2" class="pdp211-quick-facts">
-              <span v-if="packagingName"><PackageCheck :size="17" aria-hidden="true" />{{ packagingName }}</span
-              ><span v-if="p.origin"><Info :size="17" aria-hidden="true" />{{ p.origin }}</span>
             </div>
             <dialog
               ref="zoomDialog"
@@ -846,20 +921,25 @@ void refreshComboContents();
               <span v-if="p.brand" :class="{ 'pdp25-brand-repeated': !v2 && p.name.toLocaleLowerCase('vi-VN').includes(p.brand.toLocaleLowerCase('vi-VN')) }">{{ p.brand }}</span><span v-if="v2 && cat" class="v2-pdp-category">{{ cat.name }}</span><span
                 v-if="p.inventory && !v1Mobile"
                 class="pdp25-stock"
-                :class="{ out: soldOut }"
-                >{{ v3 && stageSellerClosedLabel(p) ? stageSellerClosedLabel(p) : !v2 && p.partnerStore?.isOpenNow === false ? "Quầy chưa nhận đơn" : soldOut ? "Hết hàng" : "Còn hàng" }}</span
+                :class="{ out: !detailReason && soldOut, unverified: !!detailReason }" :data-tone="detailReading&&!detailOffline?'info':'warning'"
+                >{{ detailReason ? (detailSelectionReview&&!detailReading&&!detailUnverified&&!detailOffline?"Quy cách thay đổi":"Chưa xác nhận") : v3 && stageSellerClosedLabel(p) ? stageSellerClosedLabel(p) : !v2 && p.partnerStore?.isOpenNow === false ? "Quầy chưa nhận đơn" : soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
             <h1 :class="v2 ? 'v2-pdp-title' : 'commerce-page-title'">{{ p.name }}</h1>
-            <p v-if="!v2" class="v1-seller-byline">
-              <span>{{ productSeller(p).storeId && !productSeller(p).selfFulfilled ? 'Bán bởi' : 'Bán và giao bởi' }}</span>
+            <div v-if="!v2" class="v1-seller-byline">
               <RouterLink v-if="productSeller(p).storeId"
-                :to="{ name: 'catalog', query: { store: productSeller(p).storeId } }" class="purchase-text-link"
-              >{{ productSeller(p).name }}</RouterLink>
-              <strong v-else>DOP Mart</strong>
-              <span v-if="productSeller(p).storeId && !productSeller(p).selfFulfilled">· DOP Mart giao</span>
-            </p>
+                :to="{ name: 'catalog', query: { store: productSeller(p).storeId } }" class="purchase-text-link v1-pdp-seller-name">
+                <Store :size="18" aria-hidden="true" />{{ productSeller(p).name }}
+              </RouterLink>
+              <strong v-else class="v1-pdp-seller-name"><Store :size="18" aria-hidden="true" />DOP Mart</strong>
+              <span>{{ productSeller(p).storeId && !productSeller(p).selfFulfilled ? 'DOP Mart giao' : productSeller(p).storeId ? 'Gian hàng tự giao' : 'Bán và giao trực tiếp' }}</span>
+            </div>
             <StageSellerIdentity v-else-if="v3" :product="p" detail />
+            <div v-if="!v2 && detailReason" class="commerce214-stale pdp-detail-freshness" role="status"
+              :data-tone="detailReading&&!detailOffline?'info':'warning'">
+              <span>{{ detailOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':detailReading?'Đang cập nhật giá và tồn kho…':detailUnverified?'Chưa xác nhận được giá và tồn kho. Bạn đang xem dữ liệu gần nhất.':'Quy cách “'+detailSelectionReview+'” không còn khả dụng. Kiểm tra và xác nhận quy cách đang hiển thị trước khi mua.' }}</span>
+              <button type="button" class="purchase-text-link" :disabled="detailReading||detailOffline" :aria-busy="detailReading||undefined" @click="retryDetail">{{ detailReading?'Đang tải…':detailSelectionReview&&!detailUnverified?'Xác nhận quy cách':'Thử lại' }}</button>
+            </div>
             <div class="pdp211-price-panel">
               <span v-if="!v2" class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
@@ -928,7 +1008,7 @@ void refreshComboContents();
                   class="pdp25-unit-card"
                   :class="{ active: selectedUnit?.id === u.id, 'is-short': unitShort(u) }"
                   :disabled="unitShort(u)"
-                  @click="selectedUnitId = u.id"
+                  @click="chooseDetailUnit(u.id)"
                   @keydown="onUnitKeydown($event, unitIndex)"
                 >
                   <div class="pdp25-unit-card-header">
@@ -946,23 +1026,12 @@ void refreshComboContents();
                 </button>
               </div>
             </div>
-            <div v-if="!v2 && !v1Mobile" class="pdp25-quantity-row">
-              <span>Số lượng thêm</span
-              ><QuantitySelector
-                v-model="visibleQuantity"
-                :max="maxQty"
-                :disabled="busy || !maxQty"
-              />
-              <small v-if="p.inventory && maxQty > 0"
-                >{{ maxQty }} có thể thêm</small
-              >
-            </div>
-            <div v-if="inCart && !v1Mobile" class="pdp211-in-cart">
+            <div v-if="v2 && inCart" class="pdp211-in-cart">
               <CheckCircle2 :size="18" aria-hidden="true" /><span
                 >Đã có <strong>{{ inCart }} sản phẩm</strong> trong {{ forGroup ? "giỏ nhóm" : "giỏ" }}</span
               ><RouterLink :to="basketRoute">{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ" }} →</RouterLink>
             </div>
-            <p v-if="!maxQty || (v1Mobile && p.partnerStore?.isOpenNow === false)" class="pdp25-unavailable">
+            <p v-if="!detailReason && (!maxQty || (!v2 && sellerClosed))" class="pdp25-unavailable">
               {{
                 (!v2 || v3) && p.partnerStore?.isOpenNow === false
                   ? "Gian hàng chưa nhận đơn. Vui lòng quay lại trong giờ mở bán."
@@ -974,11 +1043,7 @@ void refreshComboContents();
               }}
               <RouterLink v-if="inCart" :to="basketRoute">{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }}</RouterLink>
             </p>
-            <div v-if="!v2 && !v1Mobile && plan.canAdd" class="pdp25-subtotal" aria-live="polite">
-              <span>Tạm tính · {{ plan.addQuantity }} sản phẩm</span
-              ><strong>{{ formatMoney(plan.addSubtotal) }}</strong>
-            </div>
-            <p v-if="!v1Mobile && !forGroup && inCart && plan.canBuy" class="pdp211-buy-note">
+            <p v-if="v2 && !forGroup && inCart && plan.canBuy" class="pdp211-buy-note">
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (miễn phí giao hàng văn phòng).
             </p>
@@ -1014,71 +1079,38 @@ void refreshComboContents();
               </div>
             </div>
             <div v-else class="pdp25-actions purchase-mobile-rail">
-              <div v-if="v1Mobile" class="pdp211-mobile-price" aria-live="polite">
-                <span>{{ mobileSellerClosed ? 'Gian hàng chưa nhận đơn' : inCart ? (forGroup ? 'Giỏ nhóm' : 'Trong giỏ') + ' · ' + inCart + ' món' : mobileCount ? 'Tạm tính · 1 món' : 'Chưa thể thêm' }}</span>
-                <strong>{{ mobileCount && !mobileSellerClosed ? formatMoney(mobileTotal) : '—' }}</strong>
+              <div class="pdp211-mobile-price" aria-live="polite">
+                <span>{{ detailReason ? (detailSelectionReview&&!detailReading&&!detailUnverified&&!detailOffline?'Xác nhận quy cách':'Chưa xác nhận giá và tồn kho') : sellerClosed ? 'Gian hàng chưa nhận đơn' : inCart > plan.limit ? 'Kiểm tra giỏ hàng' : inCart ? (forGroup ? 'Giỏ nhóm' : 'Trong giỏ') + ' · ' + inCart + ' món' : liveCount ? 'Tạm tính · 1 món' : 'Chưa thể thêm' }}</span>
+                <RouterLink v-if="!v1Mobile && inCart && !forGroup" :to="basketRoute" class="purchase-text-link pdp25-basket-link">Xem giỏ</RouterLink>
+                <strong>{{ liveCount && liveCount <= plan.limit && !sellerClosed && !detailReason ? formatMoney(liveTotal) : '—' }}</strong>
               </div>
-              <div v-else class="pdp211-mobile-price">
-                <span>{{
-                  forGroup || (v2 && plan.canAdd) ? "Tạm tính phần thêm" : !plan.canBuy
-                    ? soldOut
-                      ? "Hết hàng"
-                      : "Kiểm tra giỏ hàng"
-                    : inCart
-                      ? "Mua ngay · " + plan.checkoutQuantity + " món"
-                      : "Tạm tính · " + plan.addQuantity + " món"
-                }}</span><strong>{{
-                  forGroup || (v2 && plan.canAdd) ? formatMoney(plan.addSubtotal) : plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
-                }}</strong>
-              </div>
-              <div v-if="v1Mobile" ref="mobileBasketControl" class="pdp25-mobile-basket">
+              <div ref="basketControl" class="pdp25-mobile-basket">
                 <QuantitySelector v-if="inCart" :model-value="inCart" :min="0"
-                  :max="mobileCanAdd ? plan.limit : inCart" :disabled="busy"
+                  :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
                   :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
-                  @update:model-value="stepMobileBasket"/>
-                <button v-else type="button" class="purchase-btn pdp25-mobile-add"
+                  @update:model-value="stepLiveBasket"/>
+                <button v-else-if="v1Mobile" type="button" class="purchase-btn pdp25-mobile-add"
                   :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
-                  :disabled="busy || !mobileCanAdd" :aria-busy="pendingAction === 'add' || undefined"
-                  :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="mobilePurchase()">
+                  :disabled="busy || !liveCanAdd" :aria-busy="pendingAction === 'add' || undefined"
+                  :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="livePurchase()">
                   <LoaderCircle v-if="pendingAction === 'add'" :size="20" class="commerce214-spinner" aria-hidden="true"/>
                   <ShoppingCart v-else :size="20" aria-hidden="true"/>
                 </button>
+                <DopAsyncButton v-else class="purchase-btn"
+                  :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
+                  :variant="forGroup ? 'primary' : 'outline'" icon="cart"
+                  :label="pendingAction === 'add' ? 'Đang thêm…' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
+                  :phase="pendingAction === 'add' ? 'pending' : 'idle'"
+                  :disabled="busy || !liveCanAdd" @click="livePurchase()"/>
               </div>
-              <DopAsyncButton v-else class="purchase-btn"
-                :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
-                :variant="forGroup ? 'primary' : 'outline'" icon="cart"
-                :label="pendingAction === 'add' ? 'Đang thêm…' : added ? 'Đã thêm' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
-                :phase="pendingAction === 'add' ? 'pending' : added ? 'success' : 'idle'"
-                :disabled="busy || !maxQty" @click="addProduct()"/>
               <RouterLink v-if="forGroup" :to="basketRoute" class="btn-secondary purchase-btn purchase-btn-outline">
                 Xem giỏ nhóm <ArrowRight :size="18" aria-hidden="true" />
               </RouterLink>
               <DopAsyncButton v-else class="btn-primary purchase-btn purchase-btn-primary"
                 :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
                 :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
-                :disabled="busy || !(v1Mobile ? mobileCanBuy : plan.canBuy)"
-                @click="v1Mobile ? mobilePurchase(true) : addProduct(true)"/>
-              <button v-if="!v1Mobile"
-                type="button"
-                class="btn-ghost purchase-btn pdp25-favorite"
-                :aria-pressed="favorite"
-                :aria-label="'Yêu thích ' + p.name"
-                :disabled="busy || wishlistPending !== null"
-                :aria-busy="wishing || undefined"
-                @click="actions.toggleWish(p.id)"
-              >
-                <LoaderCircle
-                  v-if="wishing"
-                  class="commerce214-spinner"
-                  :size="21"
-                  aria-hidden="true"
-                /><Heart
-                  v-else
-                  :size="21"
-                  :fill="favorite ? 'currentColor' : 'none'"
-                  aria-hidden="true"
-                />
-              </button>
+                :disabled="busy || !liveCanBuy"
+                @click="livePurchase(true)"/>
             </div>
 
             <details v-if="v2" :key="p.id" class="v2-pdp-facts">

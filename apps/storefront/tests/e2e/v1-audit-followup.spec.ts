@@ -303,8 +303,8 @@ for (const width of [320,359,360,390,430]) {
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     if(width===390){
       await page.setViewportSize({width:1440,height:900});
-      await expect(stage.locator('.pdp25-stage-favorite')).toHaveCount(0);
-      await expect(rail.locator('.pdp25-favorite')).toBeVisible();
+      await expect(stage.locator('.pdp25-stage-favorite')).toBeVisible();
+      await expect(rail.locator('.pdp25-favorite')).toHaveCount(0);
       await expect(page.getByRole('button',{name:'Yêu thích '+pack.name,exact:true})).toHaveCount(1);
     }
   });

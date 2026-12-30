@@ -188,3 +188,37 @@ test('V1 historical order rows show only the matching recorded pack without subs
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
+
+test('V1 desktop smart cart buys exactly the existing selected quantity without adding twice',async({page})=>{
+ const api=await fixture(page);
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/product?id=drink&homeUnit=pack&ui=v1');
+ const rail=page.locator('.pdp25-actions'),step=rail.locator('.purchase-quantity');
+ await rail.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
+ await expect(step.locator('output')).toHaveText('1');
+ await step.getByRole('button',{name:'Tăng số lượng trong giỏ'}).click();
+ await expect(step.locator('output')).toHaveText('2');
+ await expect(rail.locator('.pdp211-mobile-price strong')).toHaveText('141.400đ');
+ await rail.getByRole('button',{name:'Mua ngay',exact:true}).click();
+ await expect(page.locator('.checkout25-order-item')).toContainText('141.400đ');
+ await expect.poll(()=>api.personalQuotes.at(-1)).toEqual(['drink:pack']);
+ expect(api.personalWrites.map(x=>[x.unitId,x.quantity])).toEqual([['pack',1],['pack',2]]);
+ expect(api.groupWrites).toEqual([]);
+});
+
+test('V1 desktop smart group basket uses the selected unit and never writes personal cart',async({page})=>{
+ const api=await fixture(page,true);
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto('/product?id=drink&homeUnit=pack&ui=v1');
+ await expect(page.getByTestId('group-shopping-mode')).toHaveText('Đang mua cho nhóm');
+ const rail=page.locator('.pdp25-actions'),step=rail.locator('.purchase-quantity');
+ await rail.getByRole('button',{name:'Thêm vào giỏ nhóm',exact:true}).click();
+ await expect(step.locator('output')).toHaveText('1');
+ await step.getByRole('button',{name:'Tăng số lượng trong giỏ nhóm'}).click();
+ await expect(step.locator('output')).toHaveText('2');
+ await step.getByRole('button',{name:'Giảm số lượng trong giỏ nhóm'}).click();
+ await expect(step.locator('output')).toHaveText('1');
+ await expect(rail.getByRole('link',{name:'Xem giỏ nhóm'})).toBeVisible();
+ expect(api.groupWrites.map(x=>[x.unitId,x.quantity])).toEqual([['pack',1],['pack',2],['pack',1]]);
+ expect(api.personalWrites).toEqual([]);
+});

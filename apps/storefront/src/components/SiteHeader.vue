@@ -88,8 +88,8 @@ const v1QuickShelves = computed(() => {
 });
 const quickAddingId = ref<string | null>(null);
 function homeSearchPurchaseReason(productId:string) {
-  if(!reviewedSearch())return '';
-  const reason=route.name==='catalog'?catalogBrowsePurchaseReason.value:catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
+  if(!reviewedSearch() && !(v1&&route.name==='pdp'))return '';
+  const reason=(route.name==='catalog'||route.name==='pdp')?catalogBrowsePurchaseReason.value:catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
   return reason || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
@@ -272,7 +272,7 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
     reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
-const homeStockUnconfirmed = computed(()=>reviewedSearch() && (route.name==='catalog'?!!catalogBrowsePurchaseReason.value:!!catalogError.value||catalogLoading.value));
+const homeStockUnconfirmed = computed(()=>(reviewedSearch()||(v1&&route.name==='pdp')) && ((route.name==='catalog'||route.name==='pdp')?!!catalogBrowsePurchaseReason.value:!!catalogError.value||catalogLoading.value));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -390,7 +390,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || (route.name==='catalog'&&catalogBrowsePurchaseReason&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || ((route.name==='catalog'||route.name==='pdp')&&catalogBrowsePurchaseReason&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>

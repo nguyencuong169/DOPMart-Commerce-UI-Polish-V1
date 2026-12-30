@@ -23,16 +23,25 @@ const groupStage = __STOREFRONT_DESIGN__ !== 'v1';
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(savedPosition){
-    // The V1 mobile PDP swaps the fixed dock for its purchase rail. During
-    // Back, the restored view can render one frame before the dock reservation
-    // and list geometry settle; scrolling then clamps the saved offset.
-    if(!groupStage&&from.name==='pdp'&&['catalog','deals','account'].includes(String(to.name))&&
-      window.matchMedia('(max-width: 767px)').matches&&savedPosition.top>0){
+    // The restored list can render before its async data/geometry settles
+    // (desktop too); mobile also swaps the purchase rail for the fixed dock.
+    // Wait for scrollable space without leaving Back stuck on a shorter list.
+    if(!groupStage&&from.name==='pdp'&&['catalog','deals','account'].includes(String(to.name))&&savedPosition.top>0){
       await nextTick();
-      for(let frame=0;frame<8;frame++){
+      const targetId=to.name==='account'?'account-view':to.name==='catalog'?'catalog-view':'deals-view';
+      let stableFrames=0,lastHeight=0;
+      for(let frame=0;frame<64;frame++){
         await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
         if(router.currentRoute.value.fullPath!==to.fullPath)return false;
-        if(document.documentElement.scrollHeight-window.innerHeight>=savedPosition.top-1)break;
+        const height=document.documentElement.scrollHeight;
+        const ready=!!document.getElementById(targetId)&&height-window.innerHeight>=savedPosition.top-1
+          &&document.fonts.status==='loaded';
+        stableFrames=ready&&height===lastHeight?stableFrames+1:0;
+        lastHeight=height;
+        // Font metrics, responsive rail reservation and async account data can
+        // move the anchor after the first usable height. Restore only after
+        // the destination geometry has settled for several consecutive frames.
+        if(stableFrames>=8)break;
       }
       return {...savedPosition,behavior:'instant'};
     }

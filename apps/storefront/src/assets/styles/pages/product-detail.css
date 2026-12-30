@@ -220,6 +220,21 @@
   padding: 0;
 }
 
+#pdp-view:not(.v2-pdp) .pdp25-stage .pdp25-stage-favorite {
+  position: absolute;
+  inset: 12px 12px auto auto;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-ink) 10%, transparent);
+}
+
 .pdp25-favorite[aria-pressed="true"] {
   color: var(--primary);
   border-color: var(--commerce-action);
@@ -522,28 +537,6 @@ button.pdp25-bundle-item:hover {
 .pdp211-photo-caption .purchase-text-link {
   font-size: 12px;
   min-height: 44px;
-}
-
-.pdp211-quick-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pdp211-quick-facts span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-  color: var(--commerce-action-hover);
-  padding: 9px 11px;
-  border: 1px solid var(--commerce-neutral);
-  border-radius: 8px;
-}
-
-.pdp211-quick-facts svg {
-  flex: none;
-  color: var(--commerce-action);
 }
 
 #pdp-view .pdp25-info {
@@ -919,13 +912,6 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   #pdp-view .pdp25-stage:not(.pdp25-stage--combo) > img {
     width: 92%;
     height: 92%;
-  }
-  .pdp211-quick-facts {
-    gap: 5px;
-  }
-  .pdp211-quick-facts span {
-    padding: 6px 8px;
-    font-size: 12px;
   }
   #pdp-view .pdp25-info h1 {
     margin-bottom: 12px;
@@ -1333,20 +1319,6 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
     color: var(--commerce-ink);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-ink) 10%, transparent);
   }
-  #pdp-view .pdp25-stage .pdp25-stage-favorite {
-    position: absolute;
-    inset: 12px 12px auto auto;
-    z-index: 3;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    border-radius: 50%;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-ink) 10%, transparent);
-  }
   #pdp-view .pdp25-stage .pdp25-stage-stock {
     position:absolute;inset:auto auto 18px 12px;z-index:3;
     min-height:32px;max-width:calc(100% - 80px);
@@ -1371,8 +1343,7 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
     box-shadow: 0 4px 12px color-mix(in srgb, var(--commerce-ink) 10%, transparent);
     color: var(--commerce-ink);
   }
-  #pdp-view .pdp211-photo-caption,
-  #pdp-view .pdp211-quick-facts {
+  #pdp-view .pdp211-photo-caption {
     display: none;
   }
   /* Full-width rounded editorial white sheet gliding smoothly over the studio backdrop */
@@ -1865,9 +1836,41 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   gap: 12px;
 }
 
-#pdp-view:not(.v2-pdp) .pdp25-info .pdp25-quantity-row {
-  border-top: 0;
-  padding-top: 18px;
+@media (min-width: 768px) {
+  #pdp-view:not(.v2-pdp) .pdp25-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    align-items: center;
+    margin-top: var(--space-4);
+  }
+  #pdp-view:not(.v2-pdp) .pdp211-mobile-price {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    min-height: var(--btn-height-md);
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
+  }
+  #pdp-view:not(.v2-pdp) .pdp211-mobile-price strong {
+    margin-inline-start: auto;
+    font-size: var(--text-lg);
+    color: var(--text-primary);
+  }
+  #pdp-view:not(.v2-pdp) .pdp25-basket-link {
+    min-height: var(--btn-height-md);
+    margin-inline-start: var(--space-1);
+    font-weight: var(--font-regular);
+  }
+  #pdp-view:not(.v2-pdp) .pdp25-mobile-basket { min-width: 0; }
+  #pdp-view:not(.v2-pdp) .pdp25-mobile-basket > .purchase-btn { width: 100%; }
+  #pdp-view:not(.v2-pdp) .pdp25-mobile-basket .purchase-quantity {
+    --v1-quantity-hit: var(--btn-height-lg);
+    --v1-quantity-dot: var(--v1-quantity-hit);
+    --v1-quantity-track: var(--v1-quantity-hit);
+    width: 100%;
+    grid-template-columns: var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
+  }
 }
 
 #pdp-view .pdp25-details + .pdp25-benefits {
@@ -1882,6 +1885,10 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
     border-block: 1px solid var(--commerce-line);
     border-radius: 0;
     box-shadow: none;
+  }
+  #pdp-view:not(.v2-pdp) .pdp25-info .pdp25-details .purchase-panel-heading {
+    padding-block: 0;
+    border-block-end: 0;
   }
   #pdp-view .pdp25-info .pdp25-details .purchase-panel-heading h2 {
     width: 100%;
@@ -1903,3 +1910,34 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   font-size: 12px;
   font-weight: 600;
 }
+
+/* V1 verified offer status uses existing semantic status tokens. */
+#pdp-view:not(.v2-pdp) .pdp25-stock.unverified[data-tone="warning"] {
+  background: var(--status-warning-bg); color: var(--status-warning-text);
+}
+#pdp-view:not(.v2-pdp) .pdp25-stock.unverified[data-tone="info"] {
+  background: var(--status-info-bg); color: var(--status-info-text);
+}
+#pdp-view:not(.v2-pdp) .pdp-detail-freshness {
+  margin: var(--space-2) 0 var(--space-3);
+  font-weight: var(--font-regular);
+}
+#pdp-view:not(.v2-pdp) .pdp-detail-freshness[data-tone="warning"] {
+  background: var(--status-warning-bg); color: var(--status-warning-text); border-color: var(--status-warning-text);
+}
+#pdp-view:not(.v2-pdp) .pdp-detail-freshness[data-tone="info"] {
+  background: var(--status-info-bg); color: var(--status-info-text); border-color: var(--status-info-text);
+}
+#pdp-view:not(.v2-pdp) .pdp-detail-freshness .purchase-text-link { color: inherit; min-height: var(--btn-height-md); }
+#pdp-view:not(.v2-pdp) .pdp-detail-freshness .purchase-text-link:disabled { cursor: default; font-weight: var(--font-regular); }
+
+/* V1 PDP: ordinary labels and facts are regular; selected choices, section
+   headings and the principal price/action keep their hierarchy. */
+#pdp-view:not(.v2-pdp) :is(.pdp25-selector-title,.pdp25-selector-selected,.pdp25-detail-grid dd,.pdp25-unit-card-tag,.pdp211-pair-unit) {
+  font-weight: var(--font-regular);
+}
+#pdp-view:not(.v2-pdp) .pdp25-unit-card:not(.active) :is(.pdp25-unit-card-name,.pdp25-unit-card-pricing strong),
+#pdp-view:not(.v2-pdp) .pdp25-variant-chip:not(.active) {
+  font-weight: var(--font-regular);
+}
+#pdp-view:not(.v2-pdp) .pdp25-unit-card.active .pdp25-unit-card-name { font-weight: var(--font-bold); }

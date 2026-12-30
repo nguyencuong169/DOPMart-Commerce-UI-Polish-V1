@@ -605,28 +605,29 @@
   gap:0;
   border-radius:var(--radius-pill);
   box-shadow:none;
+  background-clip:content-box;
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add.btn-secondary:not(:disabled) {
-  background:var(--cta-secondary-bg);
+  background-color:var(--cta-secondary-bg);
   border:1.5px solid var(--cta-secondary-border);
   color:var(--cta-secondary-text);
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add.btn-secondary:not(:disabled):is(:hover,:active) {
-  background:var(--cta-secondary-hover);
+  background-color:var(--cta-secondary-hover);
   border-color:var(--cta-primary-bg);
   color:var(--cta-primary-hover);
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add.btn-primary:not(:disabled) {
-  background:var(--cta-primary-bg);
+  background-color:var(--cta-primary-bg);
   border:1px solid transparent;
   color:var(--cta-primary-text);
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add.btn-primary:not(:disabled):is(:hover,:active) {
-  background:var(--cta-primary-hover);
+  background-color:var(--cta-primary-hover);
   color:var(--cta-primary-text);
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add:disabled {
-  background:var(--cta-disabled-bg);
+  background-color:var(--cta-disabled-bg);
   border:1px solid var(--border-subtle);
   color:var(--cta-disabled-text);
 }

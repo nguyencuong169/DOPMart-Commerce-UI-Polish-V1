@@ -21,13 +21,25 @@
 .v1-seller-byline {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) 7px;
-  margin: 0 0 10px;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0 0 var(--space-3);
   color: var(--commerce-muted);
   font-size: var(--text-label);
 }
-.v1-seller-byline .purchase-text-link { min-height: 44px; font-weight: 700; }
+.v1-seller-byline .v1-pdp-seller-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-primary);
+  font-weight: var(--font-bold);
+  overflow-wrap: anywhere;
+}
+.v1-seller-byline .v1-pdp-seller-name svg { flex: none; color: var(--commerce-action); }
+.v1-seller-byline .purchase-text-link { min-height: var(--btn-height-md); }
+.v1-seller-byline .purchase-text-link:not(:disabled):hover { color: var(--cta-primary-hover); }
 .market-seller-group {
   display: flex;
   align-items: baseline;
