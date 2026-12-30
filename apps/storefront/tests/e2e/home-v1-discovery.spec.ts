@@ -299,3 +299,43 @@ test('H9-01 Home fallback poll is read-only and stops after leaving Home',async(
   const left=state.reads;await page.clock.fastForward(26_000);await page.clock.runFor(200);
   expect(state.reads).toBe(left);expect(state.writes).toBe(0);
 });
+
+for(const width of [390,1440])test('H13 Home Deals excludes unavailable sale units immediately after newer cart observation at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const deal:Product={...product,id:'deal-h13',name:'Món giảm nhiều',price:6000,oldPrice:12000,homeShelf:'sale',inventory:{quantity:10,availableQuantity:10},
+    units:[{id:'pack',productId:'deal-h13',name:'Vỉ',price:6000,oldPrice:12000,imagePath:null,multiplier:2,isDefault:true,sortOrder:0}]};
+  const other:Product={...deal,id:'deal-h13-b',name:'Món còn hàng',price:9000,units:[{...deal.units![0]!,id:'single',productId:'deal-h13-b',name:'Gói',price:9000,multiplier:1}]};
+  let available=10,cartReads=0,writes=0;
+  await page.addInitScript(()=>{
+    localStorage.setItem('dop_customer_access_token','fixture-h13-deal');
+    const original=window.fetch.bind(window);
+    window.fetch=(input,opts)=>{
+      if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/commerce/notifications/events'))return original(input,opts);
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(controller){
+        (window as Window & {homeSignal?:()=>void}).homeSignal=()=>controller.enqueue(new TextEncoder().encode('data: {"kind":"customer-cart"}\n\n'));
+      }}),{headers:{'Content-Type':'text/event-stream'}}));
+    };
+  });
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET'&&path.includes('/commerce/cart'))writes++;
+    if(path==='/api/products')return route.fulfill({json:[deal,other]});
+    if(path==='/api/commerce/cart'){
+      cartReads++;
+      return route.fulfill({json:[{productId:deal.id,quantity:1,unitId:'pack',unitMultiplier:2,unitPrice:6000,availableUnitStock:Math.floor(available/2),product:{...deal,active:true,inventory:{quantity:available,availableQuantity:available}}}]});
+    }
+    return route.fulfill({json:path.endsWith('/profile')?{id:'h13-owner',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const headline=page.locator('#sale-shelf .home-band-copy');
+  await expect(headline).toContainText('Giảm đến 50% hôm nay');
+  await expect.poll(()=>page.evaluate(()=>typeof (window as Window & {homeSignal?:()=>void}).homeSignal)).toBe('function');
+  for(const stock of [1,0,4]){
+    available=stock;const before=cartReads;
+    await page.evaluate(()=>(window as Window & {homeSignal?:()=>void}).homeSignal?.());
+    await expect.poll(()=>cartReads).toBeGreaterThan(before);
+    await expect(headline).toContainText(stock<2?'Giảm đến 25% hôm nay':'Giảm đến 50% hôm nay');
+  }
+  expect(writes).toBe(0);
+});

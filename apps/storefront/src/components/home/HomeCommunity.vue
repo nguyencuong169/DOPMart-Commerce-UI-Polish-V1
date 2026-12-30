@@ -28,7 +28,8 @@ const marketFilters = [
 ] as const;
 const marketFilter = ref<HomeMarketFilter>('new');
 const hasRequested = ref(false);
-const marketAvailabilityUnconfirmed = computed(()=>v1 && (partnerStoresLoading.value || !!partnerStoresError.value));
+const marketRefreshPending = ref(false);
+const marketAvailabilityUnconfirmed = computed(()=>v1 && (marketRefreshPending.value || partnerStoresLoading.value || !!partnerStoresError.value));
 const marketReady = computed(() => hasRequested.value && hasPartnerStoresSnapshot.value && (v1 || !partnerStoresError.value));
 const marketRows = computed(() => selectHomeMarketRows(marketReady.value ? partnerStores : [], marketFilter.value));
 const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
@@ -63,7 +64,7 @@ function marketPlan(offer: HomeMarketPreview) {
   return purchasePlan(offer.product, basketLines.value, 1, marketUnit(offer));
 }
 function marketUnavailable(offer: HomeMarketPreview) {
-  if (partnerStoresError.value || partnerStoresLoading.value) return 'Chưa xác nhận';
+  if (partnerStoresError.value || partnerStoresLoading.value || marketRefreshPending.value) return 'Chưa xác nhận';
   if (!marketUnit(offer)?.id) return 'Chưa có quy cách';
   if (groupBlocked.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
   if (!marketPlan(offer).canAdd) return 'Đã đủ';
@@ -140,6 +141,43 @@ let alive = true;
 let boardRequest: AbortController | undefined;
 let boardRevision = 0;
 let boardExpiryTimer: ReturnType<typeof setTimeout> | undefined;
+// One in-flight request and one trailing authoritative refresh per Home block.
+// A new invalidation may arrive after the server has made the earlier snapshot.
+let refreshTask: Promise<void> | undefined;
+let refreshQueued = false;
+let refreshScheduled = false;
+function drainCommunityRefresh() {
+  if (!alive || document.hidden || !nearViewport || refreshTask || !refreshQueued || refreshScheduled) return;
+  if (!isMarket.value && (!connected.value || !sessionReady.value)) return;
+  refreshScheduled = true;
+  queueMicrotask(() => {
+    refreshScheduled = false;
+    if (!alive || document.hidden || !nearViewport || refreshTask || !refreshQueued) return;
+    if (!isMarket.value && (!connected.value || !sessionReady.value)) return;
+    refreshQueued = false;
+    if (isMarket.value) {
+      hasRequested.value = true;
+      marketRefreshPending.value = true;
+    }
+    // If the offer preflight (or another route consumer) already started a
+    // public-store read, joining it does not satisfy this newer invalidation.
+    if (isMarket.value && partnerStoresLoading.value) refreshQueued = true;
+    const task = isMarket.value ? loadPartnerStores(true) : refreshBoard();
+    refreshTask = task;
+    void task.finally(() => {
+      refreshTask = undefined;
+      if (!alive) return;
+      if (isMarket.value && !refreshQueued) marketRefreshPending.value = false;
+      drainCommunityRefresh();
+    });
+  });
+}
+function queueCommunityRefresh() {
+  if (!alive) return;
+  refreshQueued = true;
+  if (isMarket.value) marketRefreshPending.value = true;
+  drainCommunityRefresh();
+}
 function scheduleBoardExpiry() {
   clearTimeout(boardExpiryTimer);
   boardExpiryTimer=undefined;
@@ -151,7 +189,7 @@ function scheduleBoardExpiry() {
     // Expiry is a local visibility boundary, even during an API outage or in a hidden tab.
     now.value=Date.now();
     scheduleBoardExpiry();
-    if(nearViewport && !document.hidden) void refreshBoard();
+    if(nearViewport && !document.hidden) queueCommunityRefresh();
   },Math.min(2_147_483_647,Math.max(0,expiry-current)));
 }
 function resetBoard() {
@@ -179,7 +217,7 @@ async function refreshBoard() {
     // fields needed for visible content, not the caller's private "mine" feed,
     // contact details, body text or signed image links.
     const snapshot = await request<ClassifiedSnapshot>('/commerce/classifieds', 'GET', undefined, controller.signal);
-    if (!current()) return;
+    if (!current() || (v1 && refreshQueued)) return;
     if (!Array.isArray(snapshot?.entries) || (v1 && !validHomeBoardSnapshot(snapshot.entries))) throw Error('Invalid board preview');
     boardEntries.value = snapshot.entries.map(p => ({
       id:p.id, title:p.title, type:p.type, author:p.author, created:p.created,
@@ -208,6 +246,7 @@ function refreshVisible() {
   now.value = Date.now();
   scheduleBoardExpiry();
   if (!nearViewport || document.hidden) return;
+  if (v1) { queueCommunityRefresh(); return; }
   if (isMarket.value) {
     hasRequested.value = true;
     void loadPartnerStores();
@@ -215,13 +254,19 @@ function refreshVisible() {
 }
 function retryMarket() {
   hasRequested.value = true;
+  if (v1) { queueCommunityRefresh(); return; }
   void loadPartnerStores(true);
+}
+function retryBoard() {
+  if (v1) { queueCommunityRefresh(); return; }
+  void refreshBoard();
 }
 // A logout or account switch must immediately clear authenticated posts, even
 // if the last fetch was already resolving when the login state changed.
 watch([connected, sessionReady, checkoutOwner], () => {
   if (isMarket.value) return;
   resetBoard();
+  refreshQueued = false;
   refreshVisible();
 }, {flush:'sync'});
 onMounted(() => {
@@ -237,16 +282,19 @@ onMounted(() => {
   }
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
+  if (v1) window.addEventListener('focus', refreshVisible);
   refreshTimer = window.setInterval(refreshVisible, 25_000);
 });
 onBeforeUnmount(() => {
   if (isMarket.value) emit('shown-products', []);
   alive = false;
+  refreshQueued = false;
   resetBoard();
   observer?.disconnect();
   if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
   document.removeEventListener('visibilitychange', refreshVisible);
   window.removeEventListener('online', refreshVisible);
+  if (v1) window.removeEventListener('focus', refreshVisible);
 });
 </script>
 
@@ -282,7 +330,7 @@ onBeforeUnmount(() => {
           <div class="community-content community-stall-content">
             <template v-if="row.offers.length">
               <div :id="'home-market-offers-' + index" class="community-offers product-grid"
-                :aria-busy="partnerStoresLoading || undefined" @scroll.passive="updateMarketRailEnd(index,$event)">
+                :aria-busy="marketRefreshPending || partnerStoresLoading || undefined" @scroll.passive="updateMarketRailEnd(index,$event)">
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
                   :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
@@ -344,7 +392,8 @@ onBeforeUnmount(() => {
               {{ filter.label }}
             </RouterLink>
           </div>
-          <p v-if="v1 && boardFailed && boardPosts.length" role="status" class="community-status">Chưa cập nhật được bảng tin. <button type="button" class="community-retry" @click="refreshBoard">Thử lại</button></p>
+          <p v-if="v1 && boardFailed && boardPosts.length" role="status" class="community-status">Chưa cập nhật được bảng tin. <button type="button" class="community-retry" @click="retryBoard">Thử lại</button></p>
+          <p v-else-if="v1 && boardBusy && boardPosts.length" role="status" class="community-status">Đang cập nhật bảng tin…</p>
           <ul v-if="boardPosts.length" class="community-posts" aria-label="Tin từ đồng nghiệp">
             <li v-for="post in boardPosts" :key="post.id">
               <RouterLink :to="{name:'classifieds',query:{post:post.id}}" class="community-post">
@@ -378,7 +427,7 @@ onBeforeUnmount(() => {
             <MessageCircle :size="30" :stroke-width="1.6" aria-hidden="true" />
             <template v-if="boardFailed">
               <p>Chưa cập nhật được bảng tin.</p>
-              <button type="button" class="community-retry" @click="refreshBoard">Thử lại</button>
+              <button type="button" class="community-retry" @click="retryBoard">Thử lại</button>
             </template>
             <p v-else-if="!sessionReady || (!boardLoaded && boardBusy)">Đang tải bảng tin…</p>
             <p v-else-if="!boardLoaded">Khám phá bảng tin của đồng nghiệp.</p>

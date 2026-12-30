@@ -1184,6 +1184,13 @@
     justify-self: end;
   }
 }
+/* Brand tape is the widest two-word headline. Size it to the measured copy
+   container (with fixed tape padding/skew allowance), not the art column. */
+@media (min-width: 768px) {
+  #storefront-view.commerce-home #hero-section[data-theme="brand"] .campaign-title {
+    font-size: clamp(20px, min(12.4cqi, calc((100cqi - 44px) / 7.5)), 76px);
+  }
+}
 /* Mobile V1: compact copy leaves the premium product stage in charge.
    Desktop and the independent stage versions keep their own layouts. */
 #storefront-view.commerce-home #hero-section .campaign-cta-mobile-label { display: none; }
@@ -1354,6 +1361,9 @@
   --campaign-muted: var(--v1-hero-brand-muted);
   --campaign-copy: var(--commerce-paper);
   --hero-ko-bg: var(--commerce-action);
+  /* Keep the shared cart/CTA red and lighten only the gold tape and slogan. */
+  --hero-ko-text: color-mix(in srgb, var(--campaign-accent) 70%, var(--commerce-paper));
+  --hero-pill-hl-bg: var(--hero-ko-text);
   --hero-eyebrow-text: var(--commerce-action);
   --hero-eyebrow-shadow: var(--commerce-action);
   --hero-pill-hl-text: var(--commerce-action);
@@ -1365,7 +1375,7 @@
   --campaign-accent: var(--accent);
   --campaign-muted: var(--commerce-paper);
   --hero-ko-bg: var(--commerce-action-hover);
-  --hero-ko-text: var(--accent);
+  --hero-ko-text: color-mix(in srgb, var(--accent) 45%, var(--commerce-paper));
   --hero-ko-border: var(--accent);
   --hero-ko-shadow: var(--accent);
   --hero-eyebrow-bg: var(--commerce-success-bg);

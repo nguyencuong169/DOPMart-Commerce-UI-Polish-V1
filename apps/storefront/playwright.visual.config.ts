@@ -68,6 +68,7 @@ export default defineConfig({
     { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b/i },
     { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },
     { name: 'hero', testMatch: 'hero.spec.ts' },
+    { name: 'hero-contrast-v1', testMatch: 'hero-knockout.spec.ts', grep: /Knockout Tape v1/ },
   ],
   workers: 2,
   forbidOnly: true,

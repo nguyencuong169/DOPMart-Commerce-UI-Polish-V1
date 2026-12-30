@@ -37,7 +37,7 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
 import { ArrowRight, LoaderCircle } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
-import { homeUnitDisplay } from "../utils/homeSaleUnit";
+import { homeUnitDisplay, smallestHomeUnit } from "../utils/homeSaleUnit";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
@@ -142,7 +142,7 @@ const comboSaving = computed(() => catalogHeadlineUnverified.value ? 0 : maxComb
 const comboHeadlineUnverified = computed(() => v1Home && (catalogHeadlineUnverified.value ||
   (comboShelf.value?.items.length ?? 0) > 0 && !comboShelf.value?.items.some(p => !homeComboPurchaseReason(p))));
 const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
-const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.map(p => {
+const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.filter(p => !v1Home || (p.partnerStore?.isOpenNow !== false && stockLimit(p, smallestHomeUnit(p)?.multiplier ?? 1) > 0)).map(p => {
   const { price, oldPrice } = homeUnitDisplay(p);
   return discountPercent(price, oldPrice);
 })));

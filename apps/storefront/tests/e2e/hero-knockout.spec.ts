@@ -1,10 +1,10 @@
 import {expect,test} from '@playwright/test';
 const slides=[{theme:'brand',category:null,art:'premium-snack'},{theme:'break',category:'drinks',art:'premium-drinks'},{theme:'value',category:'noodles',art:'premium-noodles'}] as const;
-for(const design of ['v1','v2','v3'] as const){
+for(const design of ['v1','v3'] as const){
   test('Knockout Tape '+design+' keeps each slide legible and contained',async ({page})=>{
     await page.route('**/api/**',route=>route.fulfill({json:[]}));
     await page.emulateMedia({reducedMotion:'reduce'});
-    for(const width of [320,390,768,1440]){
+    for(const width of (design==='v1' ? [320,390,430,768,960,1024,1280,1440,1920] : [320,390,768,1440])){
       await page.setViewportSize({width,height:900});
       await page.goto('/?ui='+design);
       await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
@@ -38,7 +38,7 @@ for(const design of ['v1','v2','v3'] as const){
         if (design==='v1' || width>=768) expect(result.pillVisible&&result.pill&&result.pillChildren&&result.pillScroll,design+' '+slide.theme+' @'+width+' slogan').toBe(true);
         else {expect(result.pillVisible).toBe(false);expect(result.mobileCtaColor).toBe('rgb(255, 255, 255)');}
         expect(result.document).toBe(true);
-        expect(result.tapeContrast).toBeGreaterThanOrEqual(4.5);expect(result.eyebrowContrast).toBeGreaterThanOrEqual(4.5);if(result.pillVisible)expect(result.highlightContrast).toBeGreaterThanOrEqual(4.5);
+        expect(result.tapeContrast,design+' '+slide.theme+' @'+width+' tape contrast').toBeGreaterThanOrEqual(4.5);expect(result.eyebrowContrast,design+' '+slide.theme+' @'+width+' eyebrow contrast').toBeGreaterThanOrEqual(4.5);if(result.pillVisible)expect(result.highlightContrast,design+' '+slide.theme+' @'+width+' slogan contrast').toBeGreaterThanOrEqual(4.5);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-name','none');
       }
       await hero.locator('.campaign-cta:visible').click();

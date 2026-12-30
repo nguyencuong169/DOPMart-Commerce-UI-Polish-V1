@@ -671,3 +671,144 @@ for (const width of [320,390,430,1440]) {
     expect(posts).toHaveLength(2);expect(posts[1]).toEqual(posts[0]);
   });
 }
+
+// Capture an earlier public or office-only response, then invalidate it while
+// it is in flight. The trailing request must run immediately, not at the next poll.
+for (const width of [390,1440]) for (const kind of ['market','board'] as const) {
+  test('H13 community '+kind+' coalesces pending invalidation and respects visibility at '+width, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.clock.install();
+    if(kind==='board')await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+    const sellerProduct={...product,id:'seller-h13',name:'Món quầy H13',partnerStoreId:'seller-h13-store',inventory:{quantity:5,availableQuantity:5},units:[{...qaUnit('one',1,true),productId:'seller-h13'}]};
+    const seller={id:'seller-h13-store',name:'Gian hàng H13',isOpenNow:true,status:'ACTIVE',availability:'open',themeTone:'green',activeProductCount:1,inStockProductCount:1,availableProductCount:1};
+    const post=boardFixture(Date.now(),'h13-removed');
+    let reads=0,mutations=0,old=true;
+    const release: (()=>void)[]=[];
+    await page.route('**/api/**',async route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(route.request().method()!=='GET' && (path.includes('/cart')||path.endsWith('/classifieds')))mutations++;
+      if(path===(kind==='market'?'/api/partner-stores':'/api/commerce/classifieds')){
+        const n=++reads;
+        const snapshot=kind==='market'?[{...seller,isOpenNow:old,availability:old?'open':'paused',previewProducts:old?[sellerProduct]:[]}]:{entries:old?[post]:[],mine:[],hiddenCount:0};
+        if(n<=2)await new Promise<void>(resolve=>release[n-1]=resolve);
+        return route.fulfill({json:snapshot});
+      }
+      return route.fulfill({json:path==='/api/products'?[sellerProduct]:path.endsWith('/profile')?{id:'h13-owner',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+    });
+    await page.goto('/?ui=v1');
+    const block=page.locator(kind==='market'?'#home-market-community':'#home-classifieds-community');
+    await block.scrollIntoViewIfNeeded();
+    await expect.poll(()=>typeof release[0]).toBe('function');
+    old=false;
+    // Multiple signals should schedule just one trailing read.
+    await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));document.dispatchEvent(new Event('visibilitychange'));});
+    const hidden=width===390;
+    if(hidden)await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,value:true}));
+    const firstResponse=page.waitForResponse(r=>new URL(r.url()).pathname===(kind==='market'?'/api/partner-stores':'/api/commerce/classifieds'));
+    release[0]!();
+    await (await firstResponse).finished();
+    await page.clock.fastForward(200);
+    if(hidden)expect(reads).toBe(1);
+    else await expect.poll(()=>typeof release[1]).toBe('function');
+    if(kind==='market'){
+      await expect(block.locator('.community-stall-kicker').first()).not.toContainText('ĐANG NHẬN ĐƠN');
+      await expect(block.locator('.cart-add-btn').first()).toBeDisabled();
+    }else await expect(block.getByText(post.title,{exact:true})).toHaveCount(0);
+    if(hidden)await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+    await expect.poll(()=>typeof release[1]).toBe('function');
+    expect(reads).toBe(2);
+    release[1]!();
+    if(kind==='market'){
+      await expect(block.locator('.commerce-product-card')).toHaveCount(0);
+      await expect(block).not.toContainText('ĐANG NHẬN ĐƠN');
+    }else await expect(block).toContainText('Chưa có tin đang hiển thị');
+    await page.clock.fastForward(1000);
+    expect(reads).toBe(2);
+    // No reads after unmount, even with the next poll and resume.
+    if(kind==='market') {
+      const signIn=page.getByRole('link',{name:'Đăng nhập xem tin'});
+      await signIn.click();
+      await expect(page).toHaveURL(/\/login|\/dang-nhap/);
+    } else {
+      await page.locator('#hero-section .campaign-cta:visible').click();
+      await expect(page).toHaveURL(/\/products/);
+    }
+    await page.clock.fastForward(26_000);
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    expect(reads).toBe(2);expect(mutations).toBe(0);
+  });
+}
+
+test('H13 board discards pending old-account snapshot on cross-tab session change',async({page,context})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await context.addInitScript(()=>{
+    if(!localStorage.getItem('dop_customer_access_token'))localStorage.setItem('dop_customer_access_token','h13-a');
+  });
+  const older=boardFixture(Date.now(),'private-A'),newer=boardFixture(Date.now(),'current-B');
+  let oldRelease:(()=>void)|undefined;
+  let oldReads=0,newReads=0;
+  await context.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    const auth=route.request().headers()['authorization'];
+    const isA=auth==='Bearer h13-a';
+    if(path.endsWith('/classifieds')){
+      if(isA){oldReads++;await new Promise<void>(resolve=>oldRelease=resolve);}
+      else newReads++;
+      try { await route.fulfill({json:{entries:[isA?older:newer],mine:[],hiddenCount:0}}); }catch{/* retired request may have been aborted */}
+      return;
+    }
+    return route.fulfill({json:path.endsWith('/profile')?{id:isA?'a':'b',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  let board=page.locator('#home-classifieds-community');
+  await board.scrollIntoViewIfNeeded();
+  await expect.poll(()=>typeof oldRelease).toBe('function');
+  const other=await context.newPage();
+  // A same-origin blank document avoids starting another storefront feed.
+  await other.route('**/home13-session-switch',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><title>Session fixture</title>'}));
+  await other.goto('/home13-session-switch');
+  const reload=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+  await other.evaluate(()=>localStorage.setItem('dop_customer_access_token','h13-b'));
+  await reload;
+  oldRelease!();
+  await page.waitForLoadState('domcontentloaded');
+  board=page.locator('#home-classifieds-community');
+  await board.scrollIntoViewIfNeeded();
+  await expect(board.getByText(newer.title,{exact:true})).toBeVisible();
+  await expect(board.getByText(older.title,{exact:true})).toHaveCount(0);
+  expect(oldReads).toBe(1);expect(newReads).toBeGreaterThan(0);
+  await other.close();
+});
+
+// Check the edges of the mobile/desktop breakpoint as well as common and
+// unusually narrow widths. Each case renders actual V1 Home with API fixtures.
+for (const width of [320, 375, 414, 767, 769, 820, 1366, 1920]) {
+  test('V1 Home accessibility and breakpoint '+width, async ({page}) => {
+    const drink: Product = {...product, id:'qa-drink', name:'Sữa kiểm thử',
+      price:12000, oldPrice:18000, category:'drinks', unit:'Hộp', inventory:{quantity:30}};
+    const snack: Product = {...product, id:'qa-snack', name:'Snack kiểm thử',
+      price:9000, oldPrice:null, unit:'Gói', inventory:{quantity:30}};
+    await page.setViewportSize({width,height:width<768?640:900});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.route('**/api/**',r=>r.fulfill({json:[]}));
+    await page.route('**/api/products',r=>r.fulfill({json:[drink,snack]}));
+    await page.route('**/api/categories',r=>r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]}));
+    await page.route('**/api/promotions',r=>r.fulfill({json:[{code:'QATEST',kind:'percent',minimum:10000,value:10}]}));
+    const errors:string[]=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto('/?ui=v1');
+    await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');
+    const main=page.locator('main.commerce-home');
+    await expect(main.locator('.commerce-product-card').first()).toBeVisible();
+    await expect(main.locator('#home-voucher-break')).toHaveAttribute('data-voucher-status','available');
+    await page.evaluate(()=>document.fonts.ready);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+    expect(errors).toEqual([]);
+    // Browser-computed accessible names also honor aria-labelledby and
+    // native labels; do not mistake a labelled icon for an unnamed control.
+    await expect(main.getByRole('button',{name:'',exact:true})).toHaveCount(0);
+    await expect(main.getByRole('link',{name:'',exact:true})).toHaveCount(0);
+  });
+}
