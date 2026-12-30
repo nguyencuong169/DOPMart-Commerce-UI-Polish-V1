@@ -16,7 +16,7 @@ import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
 import { browseSaleUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
-import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
@@ -45,7 +45,7 @@ const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputEleme
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const {lines:browseLines,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
+const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
@@ -86,7 +86,7 @@ const v1QuickShelves = computed(() => {
 const quickAddingId = ref<string | null>(null);
 function homeSearchPurchaseReason(productId:string) {
   return v1 && route.path==='/' ? catalogError.value ? 'Chưa cập nhật được sản phẩm' :
-    catalogLoading.value ? 'Đang cập nhật sản phẩm' : homeComboPurchaseReason(products.find(p=>p.id===productId)) : '';
+    catalogLoading.value ? 'Đang cập nhật sản phẩm' : homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'') : '';
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
   if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
@@ -256,16 +256,16 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
   const unit = browseSaleUnit(product);
   const closed = stageSellerClosedLabel(product);
   const soldOut=stockLimit(product, unit?.multiplier) === 0;
-  const plan=purchasePlan(product,browseLines.value,1,unit);
+  const plan=browsePlan(product,1,unit);
   const atLimit=!plan.canAdd;
   const purchaseReason=homeSearchPurchaseReason(product.id);
   const quantity=plan.inCart;
   return {
     product: unit ? homeUnitDisplay(product, unit) : product,
     unitId: unit?.id, quantity,
-    soldOut, closed,
+    soldOut, closed, groupTermsUnconfirmed:!!plan.conflict, groupAtLimit:browseForGroup.value && v1 && route.path==='/' && atLimit,
     canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value && !purchaseReason,
-    reason: purchaseReason || closed || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(v1 && route.path==='/' ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
+    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(v1 && route.path==='/' ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
 const homeStockUnconfirmed = computed(()=>v1 && route.path==='/' && (!!catalogError.value || catalogLoading.value));
@@ -378,17 +378,18 @@ async function navigateSuggestions(event:KeyboardEvent){
                 <span class="v1-search-section-title">{{ !query.trim() ? v1HotTitle : catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
               </div>
               <div v-if="quickResults.length" class="v1-search-results-list">
-                <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason } in quickResults" :key="product.id" class="v1-search-result-row">
+                <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason, groupTermsUnconfirmed, groupAtLimit } in quickResults" :key="product.id" class="v1-search-result-row">
                   <button type="button" class="v1-search-result-main" @click="select(product.id)">
                     <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                     <span class="v1-search-info">
                       <strong class="v1-search-name">{{ product.name }}</strong>
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
-                        <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed" class="v1-search-badge is-out">{{ catalogError ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
+                        <span v-else-if="groupAtLimit" class="v1-search-badge is-out">Giỏ nhóm đã đủ</span>
                         <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
                         <span v-else class="v1-search-badge is-in">Còn hàng</span>
                       </span>

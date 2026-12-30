@@ -6,9 +6,10 @@ import { Sparkles, CupSoda, Soup, Cookie, Wallet, RefreshCw, ShoppingCart, Users
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { products, refreshProducts, loading, error } from '../../stores/catalog';
 import { personalCartSession, personalCartStatus, refreshGuestCart, reloadRemoteCart } from '../../runtime/storefront';
-import { activeGroup, groupFresh, myGroupMember, refreshGroup } from '../../stores/groupShopping';
+import { activeGroup, groupFresh, refreshGroup } from '../../stores/groupShopping';
 import * as customer from '../../services/customer';
 import { readGuestCart, withGuestBasketLock } from '../../utils/guestCart';
+import { smallestHomeUnit } from '../../utils/homeSaleUnit';
 import { cartUnitQuantity } from '../../utils/productPurchase';
 import { createId } from '../../utils/createId';
 import { formatMoney } from '../../utils/formatMoney';
@@ -19,7 +20,7 @@ import DopSelect from '../common/DopSelect.vue';
 
 const props = defineProps<{catalogPending?:boolean}>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
-const { lines, route, blocked, target, add, forGroup } = useBrowseBasket();
+const { lines, groupPlan, route, blocked, target, add, forGroup } = useBrowseBasket();
 const intent = ref<MoodIntent>('pair');
 const budget = ref<MoodBudget>(30000);
 const selectedKey = ref('');
@@ -217,7 +218,17 @@ async function reconcileReview() {
   finally { checking.value=false; }
 }
 
-const choices = computed(() => selectMoodPairs(products, lines.value, intent.value, budget.value));
+const choices = computed(() => selectMoodPairs(
+  durable && forGroup.value ? products.filter(p=>groupPlan(p,1,smallestHomeUnit(p)).canAdd) : products,
+  lines.value, intent.value, budget.value));
+function groupPickCurrent(pick:MoodPick, requireCapacity=false) {
+  if(!durable || !target.value)return true;
+  if(!groupFresh.value || activeGroup.value?.inviteCode!==target.value)return false;
+  const product=products.find(p=>p.id===pick.product.id);
+  if(!product)return false;
+  const plan=groupPlan(product,1,product.units?.find(unit=>unit.id===pick.unitId));
+  return !plan.conflict && plan.usedBase<=plan.available && (!requireCapacity || plan.canAdd);
+}
 const selectedPair = computed(() => choices.value.find(p => p.key === selectedKey.value) ?? choices.value[0]);
 // A successfully completed add is historical. Keep the acknowledgement but
 // withdraw its price/budget/card projection once a later snapshot disagrees.
@@ -225,11 +236,8 @@ const completedStillMatches = computed(()=>!durable || result.value!=='added' ||
   (attemptSessionMatches.value && attemptBasket.value?.code===target.value &&
     completedPicks.value.length===2 &&
     completedMoodPicksMatch(completedPicks.value,products,lines.value,!customer.connected.value&&!target.value) &&
-    (!target.value || completedPicks.value.every(({pick,quantity})=>{
-      const row=myGroupMember.value?.items.find(item=>item.productId===pick.product.id &&
-        (item.unitId??'')===pick.unitId);
-      return !row || row.availableUnitStock===undefined || row.availableUnitStock>=quantity;
-    }))));
+    completedPicks.value.every(({pick})=>groupPickCurrent(pick))));
+
 watch(completedStillMatches, matches=>{
   if(!matches && result.value==='added'){
     completedChanged.value=true;
@@ -318,7 +326,7 @@ async function runPair() {
     if (!durable || !confirmedPicks.length) return true;
     return sameContext() && key===ownerKey.value && !blocked.value &&
       (forGroup.value || personalCartStatus.value==='ready') &&
-      confirmedMoodPicksMatch(confirmedPicks,products,basket,guest);
+      confirmedMoodPicksMatch(confirmedPicks,products,basket,guest) && confirmedPicks.every(({pick})=>groupPickCurrent(pick));
   }
   try {
     const outcome = await addMoodPair(pair, {
@@ -336,7 +344,7 @@ async function runPair() {
         }
         return sameContext() && !blocked.value && !customer.busy.value && !error.value &&
           (forGroup.value || personalCartStatus.value === 'ready') &&
-          pair.items.every((pick,j) => stillMatchesMoodPick(pick, products, lines.value, j >= index));
+          pair.items.every((pick,j) => stillMatchesMoodPick(pick, products, lines.value, j >= index) && groupPickCurrent(pick,j>=index));
       },
       async add(pick) {
         if (!sameContext()) return false;

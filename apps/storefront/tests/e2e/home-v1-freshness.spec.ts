@@ -1173,3 +1173,111 @@ for(const {scenario,group} of marketCases) test('H19 linked shelf '+(group?'grou
 });
 
 }
+
+// HOME-01 H20 — actual group row schema (raw physical quantity/reserved,
+// selected unit terms) and shared inventory, independent of catalogue reads.
+for(const width of [320,390,1440])for(const scenario of ['stock','disabled','shared','mixed','late-read','preflight','read-error','decrease'] as const)
+test('H20 group '+scenario+' at '+width,async({page})=>{
+ const id='qa20-snack',storeId='qa20-shop',unitId='qa20-single',packId='qa20-pack';
+ const market=scenario==='mixed',shop={id:storeId,name:'Quầy QA20',status:'ACTIVE',themeTone:'navy',isOpenNow:true,availability:'open'};
+ const sku:Product={id,name:'Snack QA20',price:9000,oldPrice:null,category:'snacks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Gói',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null,homeShelf:'new',
+   units:[{id:unitId,productId:id,name:'Gói',price:9000,oldPrice:null,multiplier:1,isDefault:true,sortOrder:0,imagePath:null},...(market?[{id:packId,productId:id,name:'Lốc 6',price:48000,oldPrice:null,multiplier:6,isDefault:false,sortOrder:1,imagePath:null}]:[])]};
+ const presented=market?{...sku,partnerStoreId:storeId,partnerStore:shop}:sku;
+ let stock=20,active=true,other=0,own=1,revision=1,cartReads=0,writes=0,publishedStock=20,publishedActive=true;
+ let stale=false,staleStarted=false,staleReturned=false,readError=false,releaseOld!:()=>void;
+ const oldGate=new Promise<void>(resolve=>releaseOld=resolve);
+ const current=()=>({...presented,inventory:{quantity:publishedStock,availableQuantity:publishedStock},active:publishedActive});
+ function room(){
+  const item=(quantity:number)=>({productId:id,unitId:market?packId:unitId,quantity,unitMultiplier:market?6:1,
+   availableUnitStock:Math.floor(stock/(market?6:1)),product:{id,name:sku.name,unit:market?'Lốc 6':'Gói',price:market?48000:9000,active,
+    partnerStoreId:market?storeId:null,partnerStore:market?shop:null,inventory:{quantity:stock+2,reservedQuantity:2}}});
+  return {id:'qa20-group',inviteCode:'qa20',name:'QA20',status:'OPEN',revision,expiresAt:new Date(Date.now()+180000).toISOString(),isOwner:true,isMember:true,
+    members:[{id:'me',isMe:true,customer:{id:'me',name:'Tôi'},items:own?[item(own)]:[],readyAt:null},{id:'other',isMe:false,customer:{id:'other',name:'Đồng nghiệp'},items:other?[item(other)]:[],readyAt:null}]};
+ }
+ await page.addInitScript(()=>{
+   localStorage.setItem('dop_customer_access_token','qa20-owner');
+   localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa20',mode:'group',target:'qa20'}));
+   const base=window.fetch.bind(window);
+   window.fetch=(input,opts)=>{
+    if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/group-orders/qa20-group/events'))return base(input,opts);
+    return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(controller){(window as any).qa20Sync=()=>controller.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+   };
+ });
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/api/products')return r.fulfill({json:publishedActive?[current()]:[]});
+  if(path==='/api/partner-stores')return r.fulfill({json:market?[{...shop,previewProducts:[current()]}]:[]});
+  if(path==='/api/categories')return r.fulfill({json:[{id:'snacks',name:'Snack'}]});
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'me',name:'QA',email:'qa@example.test'}});
+  if(path.endsWith('/invite/qa20')){
+    cartReads++;if(readError)return r.fulfill({status:503,json:{message:'offline'}});
+    const snapshot=room();
+    if(stale){stale=false;staleStarted=true;await oldGate;await r.fulfill({json:snapshot});staleReturned=true;return;}
+    return r.fulfill({json:snapshot});
+  }
+  if(r.request().method()==='PUT'&&path.includes('/group-orders/qa20-group/items/')){writes++;own=r.request().postDataJSON().quantity;revision++;return r.fulfill({json:room()});}
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const block=page.locator(market?'#home-market-community':'#new-shelf');
+ await block.scrollIntoViewIfNeeded();
+ const card=block.locator('.commerce-product-card').filter({has:page.locator('a[href*="qa20-snack"]')});
+ await card.scrollIntoViewIfNeeded();
+ const increase=market?card.locator('.cart-add-btn'):card.locator('.card-qty-btn--plus');
+ await expect(increase).toBeEnabled();
+ await expect.poll(()=>page.evaluate(()=>typeof (window as any).qa20Sync)).toBe('function');
+ if(scenario==='late-read'){
+   stale=true;await page.evaluate(()=>(window as any).qa20Sync());await expect.poll(()=>staleStarted).toBe(true);
+ }
+ if(scenario==='stock'||scenario==='late-read'||scenario==='preflight')stock=1;
+ else if(scenario==='disabled')active=false;
+ else if(scenario==='shared')other=19;
+ else if(scenario==='read-error')readError=true;
+ else if(scenario==='decrease')stock=0;
+ else stock=6;
+ revision++;
+ try{
+  if(scenario==='preflight'){
+    // The click starts before SSE arrives, but fresh group read must block PUT.
+    const before=cartReads;await increase.click();await expect.poll(()=>cartReads).toBeGreaterThan(before);
+  }else{
+    const before=cartReads;await page.evaluate(()=>(window as any).qa20Sync());await expect.poll(()=>cartReads).toBeGreaterThan(before);
+  }
+  await expect(increase).toBeDisabled();
+  expect(await card.evaluate(el=>{
+    const price=el.querySelector('.price-col')!;
+    const control=el.querySelector('.card-qty-stepper,.cart-add-btn')!;
+    return price.scrollWidth<=price.clientWidth+2 && control.getBoundingClientRect().right<=el.getBoundingClientRect().right+2 &&
+      el.scrollWidth<=el.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth+2;
+  })).toBe(true);
+  expect(writes).toBe(0);
+  if(scenario==='late-read'){
+    releaseOld();await expect.poll(()=>staleReturned).toBe(true);await page.waitForTimeout(300);await expect(increase).toBeDisabled();
+  }
+  if(scenario==='read-error'){
+    readError=false;revision++;await page.evaluate(()=>(window as any).qa20Sync());await expect(increase).toBeEnabled();
+  }else if(scenario==='decrease'){
+    const minus=card.locator('.card-qty-btn').first();
+    await expect(minus).toBeEnabled();await minus.click();await expect.poll(()=>writes).toBe(1);
+    await expect.poll(()=>own).toBe(0);
+    return;
+  }else if(scenario==='shared'){
+    // The same 20/20 limit is visible in header quick search; my stepper stays 1.
+    if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+    await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('Snack QA20');
+    const hit=page.locator('#commerce28-search-suggestions .v1-search-result-row').filter({hasText:'Snack QA20'});
+    await expect(hit.locator('.card-qty-btn--plus')).toBeDisabled();
+    await expect(hit.locator('.card-qty-value')).toHaveText('1');
+    expect(await page.locator('#commerce28-search-suggestions').evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+    other=18;revision++;await page.evaluate(()=>(window as any).qa20Sync());
+    await expect(hit.locator('.card-qty-btn--plus')).toBeEnabled();
+  }else if(scenario==='mixed'){
+    publishedStock=stock=7;revision++;await page.evaluate(()=>(window as any).qa20Sync());
+    await expect(increase).toBeEnabled({timeout:10000});
+  }else if(scenario!=='disabled'){
+    publishedStock=stock=2;revision++;await page.evaluate(()=>(window as any).qa20Sync());
+    await expect(increase).toBeEnabled({timeout:10000});
+  }
+  expect(writes).toBe(0);
+ }finally{if(staleStarted)releaseOld();}
+});

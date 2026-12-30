@@ -25,7 +25,7 @@ import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { actions, personalCartStatus, queueCartRefresh, retryPersonalCart } from "../runtime/storefront";
 import { connected, busy as customerBusy } from "../services/customer";
-import { shoppingForGroup } from "../stores/groupShopping";
+import { shoppingForGroup, homeGroupCatalogConflicts, shoppingGroupCode, refreshGroup } from "../stores/groupShopping";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
@@ -156,6 +156,7 @@ let refreshTask: Promise<unknown> | undefined;
 let alive = true;
 let refreshQueued = false;
 let refreshScheduled = false;
+let groupReconcileQueued=false;
 function trackHomeRefresh(task: Promise<unknown>) {
   refreshTask = task.finally(() => { refreshTask = undefined; drainHomeRefresh(); });
 }
@@ -168,7 +169,9 @@ function drainHomeRefresh() {
     refreshScheduled = false;
     if (!alive || document.hidden || refreshTask || retrying.value || !refreshQueued) return;
     refreshQueued = false;
-    trackHomeRefresh(Promise.all([refreshProducts(), loadCategories(true), loadCombos(true)]));
+    const code=groupReconcileQueued ? shoppingGroupCode.value : '';
+    groupReconcileQueued=false;
+    trackHomeRefresh(Promise.all([refreshProducts(), loadCategories(true), loadCombos(true), ...(code?[refreshGroup(code)]:[])]));
   });
 }
 function refreshVisibleHome() {
@@ -185,6 +188,14 @@ if(v1Home) watch(homeComboCartRevision,()=>{
   refreshQueued=true;
   drainHomeRefresh();
 });
+// A changed observed group/catalog conflict triggers one coalesced read. An
+// unchanged conflict remains a safe lock, not a refresh loop.
+if(v1Home)watch(homeGroupCatalogConflicts, conflict=>{
+  if(!conflict)return;
+  groupReconcileQueued=true;
+  refreshQueued=true;
+  drainHomeRefresh();
+},{immediate:true});
 onMounted(()=>{
   loadHome();
   if(!v1Home)return;
