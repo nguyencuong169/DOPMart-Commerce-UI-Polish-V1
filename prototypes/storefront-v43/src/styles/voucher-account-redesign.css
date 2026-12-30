@@ -2253,3 +2253,10 @@
 .v43-voucher-page .v43-ticket--amount .v43-ticket-stub strong.v43-ticket-long {
   font-size: clamp(11px, 12cqi, 24px); letter-spacing: -.035em;
 }
+
+#drawer[data-customer] .customer-wallet-filter {
+  min-height:var(--hit); max-width:100%; width:100%;
+  background-color:var(--control-fill); color:inherit; font:inherit;
+  padding-inline:var(--space-3); border:1px solid currentColor; border-radius:12px;
+}
+#drawer[data-customer] .customer-wallet-filter option { background:Canvas; color:CanvasText; }

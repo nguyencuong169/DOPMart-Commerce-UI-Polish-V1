@@ -207,8 +207,8 @@ const issuerWallet=__STOREFRONT_DESIGN__ !== 'v2';
 const walletTab=ref<'available'|'used'|'expired'>('available');
 const walletIssuer=ref<'all'|'dop'|'partner'>('all');
 const walletDates=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
-const visibleWalletCodes=computed(()=>v1Wallet?(walletIssuer.value==='partner'?[]:walletCodes.value[walletTab.value]):issuerWallet?Object.values(walletCodes.value).flat():dealsState.saved);
-const visiblePartnerCodes=computed(()=>v1Wallet?(walletIssuer.value==='dop'?[]:partnerWalletCodes.value[walletTab.value]):issuerWallet?Object.values(partnerWalletCodes.value).flat():[]);
+const visibleWalletCodes=computed(()=>issuerWallet?(walletIssuer.value==='partner'?[]:walletCodes.value[walletTab.value]):dealsState.saved);
+const visiblePartnerCodes=computed(()=>issuerWallet?(walletIssuer.value==='dop'?[]:partnerWalletCodes.value[walletTab.value]):[]);
 const walletCount=(tab:'available'|'used'|'expired')=>
   (walletIssuer.value!=='partner'?walletCodes.value[tab].length:0)+(walletIssuer.value!=='dop'?partnerWalletCodes.value[tab].length:0);
 const walletSourceUnknown=computed(()=>issuerWallet&&(
@@ -293,8 +293,10 @@ function choosePartnerOffer(p:PartnerOffer){
   const represented=commerce.cart.some(line=>products.find(prod=>prod.id===line.productId)?.partnerStoreId===p.partnerStoreId);
   void router.push(represented?'/cart':{name:'partner-market',query:{shop:p.partnerStoreId}});
 }
+let focusedVoucher: string | undefined;
 watch(()=>[router.currentRoute.value.query.partnerVoucher,dealsState.partnerLoading||dealsState.walletLoading] as const,async ([raw,loading])=>{
-  if(!issuerWallet||loading||typeof raw!=='string')return;
+  if(raw!==focusedVoucher)focusedVoucher=undefined;
+  if(!issuerWallet||loading||typeof raw!=='string'||focusedVoucher===raw)return;
   const target=dealsState.partnerOffers.find(p=>p.id===raw&&p.saved);
   if(!target)return;
   walletIssuer.value='partner';
@@ -302,6 +304,7 @@ watch(()=>[router.currentRoute.value.query.partnerVoucher,dealsState.partnerLoad
   if(found)walletTab.value=found;
   await nextTick();
   const card=document.getElementById('partner-voucher-'+raw);
+  if(card)focusedVoucher=raw;
   card?.focus({preventScroll:true});
   card?.scrollIntoView({block:'center'});
 },{immediate:true});
@@ -1548,7 +1551,7 @@ const activeOrderArtwork = computed(() => {
             <template v-else>
               <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <DopAsyncButton variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.walletLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.walletLoading?'Đang tải…':'Thử lại'" @click="loadSavedVouchers"/></p>
               <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
-              <div v-if="v1Wallet" class="v1-wallet-toolbar">
+              <div v-if="issuerWallet" class="v1-wallet-toolbar">
                 <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
                   <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn purchase-btn-outline"
                     :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
@@ -1564,8 +1567,8 @@ const activeOrderArtwork = computed(() => {
               class="purchase-empty"
               icon="voucher"
               heading-level="h3"
-               :title="v1Wallet && walletTab !== 'available' ? 'Chưa có voucher ' + (walletTab==='used'?'đã dùng':'hết hiệu lực') : v1Wallet ? 'Chưa có mã khả dụng' : 'Chưa có mã đã lưu'"
-              :message="!v1Wallet || walletTab==='available'?'Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.':'Các mã tương ứng sẽ xuất hiện tại đây.'"
+               :title="issuerWallet && walletTab !== 'available' ? 'Chưa có voucher ' + (walletTab==='used'?'đã dùng':'hết hiệu lực') : issuerWallet ? 'Chưa có mã khả dụng' : 'Chưa có mã đã lưu'"
+              :message="!issuerWallet || walletTab==='available'?'Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.':'Các mã tương ứng sẽ xuất hiện tại đây.'"
             >
               <template #actions
                 ><RouterLink

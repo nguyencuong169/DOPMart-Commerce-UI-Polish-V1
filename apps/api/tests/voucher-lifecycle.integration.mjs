@@ -174,6 +174,11 @@ try {
   const used=await db.query(`SELECT count(*)::int n FROM "Order" WHERE "promotionDailyAccountGroup"=$1 AND status<>'cancelled' AND discount>0`,[campaign]);
   assert.equal(used.rows[0].n,1);
   await request('/commerce/guest/quote','POST',{key:randomBytes(32).toString('hex'),code:codes[0]},'VOUCHER_LOGIN_REQUIRED',null);
+  for (const route of ['quote', 'checkout']) {
+    await request('/commerce/guest/'+route,'POST',{
+      key:randomBytes(32).toString('hex'),sellerVoucherCodes:{shop:codes[0]}
+    },'VOUCHER_LOGIN_REQUIRED',null);
+  }
   const second={name:'Concurrent voucher QA',email:randomUUID()+'@example.test',password:'fixture-'+randomUUID()};
   await request('/customer/register','POST',second);
   ({token}=await request('/customer/login','POST',second));

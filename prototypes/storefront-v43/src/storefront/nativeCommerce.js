@@ -1764,7 +1764,24 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
       ]):null,
       h({setup(){
        onBeforeUnmount(watchVoucherExpiry(walletRows.value,o=>{o.status='expired'}))
-       return ()=>h('ul',{class:'account-list customer-wallet-list'},walletRows.value.map(offer=>{
+       const status=ref('all'),issuer=ref('all')
+       function category(o){
+        if(o.status==='used'||(!o.saved&&o.ownUses>0))return 'used'
+        return !voucherExpired(o)&&o.status==='available'?'available':'expired'
+       }
+       const filter=(label,model,choices)=>h('select',{
+        'aria-label':label,value:model.value,onChange:e=>{model.value=e.target.value},
+        class:'customer-wallet-filter',
+       },Object.entries(choices).map(([value,text])=>h('option',{value},text)))
+       return ()=>{
+        const rows=walletRows.value.filter(o=>
+         (issuer.value==='all'||issuer.value===(o.partnerStoreId?'partner':'dop'))&&
+         (status.value==='all'||status.value===category(o)))
+        return stack([
+         filter('Trạng thái voucher',status,{all:'Tất cả trạng thái',available:'Khả dụng',used:'Đã dùng',expired:'Hết hiệu lực'}),
+         filter('Bên phát hành',issuer,{all:'Tất cả bên phát hành',dop:'DOP Mart',partner:'Gian hàng liên kết'}),
+         !rows.length?h('p',{role:'status'},'Không có voucher phù hợp.'):
+         h('ul',{class:'account-list customer-wallet-list'},rows.map(offer=>{
        const key=voucherKey(offer),label=voucherLabel(offer)
        const expired=voucherExpired(offer)
        const available=offer.saved&&!expired&&offer.status==='available', useText=available?voucherUseLabel(offer):null
@@ -1792,6 +1809,8 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
         ]),
        ])
       }))
+        ])
+       }
       }}),
      ]),button('Xem voucher',vouchers))
     }

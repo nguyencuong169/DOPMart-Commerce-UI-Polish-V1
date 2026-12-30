@@ -2001,7 +2001,7 @@ export class CommerceController {
 
   @Post("guest/quote") async guestQuote(@Body() b:any) {
     const key=guestKey(b?.key);
-    if(b?.code||b?.autoVoucher===true) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
+    if(b?.code || b?.autoVoucher === true || Object.keys(b?.sellerVoucherCodes ?? {}).length) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
     return this.db.$transaction(async tx=>{
       const {plan,totals,items}=await this.guestPlan(tx,b?.lines);
       const recoveryId=guestIdentity(key).id.slice(GUEST_CUSTOMER_PREFIX.length);
@@ -2054,7 +2054,7 @@ export class CommerceController {
     const existing=()=>this.db.order.findUnique({where,select:{id:true,total:true,status:true,address:true}});
     const prior=await existing();
     if(prior)return guestReceipt(prior);
-    if(b?.code||b?.autoVoucher===true) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
+    if(b?.code || b?.autoVoucher === true || Object.keys(b?.sellerVoucherCodes ?? {}).length) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
     const delivery=guestDelivery(b?.delivery);
     try{
       return await this.db.$transaction(async tx=>{

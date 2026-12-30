@@ -206,11 +206,19 @@ for(const version of ['v3',...(v43?['v43']:[])]){
   await expect(target.getByRole('button',{name:/Chọn mã|Dùng mã/})).toHaveCount(0);
   await page.reload();
   await expect(target).toBeFocused();
-  await expect(page.locator(native?'.customer-wallet-card':'.customer212-voucher')).toHaveCount(3);
+  if(native)await expect(page.locator('.customer-wallet-card')).toHaveCount(3);
+  else {
+   await expect(page.locator('.customer212-voucher')).toHaveCount(1);
+   await page.getByRole('button',{name:/^Bên phát hành:/}).click();
+   await page.getByRole('option',{name:'Tất cả bên phát hành'}).click();
+   await button('Khả dụng (2)').click();
+   await expect(page.locator('.customer212-voucher')).toHaveCount(2);
+  }
   await button('Bỏ lưu '+code+' · Gian hàng B').click();
   await expect(page.locator('#partner-voucher-voucher-1')).toHaveCount(0);
-  await expect(target).toBeVisible();
   await expect(button('Bỏ lưu '+code)).toBeVisible();
+  if(!native)await button('Hết hiệu lực (1)').click();
+  await expect(target).toBeVisible();
   state.full=true;
   await page.goto(native?v43+'/#voucher':'/deals?ui=v3');
   await button('Lưu mã '+code+' · Gian hàng B').click();
@@ -244,7 +252,7 @@ for(const version of ['v1','v3',...(v43?['v43']:[])]){
   await expect(dop).toBeVisible();
   await expect(action('A')).toHaveCount(0);
   await expect(action('B')).toBeVisible();
-  if(version==='v1')await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
+  if(version!=='v43')await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
   await expect(page.locator('#partner-voucher-voucher-0')).toContainText(/hết hạn/i);
  });
  test(version+' opens a partner reminder from the inbox',async({page})=>{
@@ -354,7 +362,7 @@ test('V1 saved voucher confirms green then offers golden next action; use reads 
  release();
  await expect(button).toHaveAttribute('data-phase','success');
  await expect(button).toBeDisabled();
- expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--status-success-text)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
  if(preview)await card.screenshot({path:preview+'/voucher-success.png'});
  const use=card.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
  await expect(use).toBeEnabled();await expect(use).toHaveAttribute('data-phase','next');
@@ -399,7 +407,7 @@ test('V1 DOP voucher keeps semantic green and gold even with reduced-motion hove
  const button=card.locator('button.dop-async-button');
  await card.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
  await expect(button).toHaveAttribute('data-phase','success');
- expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--status-success-text)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
  await expect(button).toHaveAttribute('data-phase','next');await expect(button).toBeEnabled();
  // Hover styling may darken the gold token slightly, but may never become inherited white.
  const rgb=await button.evaluate(el=>{

@@ -125,6 +125,14 @@ with sync_playwright() as pw:
     assert not call('commerce/orders',token=b)
     for version,page,card in screens:
         page.reload()
+        if version in ('v1', 'v3'):
+            page.get_by_role('button', name=re.compile('^Hết hiệu lực')).click()
+        else:
+            page.get_by_label('Trạng thái voucher', exact=True).select_option('expired')
+            issuer = page.get_by_label('Bên phát hành', exact=True)
+            issuer.select_option('partner')
+            expect(card).to_have_count(0)
+            issuer.select_option('dop')
         expect(card.get_by_text(re.compile('hết lượt',re.I))).to_be_visible()
         expect(card.get_by_role('button', name='Bỏ lưu '+code)).to_be_enabled()
         expect(card.get_by_role('button', name=re.compile('Chọn mã|Dùng mã|Áp dụng',re.I))).to_have_count(0)
