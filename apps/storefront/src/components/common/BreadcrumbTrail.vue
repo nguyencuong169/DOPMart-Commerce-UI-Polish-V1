@@ -59,6 +59,6 @@ a:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 3px;
 .breadcrumb-trail--compact svg { width: 11px; height: 11px; }
 .breadcrumb-trail--compact a { display: inline-flex; align-items: center; min-height: 32px; }
 @media (pointer: coarse) {
-  .breadcrumb-trail--compact a { min-height: 36px; }
+  .breadcrumb-trail--compact a { min-height: 44px; }
 }
 </style>

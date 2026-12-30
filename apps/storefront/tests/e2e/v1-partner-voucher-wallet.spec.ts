@@ -434,7 +434,12 @@ test('V1 wallet uses the same selected-cart eligibility as the offers shelf',asy
   await page.getByRole('button',{name:'Menu tài khoản'}).click();
  }else{
   await page.locator('#hdr-account-btn').click();
-  await page.locator('#storefront-account-links').getByRole('link',{name:'Thông tin cá nhân'}).click();
+  // Desktop opens a popover; the compact tablet header routes directly.
+  const accountLinks=page.locator('#storefront-account-links').getByRole('link',{name:'Thông tin cá nhân'});
+  const compactMenu=page.getByRole('button',{name:'Menu tài khoản'});
+  await expect(accountLinks.or(compactMenu)).toBeVisible();
+  if(await accountLinks.isVisible())await accountLinks.click();
+  else await compactMenu.click();
  }
  await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Mã ưu đãi'}).click();
  await page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true}).click();

@@ -1,35 +1,86 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { ArrowRight, Check, KeyRound, LoaderCircle, RotateCw, Search, ShoppingCart, Plus, Trash2, Copy } from '@lucide/vue';
+import { computed, ref, type FunctionalComponent } from 'vue';
+import { AlertCircle, ArrowRight, Check, KeyRound, LoaderCircle, RotateCw, Search, ShoppingCart, Plus, Trash2, Copy } from '@lucide/vue';
+import type { AsyncActionPhase } from '../../composables/useAsyncAction';
 
-const props=withDefaults(defineProps<{
+defineOptions({ inheritAttrs: false });
+// Preserve a direct button (and the existing direct-child CSS) unless a live
+// region or a width stack is requested. A functional component forwards slots
+// as real fragment children, unlike a dynamic Fragment symbol.
+const PassThrough: FunctionalComponent = (_, { slots }) => slots.default?.();
+const props = withDefaults(defineProps<{
   label: string;
-  mobileLabel?:string;
-  phase?: 'idle'|'pending'|'waiting'|'checking'|'success'|'next'|'retry'|'recovery';
-  variant?: 'primary'|'outline'|'danger'|'ghost';
-  type?: 'submit'|'button'|'reset';
+  mobileLabel?: string;
+  phase?: AsyncActionPhase;
+  variant?: 'primary' | 'outline' | 'danger' | 'ghost';
+  type?: 'submit' | 'button' | 'reset';
   disabled?: boolean;
-  icon?: 'arrow'|'key'|'none'|'search'|'cart'|'plus'|'trash'|'copy'|'refresh';
+  icon?: 'arrow' | 'key' | 'none' | 'search' | 'cart' | 'plus' | 'trash' | 'copy' | 'refresh';
   iconOnly?: boolean;
   describedBy?: string;
-}>(), { phase:'idle', variant:'primary', type:'button', icon:'arrow' });
-const button=ref<HTMLButtonElement>();
-defineExpose({focus:(options?:FocusOptions)=>button.value?.focus(options)});
-const locked=computed(()=>props.disabled||['pending','waiting','checking','success'].includes(props.phase));
-const iconComponent=computed(()=>(props.phase==='pending'||props.phase==='checking')?LoaderCircle:props.phase==='success'?Check:props.phase==='waiting'?KeyRound:
-  props.phase==='retry'&&props.icon!=='key'?RotateCw:props.phase==='recovery'||props.icon==='search'?Search:props.icon==='key'?KeyRound:props.icon==='arrow'?ArrowRight:props.icon==='cart'?ShoppingCart:props.icon==='plus'?Plus:props.icon==='trash'?Trash2:props.icon==='copy'?Copy:props.icon==='refresh'?RotateCw:null);
+  lockWidth?: boolean;
+  phaseLabels?: Partial<Record<AsyncActionPhase, string>>;
+  live?: boolean;
+  liveText?: string;
+  spinnerPosition?: 'start' | 'end';
+}>(), { phase: 'idle', variant: 'primary', type: 'button', icon: 'arrow', lockWidth: true, live: false, spinnerPosition: 'start' });
+const emit = defineEmits<{ click: [event: MouseEvent] }>();
+const slots = defineSlots<{ default?(): unknown; icon?(): unknown }>();
+const button = ref<HTMLButtonElement>();
+defineExpose({ focus: (options?: FocusOptions) => button.value?.focus(options) });
+
+const isBusy = computed(() => ['pending', 'waiting', 'checking', 'redirecting'].includes(props.phase));
+const locked = computed(() => props.disabled || isBusy.value || props.phase === 'success');
+const spinning = computed(() => ['pending', 'checking', 'redirecting'].includes(props.phase));
+const stateIcon = computed(() => spinning.value ? LoaderCircle : props.phase === 'success' ? Check :
+  props.phase === 'waiting' ? KeyRound : props.phase === 'retry' && props.icon !== 'key' ? RotateCw :
+  props.phase === 'recovery' ? Search : props.phase === 'error' ? AlertCircle : null);
+const iconComponent = computed(() => stateIcon.value ?? ({
+  search: Search, key: KeyRound, arrow: ArrowRight, cart: ShoppingCart, plus: Plus,
+  trash: Trash2, copy: Copy, refresh: RotateCw, none: null,
+}[props.icon]));
+const customIcon = computed(() => !stateIcon.value && !!slots.icon);
+const iconAtStart = computed(() => spinning.value ? props.spinnerPosition === 'start' : props.icon === 'key' || props.icon === 'cart');
+const iconPhases = ['pending', 'waiting', 'checking', 'redirecting', 'success', 'retry', 'recovery', 'error'];
+const hasGhostIcon = computed(() =>
+  props.icon !== 'none' || !!slots.icon || Object.keys(props.phaseLabels ?? {}).some(phase => iconPhases.includes(phase))
+);
+const reserveWidth = computed(() => props.lockWidth && !props.iconOnly && !!props.phaseLabels);
+const candidates = computed(() => reserveWidth.value
+  ? [...new Set([props.label, props.mobileLabel, ...Object.values(props.phaseLabels ?? {})].filter((label): label is string => !!label))]
+  : []);
+function onClick(event: MouseEvent) {
+  if (locked.value) { event.preventDefault(); return; }
+  emit('click', event);
+}
 </script>
 
 <template>
-  <button ref="button" class="dop-async-button" :class="['dop-action-'+variant, {'dop-action-icon-only':iconOnly}]"
-    :type="type" :disabled="locked" :data-phase="phase" :aria-busy="phase==='pending'||phase==='waiting'||phase==='checking'||undefined"
-    :aria-describedby="describedBy" :aria-label="iconOnly ? label : undefined">
-    <span :key="phase+label" class="dop-action-copy">
-      <component v-if="(icon==='key'||icon==='cart') && iconComponent" :is="iconComponent" :size="18" aria-hidden="true" class="dop-action-icon" />
-      <span :class="{ 'dop-action-desktop-copy': mobileLabel, 'dop-field-sr-only': iconOnly }">{{ label }}</span>
-      <span v-if="mobileLabel&&!iconOnly" class="dop-action-mobile-copy">{{ mobileLabel }}</span>
-      <component v-if="icon!=='key' && icon!=='cart' && iconComponent" :is="iconComponent" :size="18" aria-hidden="true" class="dop-action-icon" />
-      <slot />
-    </span>
-  </button>
+  <component :is="live ? 'span' : PassThrough" :class="live ? 'dop-async-wrap' : undefined">
+    <button ref="button" v-bind="$attrs" class="dop-async-button"
+      :class="['dop-action-'+variant, {'dop-action-icon-only': iconOnly}]"
+      :type="type" :disabled="locked" :data-phase="phase" :aria-busy="isBusy || undefined"
+      :aria-describedby="describedBy ?? (typeof $attrs['aria-describedby'] === 'string' ? $attrs['aria-describedby'] : undefined)"
+      :aria-label="typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : iconOnly ? label : undefined" @click="onClick">
+      <component :is="reserveWidth ? 'span' : PassThrough" :class="reserveWidth ? 'dop-action-stack' : undefined">
+        <span v-for="candidate in candidates" :key="candidate" class="dop-action-ghost" :data-label="candidate" aria-hidden="true">
+          <span v-if="hasGhostIcon" class="dop-action-ghost-icon" />
+        </span>
+        <span class="dop-action-copy dop-action-active">
+          <template v-if="iconAtStart">
+            <slot v-if="customIcon" name="icon" />
+            <component v-else-if="iconComponent" :is="iconComponent" :size="18" aria-hidden="true" class="dop-action-icon" />
+          </template>
+          <span :class="{ 'dop-action-desktop-copy': mobileLabel, 'dop-field-sr-only': iconOnly }">{{ label }}</span>
+          <span v-if="mobileLabel && !iconOnly" class="dop-action-mobile-copy">{{ mobileLabel }}</span>
+          <template v-if="!iconAtStart">
+            <slot v-if="customIcon" name="icon" />
+            <component v-else-if="iconComponent" :is="iconComponent" :size="18" aria-hidden="true" class="dop-action-icon" />
+          </template>
+          <slot />
+        </span>
+      </component>
+    </button>
+    <span v-if="live" class="dop-field-sr-only" role="status" aria-live="polite">{{ liveText ?? (isBusy || phase === 'success' || phase === 'error' ? label : '') }}</span>
+  </component>
 </template>

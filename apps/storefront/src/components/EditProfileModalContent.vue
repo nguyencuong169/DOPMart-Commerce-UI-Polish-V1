@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import type { UserProfile } from '../types';
-const props = defineProps<{ profile: UserProfile }>();
+import type { AsyncActionPhase } from '../composables/useAsyncAction';
+import DopAsyncButton from './common/DopAsyncButton.vue';
+const props = defineProps<{ profile: UserProfile; phase?: AsyncActionPhase; disabled?: boolean }>();
 const emit = defineEmits<{ save: [name:string, phone:string, email:string, dob:string]; close: [] }>();
 
 const name = ref(props.profile.name);
@@ -10,6 +12,7 @@ const email = ref(props.profile.email);
 const dob = ref(props.profile.dob);
 
 function save() {
+  if (props.disabled || props.phase === 'pending') return;
   emit('save', name.value.trim() || props.profile.name, phone.value.trim() || props.profile.phone, email.value.trim() || props.profile.email, dob.value.trim() || props.profile.dob);
 }
 </script>
@@ -31,6 +34,6 @@ function save() {
     <label class="form-label">Ngày sinh</label>
     <input class="form-input" v-model="dob" type="text" />
   </div>
-  <button class="btn-pill-primary" style="width: 100%; margin-top: 8px;" type="button" @click="save">Lưu thay đổi</button>
+  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Lưu thay đổi" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang lưu…', retry: 'Thử lại' }" :disabled="props.disabled" @click="save" />
 </div>
 </template>

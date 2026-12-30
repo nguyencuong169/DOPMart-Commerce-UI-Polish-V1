@@ -17,8 +17,9 @@ import { RouterLink, useRoute, useRouter } from "vue-router";
 import { Clock3, Store as StoreIcon, UserRound, Phone } from "@lucide/vue";
 import type { CatalogSource } from "../utils/v1SellerDisplay";
 import EmptyState from "../components/common/EmptyState.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import ProductGrid from "../components/ProductGrid.vue";
-import ProductCard from "../components/ProductCard.vue";
+import SmartComboCard from "../components/combo/SmartComboCard.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import { inertOutside, trapTab } from "../utils/modalFocus";
 import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
@@ -549,13 +550,13 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             <RouterLink :to="{name:'group-order',params:{code:shoppingGroupCode}}" class="purchase-text-link">Kiểm tra giỏ nhóm</RouterLink>
           </p>
           <p v-if="!v2 && connected && !shoppingForGroup && (personalCartStatus==='stale'||personalCartStatus==='error')" class="commerce214-stale" role="status">
-            Chưa xác nhận được giỏ hàng cá nhân. <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
+            Chưa xác nhận được giỏ hàng cá nhân. <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="customerBusy ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại giỏ hàng' }" label="Thử lại giỏ hàng" :disabled="customerBusy" @click="retryPersonalCart" />
           </p>
-          <p v-if="!v2 && catalog.store && (partnerStoresError || catalogSelectedStoreState.conflict)" class="commerce214-stale" role="status">{{ catalogSelectedStoreState.conflict ? 'Đang đối chiếu trạng thái gian hàng.' : 'Chưa cập nhật được gian hàng.' }} <button type="button" class="purchase-text-link" @click="retryCatalog">Thử lại gian hàng</button></p>
-          <p v-if="!v2 && combosError && pageItems.some(p=>p.category==='combo')" class="commerce214-stale" role="status">Chưa cập nhật được thành phần combo. <button type="button" class="purchase-text-link" @click="retryCombo" :disabled="combosLoading">Thử lại combo</button></p>
+          <p v-if="!v2 && catalog.store && (partnerStoresError || catalogSelectedStoreState.conflict)" class="commerce214-stale" role="status">{{ catalogSelectedStoreState.conflict ? 'Đang đối chiếu trạng thái gian hàng.' : 'Chưa cập nhật được gian hàng.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="refreshing ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại gian hàng' }" label="Thử lại gian hàng" :disabled="refreshing || loading" @click="retryCatalog" /></p>
+          <p v-if="!v2 && combosError && pageItems.some(p=>p.category==='combo')" class="commerce214-stale" role="status">Chưa cập nhật được thành phần combo. <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="combosLoading ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại combo' }" label="Thử lại combo" :disabled="combosLoading" @click="retryCombo" /></p>
           <p v-if="!v2 && categoriesError" class="commerce214-stale" :role="categories.length ? 'status' : 'alert'">
             {{ categories.length ? 'Chưa cập nhật được danh mục. Bạn đang xem dữ liệu gần nhất.' : 'Chưa tải được danh mục.' }}
-            <button type="button" class="purchase-text-link" @click="loadCategories()">Thử lại</button>
+            <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="categoriesLoading ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại' }" label="Thử lại" :disabled="categoriesLoading" @click="loadCategories()" />
           </p>
           <p v-else-if="!v2 && categoriesLoading" class="commerce214-refresh-label" role="status">Đang tải danh mục…</p>
           <div v-if="!v2" class="v1-catalog-tools">
@@ -734,7 +735,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&(catalogOffline||refreshing)))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <button class="purchase-text-link" :disabled="!v2&&(catalogOffline||refreshing)" :aria-busy="!v2&&refreshing||undefined" @click="retryCatalog">{{ !v2&&refreshing?'Đang tải…':'Thử lại' }}</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&(catalogOffline||refreshing)))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="!v2&&refreshing?'checking':(!v2&&catalogOffline?'recovery':'retry')" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại', recovery: 'Thử lại' }" :label="!v2&&refreshing?'Đang tải…':'Thử lại'" :disabled="!v2&&(catalogOffline||refreshing)" @click="retryCatalog" /></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="retryCatalog"/>
             <div v-else-if="searchComboCount" class="v3-catalog-search-sections">
               <section v-for="section in searchSections" :key="section.id" :aria-labelledby="'catalog-search-'+section.id">
@@ -754,7 +755,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">
                   <p>Combo cùng kệ</p>
-                  <ProductCard :product="shelfCombo" @wish="actions.toggleWish" />
+                  <SmartComboCard :combo="shelfCombo" @wish="actions.toggleWish" />
                 </section>
                 <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)" :stage-add="v2"
                   :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()" @wish="actions.toggleWish" />

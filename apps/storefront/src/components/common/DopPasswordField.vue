@@ -30,7 +30,7 @@ const hint = computed(() => {
   if (enough.value) return 'Đủ độ dài yêu cầu (' + props.minimum + '+ ký tự).';
   return model.value.length
     ? 'Còn thiếu ' + (props.minimum - length.value) + ' ký tự · tối thiểu ' + props.minimum + ' ký tự.' + (model.value !== model.value.trim() ? ' Không tính khoảng trắng đầu/cuối.' : '')
-    : 'Tối thiểu ' + props.minimum + ' ký tự.';
+    : 'Tối thiểu ' + props.minimum + ' ký tự (chỉ kiểm tra độ dài).';
 });
 </script>
 

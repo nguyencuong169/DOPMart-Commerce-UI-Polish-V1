@@ -13,6 +13,7 @@ import { Banknote, MapPin, Ticket, ArrowLeft, Check, ChevronDown, ChevronRight, 
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
+import SmartCartItemCard, { type SmartCartItemView } from "../components/cart/SmartCartItemCard.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import { validateDelivery as validateDeliveryFields, type DeliveryErrors, type DeliveryFields } from "../utils/checkoutValidation";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
@@ -45,6 +46,22 @@ let checkoutNetworkEpoch = 0;
 const sellerCommerce=__STOREFRONT_DESIGN__ !== 'v2';
 // V3 paints its own pack colour. The V1 open room uses a neutral photo frame like its personal cart.
 const packTones=__STOREFRONT_DESIGN__ === 'v3';
+function toGroupCartItem(item: GroupItem): SmartCartItemView {
+  return {
+    id: item.id,
+    productId: item.productId,
+    name: item.product.name,
+    product: item.product,
+    unitId: item.unitId,
+    unitName: item.product.unit,
+    unitPrice: item.product.price,
+    qty: item.quantity,
+    lineTotal: item.quantity * item.product.price,
+    stock: item.product.inventory?.quantity ?? 99,
+    maxLimit: 99,
+    checked: true,
+  };
+}
 const photoFrame=(product:{id:string;imagePath?:string|null})=>!groupStage&&(isOpen.value&&stage.value==='cart'||reviewing.value)?undefined:!packTones?{display:'contents'}:product.id.startsWith('combo:')?undefined:stageTone(product);
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
@@ -839,14 +856,16 @@ watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity
   void nextTick(measureReviewList);
 });
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+const groupOffline=ref(typeof navigator!=="undefined"&&navigator.onLine === false);
+function markGroupOffline(){groupOffline.value=true;}
 watch(checkoutOnline, online=>{checkoutNetworkEpoch++;if(!online&&v1Review.value){quote.value=null;synchronized.value=false;}}, {flush:"sync"});
-function refreshVisible(){if(checkoutOnline.value&&document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
+function refreshVisible(){groupOffline.value=typeof navigator!=="undefined"&&navigator.onLine === false;if(checkoutOnline.value&&document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exitIntent.value=null;exitCompleted.value=null;removeTarget.value="";removingMember.value=null;unresolvedMutation=null;}});
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
 watch(code,()=>{stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
-onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
-onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);window.addEventListener("offline",markGroupOffline);});
+onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);window.removeEventListener("offline",markGroupOffline);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
@@ -912,6 +931,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
         </div>
       </div>
     </template>
+    <p v-if="groupOffline && !v1Review" class="gs-offline-banner" role="status">Đang mất kết nối mạng. Nhóm sẽ tự đồng bộ khi có mạng lại.</p>
     <p v-if="loading" role="status">Đang tải nhóm…</p>
     <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
       <span role="alert">{{failure}}</span>
@@ -1081,17 +1101,18 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
               </div>
               <template v-if="!groupStage&&isOpen">
                 <div v-if="myMember.items.length" class="cart25-table-head" aria-hidden="true"><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span></div>
-                <article v-for="item in myMember.items" :key="item.id" class="cart25-row gs-line" :class="{'gs-line-edit':canEdit}">
-                  <div class="cart25-product"><span class="cart25-image gs-photo-tile"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
-                    <div class="cart25-product-copy"><strong class="cart25-product-name">{{item.product.name}}</strong><div class="gs-cart-copy-meta"><span class="cart25-item-unit-badge">{{item.product.unit}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{productSeller(item.product).name}}</span></div>
-                    </div>
-                  </div>
-                  <div class="gs-line-calculation">
-                    <div class="cart25-quantity gs-qty"><QuantitySelector v-if="canEdit" :model-value="item.quantity" :min="0" :max="99" :disabled="busy" :label="'Số lượng '+item.product.name" :decrease-label="item.quantity===1?'Xóa '+item.product.name+' · '+item.product.unit:'Giảm số lượng '+item.product.name.toLowerCase()+' · '+item.product.unit" :increase-label="'Tăng số lượng '+item.product.name.toLowerCase()+' · '+item.product.unit" @update:model-value="setQuantity(item.productId,$event,item.unitId)" /><span v-else class="gs-read-quantity">{{item.quantity}}</span></div>
-                    <div class="gs-calc-prices"><div class="gs-calc-operand"><div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong></div><span class="gs-calc-sign" aria-hidden="true">×</span></div>
-                    <div class="gs-calc-result" role="group" aria-label="Thành tiền"><span class="gs-calc-sign" aria-hidden="true">=</span><strong class="cart25-line-total gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong></div></div>
-                  </div>
-                </article>
+                <SmartCartItemCard
+                  v-for="item in myMember.items"
+                  :key="item.id"
+                  variant="group"
+                  :selectable="false"
+                  :removable="false"
+                  :editable="canEdit"
+                  :busy="busy"
+                  :item="toGroupCartItem(item)"
+                  :seller-chip="hasPartnerSale ? productSeller(item.product).name : undefined"
+                  @change-qty="setQuantity(item.productId, $event, item.unitId)"
+                />
               </template>
               <template v-else>
               <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">

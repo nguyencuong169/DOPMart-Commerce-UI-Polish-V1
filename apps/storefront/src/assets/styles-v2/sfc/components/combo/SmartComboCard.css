@@ -1,0 +1,29 @@
+.smart-combo-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+.smart-combo-card > :deep(.commerce-product-card) {
+  flex: 1;
+}
+.smart-combo-note {
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.smart-combo-note--warn {
+  background: var(--commerce-neutral);
+  color: var(--commerce-ink);
+}
+.smart-combo-note--error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--commerce-neutral);
+  color: var(--commerce-danger, var(--commerce-action));
+}

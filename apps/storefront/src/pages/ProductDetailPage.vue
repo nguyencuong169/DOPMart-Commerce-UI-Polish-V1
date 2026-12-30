@@ -7,6 +7,8 @@ import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from 
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import SmartCartButton from "../components/common/SmartCartButton.vue";
+import { useCartActionScope } from "../composables/useCartActionScope";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted, provide } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
@@ -193,13 +195,20 @@ const liveCount = computed(() => inCart.value || (liveCanAdd.value ? 1 : 0));
 const liveCanBuy = computed(() => !forGroup.value && liveCount.value > 0
   && liveCount.value <= plan.value.limit && !sellerClosed.value && !detailReason.value);
 const liveTotal = computed(() => currentUnitPrice.value * liveCount.value);
+const cartActions = useCartActionScope();
+const mobileLineKey = computed(() => {
+  const id = p.value?.id || "";
+  const unitId = selectedUnit.value?.id || "";
+  const key = unitId ? `${id}:${unitId}` : id;
+  return target.value ? `group:${target.value}:${key}` : key;
+});
 const focusBasketControl = async () => {
   await nextTick();
   const control = basketControl.value;
   // After replacing add with a stepper (or removing the last unit), keep
   // a focused keyboard control in the same purchase area.
   if (control && document.activeElement === document.body)
-    control.querySelector<HTMLButtonElement>('button:not(:disabled):last-child')?.focus();
+    (control.querySelector<HTMLButtonElement>('.purchase-quantity button:last-child:enabled') ?? control.querySelector<HTMLButtonElement>('button:enabled'))?.focus();
 };
 
 const soldOut = computed(() => plan.value.limit === 0);
@@ -667,7 +676,12 @@ async function livePurchase(buy = false) {
   try {
     // An empty selected-unit line adds exactly one; an existing line is paid
     // as-is. Never silently add an extra unit when the user taps Buy now.
-    if (!inCart.value && !(await add(product.id, 1, unitId, destination))) return;
+    if (!inCart.value) {
+      const ok=buy ? await add(product.id,1,unitId,destination) : await cartActions.runLineMutation(mobileLineKey.value,{
+        side:'add',confirmedQty:0,nextQty:1,work:()=>add(product.id,1,unitId,destination),
+      });
+      if(!ok)return;
+    }
     if (seq !== requestId || target.value !== destination
       || p.value?.id !== product.id || (selectedUnit.value?.id || "") !== unitId) return;
     if (buy) {
@@ -688,7 +702,13 @@ async function stepLiveBasket(quantity: number) {
   const restoreFocus = basketControl.value?.contains(document.activeElement) ?? false;
   const seq = requestId;
   pending.value = true;
-  try { await step(line, delta); } finally {
+  try {
+    const destination=target.value;
+    await cartActions.runLineMutation(mobileLineKey.value,{
+      side:delta>0?'inc':'dec',confirmedQty:line.qty,nextQty:quantity,
+      work:async()=>{const result=await step(line,delta);await nextTick();return result!==false && seq===requestId && destination===target.value && inCart.value===quantity;},
+    });
+  } finally {
     pending.value = false;
     if (restoreFocus && seq === requestId) void focusBasketControl();
   }
@@ -1085,7 +1105,13 @@ void refreshComboContents();
                 <strong>{{ liveCount && liveCount <= plan.limit && !sellerClosed && !detailReason ? formatMoney(liveTotal) : '—' }}</strong>
               </div>
               <div ref="basketControl" class="pdp25-mobile-basket">
-                <QuantitySelector v-if="inCart" :model-value="inCart" :min="0"
+                <SmartCartButton v-if="v1Mobile && inCart" variant="rail" mode="stepper"
+                  :product-name="p.name" :quantity="inCart" :min="0"
+                  :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
+                  :pending-side="cartActions.getLineState(mobileLineKey).side"
+                  :quantity-label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
+                  @step="stepLiveBasket(inCart + $event)"/>
+                <QuantitySelector v-else-if="inCart" :model-value="inCart" :min="0"
                   :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
                   :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
                   @update:model-value="stepLiveBasket"/>

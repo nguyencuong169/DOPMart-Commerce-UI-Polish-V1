@@ -97,6 +97,13 @@ export default defineConfig({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
+    // Smart controls cover desktop/tablet and both 320/390px. The fixed-mobile
+    // linked-market/detail and cart scenarios run only once.
+    ...[1440,768,390].map(width => ({
+      name: 'smart-components-'+width, testMatch: 'smart-components.spec.ts',
+      ...(width===1440?{}:{grep:/Phase 2 (cart button|voucher button|auth button)/}),
+      use: {viewport:{width,height:900}},
+    })),
     // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.
     { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b|V1 login success remains authenticated|V1 server expiry immediately unmounts/i },
     { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },

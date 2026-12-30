@@ -2,7 +2,7 @@
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import DopPasswordField from "../components/common/DopPasswordField.vue";
-import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import AuthSubmitButton from "../components/common/AuthSubmitButton.vue";
 import { useFieldValidation } from "../composables/useFieldValidation";
 import {
   authFields,
@@ -80,9 +80,9 @@ const validation = useFieldValidation(
 const fieldErrors = validation.errors;
 const clearFieldErrors = validation.reset;
 type PasswordPhase =
-  "idle" | "submitting" | "created" | "retry" | "recovery" | "success";
+  "idle" | "submitting" | "created" | "retry" | "recovery" | "success" | "redirecting";
 type PasskeyPhase =
-  "idle" | "preparing" | "waiting" | "checking" | "retry" | "success";
+  "idle" | "preparing" | "waiting" | "checking" | "retry" | "success" | "redirecting";
 const passwordPhase = ref<PasswordPhase>("idle");
 const passkeyPhase = ref<PasskeyPhase>("idle");
 const passkeyMessage = ref("");
@@ -91,11 +91,6 @@ const failureTone = ref<"error" | "success" | "warning">("error");
 const credentialFailure = ref(false);
 const submitLatch = ref(false);
 const uiLocked = computed(() => customer.busy.value || submitLatch.value);
-const passwordButtonPhase = computed(() =>
-  passwordPhase.value === "submitting" || passwordPhase.value === "created"
-    ? "pending"
-    : passwordPhase.value,
-);
 const passwordButtonLabel = computed(() => {
   switch (passwordPhase.value) {
     case "submitting":
@@ -104,6 +99,8 @@ const passwordButtonLabel = computed(() => {
       return "Đã tạo · Đang đăng nhập…";
     case "success":
       return isReg.value ? "Hoàn tất" : "Đã đăng nhập";
+    case "redirecting":
+      return redirectDestinationLabel.value;
     case "retry":
       return "Thử lại";
     case "recovery":
@@ -112,11 +109,6 @@ const passwordButtonLabel = computed(() => {
       return isReg.value ? "Tạo tài khoản" : "Đăng nhập";
   }
 });
-const passkeyButtonPhase = computed(() =>
-  passkeyPhase.value === "preparing" || passkeyPhase.value === "checking"
-    ? "pending"
-    : passkeyPhase.value,
-);
 const passkeyButtonLabel = computed(
   () =>
     ({
@@ -126,16 +118,18 @@ const passkeyButtonLabel = computed(
       checking: "Đang kiểm tra Passkey…",
       retry: "Thử lại Passkey",
       success: "Đã đăng nhập",
+      redirecting: redirectDestinationLabel.value,
     })[passkeyPhase.value],
 );
 const liveStatus = computed(() =>
-  ["preparing", "waiting", "checking", "success"].includes(passkeyPhase.value)
+  ["preparing", "waiting", "checking", "success", "redirecting"].includes(passkeyPhase.value)
     ? passkeyButtonLabel.value
-    : ["submitting", "created", "success"].includes(passwordPhase.value)
+    : ["submitting", "created", "success", "redirecting"].includes(passwordPhase.value)
       ? passwordButtonLabel.value
       : "",
 );
 function resetAuthPresentation() {
+  actualRedirectPath.value = null;
   passwordPhase.value = "idle";
   passkeyPhase.value = "idle";
   failureTone.value = "error";
@@ -187,6 +181,18 @@ const redirectPath = computed(() =>
   isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
 );
 const purchaseLogin = computed(() => redirectPath.value === "/checkout");
+const actualRedirectPath = ref<string|null>(null);
+const redirectDestinationLabel=computed(()=>{
+  const path=actualRedirectPath.value ?? redirectPath.value ?? '';
+  if(/^\/checkout(?:[?#]|$)/.test(path))return 'Đang chuyển đến thanh toán…';
+  if(/^\/deals(?:[?#]|$)/.test(path))return 'Đang chuyển đến ưu đãi…';
+  if(/^\/prepaid(?:[?#]|$)/.test(path))return 'Đang chuyển đến thẻ trả trước…';
+  if(/^\/rao-vat(?:[?#]|$)/.test(path))return 'Đang chuyển đến bảng tin…';
+  if(/^\/cart(?:[?#]|$)/.test(path))return 'Đang chuyển đến giỏ hàng…';
+  if(/^\/products(?:[?#]|$)/.test(path))return 'Đang chuyển đến sản phẩm…';
+  return 'Đang chuyển đến tài khoản…';
+});
+
 const prepaidLogin = computed(
   () =>
     (route.query.intent === "prepaid-claim" ||
@@ -322,13 +328,15 @@ async function completeAuthentication(stage?: { password: string } | null) {
       "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
     );
   if (!v2) {
+    actualRedirectPath.value=guestRecovery && (!redirectPath.value || purchaseLogin.value) ? '/checkout' :
+      !guestRecovery && !prepaidLogin.value && (results[0].status==='rejected' || results[0].value===false) ? '/cart' : null;
     // A checkmark is shown only after the session and guest handoff have been confirmed.
     if (disposedPasskey || !["login", "register"].includes(String(route.name)))
       return;
     if (passkeyBusy.value) passkeyPhase.value = "success";
     else passwordPhase.value = "success";
     if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 180));
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 200));
     if (disposedPasskey || !["login", "register"].includes(String(route.name)))
       return;
     if (
@@ -336,6 +344,16 @@ async function completeAuthentication(stage?: { password: string } | null) {
       customer.sessionRevision() !== loginSession
     )
       throw Object.assign(Error("Session unavailable"), { status: 401 });
+  }
+  if (!v2) {
+    if (passkeyBusy.value) passkeyPhase.value = "redirecting";
+    else passwordPhase.value = "redirecting";
+    await nextTick();
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+      await new Promise<void>(resolve=>window.setTimeout(resolve,100));
+    if (disposedPasskey || !["login","register"].includes(String(route.name))) return;
+    if (!customer.connected.value || customer.sessionRevision() !== loginSession)
+      throw Object.assign(Error("Session unavailable"),{status:401});
   }
   if (stage) stage.password = "";
   else password.value = "";
@@ -462,6 +480,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
   const stage =
     typeof eventOrMode === "string" ? stageForms[eventOrMode] : null;
   const register = stage ? eventOrMode === "signup" : isReg.value;
+  if(stage && uiLocked.value)return;
   if (!stage) {
     if (uiLocked.value) return;
     if (register && passwordPhase.value === "recovery") {
@@ -470,6 +489,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
     }
     // Lock synchronously before await/validation; repeated Enter cannot race the request.
     submitLatch.value = true;
+    actualRedirectPath.value = null;
   }
   const form = stage ?? {
     name: name.value,
@@ -787,19 +807,9 @@ function changeMode(register = !isReg.value) {
             ></span>
           </div>
         </div>
-        <button
-          class="v2-auth-submit"
-          :disabled="customer.busy.value"
-          type="submit"
-        >
-          {{
-            customer.busy.value
-              ? "Đang xử lý…"
-              : mode.register
-                ? "Tạo tài khoản"
-                : "Đăng nhập"
-          }}
-        </button>
+        <AuthSubmitButton class="v2-auth-submit" :mode="mode.register?'register':'login'"
+          :state="customer.busy.value?'submitting':'idle'"
+          :label-override="customer.busy.value?'Đang xử lý…':undefined" :disabled="uiLocked" />
         <div class="v2-auth-cross">
           {{ mode.register ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}
           <button
@@ -1036,34 +1046,33 @@ function changeMode(register = !isReg.value) {
                   />
                 </div>
                 <div class="v1-login-actions">
-                  <DopAsyncButton
+                  <AuthSubmitButton
                     class="btn-pill-primary commerce-auth-submit"
-                    type="submit"
-                    :label="passwordButtonLabel"
-                    :phase="passwordButtonPhase"
+                    :mode="isReg?'register':'login'" :state="passwordPhase"
+                    :redirect-label="redirectDestinationLabel" :label-override="passwordButtonLabel"
                     :disabled="uiLocked"
                     :described-by="
-                      failure || passwordPhase === 'success'
+                      failure || passwordPhase === 'success' || passwordPhase === 'redirecting'
                         ? 'v1-auth-action-message'
                         : undefined
                     "
                   />
                   <p
-                    v-if="failure || passwordPhase === 'success'"
+                    v-if="failure || passwordPhase === 'success' || passwordPhase === 'redirecting'"
                     id="v1-auth-action-message"
                     class="commerce-auth-error dop-action-status"
                     :data-tone="
-                      passwordPhase === 'success' ? 'success' : failureTone
+                      ['success','redirecting'].includes(passwordPhase) ? 'success' : failureTone
                     "
                     :role="
-                      passwordPhase !== 'success' && failureTone !== 'success'
+                      !['success','redirecting'].includes(passwordPhase) && failureTone !== 'success'
                         ? 'alert'
                         : 'status'
                     "
                   >
                     {{
-                      passwordPhase === "success"
-                        ? "Đang chuyển đến tài khoản…"
+                      ["success","redirecting"].includes(passwordPhase)
+                        ? redirectDestinationLabel
                         : failure
                     }}
                   </p>
@@ -1071,17 +1080,15 @@ function changeMode(register = !isReg.value) {
                     <div class="v1-passkey-divider" aria-hidden="true">
                       hoặc
                     </div>
-                    <DopAsyncButton
+                    <AuthSubmitButton
                       class="purchase-btn purchase-btn-outline v1-passkey-submit"
-                      variant="outline"
-                      icon="key"
-                      :label="passkeyButtonLabel"
-                      :phase="passkeyButtonPhase"
+                      mode="passkey" :state="passkeyPhase==='preparing'?'submitting':passkeyPhase"
+                      :redirect-label="redirectDestinationLabel" :label-override="passkeyButtonLabel"
                       :disabled="uiLocked"
                       :described-by="
                         passkeyMessage ||
                         passkeyPhase === 'waiting' ||
-                        passkeyPhase === 'success'
+                        passkeyPhase === 'success' || passkeyPhase === 'redirecting'
                           ? 'v1-passkey-message'
                           : undefined
                       "
@@ -1091,12 +1098,12 @@ function changeMode(register = !isReg.value) {
                       v-if="
                         passkeyMessage ||
                         passkeyPhase === 'waiting' ||
-                        passkeyPhase === 'success'
+                        passkeyPhase === 'success' || passkeyPhase === 'redirecting'
                       "
                       id="v1-passkey-message"
                       class="dop-action-status"
                       :data-tone="
-                        passkeyPhase === 'success'
+                        ['success','redirecting'].includes(passkeyPhase)
                           ? 'success'
                           : passkeyPhase === 'waiting'
                             ? 'info'
@@ -1110,8 +1117,8 @@ function changeMode(register = !isReg.value) {
                       "
                     >
                       {{
-                        passkeyPhase === "success"
-                          ? "Đang chuyển đến tài khoản…"
+                        ["success","redirecting"].includes(passkeyPhase)
+                          ? redirectDestinationLabel
                           : passkeyPhase === "waiting"
                             ? "Tiếp tục trên cửa sổ xác thực của thiết bị."
                             : passkeyMessage

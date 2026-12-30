@@ -3,7 +3,7 @@
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  border: 1.5px solid #cfc8ba;
+  border: 1.5px solid var(--border-hairline);
   background-color: var(--bg-surface);
   color: var(--bg-surface);
   font-size: var(--v2-stage-label-size);
