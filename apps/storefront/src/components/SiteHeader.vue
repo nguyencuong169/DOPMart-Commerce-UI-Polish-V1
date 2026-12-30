@@ -6,7 +6,7 @@ import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, Ar
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
@@ -16,7 +16,7 @@ import { rankProducts } from '../utils/smartSearch';
 import type { Product } from '../types';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
-import { browseSaleUnit, smallestHomeUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
+import { browseSaleUnit, smallestHomeUnit, homeUnitDisplay, catalogSearchOffer } from '../utils/homeSaleUnit';
 import { belongsToProduct, canonicalCartUnit } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
@@ -90,7 +90,7 @@ const quickAddingId = ref<string | null>(null);
 function homeSearchPurchaseReason(productId:string) {
   if(!reviewedSearch() && !(v1&&route.name==='pdp'))return '';
   const reason=(route.name==='catalog'||route.name==='pdp')?catalogBrowsePurchaseReason.value:catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
-  return reason || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
+  return reason || (route.name==='catalog'?catalogStorePurchaseReason(products.find(p=>p.id===productId)):'') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
   if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
@@ -251,14 +251,14 @@ const hits = computed(() => {
   const searchable = scope ? products.filter(product =>
     matchesCatalogSource(product, scope.source) && (!scope.store || productSeller(product).storeId === scope.store),
   ) : products;
-  return rankProducts(searchable, query.value, categories, v3 ? stageSellerSearchText : undefined);
+  return rankProducts(searchable, query.value, categories, v3 ? stageSellerSearchText : undefined, v1&&route.name==='catalog'?catalogSearchOffer:undefined);
 });
 const suggestions = computed(() => hits.value.slice(0, 5));
 // The search card advertises the same sellable unit as ordinary browse and
 // detail. Always add that exact unit to the currently selected basket.
 const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(({product})=>product) : v1HotProducts.value).map(product => {
   const unit = searchSaleUnit(product);
-  const closed = stageSellerClosedLabel(product);
+  const closed = stageSellerClosedLabel(product)||(v1&&route.name==='catalog'?(catalogObservedSellerClosed(product)||(catalogStorePurchaseReason(product)?'Chưa xác nhận':'')):'');
   const soldOut=stockLimit(product, unit?.multiplier) === 0;
   const plan=browsePlan(product,1,unit);
   const atLimit=!plan.canAdd;
@@ -302,7 +302,7 @@ async function clearQuery(){
   }
   await nextTick();searchInput.value?.focus();focused.value=false;
 }
-function select(id:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id);}
+function select(id:string,unitId?:string){recordSearch(query.value);focused.value=false;mobileSearchOpen.value=false;if(searchForm.value?.contains(document.activeElement))(document.activeElement as HTMLElement)?.blur();actions.openDetail(id,v1&&route.name==='catalog'?unitId:undefined);}
 function clearHistory(){clearSearchHistory();searchInput.value?.focus();}
 async function navigateSuggestions(event:KeyboardEvent){
   if (event.key === 'Escape' && (focused.value || mobileSearchOpen.value)) {
@@ -383,7 +383,7 @@ async function navigateSuggestions(event:KeyboardEvent){
               </div>
               <div v-if="quickResults.length" class="v1-search-results-list">
                 <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason, groupTermsUnconfirmed, groupAtLimit } in quickResults" :key="product.id" class="v1-search-result-row">
-                  <button type="button" class="v1-search-result-main" @click="select(product.id)">
+                  <button type="button" class="v1-search-result-main" @click="select(product.id,unitId)">
                     <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                     <span class="v1-search-info">
                       <strong class="v1-search-name">{{ product.name }}</strong>

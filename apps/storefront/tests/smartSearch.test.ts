@@ -62,3 +62,17 @@ describe('search vocabulary the product names do not contain',()=>{
     expect(ids('mil')).toContain('milk-1');
   });
 });
+
+it('C05 Catalog promo aliases use the advertised smallest offer, while other surfaces keep their existing ranking',async()=>{
+  const {catalogSearchOffer}=await import('../src/utils/homeSaleUnit');
+  const base=PRODUCTS[0]!;
+  const a={...base,id:'c05-a',name:'Snack A',brand:'C05',price:33000,oldPrice:null,units:[
+    {id:'a-1',productId:'c05-a',name:'Gói',price:9000,oldPrice:12000,imagePath:null,multiplier:1,isDefault:false,sortOrder:1},
+    {id:'a-4',productId:'c05-a',name:'Lốc',price:33000,oldPrice:null,imagePath:null,multiplier:4,isDefault:true,sortOrder:0}]};
+  const b={...a,id:'c05-b',name:'Snack B',oldPrice:40000,units:[{...a.units[0]!,id:'b-1',productId:'c05-b',oldPrice:null},{...a.units[1]!,id:'b-4',productId:'c05-b',oldPrice:40000}]};
+  for(const q of ['C05 khuyến mãi','C05 giảm giá','C05 ưu đãi','C05 sale']){
+    expect(rankProducts([a,b],q,[],undefined,catalogSearchOffer).map(h=>h.product)).toEqual([a]);
+    expect(rankProducts([a,b],q).map(h=>h.product)).toEqual([b]);
+  }
+  expect(rankProducts([a,b],'Snack A',[],undefined,catalogSearchOffer)[0]?.product).toBe(a);
+});

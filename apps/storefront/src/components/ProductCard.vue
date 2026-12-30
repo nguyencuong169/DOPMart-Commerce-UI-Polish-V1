@@ -10,7 +10,7 @@ import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { sessionRevision } from '../services/customer';
-import { personalCartSession } from '../runtime/storefront';
+import { personalCartSession, wishlistStatus } from '../runtime/storefront';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-variants';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
@@ -30,7 +30,7 @@ import {
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComposition, comboComponents, comboCardArtwork, homeComboPurchaseReason } from '../stores/catalog';
+import { comboComposition, comboComponents, comboCardArtwork, homeComboPurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed } from '../stores/catalog';
 import PackStageCard from '@storefront-pack-card';
 import { arrangeComboCardPacks } from '@storefront-pack-design';
 import ComboArtwork from './common/ComboArtwork.vue';
@@ -68,7 +68,8 @@ const browseUnit = computed(() => v2 ? undefined : smallestHomeUnit(props.produc
 const displayUnit = computed(() => homeUnit.value ?? browseUnit.value);
 const displayed = computed(() => displayUnit.value ? homeUnitDisplay(props.product, displayUnit.value) : props.product);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value ?? (!v2 && displayUnit.value?.id !== browseSaleUnit(props.product)?.id ? displayUnit.value : undefined)));
-const soldOut = computed(() => stockLimit(props.product, displayUnit.value?.multiplier) === 0);
+const catalogObservedClosed=computed(()=>catalogPurchaseReason?catalogObservedSellerClosed(props.product):undefined);
+const soldOut = computed(() => !!catalogObservedClosed.value || stockLimit(props.product, displayUnit.value?.multiplier) === 0);
 // V1 and V3: an unavailable card shows one notice in place of name, seller, size, price and cart, and cannot be opened.
 // V2 keeps its ribbon over the media.
 const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
@@ -76,11 +77,14 @@ const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.pu
 const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
 const catalogPurchaseReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
 const verifiedPurchaseReason = homePurchaseReason ?? catalogPurchaseReason;
-const noticeClosed = computed(() => !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
-const stockNotice = computed(() => verifiedPurchaseReason?.value
-  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:verifiedPurchaseReason.value }
+const catalogCard=!!catalogPurchaseReason;
+const catalogWishlistUnknown=computed(()=>!!catalogPurchaseReason&&wishlistStatus.value!=='ready');
+const catalogWishlistUnread=computed(()=>catalogWishlistUnknown.value&&wishlistStatus.value!=='stale');
+const noticeClosed = computed(() => !!catalogObservedClosed.value || !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
+const stockNotice = computed(() => (verifiedPurchaseReason?.value || (catalogPurchaseReason && !noticeClosed.value && catalogStorePurchaseReason(props.product)))
+  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:verifiedPurchaseReason?.value || catalogStorePurchaseReason(props.product) }
   : noticeClosed.value
-  ? { state: 'closed', icon: Clock, title: stageClosed.value || 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
+  ? { state: 'closed', icon: Clock, title: catalogObservedClosed.value || stageClosed.value || 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
   : displayedStock.value > 0
     ? { state: 'held', icon: Hourglass, title: 'Tạm hết hàng', reason: 'Số lượng đang được giữ cho các đơn khác' }
     : { state: 'out', icon: PackageX, title: 'Hết hàng', reason: seller.value.storeId ? 'Gian hàng sẽ cập nhật khi có hàng' : 'Nhắn DOP để yêu cầu nhập lại' });
@@ -114,7 +118,7 @@ const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value &
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
 const guardReason = computed(() => (verifiedPurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
-  verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason && noticeClosed.value?'Gian hàng chưa nhận đơn':'') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
+  verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason ? catalogStorePurchaseReason(props.product) : '') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -454,13 +458,15 @@ onBeforeUnmount(() => {
           class="wish-btn"
           v-if="!previewOnly"
           :class="{ active: favorite, 'btn-ghost': !v2 }"
-          :aria-pressed="favorite"
-          :aria-label="withCardSpec('Yêu thích ' + product.name, displayed)"
+          :aria-pressed="catalogWishlistUnread ? undefined : favorite"
+          :aria-label="withCardSpec('Yêu thích ' + product.name, displayed) + (catalogWishlistUnknown ? ' — chưa xác nhận' : '')"
+          :title="catalogWishlistUnknown ? 'Kiểm tra trạng thái yêu thích' : undefined"
           :disabled="loading || wishlistPending !== null"
-          :aria-busy="wishing || undefined"
+          :aria-busy="wishing || (catalogWishlistUnknown && wishlistStatus==='loading') || undefined"
           @click="emit('wish', product.id)"
         >
-          <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="17" aria-hidden="true" />
+          <LoaderCircle v-if="wishing || (catalogWishlistUnread && wishlistStatus==='loading')" class="commerce214-spinner" :size="17" aria-hidden="true" />
+          <Clock v-else-if="catalogWishlistUnread" :size="17" aria-hidden="true" />
           <Heart v-else :size="17" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true" />
         </button>
       </div>
@@ -584,7 +590,7 @@ onBeforeUnmount(() => {
           {{ adding ? 'Đang thêm…' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : groupBlocked ? 'Chưa thể thêm' : hasUnits ? 'Chọn quy cách' : 'Thêm combo' }}
         </span>
         <span v-if="!smartMulti && hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
-        <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : !smartMulti && hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
+        <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : catalogCard && noticeClosed ? 'Gian hàng chưa nhận đơn' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : !smartMulti && hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>
       </template>
     </div>

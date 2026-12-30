@@ -7,7 +7,7 @@ import {
   filtered as storeFiltered,
   matchingProducts, availableBrands,
   searchHits, matchesCategory,
-  loading, error, loadProducts, refreshProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading, catalogOffline, catalogBrowsePurchaseReason,
+  loading, error, loadProducts, refreshProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading, catalogOffline, catalogBrowsePurchaseReason, catalogSelectedStoreState, catalogCartObservationConflict,
   categories,
   products,
   loadCategories, categoriesLoading, categoriesError, comboComposition,
@@ -85,7 +85,10 @@ const filtered=computed(()=>hiddenCombos.value
   ? storeFiltered.value.filter(item=>comboComposition.value.get(item.id)?.some(({product})=>product.category===comboFacet.value))
   : storeFiltered.value);
 const totalPages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/PAGE_SIZE)));
-const pageItems=computed(()=>filtered.value.slice((catalog.page-1)*PAGE_SIZE,catalog.page*PAGE_SIZE));
+// A cached snapshot may contain fewer pages than the URL requested. Show a
+// truthful cached page without discarding the URL intent before a fresh read.
+const displayPage=computed(()=>v2?catalog.page:clampPage(catalog.page,totalPages.value));
+const pageItems=computed(()=>filtered.value.slice((displayPage.value-1)*PAGE_SIZE,displayPage.value*PAGE_SIZE));
 const searchComboCount=computed(()=>v3GroupedSearch.value ? filtered.value.filter(item=>item.category==='combo').length : 0);
 const searchSections=computed(()=>[
   { id:'singles', label:'Sản phẩm lẻ', items:pageItems.value.filter(item=>item.category!=='combo') },
@@ -241,6 +244,16 @@ const initialRead=Promise.all([loadCategories(),loadProducts(),loadCombos()]);
 if(!v2){
   trackRefresh(initialRead);
   watch(homeComboCartRevision,()=>{refreshQueued=true;drainRefresh();});
+  // One immediate reconciliation per incompatible observation. A persistent
+  // conflict stays blocked until the regular foreground refresh or retry.
+  const storeConflicts=new Set<string>();
+  watch(()=>[[catalogSelectedStoreState.value.conflict,catalogCartObservationConflict.value].filter(Boolean).join(';'),loading.value,partnerStoresLoading.value,error.value,partnerStoresError.value] as const,
+    ([conflict,busy,storeBusy,productError,storeError])=>{
+      if(busy||storeBusy||productError||storeError)return;
+      if(!conflict){storeConflicts.clear();return;}
+      if(storeConflicts.has(conflict)||storeConflicts.size>=2)return;
+      storeConflicts.add(conflict);refreshQueued=true;drainRefresh();
+    },{immediate:true});
   watch(homeGroupCatalogConflicts,conflict=>{if(conflict){groupReconcileQueued=true;refreshQueued=true;drainRefresh();}},{immediate:true});
   onMounted(()=>{
     window.addEventListener('focus',refreshVisible);window.addEventListener('online',refreshVisible);window.addEventListener('offline',markOffline);
@@ -254,13 +267,14 @@ if(!v2){
     document.removeEventListener('visibilitychange',refreshVisible);
   });
 }
+let pendingFilters:CatalogFilters|undefined;
 function readRoute(){
   if(route.name!=='catalog')return;
   const state=readCatalogQuery(route.query);
   if(!sellerDiscovery)state.source='all';
   Object.assign(catalog,state);
   if(state.category==='combo')void loadCombos();
-  if(v2 ? hasCatalogSnapshot.value||(!loading.value&&!error.value) : !loading.value&&!error.value&&!catalogOffline.value){
+  if(v2 ? hasCatalogSnapshot.value||(!loading.value&&!error.value) : hasCatalogSnapshot.value&&!loading.value&&!error.value&&!catalogOffline.value&&!pendingFilters){
     catalog.page=clampPage(state.page,totalPages.value);
     if(state.page!==catalog.page)void router.replace({name:'catalog',query:catalogUrl(catalog)});
   }
@@ -274,14 +288,13 @@ if(!v2)watch(totalPages,()=>{if(!loading.value&&!error.value&&!catalogOffline.va
 
 watch(comboFacet,()=>{if(v2Combo.value)readRoute();});
 watch(()=>catalog.category==='combo',()=>{ if(catalog.category==='combo') void loadCombos(); });
-let pendingFilters:CatalogFilters|undefined;
 let navigationRevision=0;
 async function navigate(patch:Partial<CatalogFilters>,pageChange=false,facet=requestedComboFacet.value){
   const next={...(pendingFilters??catalog),...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
   const revision=++navigationRevision;
   pendingFilters=next;
   try { await router.push({name:'catalog',query:catalogUrl(next,facet)}); }
-  finally {if(revision===navigationRevision)pendingFilters=undefined;}
+  finally {if(revision===navigationRevision){pendingFilters=undefined;if(!v2)readRoute();}}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 // "Xóa bộ lọc" resets filters but preserves the search keyword and main category.
@@ -295,6 +308,7 @@ const showStoreBanner = __STOREFRONT_DESIGN__ !== 'v2';
 const activeStore = computed(() => showStoreBanner ? partnerStores.find(store => store.id === catalog.store) : undefined);
 watch(() => catalog.store, store => { if (store && showStoreBanner) void loadPartnerStores(); }, { immediate: true });
 function storeStatus(store: NonNullable<typeof activeStore.value>) {
+  if(!v2)return catalogSelectedStoreState.value.label;
   if (store.isOpenNow) return 'Đang nhận đơn';
   return store.availability === 'outside_hours' ? 'Ngoài giờ mở bán' : 'Đang tạm nghỉ';
 }
@@ -315,7 +329,7 @@ function runEmptyAction(action:CatalogEmptyAction){
 }
 async function resetSheetFilters(){clearFilters();await nextTick();sheetDone.value?.focus({preventScroll:true});}
 async function goToPage(page:number){
-  if(page===catalog.page)return;
+  if(page===displayPage.value&&page===catalog.page)return;
   await navigate({page},true);
   await nextTick();
   resultsHeading.value?.focus({preventScroll:true});
@@ -387,12 +401,12 @@ const emptyCopy=computed(()=>describeEmptyCatalog({
   hasProducts:products.length>0,
 }));
 const searchCardTitles = computed(() => catalog.query.trim() ? buildSearchCardTitles(products) : undefined);
-const pages=computed(()=>pageWindow(catalog.page,totalPages.value));
+const pages=computed(()=>pageWindow(displayPage.value,totalPages.value));
 const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
 const start = computed(() =>
-  filtered.value.length ? (catalog.page - 1) * PAGE_SIZE + 1 : 0,
+  filtered.value.length ? (displayPage.value - 1) * PAGE_SIZE + 1 : 0,
 );
-const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.length));
+const end = computed(() => Math.min(displayPage.value * PAGE_SIZE, filtered.value.length));
 const stageTitle = computed(() => catalog.query.trim() ? `Kết quả cho “${catalog.query}”`
   : v3 && catalog.store && !v2Combo.value ? selectedPartnerName.value || 'Kệ gian hàng'
   : v2Combo.value ? 'Ghép sẵn, rẻ hơn mua lẻ.'
@@ -507,7 +521,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
         :current="currentCategory || 'Sản phẩm'" />
       <div class="catalog-layout" :class="{ 'catalog-combo-showroom': isComboView }">
         <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query, 'v1-catalog-panel': !v2 }">
-          <section v-if="activeStore" :class="v3 ? 'v3-store-banner' : 'v1-store-banner'" :data-store-tone="activeStore.themeTone" :data-store-closed="!activeStore.isOpenNow || undefined" aria-labelledby="v1-store-banner-title">
+          <section v-if="activeStore" :class="v3 ? 'v3-store-banner' : 'v1-store-banner'" :data-store-tone="activeStore.themeTone" :data-store-closed="(v2 ? !activeStore.isOpenNow : !!catalogSelectedStoreState.reason) || undefined" aria-labelledby="v1-store-banner-title">
             <span class="store-banner-awning" aria-hidden="true"></span>
             <div class="store-banner-body">
               <div class="store-banner-copy">
@@ -537,7 +551,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           <p v-if="!v2 && connected && !shoppingForGroup && (personalCartStatus==='stale'||personalCartStatus==='error')" class="commerce214-stale" role="status">
             Chưa xác nhận được giỏ hàng cá nhân. <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
           </p>
-          <p v-if="!v2 && catalog.store && partnerStoresError" class="commerce214-stale" role="status">Chưa cập nhật được gian hàng. <button type="button" class="purchase-text-link" @click="retryCatalog">Thử lại gian hàng</button></p>
+          <p v-if="!v2 && catalog.store && (partnerStoresError || catalogSelectedStoreState.conflict)" class="commerce214-stale" role="status">{{ catalogSelectedStoreState.conflict ? 'Đang đối chiếu trạng thái gian hàng.' : 'Chưa cập nhật được gian hàng.' }} <button type="button" class="purchase-text-link" @click="retryCatalog">Thử lại gian hàng</button></p>
           <p v-if="!v2 && combosError && pageItems.some(p=>p.category==='combo')" class="commerce214-stale" role="status">Chưa cập nhật được thành phần combo. <button type="button" class="purchase-text-link" @click="retryCombo" :disabled="combosLoading">Thử lại combo</button></p>
           <p v-if="!v2 && categoriesError" class="commerce214-stale" :role="categories.length ? 'status' : 'alert'">
             {{ categories.length ? 'Chưa cập nhật được danh mục. Bạn đang xem dữ liệu gần nhất.' : 'Chưa tải được danh mục.' }}
@@ -751,7 +765,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 </template>
               </EmptyState>
             </div>
-            <div class="catalog213-pagination"><nav v-if="hasCatalogSnapshot&&filtered.length&&totalPages>1" class="catalog-pagination" aria-label="Phân trang sản phẩm">
+            <div class="catalog213-pagination"><p v-if="!v2 && hasCatalogSnapshot && displayPage!==catalog.page && filtered.length" class="commerce214-stale" role="status">Đang xem trang {{ displayPage }} từ dữ liệu gần nhất. Trang {{ catalog.page }} sẽ được đối chiếu khi có dữ liệu mới.</p><nav v-if="hasCatalogSnapshot&&filtered.length&&(totalPages>1||(!v2&&displayPage!==catalog.page))" class="catalog-pagination" aria-label="Phân trang sản phẩm">
                 <span class="catalog-page-summary"
                   >{{ start }}–{{ end }} / {{ filtered.length }}</span
                 >
@@ -760,19 +774,19 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                     class="catalog-page-btn catalog-page-arrow"
                     :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang trước"
-                    :disabled="catalog.page === 1"
-                    @click="goToPage(catalog.page-1)"
+                    :disabled="displayPage === 1"
+                    @click="goToPage(displayPage-1)"
                   >
                     ‹</button
                   ><template v-for="n in pages" :key="n">
-                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n, 'btn-ghost': !v2 && catalog.page!==n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
+                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:displayPage===n, 'btn-ghost': !v2 && displayPage!==n}" :aria-current="displayPage===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
                     <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
                   </template><button
                     class="catalog-page-btn catalog-page-arrow"
                     :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang sau"
-                    :disabled="catalog.page === totalPages"
-                    @click="goToPage(catalog.page+1)"
+                    :disabled="displayPage === totalPages"
+                    @click="goToPage(displayPage+1)"
                   >
                     ›
                   </button>

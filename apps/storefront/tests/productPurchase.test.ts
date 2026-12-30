@@ -1,5 +1,6 @@
+import { reviewedSaleTerms } from '../src/utils/reviewedSaleTerms';
 import { describe,it,expect } from 'vitest';
-import { purchasePlan,pairPlan,groupHomePurchasePlan,groupBasketProjection,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
+import { purchasePlan,pairPlan,personalBrowsePurchasePlan,groupHomePurchasePlan,groupBasketProjection,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
 import { PRODUCTS } from './fixtures/catalog';
 import type { CartItem } from '../src/types';
 const primary={...PRODUCTS[0],inventory:{quantity:5}};
@@ -148,5 +149,42 @@ describe('HOME-01 H21 whole group physical demand and reviewed combo terms',()=>
     expect(plan(offer,rows).canAdd).toBe(false);
     const sameSku={...offer,comboPurchase:{...offer.comboPurchase,signature:'d'.repeat(64)}};
     expect(plan(offer,[row(sameSku,1)]).conflict).toContain('comboSignature');
+  });
+});
+
+describe('C03 Catalog personal physical stock',()=>{
+  const a={...primary,inventory:{quantity:2,availableQuantity:2}};
+  const b={...other,inventory:{quantity:10,availableQuantity:10}};
+  const combo={...a,id:'combo:c03',category:'combo',price:16000,units:[],comboItems:[{productId:a.id,qty:2},{productId:b.id,qty:1}],
+    comboPurchase:{signature:'a'.repeat(64),components:[{productId:a.id,qty:2,unitId:'',multiplier:1,name:a.name,unitName:a.unit,unitPrice:a.price,lineNet:8000,availableBase:2},{productId:b.id,qty:1,unitId:'',multiplier:1,name:b.name,unitName:b.unit,unitPrice:b.price,lineNet:8000,availableBase:10}]}};
+  const catalog=[a,b,combo];
+  it('counts combo components in both directions and permits exact stock',()=>{
+    expect(personalBrowsePurchasePlan(a,[line(combo.id,1)],catalog,1).maxAdd).toBe(0);
+    expect(personalBrowsePurchasePlan(combo,[line(a.id,1)],catalog,1).maxAdd).toBe(0);
+    expect(personalBrowsePurchasePlan(combo,[],catalog,1).maxAdd).toBe(1);
+    const another={...combo,id:'combo:other'};
+    expect(personalBrowsePurchasePlan(another,[line(combo.id,1)],[...catalog,another],1).maxAdd).toBe(0);
+  });
+  it('unrelated or removed lines do not freeze a different product',()=>{
+    expect(personalBrowsePurchasePlan(b,[line(a.id,8),line('missing-sku',3)],catalog,1).maxAdd).toBe(10);
+    expect(personalBrowsePurchasePlan(a,[],catalog,1).maxAdd).toBe(2);
+  });
+  it('honors current pack multiplier, not saved multiplier',()=>{
+    const pack={id:'pack',productId:a.id,multiplier:2,name:'Lốc 2',price:16000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0};
+    const packed={...a,units:[pack]};
+    expect(personalBrowsePurchasePlan(packed,[{...line(combo.id,1),unitMultiplier:1}],[packed,b,combo],1,pack).maxAdd).toBe(0);
+    expect(personalBrowsePurchasePlan(packed,[],[packed,b,combo],1,pack).maxAdd).toBe(1);
+  });
+});
+
+describe('C03 reviewed ordinary sale',()=>{
+  it('includes the selected pack (not the default pack price) and its own oldPrice',()=>{
+    const box={id:'box',productId:primary.id,multiplier:1,name:'Hộp',price:9000,oldPrice:null,imagePath:null,isDefault:false,sortOrder:0};
+    const pack={...box,id:'pack',multiplier:4,name:'Lốc',price:33000,oldPrice:40000,isDefault:true};
+    const p={...primary,price:33000,oldPrice:40000,units:[box,pack]};
+    expect(JSON.parse(reviewedSaleTerms(p,'box')!)).toEqual([p.id,p.name,null,'box','Hộp',1,9000,null]);
+    expect(reviewedSaleTerms({...p,inventory:{quantity:1}},'box')).toBe(reviewedSaleTerms(p,'box'));
+    expect(reviewedSaleTerms({...p,units:[{...box,name:'Hộp mới'},pack]},'box')).not.toBe(reviewedSaleTerms(p,'box'));
+    expect(reviewedSaleTerms({...p,units:[pack]},'box')).toBeUndefined();
   });
 });

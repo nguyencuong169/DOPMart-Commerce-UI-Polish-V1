@@ -1,5 +1,6 @@
 import { validServerCartSnapshot } from '../utils/catalogSnapshot';
-import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, purchasePlan, personalBrowsePurchasePlan } from '../utils/productPurchase';
+import { observedPersonalSaleTerms } from '../utils/reviewedSaleTerms';
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { changeWishlist, validWishlist, type WishRow } from '../utils/wishlistRecovery';
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../utils/customerSession';
@@ -27,7 +28,20 @@ const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
 let verifiedCart = false;
 const legacyWishlist = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v2';
 let wishlistReadSequence = 0;
-let wishlistReadCount=0, wishlistVerified=false;
+let wishlistReadCount=0;
+const wishlistReadPhase=ref<'loading'|'ready'|'stale'|'error'>('loading');
+let wishlistVerified=false;
+export const wishlistStatus=computed(()=>!customer.remote?'ready':
+  !customer.sessionReady.value?'loading':customer.connected.value?wishlistReadPhase.value:'ready');
+function applyWishlistSnapshot(rows:WishRow[]){
+  commerce.wishlist=[...new Set(rows.map(row=>row.productId))];
+  wishlistVerified=true;
+  wishlistReadPhase.value='ready';
+  wishlistSnapshotRevision.value++;
+}
+function markWishlistUnconfirmed(){
+  wishlistReadPhase.value=wishlistVerified?'stale':'error';
+}
 let pendingWishlistSession:number|undefined;
 let wishlistRefreshTimer:ReturnType<typeof setTimeout>|undefined;
 export const wishlistSnapshotRevision=ref(0);
@@ -113,11 +127,11 @@ function queueWishlistRefresh(){
 if(!v2&&typeof window!=='undefined'){
   customer.subscribeCustomerCommerce(kind=>{
     if(kind==='customer-cart'||(kind==='customer-resync'&&(verifiedCart||personalCartStatus.value!=='loading')))queueCartRefresh();
-    if(kind==='customer-wishlist'||(kind==='customer-resync'&&wishlistVerified))queueWishlistRefresh();
+    if(kind==='customer-wishlist'||kind==='customer-resync')queueWishlistRefresh();
   });
   watch([personalCartStatus,customer.busy],drainCartRefresh);
   watch([customer.busy,wishlistPending],drainWishlistRefresh);
-  const resumeWishlist=()=>{if(document.visibilityState==='visible'&&wishlistVerified)queueWishlistRefresh();};
+  const resumeWishlist=()=>{if(document.visibilityState==='visible'&&customer.connected.value)queueWishlistRefresh();};
   window.addEventListener('focus',resumeWishlist);
   window.addEventListener('online',resumeWishlist);
   document.addEventListener('visibilitychange',resumeWishlist);
@@ -175,10 +189,11 @@ function openCollection(_title:string, mode:string){
   resetCatalog();catalog.quick=['new','featured','sale','best'].includes(mode)?mode:'all';
   void router.push({name:'catalog',query:catalog.quick==='all'?{}:{quick:catalog.quick}});
 }
-function openDetail(id:string){if(!id)return;checkoutState.productId=id;checkoutState.view='pdp';if(router.currentRoute.value.name!=='pdp'||router.currentRoute.value.query.id!==id)void router.push({name:'pdp',query:{id}});}
+function openDetail(id:string,unitId?:string){if(!id)return;checkoutState.productId=id;checkoutState.view='pdp';if(router.currentRoute.value.name!=='pdp'||router.currentRoute.value.query.id!==id||(unitId&&router.currentRoute.value.query.homeUnit!==unitId))void router.push({name:'pdp',query:{id,...(unitId?{homeUnit:unitId}:{})}});}
 function product(id:string){return products.find(p=>p.id===id);}
-type ReviewedBrowse = {reviewedBrowse:true;signature?:string};
+type ReviewedBrowse = {reviewedBrowse:true;signature?:string;saleTerms?:string;validContext?:()=>boolean};
 async function remoteMutation(id:string,qty:number,absolute=false,unitId='',review?:ReviewedBrowse){
+  if(review?.validContext&&!review.validContext())return false;
   if(!customer.connected.value){switchView('login');return false;}
   if(customer.busy.value)return false;
   if(personalCartStatus.value !== 'ready'){
@@ -204,15 +219,17 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId='',revi
     const reviewedIncrease=!!review&&requestedQuantity>old;
     const matchesReviewedCart=()=> {
       const actual=commerce.cart.find(i=>i.id===(canonicalId?`${id}:${canonicalId}`:id));
-      return (actual?.qty??0)===expectedReadback&&(!reviewedIncrease||!review?.signature||actual?.product?.comboPurchase?.signature===review.signature);
+      return (actual?.qty??0)===expectedReadback&&(!reviewedIncrease||
+        ((!review?.signature||actual?.observedComboSignature===review.signature)&&
+         (!review?.saleTerms||actual?.observedSaleTerms===review.saleTerms)));
     };
     async function reviewChanged(){
-      if(reviewedIncrease&&review?.signature)await Promise.all([refreshProducts(),loadCombos(true)]);
+      if(reviewedIncrease&&(review?.signature||review?.saleTerms))await Promise.all([refreshProducts(),...(review.signature?[loadCombos(true)]:[])]);
       showToast('Chưa xác nhận được điều khoản hoặc số lượng vừa chọn. Kiểm tra giỏ trước khi tiếp tục.','info','cart');
       return false;
     }
     try {
-      await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:requestedQuantity,unitId,...(!v2?{expectedQuantity:old}:{}) ,...(review&&!v2?{reviewedBrowse:true,...(reviewedIncrease&&review.signature?{expectedOfferSignature:review.signature}:{})}:{})});
+      await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:requestedQuantity,unitId,...(!v2?{expectedQuantity:old}:{}) ,...(review&&!v2?{reviewedBrowse:true,...(reviewedIncrease&&review.signature?{expectedOfferSignature:review.signature}:{}),...(reviewedIncrease&&review.saleTerms?{expectedSaleTerms:review.saleTerms}:{})}:{})});
     } catch (error) {
       if (v2) throw error;
       // A timeout may arrive after the absolute PUT committed. Do not use the
@@ -242,7 +259,7 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId='',revi
         showToast('Chưa xác nhận được thay đổi. Tải lại giỏ để kiểm tra.','info','cart');
         return false;
       }
-      if(reviewedIncrease&&review?.signature)await Promise.all([refreshProducts(),loadCombos(true)]);
+      if(reviewedIncrease&&(review?.signature||review?.saleTerms))await Promise.all([refreshProducts(),...(review.signature?[loadCombos(true)]:[])]);
       showToast(cartErrorMessage(error),'error');
       return false;
     }
@@ -278,6 +295,7 @@ async function addToCart(id:string,qty=1,unitId='',review?:ReviewedBrowse){
   return addToCartInner(id,qty,unitId,review);
 }
 async function addToCartInner(id:string,qty=1,unitId='',review?:ReviewedBrowse){
+  if(review?.validContext&&!review.validContext()){showToast('Thông tin món vừa thay đổi. Kiểm tra lại trước khi thêm.','info');return false;}
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   const unit=unitId ? p.units?.find(u=>u.id===unitId) : (p.units?.find(u=>u.isDefault) || p.units?.[0]);
@@ -305,7 +323,7 @@ async function addToCartInner(id:string,qty=1,unitId='',review?:ReviewedBrowse){
   const remainingBase = Math.max(0, baseStock - otherLinesBase);
   const maxCanAdd = Math.floor(remainingBase / mult);
 
-  const canAdd = !v2 ? purchasePlan(p,commerce.cart,qty,unit).addQuantity >= qty : qty <= Math.max(0,maxCanAdd-current);
+  const canAdd = !v2 ? (review?personalBrowsePurchasePlan(p,commerce.cart,products,qty,unit):purchasePlan(p,commerce.cart,qty,unit)).addQuantity >= qty : qty <= Math.max(0,maxCanAdd-current);
   if(!canAdd){
     showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
     return false;
@@ -318,6 +336,7 @@ async function addToCartInner(id:string,qty=1,unitId='',review?:ReviewedBrowse){
       if(currentItem.qty >= stock){showToast('Đã đạt số lượng tối đa','error');return false;}
       currentItem.qty = Math.min(stock, currentItem.qty + qty);
       currentItem.checked = true;
+      if(review){currentItem.unitName=unitName;currentItem.unitMultiplier=mult;currentItem.unitPrice=unitPrice;}
     } else {
       commerce.cart.push({
         id: lineKey,
@@ -342,6 +361,7 @@ async function changeCart(lineKey:string,delta:number,review?:ReviewedBrowse){
   return changeCartInner(lineKey,delta,review);
 }
 async function changeCartInner(lineKey:string,delta:number,review?:ReviewedBrowse){
+  if(delta>0&&review?.validContext&&!review.validContext()){showToast('Thông tin món vừa thay đổi. Kiểm tra lại trước khi thêm.','info');return;}
   if(refreshGuestCart()){
     showToast('Giỏ hàng đã thay đổi. Kiểm tra lại số lượng trước khi cập nhật.');
     return;
@@ -362,12 +382,13 @@ async function changeCartInner(lineKey:string,delta:number,review?:ReviewedBrows
   // Only increases must fit current stock; keep the remaining intent for review.
   const currentUnit = p?.units?.find(u=>u.id===unitId);
   const stockBlocked = usesLiveGuestStock()
-    ? !p || (!!unitId && !currentUnit) || purchasePlan(p,commerce.cart,delta,currentUnit).addQuantity < delta
+    ? !p || (!!unitId && !currentUnit) || (review?personalBrowsePurchasePlan(p,commerce.cart,products,delta,currentUnit):purchasePlan(p,commerce.cart,delta,currentUnit)).addQuantity < delta
     : next>Math.min(99,item.stock,maxStock);
   if(delta>0&&stockBlocked){
     showToast('Đã đạt số lượng tồn kho','error');return;
   }
   item.qty=Math.max(0,next);
+  if(delta>0&&review&&p){item.unitName=currentUnit?.name??p.unit;item.unitMultiplier=mult;item.unitPrice=currentUnit?.price??p.price;}
   // Keep a partially reduced quantity through reload even if stock dropped further.
   if(useLiveStock) item.stock=Math.max(maxStock,item.qty,1);
   if(item.qty<=0)commerce.cart=commerce.cart.filter(i=>i.id!==lineKey);
@@ -411,11 +432,12 @@ async function toggleWish(id:string){
         }
       }else{
         ++wishlistReadSequence;
-        const result=await changeWishlist({id,expected:wasSaved,current,read:readWishlist,write});
+        const result=await changeWishlist({id,expected:wasSaved,verifyOnly:!v2&&wishlistReadPhase.value!=='ready',current,read:readWishlist,write});
         if(!current())return false;
         ++wishlistReadSequence;
-        if(result.rows)commerce.wishlist=result.rows.map(row=>row.productId);
+        if(result.rows){if(!v2)applyWishlistSnapshot(result.rows);else commerce.wishlist=result.rows.map(row=>row.productId);}
         else if(result.outcome==='confirmed'){
+          if(!v2)markWishlistUnconfirmed();
           if(!result.saved)commerce.wishlist=commerce.wishlist.filter(value=>value!==id);
           else if(!commerce.wishlist.includes(id))commerce.wishlist.push(id);
         }
@@ -423,6 +445,7 @@ async function toggleWish(id:string){
           showToast('Đã đối chiếu danh sách yêu thích. Kiểm tra rồi thao tác lại.','info');return false;
         }
         if(result.outcome==='unknown'){
+          if(!v2&&!result.rows)markWishlistUnconfirmed();
           showToast('Chưa xác nhận được thay đổi yêu thích. Vui lòng thử lại.','info','wishlist');return false;
         }
       }
@@ -436,7 +459,7 @@ async function toggleWish(id:string){
     return true;
   }catch(e){
     if(legacyWishlist&&current())showToast(String(e),'error');
-    else if(current())showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error','wishlist');
+    else if(current()){if(!v2)markWishlistUnconfirmed();showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error','wishlist');}
     return false;
   }finally{wishlistPending.value=null;if(customer.remote)customer.busy.value=false;}
 }
@@ -505,7 +528,7 @@ watch(customer.checkoutOwner,(owner,previous)=>{if(previous&&previous!==owner)cl
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   ++wishlistReadSequence;
-  clearTimeout(wishlistRefreshTimer);wishlistRefreshTimer=undefined;pendingWishlistSession=undefined;wishlistVerified=false;
+  clearTimeout(wishlistRefreshTimer);wishlistRefreshTimer=undefined;pendingWishlistSession=undefined;wishlistVerified=false;wishlistReadPhase.value='loading';
   if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();clearGroupVoucherSelection();}
   else if(connected&&!previous){
     commerce.cart=[];
@@ -558,7 +581,8 @@ export async function reloadRemoteCart(background = false){
         qty: i.quantity,
         checked: commerce.cart.find(x=>x.id===lineKey)?.checked??true,
         stock: availableStock,
-        product: current
+        product: current,
+        ...(!v2&&fresh?{observedSaleTerms:fresh.category==='combo'?undefined:observedPersonalSaleTerms(fresh,i),observedComboSignature:fresh.active!==false?fresh.comboPurchase?.signature:undefined}:{})
       };
     });
     // The complete response was validated and transformed before mutation.
@@ -771,20 +795,24 @@ if(typeof window!=='undefined')window.addEventListener('storage',event=>{
   if((event.key===CUSTOMER_ACCESS_TOKEN_KEY||event.key===null)&&!customer.matchesStoredSession()){
     ++wishlistReadSequence;
     commerce.wishlist=[];
+    wishlistVerified=false;wishlistReadPhase.value='loading';
   }
 });
 export async function reloadRemoteWishlist(){
   const session=customer.sessionRevision(),sequence=++wishlistReadSequence;
   if(!customer.matchesStoredSession())throw Error('Wishlist session changed');
   wishlistReadCount++;
+  if(!v2&&!wishlistVerified)wishlistReadPhase.value='loading';
   try{
     const rows=validWishlist(await readWishlist());
     if(session!==customer.sessionRevision()||!customer.connected.value||!customer.matchesStoredSession())throw Error('Wishlist session changed');
     if(sequence===wishlistReadSequence){
-      commerce.wishlist=rows.map(row=>row.productId);
-      wishlistVerified=true;
-      wishlistSnapshotRevision.value++;
+      if(!v2)applyWishlistSnapshot(rows);
+      else{commerce.wishlist=rows.map(row=>row.productId);wishlistVerified=true;wishlistSnapshotRevision.value++;}
     }
+  }catch(e){
+    if(!v2&&sequence===wishlistReadSequence&&session===customer.sessionRevision()&&customer.connected.value&&customer.matchesStoredSession())markWishlistUnconfirmed();
+    throw e;
   }finally{
     wishlistReadCount--;
     if(!v2)drainWishlistRefresh();

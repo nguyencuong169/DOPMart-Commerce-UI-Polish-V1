@@ -95,6 +95,7 @@ export type GroupPurchaseObservation = {
   mine: boolean;
   productId: string;
   unitId?: string;
+  resolvedUnitId?: string;
   unitMultiplier?: number | null;
   availableUnitStock?: number;
   quantity: number;
@@ -288,4 +289,43 @@ export function groupHomePurchasePlan(product: Product, own: readonly CartItem[]
     canAdd:addQuantity>0,canBuy:!conflict&&!whole.invalid&&!!demand&&usedBase<=state.available&&plan.inCart+addQuantity>0,
     addSubtotal:addQuantity*price,checkoutSubtotal:(plan.inCart+addQuantity)*price,
     reason:conflict||!demand?'Thông tin món chưa xác nhận':whole.invalid?'Giỏ nhóm có món không khả dụng':maxAdd===0?'Giỏ nhóm đã đủ':''};
+}
+
+/** Project an independent personal/guest basket once per catalogue/cart
+ * revision. A stale unrelated row must not lock the rest of the store. */
+export function personalBasketProjection(catalog:readonly Product[],cart:readonly CartItem[]){
+  const byId=new Map(catalog.map(p=>[p.id,p]));
+  const used=new Map<string,number>(),stock=new Map<string,number>(),uncertain=new Set<string>();
+  for(const row of cart){
+    const current=byId.get(row.productId??row.product?.id??row.id)??catalog.find(p=>belongsToProduct(row,p));
+    if(!current||current.partnerStore?.isOpenNow===false)continue;
+    const id=canonicalCartUnit(row,current),chosen=current.units?.find(u=>u.id===id);
+    if(current.category!=='combo'&&id&&!chosen){uncertain.add(current.id);continue;}
+    const demand=current.category==='combo'?comboDemand(current,byId):ordinaryDemand(current,chosen);
+    if(!demand){
+      uncertain.add(current.id);
+      for(const part of current.comboItems??[])uncertain.add(part.productId);
+      continue;
+    }
+    for(const part of demand){
+      const n=(used.get(part.id)??0)+part.amount*row.qty;
+      if(!validBase(n))uncertain.add(part.id);
+      used.set(part.id,n);stock.set(part.id,Math.min(stock.get(part.id)??Infinity,part.available));
+    }
+  }
+  return {byId,used,stock,uncertain};
+}
+export function personalBrowsePurchasePlan(product:Product,cart:readonly CartItem[],catalog:readonly Product[],requested:number,unit?:ProductUnit|null,
+  basket=personalBasketProjection(catalog,cart)) {
+  const plan=purchasePlan(product,cart,requested,unit);
+  const selected=unit??product.units?.find(u=>u.isDefault)??product.units?.[0];
+  const combo=product.category==='combo';
+  const target=combo?comboDemand(product,basket.byId):ordinaryDemand(product,selected);
+  const uncertain=!target?.length||basket.uncertain.has(product.id)||!!target?.some(d=>basket.uncertain.has(d.id));
+  const physicalRoom=target?.length?Math.min(...target.map(part=>Math.floor((Math.min(part.available,basket.stock.get(part.id)??Infinity)-(basket.used.get(part.id)??0))/part.amount))):0;
+  const maxAdd=uncertain?0:Math.max(0,Math.min(plan.maxAdd,physicalRoom));
+  const addQuantity=Math.min(maxAdd,Math.max(1,Math.floor(requested)||1)),price=selected?.price??product.price;
+  return {...plan,maxAdd,limit:plan.inCart+maxAdd,addQuantity,checkoutQuantity:plan.inCart+addQuantity,canAdd:addQuantity>0,
+    canBuy:plan.canBuy&&!uncertain&&physicalRoom>=0,addSubtotal:addQuantity*price,checkoutSubtotal:(plan.inCart+addQuantity)*price,
+    reason:uncertain?'Thông tin món chưa xác nhận':maxAdd===0?'Giỏ hàng đã đủ tồn khả dụng':'',conflict:'',usedBase:basket.used.get(product.id)??0,available:baseStock(product)};
 }

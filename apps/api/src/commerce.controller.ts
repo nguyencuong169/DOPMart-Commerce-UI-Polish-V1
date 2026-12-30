@@ -80,6 +80,8 @@ import {
   cartProductIdFromSelectionKey,
 } from "./combo-domain";
 import { assertReviewedCombo, ensureComboReference, findCombosByIds } from "./combo-offers";
+import { assertReviewedSale } from "./reviewed-sale-offer";
+import { assertReviewedCartCapacity } from "./reviewed-cart-capacity";
 import { partnerStoreIsOpen, publicPartnerStoreSummary, type PartnerStoreStateLike } from "./partner-store";
 function selection(b: any) {
   if (b?.productIds === undefined) return {};
@@ -899,11 +901,14 @@ export class CommerceController {
         if(comboId!==null&&quantity>(previous?.quantity??0))
           await assertReviewedCombo(db,comboId,b?.expectedOfferSignature);
         const isCombo = await ensureComboReference(db, productId, quantity);
+        if(isCombo&&b?.reviewedBrowse===true&&quantity>(previous?.quantity??0))
+          await assertReviewedCartCapacity(db,customerId,productId,unitId,quantity);
         if (!isCombo) {
           const prod = await db.product.findFirst({
             where: { id: productId, active: true, category: { not: "combo" } },
             include: { partnerStore: true, inventory: true, units: true },
           });
+          if(quantity>(previous?.quantity??0))assertReviewedSale(prod,unitId,b?.expectedSaleTerms);
           if (!prod) throw new NotFoundException();
           if (prod.partnerStore && !partnerStoreIsOpen(prod.partnerStore)) {
             throw storeClosed();
@@ -940,6 +945,7 @@ export class CommerceController {
               message:room>0 ? `Chỉ còn ${room} ${saleUnit.name || 'sản phẩm'} khả dụng cho quy cách này.` : 'Không đủ tồn kho cho các quy cách trong giỏ.',
             });
           }
+          if(b?.reviewedBrowse===true&&quantity>inCart)await assertReviewedCartCapacity(db,customerId,productId,unitId,quantity);
           if(expected!==undefined&&saleUnit&&saleUnit.id===resolveSaleUnit(prod)?.id&&saleUnit.id){
             const aliases=quantity>inCart?siblings.filter(row=>!row.unitId||row.unitId===saleUnit.id):
               await db.cartItem.findMany({where:{customerId,productId,unitId:{in:['',saleUnit.id]}}});
@@ -1115,7 +1121,7 @@ export class CommerceController {
         const sale=resolveSaleUnit(item.product,item.unitId);
         const {units:_units,...product}=item.product;
         const storeOpen=!product.partnerStore||partnerStoreIsOpen(product.partnerStore,now);
-        return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale&&storeOpen?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
+        return {...item,resolvedUnitId:sale?.id,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale&&storeOpen?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
           ...product,
           partnerStore:product.partnerStore?publicPartnerStoreSummary(product.partnerStore,now):null,
           active:product.active&&!!sale&&storeOpen,price:sale?.price??product.price,
@@ -1656,12 +1662,14 @@ export class CommerceController {
           if(requested.length>200)throw new BadRequestException("Invalid sale unit");
           let unitId=requested;
           let unavailable:Error|undefined;
+          let verifySaleTerms=()=>{};
           const comboId=managedComboId(productId);
           if(comboId!==null){
             if(requested)throw new BadRequestException("Combo does not accept a sale unit");
           }else{
             const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:"combo"}},
               include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
+            verifySaleTerms=()=>assertReviewedSale(product,requested,b?.expectedSaleTerms);
             if(!product)unavailable=new NotFoundException("Product unavailable");
             else if(product.partnerStore&&!partnerStoreIsOpen(product.partnerStore))unavailable=storeClosed();
             const sale=product?resolveSaleUnit(product,requested):null;
@@ -1688,6 +1696,7 @@ export class CommerceController {
           // A stale group basket is not a reservation. Reductions must still work
           // when stock fell; the last ready and checkout validate the full plan.
           const increasing = quantity > (own?.quantity ?? 0);
+          if(increasing&&comboId===null)verifySaleTerms();
           if(increasing&&unavailable)throw unavailable;
           if(increasing&&comboId!==null){
             // HOME and Catalog V1 supply the reviewed terms. Reductions remain legal.

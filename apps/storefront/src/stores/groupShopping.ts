@@ -1,6 +1,7 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
 import { products, combos, homeComboPurchaseReason, refreshProducts, loadCombos } from './catalog';
+import { reviewedSaleTerms, observedGroupSaleTerms } from '../utils/reviewedSaleTerms';
 import type { CartItem } from '../types';
 import { groupHomePurchasePlan, groupBasketProjection, type GroupPurchaseObservation } from '../utils/productPurchase';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
@@ -211,7 +212,7 @@ export const homeGroupCatalogConflicts=computed(()=>{
   return conflict?JSON.stringify([activeGroup.value?.id,conflict]):'';
 });
 
-export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string,verifyHomeIncrease=false){
+export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string,verifyHomeIncrease=false,saleTerms?:string,validRoute?:()=>boolean){
  if(!target||target!==groupTarget.value||groupBusy.value||groupRestoring.value||!canShopForGroup.value)return false;
  const group=activeGroup.value;
  if(!group||!Number.isSafeInteger(delta)||delta===0)return false;
@@ -222,6 +223,7 @@ export async function changeGroupProduct(id:string,delta:number,unitId:string|un
  const reviewed=verifyHomeIncrease&&delta>0?products.find(p=>p.id===id):undefined;
  const signature=reviewed?.category==='combo'?reviewed.comboPurchase?.signature:undefined;
  const terms=reviewed?.category==='combo'?JSON.stringify([reviewed.price,reviewed.oldPrice,reviewed.name,reviewed.comboItems,signature]):undefined;
+ let attempted:{unitId:string;quantity:number}|undefined;
  groupBusy.value=true;
  try{
   await refreshGroup(target);
@@ -235,32 +237,41 @@ export async function changeGroupProduct(id:string,delta:number,unitId:string|un
   if(verifyHomeIncrease&&delta>0){
     const product=products.find(p=>p.id===id);
     if(!product || (requested && !product.units?.some(u=>u.id===requested)))return false;
+    if(saleTerms&&reviewedSaleTerms(product,requested)!==saleTerms){await refreshProducts();return false;}
     if(product.category==='combo' && ((product.id.startsWith('combo:')&&!signature) || homeComboPurchaseReason(product) ||
       JSON.stringify([product.price,product.oldPrice,product.name,product.comboItems,product.comboPurchase?.signature])!==terms))return false;
     const plan=groupHomePurchasePlan(product,groupCartLines.value,homeGroupObservations.value,delta,product.units?.find(u=>u.id===requested),homeGroupPurchaseBasket.value);
     if(plan.maxAdd<delta)return false;
   }
-  await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old,...(signature?{expectedOfferSignature:signature}:{})});
+  if(validRoute&&!validRoute())return false;
+  attempted={unitId:row?.unitId??requested,quantity};
+  await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old,...(signature?{expectedOfferSignature:signature}:{}),...(saleTerms?{expectedSaleTerms:saleTerms}:{})});
   if(!stillHomeContext())return false;
   await refreshGroup(target);
   if(!verifyHomeIncrease)return true;
   if(!stillHomeContext()||!groupFresh.value)return false;
   const confirmed=myGroupMember.value?.items.find(i=>i.productId===id&&(i.unitId??'')===(row?.unitId??requested));
   const confirmedQuantity=(confirmed?.quantity??0)===quantity;
-  if(signature&&confirmedQuantity&&confirmed?.product?.comboPurchase?.signature!==signature){
+  if(confirmedQuantity&&((signature&&confirmed?.product?.comboPurchase?.signature!==signature)||(saleTerms&&observedGroupSaleTerms(confirmed)!==saleTerms))){
     // The write may have committed before a subsequent admin edit. The
     // acknowledgement is not confirmation that the reviewed offer is still
     // current. Show the new terms and ask the shopper to review, never replay.
-    await Promise.all([refreshProducts(),loadCombos(true)]);
+    await Promise.all([refreshProducts(),...(signature?[loadCombos(true)]:[])]);
     return false;
   }
   return confirmedQuantity;
  }catch(error){
     if(!stillHomeContext())return false;
     await refreshGroup(target);
+    if(saleTerms&&attempted&&stillHomeContext()&&groupFresh.value){
+      const status=(error as {status?:number})?.status;
+      const uncertain=!status||status===408||status>=500;
+      const confirmed=myGroupMember.value?.items.find(i=>i.productId===id&&(i.unitId??'')===attempted!.unitId);
+      if(uncertain&&confirmed?.quantity===attempted.quantity&&observedGroupSaleTerms(confirmed)===saleTerms)return true;
+    }
     // No write replay on a changed or uncertain combo offer. Reconcile the
     // public terms/artwork so a new explicit click sees the current offer.
-    if(verifyHomeIncrease&&delta>0&&reviewed?.category==='combo')await Promise.all([refreshProducts(),loadCombos(true)]);
+    if(verifyHomeIncrease&&delta>0&&(reviewed?.category==='combo'||saleTerms))await Promise.all([refreshProducts(),...(reviewed?.category==='combo'?[loadCombos(true)]:[])]);
     return false;
  }finally{groupBusy.value=false;}
 }

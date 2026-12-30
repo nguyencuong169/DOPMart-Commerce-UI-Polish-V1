@@ -30,6 +30,12 @@ export function browseOfferPrices(product: Product): Pick<Product, 'price' | 'ol
   return unit ? {price:unit.price,oldPrice:unit.oldPrice??null} : product;
 }
 
+// Catalog search and filter describe the actual offer on the card, not a
+// different default multipack. Keep the product identity itself unchanged.
+export function catalogSearchOffer(product:Product):Pick<Product,'price'|'oldPrice'|'unit'> {
+  const unit=smallestHomeUnit(product)??browseSaleUnit(product);
+  return unit?{price:unit.price,oldPrice:unit.oldPrice??null,unit:unit.name}:product;
+}
 export function homeUnitDisplay(product: Product, unit = smallestHomeUnit(product)): Product {
   return unit ? {
     ...product,

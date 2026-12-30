@@ -97,6 +97,9 @@ export interface CartItem {
   checked: boolean;
   stock: number;
   product?: Product;
+  /** Review evidence only from a verified server cart response, never a cached product. */
+  observedSaleTerms?: string;
+  observedComboSignature?: string;
 }
 export interface Coupon { code:string; amount:number }
 export interface UserProfile { name:string; phone:string; email:string; dob:string; tier:string; points:number }

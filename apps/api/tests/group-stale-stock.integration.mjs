@@ -152,6 +152,59 @@ try{
      await add(roomShared,1,0);
      assert.equal((await read(roomShared)).members.find(m=>m.isMe).items[0].quantity,1);
      assert.equal((await stock()).reservedQuantity,0);
+
+     // C03: ordinary sale terms, independent carts, complete physical demand.
+     const retail='/commerce/cart/'+sku;
+     const retailOffer=()=>ok('/products/'+sku);
+     const asTerms=(p,u)=>JSON.stringify([p.id,p.name,p.partnerStoreId??null,u.id,u.name,u.multiplier,u.price,u.oldPrice??null]);
+     const shown=await retailOffer(),oldUnit=shown.units.find(u=>u.id===unit),oldTerms=asTerms(shown,oldUnit);
+     const changedData={price:oldUnit.price+1000,name:oldUnit.name+' mới',oldPrice:oldUnit.price+2000};
+     await db.productUnit.update({where:{id:unit},data:changedData});
+     try{
+       const r=await call(retail,'PUT',{unitId:unit,quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedSaleTerms:oldTerms},owner);
+       assert.equal(r.status,409);assert.equal(r.data.code,'SALE_OFFER_CHANGED');
+       assert.equal((await ok('/commerce/cart','GET',undefined,owner)).length,0);
+       const groupStale=await call(groups+'/'+roomShared.id+'/items/'+sku,'PUT',{unitId:unit,quantity:2,expectedQuantity:1,expectedSaleTerms:oldTerms},owner);
+       assert.equal(groupStale.status,409);assert.equal(groupStale.data.code,'SALE_OFFER_CHANGED');
+       assert.equal((await read(roomShared)).members.find(m=>m.isMe).items[0].quantity,1);
+       const fresh=await retailOffer(),freshTerms=asTerms(fresh,fresh.units.find(u=>u.id===unit));
+       const body={unitId:unit,quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedSaleTerms:freshTerms};
+       const invalid=await call(retail,'PUT',{...body,expectedSaleTerms:'[]'},owner);assert.equal(invalid.status,400);
+       await adjust(1); // a stock-only change is not a different sale offer
+       try{await ok(retail,'PUT',body,owner);}finally{await adjust(-1);}
+       // A non-default pack may be edited without removing the required base unit.
+       const packId='c03-pack-'+randomUUID();
+       await db.productUnit.create({data:{id:packId,productId:sku,name:'Lốc QA',multiplier:2,price:20000,isDefault:false}});
+       try{
+         const packView=await retailOffer(),pack=packView.units.find(u=>u.id===packId),packTerms=asTerms(packView,pack);
+         await db.productUnit.update({where:{id:packId},data:{multiplier:3}});
+         const packBody={unitId:packId,quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedSaleTerms:packTerms};
+         for(const endpoint of [retail,groups+'/'+roomShared.id+'/items/'+sku]){
+           const r=await call(endpoint,'PUT',packBody,owner);assert.equal(r.status,409);assert.equal(r.data.code,'SALE_OFFER_CHANGED');
+         }
+         assert.equal(await db.cartItem.count({where:{unitId:packId}}),0);
+         assert.equal(await db.groupOrderItem.count({where:{unitId:packId}}),0);
+       }finally{await db.productUnit.delete({where:{id:packId}});}
+       const actual=(await ok('/commerce/cart','GET',undefined,owner)).find(r=>r.productId===sku);
+       assert.equal(actual.unitPrice,changedData.price);assert.equal(actual.unitName,changedData.name);
+       const nowCombo=await publicOffer(),comboBody={quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedOfferSignature:nowCombo.comboPurchase.signature};
+       const over=await call(personal,'PUT',comboBody,owner);assert.equal(over.status,409);assert.equal(over.data.code,'INSUFFICIENT_STOCK');
+       assert.equal(await db.cartItem.count({where:{productId:cid}}),0);
+       await ok(retail,'PUT',{unitId:unit,quantity:0,expectedQuantity:1,reviewedBrowse:true},owner);
+       await ok(personal,'PUT',comboBody,owner);
+       const over2=await call(retail,'PUT',body,owner);assert.equal(over2.status,409);assert.equal(over2.data.code,'INSUFFICIENT_STOCK');
+       // The unrelated SKU is still purchasable (no cross-basket block).
+       await ok('/commerce/cart/'+third,'PUT',{quantity:1,expectedQuantity:0,reviewedBrowse:true},owner);
+       const q=await ok('/commerce/quote','POST',{productIds:[cid]},owner);assert.equal(q.total,30000);
+       await ok('/commerce/cart/'+third,'PUT',{quantity:0,expectedQuantity:1,reviewedBrowse:true},owner);
+       await ok(personal,'PUT',{quantity:0,expectedQuantity:1,reviewedBrowse:true},owner);
+       const race=await Promise.all([call(personal,'PUT',comboBody,owner),call(retail,'PUT',body,owner)]);
+       assert.equal(race.filter(r=>r.status===200).length,1);assert.equal(race.filter(r=>r.status===409).length,1);
+       const saved=await ok('/commerce/cart','GET',undefined,owner);assert.equal(saved.length,1);
+       for(const row of saved)await ok('/commerce/cart/'+encodeURIComponent(row.productId),'PUT',{unitId:row.unitId,quantity:0,expectedQuantity:row.quantity,reviewedBrowse:true},owner);
+       assert.equal((await stock()).reservedQuantity,0);
+       console.log('PASS C03 ordinary offer stale/fresh personal and group; combined combo/SKU stock both directions, independent SKU/group and concurrent writes');
+     }finally{await db.productUnit.update({where:{id:unit},data:{price:oldUnit.price,name:oldUnit.name,oldPrice:oldUnit.oldPrice}});}
      await ok(groups+'/'+roomShared.id+'/cancel','POST',{},owner);roomShared=undefined;
    }finally{await adjust(beforeStock.quantity-2);}
    const finalOffer=await publicOffer();

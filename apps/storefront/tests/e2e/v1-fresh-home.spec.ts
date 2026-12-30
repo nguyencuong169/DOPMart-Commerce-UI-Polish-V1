@@ -188,9 +188,10 @@ for(const width of [320,390,1440])test(`V1 search uses the available unit and tr
   expect(await row.locator('img').evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+can);
   // The typed results and discovery reuse the same basket and stock limit.
   await expect(row.locator('.card-qty-btn--plus')).toBeDisabled();
-  // The detail page agrees with the search card; no silent transfer to the lốc.
+  // Catalog transfers the exact advertised unit, including when it is the
+  // currently available fallback. A restock must not silently switch to the lốc.
   await row.locator('.v1-search-result-main').click();
-  await expect(page).toHaveURL(/product\?id=sku-04990$/);
+  await expect(page).toHaveURL(/product\?id=sku-04990&homeUnit=can$/);
   await expect(page.locator('#pdp-view').getByText('12.500đ',{exact:true}).first()).toBeVisible();
   if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
   await input.fill('ponnie');

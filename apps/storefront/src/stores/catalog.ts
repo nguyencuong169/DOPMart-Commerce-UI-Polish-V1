@@ -15,7 +15,7 @@ import { newestFirst, popularFirst } from '../utils/homeShelfOrder';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
 import { stageSellerSearchText } from '../utils/stageSellerDiscovery';
-import { browseOfferPrices, smallestHomeUnit, browseSaleUnit } from '../utils/homeSaleUnit';
+import { browseOfferPrices, smallestHomeUnit, browseSaleUnit, catalogSearchOffer } from '../utils/homeSaleUnit';
 
 export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
@@ -45,12 +45,62 @@ export const catalogBrowsePurchaseReason=computed(()=>catalogOffline.value?'Mấ
 
 
 export const catalog = reactive({...DEFAULT_FILTERS});
+// The selected stall has two independent public observations: its identity in
+// the full store list and its summary on the product rows. Previews are NOT a
+// complete SKU list. Never infer an open stall from just one open observation.
+export const catalogSelectedStoreState=computed(()=>{
+  const id=catalog.store;
+  if(!id)return {reason:'',label:'',conflict:''};
+  const store=partnerStores.find(row=>row.id===id);
+  const summaries=products.filter(p=>p.partnerStoreId===id).map(p=>p.partnerStore);
+  const canOpen=(row:Product['partnerStore'])=>!!row&&row.id===id&&row.isOpenNow===true&&
+    (!row.status||row.status==='ACTIVE')&&(!row.availability||row.availability==='open');
+  const states=[...new Set(summaries.map(row=>!row||row.id!==id?'unknown':canOpen(row)?'open':'closed'))].sort();
+  const published=!!store&&canOpen(store);
+  const mismatch=hasPartnerStoresSnapshot.value&&hasCatalogSnapshot.value&&
+    ((!store&&summaries.length>0)||states.some(state=>state!==(published?'open':'closed')));
+  const conflict=mismatch?JSON.stringify([id,store?published?'open':'closed':'missing',states]):'';
+  if(partnerStoresError.value||error.value||catalogOffline.value)return {reason:'Chưa xác nhận được gian hàng',label:'Chưa xác nhận',conflict};
+  if(partnerStoresLoading.value||loading.value||!hasPartnerStoresSnapshot.value||!hasCatalogSnapshot.value)
+    return {reason:'Đang cập nhật gian hàng',label:'Đang cập nhật',conflict};
+  if(closedCartSellers.has(id))return {reason:'Gian hàng chưa nhận đơn',label:closedCartSellers.get(id)!.label,conflict};
+  if(conflict)return {reason:'Gian hàng chưa nhận đơn — đang đối chiếu',label:'Đang đối chiếu trạng thái',conflict};
+  if(!store)return {reason:'Gian hàng không còn hiển thị',label:'Chưa xác nhận',conflict};
+  return published?{reason:'',label:'Đang nhận đơn',conflict}:
+    {reason:'Gian hàng chưa nhận đơn',label:store.availability==='outside_hours'?'Ngoài giờ mở bán':'Đang tạm nghỉ',conflict};
+});
+function sellerIdentity(product:Product):string|null {
+  return product.partnerStoreId || product.partnerStore?.id || null;
+}
+function hasSellerIdentity(product:Product) {
+  return product.partnerStoreId!==undefined || product.partnerStore!==undefined;
+}
+function sellerIdentityConflict(publicRow:Product,cartRow:Product):boolean {
+  return hasSellerIdentity(cartRow) && (sellerIdentity(publicRow)!==sellerIdentity(cartRow) ||
+    (!!cartRow.partnerStoreId && !!cartRow.partnerStore && cartRow.partnerStoreId!==cartRow.partnerStore.id));
+}
+// A newer authenticated observation can disprove public availability, but
+// cannot independently reopen a booth or publish a private SKU.
+export function catalogObservedSellerClosed(product:Product|undefined) {
+  const id=product&&sellerIdentity(product);
+  return id?closedCartSellers.get(id)?.label:undefined;
+}
+export function catalogStorePurchaseReason(product:Product|undefined):string {
+  if(!product)return '';
+  const latest=newerCartObservations.get(product.id)?.product;
+  if(latest&&sellerIdentityConflict(product,latest))return 'Thông tin gian hàng vừa thay đổi';
+  if(catalogObservedSellerClosed(product))return 'Gian hàng chưa nhận đơn';
+  if(catalog.store&&product.partnerStoreId===catalog.store)return catalogSelectedStoreState.value.reason;
+  return product.partnerStore?.isOpenNow===false?'Gian hàng chưa nhận đơn':'';
+}
+
 // Keep price facets and ordering consistent with the unit the V1 card presents.
 export function listingPrices(product: Product) {
   return typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1'
     ? browseOfferPrices(product) : product;
 }
 function listingStock(product:Product) {
+  if((typeof __STOREFRONT_DESIGN__==='undefined'||__STOREFRONT_DESIGN__==='v1')&&catalogObservedSellerClosed(product))return 0;
   const unit = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1'
     ? smallestHomeUnit(product)??browseSaleUnit(product) : undefined;
   return stockLimit(product,unit?.multiplier??1);
@@ -66,7 +116,8 @@ export function listingDiscountPercent(product: Product) {
 
 
 export const searchHits=computed(()=>rankProducts(products,catalog.query,categories,
-  typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v3' ? stageSellerSearchText : undefined));
+  typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v3' ? stageSellerSearchText : undefined,
+  typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1' ? catalogSearchOffer : undefined));
 // Facet counts and the result set use the same predicates. Brand options
 // depend on the other active filters, but keep the selected value removable.
 const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
@@ -120,18 +171,33 @@ function refreshSnapshot<T>(target: T[], data: T[]) {
 // request start, not completion. Cart responses own their own line snapshots;
 // only a later read may reconcile the shared catalog's purchase fields.
 let observationClock=0, latestCatalogObservation=0;
-const newerCartObservations=new Map<string,{version:number;product:Product & {active:boolean}}>();
+const newerCartObservations=reactive(new Map<string,{version:number;product:Product & {active:boolean}}>());
+const closedCartSellers=reactive(new Map<string,{version:number;label:string}>());
+export const catalogCartObservationConflict=computed(()=>{
+  const conflicts=new Set<string>();
+  for(const p of products){
+    const fresh=newerCartObservations.get(p.id)?.product;
+    if(fresh&&sellerIdentityConflict(p,fresh))conflicts.add('sku:'+p.id);
+    const id=sellerIdentity(p);
+    if(id&&closedCartSellers.has(id)&&p.partnerStore?.isOpenNow!==false)conflicts.add('seller:'+id);
+  }
+  return [...conflicts].sort().join('|');
+});
 export const beginCatalogObservation=()=>++observationClock;
 // Home watches only newly observed combo terms; a stale definition must be
 // checked once using the existing coalesced refresh, not by replaying cart writes.
 export const homeComboCartRevision=ref(0);
 function withCartPurchaseFields(catalogProduct:Product, fresh:Product):Product {
+  // Do not splice a newly moved SKU's offer into the old seller's card.
+  if(sellerIdentityConflict(catalogProduct,fresh))return catalogProduct;
   const units=fresh.units??catalogProduct.units;
   const combo=catalogProduct.category==='combo';
   // Cart product.price is the selected pack's price, NOT the catalog base
   // price. Only a legacy SKU without units or a managed combo has one price.
   const singlePrice=combo || !units?.length;
-  return {...catalogProduct,units,
+  const publicUnit=fresh.units?.find(u=>u.isDefault)??fresh.units?.find(u=>u.multiplier===1);
+  return {...catalogProduct,name:fresh.name,units,
+    ...(publicUnit&&!combo?{unit:publicUnit.name,price:publicUnit.price,oldPrice:publicUnit.oldPrice??null}:{}),
     variants:fresh.variants??catalogProduct.variants,inventory:fresh.inventory??catalogProduct.inventory,
     ...(singlePrice?{price:fresh.price,oldPrice:fresh.oldPrice??null}:{}),
     ...(combo&&fresh.comboItems!==undefined?{comboItems:fresh.comboItems}:{}),
@@ -145,6 +211,10 @@ export function observeCartProduct(version:number, fresh:Product & {active:boole
   if(version<=latestCatalogObservation || (newerCartObservations.get(fresh.id)?.version??0)>version ||
     (fresh.active!==true && fresh.active!==false))return;
   newerCartObservations.set(fresh.id,{version,product:fresh});
+  const seller=sellerIdentity(fresh),summary=fresh.partnerStore;
+  if(seller&&summary?.id===seller&&summary.isOpenNow===false&&version>=(closedCartSellers.get(seller)?.version??0)){
+    closedCartSellers.set(seller,{version,label:summary.availability==='outside_hours'?'Ngoài giờ mở bán':'Quầy tạm nghỉ'});
+  }
   const index=products.findIndex(p=>p.id===fresh.id);
   if(index<0)return; // a private cart must never add a SKU to a public catalog
   if(fresh.active===false)products.splice(index,1);
@@ -163,6 +233,7 @@ function applyProductObservation(version:number, data:Product[]) {
     return newer.product.active===false ? [] : [withCartPurchaseFields(row,newer.product)];
   });
   for(const [id,entry] of newerCartObservations)if(entry.version<=version)newerCartObservations.delete(id);
+  for(const [id,entry] of closedCartSellers)if(entry.version<=version)closedCartSellers.delete(id);
   refreshSnapshot(products,reconciled);
 }
 
