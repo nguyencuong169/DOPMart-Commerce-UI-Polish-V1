@@ -2,11 +2,12 @@
 import { SwitchRoot } from "reka-ui";
 import DopTaskHeading from "./DopTaskHeading.vue";
 import DopAsyncButton from './DopAsyncButton.vue';
-import { Bell, Newspaper, Tag, LoaderCircle } from '@lucide/vue';
+import { Bell, Newspaper, Tag, LoaderCircle, ChevronDown } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
 
-defineProps<{pageHeading?: boolean}>();
+defineProps<{pageHeading?: boolean;settingsSection?:boolean;mobileAccordion?:boolean;expanded?:boolean}>();
+const emit=defineEmits<{toggleSettings:[]}>();
 
 type Preferences = { news: boolean; promotions: boolean };
 type PreferenceChange = { key: keyof Preferences; enabled: boolean };
@@ -190,10 +191,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="purchase-panel notification-preferences" :data-retail="v1?'v1':undefined" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
+  <component :is="settingsSection?'details':'section'" :id="settingsSection?'account-settings-notifications':undefined" class="purchase-panel notification-preferences" :class="{ 'v1-settings-item': settingsSection }"
+    :open="settingsSection ? expanded : undefined" :data-retail="v1?'v1':undefined" :aria-busy="settingsSection && loading || undefined"
+    :aria-labelledby="settingsSection&&mobileAccordion?headingId+'-disclosure':headingId" :aria-describedby="headingId + '-summary'">
+    <summary v-if="settingsSection" class="v1-settings-summary" @click.prevent="emit('toggleSettings')">
+      <DopTaskHeading :id="headingId+'-disclosure'" level="h2" :icon="Bell" title="Tùy chọn nhận tin"/><ChevronDown class="v1-settings-chevron" :size="20" aria-hidden="true"/>
+    </summary>
     <div class="customer26-section-heading">
       <div>
-        <DopTaskHeading v-if="v1" :level="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }" :icon="Bell" title="Tùy chọn nhận tin"/><component v-else :is="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }">Tùy chọn nhận tin</component>
+        <DopTaskHeading v-if="v1" v-show="!settingsSection || !mobileAccordion" :level="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }" :icon="Bell" title="Tùy chọn nhận tin"/><component v-else :is="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }">Tùy chọn nhận tin</component>
         <p :id="headingId + '-summary'">Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
       </div>
       <Bell v-if="!v1" :size="24" class="customer26-accent" aria-hidden="true" />
@@ -246,7 +252,7 @@ onBeforeUnmount(() => {
         :disabled="loading||saving" @click="failedChange && save(failedChange,true)" />
       <button v-else-if="failedChange" type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>
     </div>
-  </section>
+  </component>
 </template>
 
 <style scoped>

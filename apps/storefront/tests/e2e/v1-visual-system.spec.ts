@@ -207,9 +207,13 @@ for(const width of [390,768,1366,1920]){
       await page.goto(tab==='orders'?'/orders?ui=v1':'/account?tab='+tab+'&ui=v1');
       const content=page.locator('.customer26-content');
       await expect(content.locator('.purchase-page-header')).toHaveCount(0);
-      const heading=content.getByRole('heading',{level:1,name:title,exact:true});
+      const settings=['addresses','profile','payments','notifications'].includes(tab);
+      const heading=content.getByRole('heading',{level:1,name:settings?'Hồ sơ & cài đặt':title,exact:true});
       await titleRole(heading,width<768?24:28);
-      await expect.poll(()=>heading.evaluate(e=>e.closest('.purchase-panel')===e.closest('.customer26-content')?.firstElementChild)).toBe(true);
+      if(settings){
+        await expect(content.getByRole('heading',{level:2,name:title,exact:true})).toBeVisible();
+        await expect(content.locator('.v1-settings-item')).toHaveCount(4);
+      }else await expect.poll(()=>heading.evaluate(e=>e.closest('.purchase-panel')===e.closest('.customer26-content')?.firstElementChild)).toBe(true);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     }
   });
@@ -219,7 +223,7 @@ test('V1 desktop account navigation brand roles and contrast',async({page})=>{
   await page.goto('/account?tab=profile&ui=v1');
   const sidebar=page.locator('aside.customer26-sidebar');
   const selected=sidebar.locator('a[aria-current="page"]');
-  const normal=sidebar.getByRole('link',{name:'Sổ địa chỉ'});
+  const normal=sidebar.getByRole('link',{name:'Thẻ trả trước'});
   await semanticColor(sidebar,'background-color','--cta-primary-bg');
   await semanticColor(normal,'color','--text-on-brand');
   await semanticColor(selected,'background-color','--bg-surface');
@@ -234,7 +238,8 @@ test('V1 desktop account navigation brand roles and contrast',async({page})=>{
   await page.keyboard.press('Tab');
   await expect(selected).toBeFocused();
   await expect(selected).toHaveCSS('outline-style','solid');
-  await normal.click();
-  await expect(sidebar.getByRole('link',{name:'Sổ địa chỉ'})).toHaveAttribute('aria-current','page');
-  await expect(page.getByRole('heading',{level:1,name:'Địa chỉ nhận hàng'})).toBeVisible();
+  await selected.click();
+  await expect(sidebar.getByRole('link',{name:'Hồ sơ & cài đặt'})).toHaveAttribute('aria-current','page');
+  await expect(page.getByRole('heading',{level:1,name:'Hồ sơ & cài đặt'})).toBeVisible();
+  await expect(page.getByRole('heading',{level:2,name:'Địa chỉ nhận hàng'})).toBeVisible();
 });

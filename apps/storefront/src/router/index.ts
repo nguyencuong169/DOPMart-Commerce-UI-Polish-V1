@@ -71,6 +71,34 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
       return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
     }
   }
+  // Legacy direct links keep addressing their original settings section.
+  // The combined V1 workspace must not make the inbox/address shortcut
+  // leave its target below the fold. Browser Back is handled above.
+  if(__STOREFRONT_DESIGN__==='v1' && to.name==='account' &&
+    typeof to.query.tab==='string' && ['addresses','payments','notifications'].includes(to.query.tab)){
+    await nextTick();
+    // Wait for the grouped workspace and the loading panels above the
+    // linked target. Scrolling sooner clamps to the shorter loading page.
+    // Bound the wait so a slow/offline read never blocks navigation.
+    let linkedTarget:HTMLElement|null=null;
+    for(let frame=0;frame<64;frame++){
+      if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+      const target=document.getElementById('account-settings-'+to.query.tab);
+      if(target?.getBoundingClientRect().height){
+        linkedTarget=target;
+        const pendingAbove=Array.from(target.parentElement?.querySelectorAll('.v1-settings-item[aria-busy="true"]')??[])
+          .some(panel=>panel!==target&&Boolean(panel.compareDocumentPosition(target)&Node.DOCUMENT_POSITION_FOLLOWING));
+        if(!pendingAbove&&document.fonts.status!=='loading'){
+          await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+          if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+          return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+        }
+      }
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    }
+    if(linkedTarget?.isConnected && router.currentRoute.value.fullPath===to.fullPath)
+      return {el:linkedTarget,top:Number.parseFloat(getComputedStyle(linkedTarget).scrollMarginTop)||0,behavior:'instant'};
+  }
   if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id)||(__STOREFRONT_DESIGN__==='v1'&&to.name==='account'&&to.query.tab!==from.query.tab&&window.matchMedia('(max-width: 767px)').matches))return {top:0,left:0};
   return false;
 };

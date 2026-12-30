@@ -488,7 +488,7 @@ test('V1 account menu navigates all personal tabs and restores wishlist scroll o
   const cards=page.locator('.v1-wish-listing .product-card');
   await expect(cards).toHaveCount(many.length);
   const last=cards.last().locator('a.product-media');
-  for(const [label,tab] of [['Tổng quan','overview'],['Mã ưu đãi','vouchers'],['Sổ địa chỉ','addresses'],['Thông tin cá nhân','profile'],['Thanh toán','payments'],['Thông báo','notifications']]){
+  for(const [label,tab] of [['Tổng quan','overview'],['Mã ưu đãi','vouchers'],['Hồ sơ & cài đặt','profile']]){
     await last.scrollIntoViewIfNeeded();
     const scroll=await page.evaluate(()=>scrollY);
     expect(scroll).toBeGreaterThan(120);

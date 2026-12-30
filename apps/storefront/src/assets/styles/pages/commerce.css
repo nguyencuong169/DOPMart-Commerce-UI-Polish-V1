@@ -1296,7 +1296,7 @@ html[data-storefront-design="v1"] #account-view .customer26-address-panel .custo
   color: var(--text-muted);
 }
 html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-title strong {
-  font: var(--font-bold) var(--text-base)/1.4 var(--font-heading);
+  font: var(--font-regular) var(--text-base)/1.5 var(--font-body);
 }
 html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-actions button {
   min-block-size: var(--btn-height-md);
@@ -1356,7 +1356,7 @@ html[data-storefront-design="v1"] #account-view .customer26-address-panel .custo
     border-block-start: 1px solid var(--border-subtle);
   }
 }
-@media (max-width: 767px) {
+@media (max-width: 767px), (min-width: 1024px) and (max-width: 1199px) {
   html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-add {
     inline-size: var(--btn-height-md);
     min-inline-size: var(--btn-height-md);
@@ -5175,11 +5175,194 @@ html[data-storefront-design="v1"] #account-view .v1-wish-checkbox[aria-checked=t
     display: grid; gap: var(--space-1); padding-block-end: var(--space-3); border-block-end: 1px solid var(--border-subtle);
   }
   html[data-storefront-design="v1"] #account-view .v1-profile-summary dl > div:last-child { border: 0; padding-block-end: 0; }
-  html[data-storefront-design="v1"] #account-view .v1-profile-summary dt { color: var(--text-secondary); font: 600 var(--text-label)/1.5 var(--font-body); }
-  html[data-storefront-design="v1"] #account-view .v1-profile-summary dd { margin: 0; color: var(--text-primary); font: 650 var(--text-base)/1.5 var(--font-body); overflow-wrap: anywhere; }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dt { color: var(--text-secondary); font: var(--font-regular) var(--text-label)/1.5 var(--font-body); }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dd { margin: 0; color: var(--text-primary); font: var(--font-regular) var(--text-base)/1.5 var(--font-body); overflow-wrap: anywhere; }
   html[data-storefront-design="v1"] #account-view .v1-wish-listing .customer212-selection {
     position: sticky; inset-block-end: calc(64px + env(safe-area-inset-bottom,0px)); z-index: 2;
     border: 1px solid var(--border-subtle); background: var(--commerce-paper); box-shadow: var(--commerce-panel-shadow);
   }
   html[data-storefront-design="v1"] #account-view .v1-wish-listing .customer212-selection .purchase-btn { margin-inline-start: auto; }
+}
+
+/* V1 account settings: one workspace, four genuine task sections. Legacy
+   tab links still open the requested section; only narrow screens collapse. */
+html[data-storefront-design="v1"] #account-view .v1-settings-workspace {
+  align-content: start;
+  align-items: start;
+  gap: var(--space-3);
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-workspace-heading {
+  min-inline-size: 0;
+  grid-column: 1 / -1;
+  padding-block: var(--space-1) var(--space-2);
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-workspace-heading p {
+  margin-block-start: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--commerce-body-leading);
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-item {
+  min-inline-size: 0;
+  padding: var(--v1-task-inset);
+  margin: 0;
+  align-self: start;
+  scroll-margin-block-start: calc(var(--commerce-sticky-height) + var(--space-3));
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-summary {
+  display: none;
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-item > .customer26-section-heading {
+  min-inline-size: 0;
+}
+html[data-storefront-design="v1"] #account-view #account-settings-addresses.v1-settings-item > .customer26-section-heading {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+html[data-storefront-design="v1"] #account-view #account-settings-addresses.v1-settings-item > .customer26-section-heading > .v1-address-add {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+html[data-storefront-design="v1"] #account-view .v1-settings-item .customer26-address-actions {
+  flex-wrap: wrap;
+}
+/* Reserve bold for section headings and the primary action; recorded values,
+   field labels, secondary actions and inactive navigation read as body text. */
+html[data-storefront-design="v1"] #account-view .v1-settings-workspace .dop-task-heading {
+  font-weight: var(--font-bold);
+}
+html[data-storefront-design="v1"] #account-view .v1-settings-workspace :is(.dop-field-label,.customer26-address strong,.customer26-address-actions button,.preference-copy strong) {
+  font-weight: var(--font-regular);
+}
+html[data-storefront-design="v1"] #account-view .customer26-layout:has(> .v1-settings-workspace) .customer26-sidebar :is(.customer26-identity strong,.customer26-nav a:not([aria-current="page"])) {
+  font-weight: var(--font-regular);
+}
+@media (min-width: 1024px) {
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: stretch;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item {
+    align-self: stretch;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace > :is(.v1-settings-workspace-heading,a.purchase-btn) {
+    grid-column: 1 / -1;
+  }
+  /* Keep identity and delivery tasks first, at a readable form width. */
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields > :has(#account-prof-email):last-child {
+    grid-column: 1 / -1;
+  }
+  /* Address actions remain with their record, even in the half-width card. */
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace #account-settings-addresses .customer26-address:has(.customer26-address-actions) > div {
+    grid-template-columns: minmax(0,1fr);
+    row-gap: var(--space-1);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace #account-settings-addresses .customer26-address:has(.customer26-address-actions) > div > :is(.customer26-address-title,p,.customer26-address-actions,.customer26-confirm) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace #account-settings-addresses .customer26-address-actions {
+    justify-content: flex-end;
+  }
+}
+/* Wide half-page forms have room for the three standard fields in one row;
+   stay at two fields per row on smaller screens to keep inputs readable. */
+@media (min-width: 1800px) {
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields:has(> .dop-field:nth-child(3):last-child) {
+    grid-template-columns: minmax(0,1fr) minmax(0,.85fr) minmax(0,1.25fr);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields > :has(#account-prof-email):last-child {
+    grid-column: auto;
+  }
+}
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace-heading {
+    padding-inline: var(--space-3);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item {
+    position: relative;
+    padding: var(--space-2) var(--space-3);
+  }
+  /* Disclosure and CRUD CTA are separate targets, not nested interactive
+     controls. Place the single 44px action beside the open summary. */
+  html[data-storefront-design="v1"] #account-view .v1-settings-item[open]:has(> .customer26-section-heading > :is(.v1-profile-edit,.v1-address-add)) > .v1-settings-summary {
+    margin-inline-end: calc(var(--btn-height-md) + var(--space-2));
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item[open] > .customer26-section-heading > :is(.v1-profile-edit,.v1-address-add) {
+    position: absolute;
+    inset-block-start: calc(var(--space-2) + 2px);
+    inset-inline-end: var(--space-3);
+    margin: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .customer26-profile-panel.v1-settings-item > .customer26-section-heading {
+    display: contents;
+  }
+  html[data-storefront-design="v1"] #account-view .customer26-profile-panel.v1-settings-item > .customer26-section-heading > div {
+    display: none;
+  }
+  html[data-storefront-design="v1"] #account-view #account-settings-addresses.v1-settings-item > .customer26-section-heading {
+    display: block;
+    border-block-end: 0;
+    padding-block: 0;
+  }
+
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary {
+    list-style: none;
+    display: flex;
+    min-block-size: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2);
+    border: 1px solid transparent;
+    border-radius: var(--commerce-control-radius);
+    color: var(--text-primary);
+    cursor: pointer;
+    min-inline-size: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary::-webkit-details-marker {
+    display: none;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary .dop-task-heading {
+    margin: 0;
+    font: var(--commerce-panel-title-font);
+    color: inherit;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary .v1-settings-chevron {
+    flex: none;
+    color: var(--text-secondary);
+    transition: transform var(--motion-normal) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item[open] > .v1-settings-summary {
+    background: var(--selection-bg);
+    color: var(--selection-text);
+    border-color: var(--selection-border);
+    margin-block-end: var(--space-3);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item[open] .v1-settings-chevron {
+    transform: rotate(180deg);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: 2px;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-item > .customer26-section-heading {
+    margin-block-end: var(--space-2);
+  }
+}
+@media (max-width: 359px) {
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-settings-summary .v1-settings-chevron {
+    inline-size: 18px;
+    block-size: 18px;
+  }
 }

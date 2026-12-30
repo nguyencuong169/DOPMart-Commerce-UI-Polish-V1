@@ -71,19 +71,22 @@ const links=computed(()=>[
  {key:'payments',label:'Thanh toán',icon:Banknote},
  ...(!remote?[{key:'settings',label:'Cài đặt',icon:Settings}]:[])
 ]);
+const settingsKeys=['profile','addresses','payments','notifications','settings'];
+const activeKey=computed(()=>!v2&&settingsKeys.includes(props.current)?'profile':props.current);
+const v1Links=computed(()=>links.value.filter(link=>!settingsKeys.includes(link.key)||link.key==='profile').map(link=>link.key==='profile'?{...link,label:'Hồ sơ & cài đặt',icon:Settings}:link));
 const v1Groups = [
   {label:'Mua sắm',keys:['overview','orders','wishlist','vouchers','prepaid']},
-  {label:'Tài khoản',keys:['addresses','profile','payments','notifications','settings']},
+  {label:'Tài khoản',keys:['profile']},
   {label:'Gian hàng',keys:['seller']},
 ];
 const v1MobileGroups = [
   {label:'Mua sắm',keys:['orders','wishlist','vouchers','prepaid']},
-  {label:'Tài khoản',keys:['overview','profile','addresses','payments']},
-  {label:'Tiện ích',keys:['notifications','seller','settings']},
+  {label:'Tài khoản',keys:['overview','profile']},
+  {label:'Tiện ích',keys:['seller']},
 ];
 const navigation = computed(() => v2
   ? [{label:'',links:links.value}]
-  : (mobile.value?v1MobileGroups:v1Groups).map(group=>({label:group.label,links:group.keys.flatMap(key=>links.value.filter(link=>link.key===key))})).filter(group=>group.links.length));
+  : (mobile.value?v1MobileGroups:v1Groups).map(group=>({label:group.label,links:group.keys.flatMap(key=>v1Links.value.filter(link=>link.key===key))})).filter(group=>group.links.length));
 </script>
 <template>
   <component :is="mobile ? 'dialog' : 'aside'" ref="shell" class="customer26-sidebar"
@@ -106,7 +109,7 @@ const navigation = computed(() => v2
     <nav id="account-sections" ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <template v-for="group in navigation" :key="group.label">
       <p v-if="group.label">{{ group.label }}</p>
-      <RouterLink v-for="link in group.links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'||link.key==='prepaid'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined" @click="mobile && closeMenu()"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
+      <RouterLink v-for="link in group.links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'||link.key==='prepaid'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="activeKey===link.key?'page':undefined" @click="mobile && closeMenu()"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
       </template>
     </nav>
     <div v-if="$slots.footer" class="customer26-sidebar-footer"><slot name="footer"/></div>

@@ -93,7 +93,8 @@ test('an inbox footer opens durable account preferences; switches persist indepe
   await expect(page).toHaveURL(/\/account\?tab=notifications$/);
   await expect(inbox).toBeHidden();
   const nav = await accountNav(page);
-  await expect(nav.getByRole('link', { name: 'Thông báo' })).toHaveAttribute('aria-current', 'page');
+  const grouped=await page.locator('html').getAttribute('data-storefront-design')==='v1';
+  await expect(nav.getByRole('link', { name: grouped?'Hồ sơ & cài đặt':'Thông báo' })).toHaveAttribute('aria-current', 'page');
   await closeAccountNav(page);
   const newsSwitch = page.getByRole('switch', { name: 'Tin DOP Mart' });
   const promoSwitch = page.getByRole('switch', { name: 'Khuyến mãi' });
@@ -192,7 +193,9 @@ test('a pending save from a signed-out account cannot overwrite the new account 
     await page.locator('#auth-contact').fill('fixture-b@example.test');
     await page.locator('#auth-pass').fill('Fixture123456');
     await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-    await (await accountNav(page)).getByRole('link', { name: 'Thông báo' }).click();
+    const grouped=await page.locator('html').getAttribute('data-storefront-design')==='v1';
+    await (await accountNav(page)).getByRole('link', { name: grouped?'Hồ sơ & cài đặt':'Thông báo' }).click();
+    if(grouped&&page.viewportSize()!.width<768)await page.locator('#account-settings-notifications > summary').click();
     await expect(newsSwitch).not.toBeChecked();
     await expect(page.getByRole('switch', { name: 'Khuyến mãi' })).toBeChecked();
   } finally {
@@ -256,4 +259,29 @@ test('V1 notification preferences shows pending on the initiating switch only',a
  }finally{release();}
  await expect(news).toBeChecked();
  expect(updates).toHaveLength(1);
+});
+
+test('V1 combined settings keeps a pending preference when its mobile section collapses',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const {updates}=await fixture(page);
+ let release!:()=>void;const hold=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**'+prefsPath, async r=>{
+  if(r.request().method()!=='PATCH')return r.fallback();
+  await hold;return r.fallback();
+ });
+ await page.goto(settingsPath+'&ui=v1');
+ const section=page.locator('#account-settings-notifications');
+ const newsSwitch=section.getByRole('switch',{name:'Tin DOP Mart'});
+ const sent=page.waitForRequest(r=>r.url().endsWith(prefsPath)&&r.method()==='PATCH');
+ await newsSwitch.click();await sent;
+ await expect(newsSwitch).toBeDisabled();
+ await page.locator('#account-settings-payments > summary').click();
+ await expect(section).not.toHaveAttribute('open');
+ await expect(page.locator('#account-settings-payments')).toHaveAttribute('open','');
+ await section.locator('summary').click();
+ await expect(newsSwitch).toBeDisabled();
+ release();
+ await expect(newsSwitch).toBeChecked();
+ await expect(newsSwitch).toBeEnabled();
+ expect(updates).toEqual([{token:'fixture-a',change:{news:true}}]);
 });
