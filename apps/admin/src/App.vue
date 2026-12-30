@@ -27,7 +27,7 @@ const cashierName = computed(() => staff.value?.name?.trim() || staff.value?.ema
 const cashierRole = computed(() => staff.value?.role ? (staffRoleLabels[staff.value.role] ?? 'Nhân viên') : '');
 
 const searchPlaceholder = computed(() => {
-  if (route.path === '/announcements' || route.path === '/classifieds') return '';
+  if (route.path === '/announcements' || route.path === '/classifieds' || route.path === '/settings') return '';
   if (route.path === '/') {
     const orders = canVisit('/orders');
     const inventory = canVisit('/inventory');
@@ -70,6 +70,7 @@ const pageSubtitle = computed(() => {
     '/announcements': 'Soạn và gửi thông báo trong ứng dụng',
     '/classifieds': 'Xem báo cáo và gỡ tin rao vặt của đồng nghiệp',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
+    '/settings': 'Cài đặt giao diện hiển thị cho Storefront V1',
     '/': 'Việc cần xử lý tại quầy',
   };
   return subtitles[route.path] || '';
@@ -91,10 +92,11 @@ const allNavItems: NavItemConfig[] = [
   { key: '/classifieds', label: 'Rao vặt', mobileLabel: 'Rao vặt', to: '/classifieds' },
   { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
   { key: '/staff', label: 'Nhân viên', mobileLabel: 'Nhân viên', to: '/staff' },
+  { key: '/settings', label: 'Cài đặt', to: '/settings' },
 ];
 
 const navItems = computed(() =>
-  allNavItems.filter((item) => ['/announcements', '/classifieds', '/prepaid'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
+  allNavItems.filter((item) => ['/announcements', '/classifieds', '/prepaid', '/settings'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
 );
 
 const todayTick = ref(Date.now());

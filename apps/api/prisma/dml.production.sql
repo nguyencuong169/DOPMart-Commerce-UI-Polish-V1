@@ -388,3 +388,6 @@ WHERE (p.id,p."faceValue") IN (('prod-prepaid-200',200000),('prod-prepaid-300',3
     SELECT 1 FROM "PrepaidPlan" other WHERE other."faceValue"=p."faceValue" AND other.active AND other.id<>p.id
   );
 -- END PREPAID_CARD_PRODUCTION_DML
+
+-- Presentation defaults. Never reset an existing administrator preference.
+INSERT INTO public."StorefrontSettings" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING;

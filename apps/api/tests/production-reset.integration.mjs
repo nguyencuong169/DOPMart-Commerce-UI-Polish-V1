@@ -149,7 +149,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
-    assert.match(cli(['prisma/db-smoke-check.ts']), /all 48 models are queryable/);
+    assert.match(cli(['prisma/db-smoke-check.ts']), /all 49 models are queryable/);
   };
 
   const rootProfile = join(root, '.env');
@@ -866,6 +866,23 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(dumps().length,n+1);
     assert.match(sync(),/DB đã khớp/);
     assert.equal(dumps().length,n+1);
+  });
+  await t.test('missing StorefrontSettings is additive; repeat sync preserves administrator choice',async()=>{
+    await query('DROP TABLE "StorefrontSettings"');
+    const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
+    assert.match(setup(['--sync','--check']),/mặc định 404 Lạc quầy/);
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
+    assert.equal(after.StorefrontSettings.count,'1');
+    assert.equal((await databases())[active],oid);
+    assert.equal(dumps().length,n+1);
+    await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='smart-recovery',revision=2 WHERE id=1`);
+    const selected=await backupState(active);
+    assert.match(sync(),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),selected);
+    await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='lac-quay',revision=3 WHERE id=1`);
   });
   await t.test('explicit opening sync: activate only untouched valid offers, audit, preserve ledger, and never reactivate',async()=>{
     const before=await backupState(active), previousOid=(await databases())[active], loginBefore=read(report), profileBefore=read(profile);

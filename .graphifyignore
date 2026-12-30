@@ -1,3 +1,7 @@
 # Non-source artifacts (not part of DOP Mart application code).
 prototypes/storefront-v43/src/assets/KHBD_TiengViet_3A5_Thang1_SongNgu.docx
 graphify-out/converted/
+
+# Root Vite build artifacts duplicate the authoritative Vue/TypeScript sources.
+/assets/*.js
+/assets/*.css

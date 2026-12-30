@@ -18,6 +18,7 @@ export const sections = [
   { path: '/announcements', name: 'Tin DOP Mart' },
   { path: '/classifieds', name: 'Rao vặt' },
   { path: '/prepaid', name: 'Thẻ trả trước' },
+  { path: '/settings', name: 'Cài đặt' },
 ];
 
 const router = createRouter({
@@ -43,6 +44,7 @@ const router = createRouter({
         () => import('./pages/Announcements.vue'),
         () => import('./pages/Classifieds.vue'),
         () => import('./pages/PrepaidCards.vue'),
+        () => import('./pages/StorefrontSettings.vue'),
       ][i],
     })),
     { path: '/:pathMatch(.*)*', redirect: '/' },

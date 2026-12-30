@@ -58,6 +58,7 @@ const dailyVoucherObjects=[
 const voucherAccountObjects=['Promotion.column.accountLimit','Promotion.constraint.Promotion_accountLimit_nonnegative',
   'PartnerVoucher.column.accountLimit','PartnerVoucher.constraint.PartnerVoucher_accountLimit_nonnegative'];
 const giftScope='PrepaidCard.column.fullPriceOnly';
+const isStorefrontSettings=(k:string)=>k.startsWith('StorefrontSettings.');
 const isCartRebuy=(k:string)=>k.startsWith('CartRebuy.');
 const authTables=['CustomerPasskey','CustomerAuthChallenge'];
 const isCustomerAuth=(k:string)=>authTables.some(t=>k.startsWith(t+'.'));
@@ -95,6 +96,9 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   const walletAbsent=![...actual.keys()].some(isPartnerWallet);
   if(walletAbsent&&(await db.query(`SELECT to_regclass('public."SavedPartnerVoucher"') IS NOT NULL AS occupied`)).rows[0].occupied)
     throw new Error('SavedPartnerVoucher không phải bảng đúng cấu trúc; dừng đồng bộ.');
+  const settingsAbsent=![...actual.keys()].some(isStorefrontSettings);
+  if(settingsAbsent&&(await db.query(`SELECT to_regclass('public."StorefrontSettings"') IS NOT NULL AS occupied`)).rows[0].occupied)
+    throw new Error('StorefrontSettings không phải bảng đúng cấu trúc; dừng đồng bộ.');
   const rebuyAbsent=![...actual.keys()].some(isCartRebuy);
   if(rebuyAbsent&&(await db.query(`SELECT to_regclass('public."CartRebuy"') IS NOT NULL AS occupied`)).rows[0].occupied)
     throw new Error('CartRebuy không phải bảng đúng cấu trúc; dừng đồng bộ.');
@@ -107,6 +111,7 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   }
   const allowed = new Set([...bounds, allocation, ...indexes]);
   if(customerAuthAbsent)keys.filter(isCustomerAuth).forEach(k=>allowed.add(k));
+  if(settingsAbsent)keys.filter(isStorefrontSettings).forEach(k=>allowed.add(k));
   if(rebuyAbsent)keys.filter(isCartRebuy).forEach(k=>allowed.add(k));
   if(walletAbsent)keys.filter(isPartnerWallet).forEach(k=>allowed.add(k));
   if (dailyVoucherObjects.every(k=>!actual.has(k))) dailyVoucherObjects.forEach(k=>allowed.add(k));
@@ -122,13 +127,17 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   ];
   if (drift.length) throw new Error('Schema không hỗ trợ hoặc nâng cấp dở: ' + drift.slice(0, 12).join(', '));
   const tables = keys.filter((k) => k.includes('.table.') && actual.has(k)).map((k) => k.split('.')[0]);
-  if (tables.length !== (absent ? 44 : 48) - (customerAuthAbsent ? 2 : 0) - (costAbsent ? 1 : 0) - (walletAbsent ? 1 : 0) - (rebuyAbsent ? 1 : 0)) throw new Error('Sai số bảng trong hợp đồng schema.');
+  if (tables.length !== (absent ? 45 : 49) - (customerAuthAbsent ? 2 : 0) - (costAbsent ? 1 : 0) - (walletAbsent ? 1 : 0) - (rebuyAbsent ? 1 : 0) - (settingsAbsent ? 1 : 0)) throw new Error('Sai số bảng trong hợp đồng schema.');
   return { cards: absent ? 'absent' : legacy ? 'legacy' : 'current',
     costAdjustments: costAbsent ? 'absent' : 'current', tables, missing };
 }
 
 // Only definitions from the pinned contract are executable, never live metadata.
-export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string,partnerWalletSql:string,cartRebuySql:string,customerAuthSql:string) {
+export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string,partnerWalletSql:string,cartRebuySql:string,customerAuthSql:string,storefrontSettingsSql:string) {
+  if(shape.missing.includes('StorefrontSettings.table.StorefrontSettings')){
+    await db.query(storefrontSettingsSql);
+    await db.query(`INSERT INTO public."StorefrontSettings" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING`);
+  }
   if(shape.missing.includes('CustomerPasskey.table.CustomerPasskey'))await db.query(customerAuthSql);
   if(shape.missing.includes('CartRebuy.table.CartRebuy'))await db.query(cartRebuySql);
   if (shape.costAdjustments === 'absent') await db.query(costAdjustmentSql);

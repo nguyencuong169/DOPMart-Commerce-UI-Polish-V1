@@ -867,3 +867,6 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM "PrepaidPlan" p WHERE p."faceValue"=seed.face)
 ON CONFLICT ("id") DO NOTHING;
 -- END PREPAID_CARD_DEMO_DML
+
+-- Presentation defaults. Never reset an existing administrator preference.
+INSERT INTO public."StorefrontSettings" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING;

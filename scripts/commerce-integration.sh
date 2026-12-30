@@ -134,6 +134,7 @@ run_integration "$suite"
 # Reuse the isolated guest fixture; stock recovery releases no holds.
 export DOP_GUEST_STAFF_EMAIL="$ADMIN_EMAIL" DOP_GUEST_STAFF_PASSWORD="$ADMIN_PASSWORD"
 run_integration group-stale-stock
+run_integration storefront-settings
 
 # Read-only recommendation and scoped SSE checks on the same disposable guest DB.
 export DOP_SECURITY_FIXTURE=1 DOP_SECURITY_API="$DOP_PREPAID_API"

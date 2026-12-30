@@ -33,6 +33,8 @@ export function frontendSharedFiles(apps) {
     'commerce-seller-label.ts', 'pack-retail-directive.ts', 'packshot-white-matte.ts',
     'prepaid-commerce.ts', 'product-artwork-variants.ts', 'product-image-path.ts', 'product-image-revision.ts', 'product-photo-size.ts',
     'realtime-notifications.ts', 'request-timeout.ts', 'use-header-popover.ts',
+    'storefront-404-designs.ts',
+    ...['dop-404.webp', 'dop-404-smart.webp', 'dop-404-snack.webp', 'dop-404-store.webp'].map(file => 'storefront/src/assets/images/' + file),
   ].map(file => resolve(apps, file));
 }
 export function importWorkbookFiles(apps) {

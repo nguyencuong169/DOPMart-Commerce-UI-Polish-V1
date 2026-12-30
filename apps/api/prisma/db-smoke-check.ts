@@ -10,6 +10,7 @@ async function main(): Promise<void> {
 
   // Exercise catalog columns and units even when no products have been seeded.
   await Promise.all([
+    db.storefrontSettings.findMany({ take: 1 }),
     db.category.findMany({ take: 1 }),
     db.partnerStore.findMany({ take: 1 }),
     db.partnerVoucher.findMany({ take: 1 }),
@@ -63,7 +64,7 @@ async function main(): Promise<void> {
     db.classifiedImage.findMany({ take: 1 }),
   ]);
 
-  console.log('Prisma database contract OK: all 48 models are queryable.');
+  console.log('Prisma database contract OK: all 49 models are queryable.');
 }
 
 main()

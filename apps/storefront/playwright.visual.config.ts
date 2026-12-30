@@ -15,6 +15,7 @@ export default defineConfig({
       name: 'chromium',
       testMatch: [
         'v1-visual-system.spec.ts',
+        'not-found-v1.spec.ts',
         'v1-mobile-layout.spec.ts',
         'v1-desktop-layout.spec.ts',
         'market-search-layout.spec.ts',
