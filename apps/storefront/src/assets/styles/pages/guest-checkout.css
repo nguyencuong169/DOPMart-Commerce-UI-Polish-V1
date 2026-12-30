@@ -172,7 +172,7 @@ html[data-storefront-design="v1"] .guest-v1-rail-amount { display:none; }
 }
 @media (max-width:767px) {
   html[data-storefront-design="v1"] .guest-checkout-layout.has-purchase-rail .guest-grand { display:none; }
-  html[data-storefront-design="v1"] .guest-checkout-page .guest-summary .guest-items { gap:var(--space-1); }
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-summary .guest-items { row-gap:var(--space-2); }
   html[data-storefront-design="v1"] .guest-checkout-page .guest-summary > .guest-secondary { justify-self:start;width:auto;min-height:44px; }
   html[data-storefront-design="v1"] .guest-checkout-page .guest-summary .guest-items li { padding-block:5px; }
   html[data-storefront-design="v1"] .guest-checkout-page:has(.guest-confirm-rail.purchase-mobile-rail) {

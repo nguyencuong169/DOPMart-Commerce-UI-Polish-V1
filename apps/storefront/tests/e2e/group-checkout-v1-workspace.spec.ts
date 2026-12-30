@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure } from './visualFixture';
+import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expectVerticalRowGap } from './visualFixture';
 
 const products = [
   {id:'sku-04990', name:'Red Bull', unit:'Lốc 6 lon 250ml', price:70700, imagePath:'uploads/products/sku-04990/pack.webp', category:'drinks'},
@@ -360,6 +360,7 @@ test('V1 group mobile independent panels keep member products and validate close
   await delivery.click();await payment.click();await expect(page.locator('#gs-payment-panel')).toBeVisible();await payment.click();
   await products.click();await expect(page.locator('#group-cart-items')).toBeHidden();await products.click();
   await expect(page.locator('#group-cart-items .gs-member')).toHaveCount(2);
+  for(const member of await page.locator('#group-cart-items .gs-member').all())await expectVerticalRowGap(member.locator('.gs-photo-tile'),16);
   await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
   await expect(page.getByRole('button',{name:'Xác nhận đặt hàng (COD)'})).toBeEnabled();
   await expect(delivery).toHaveAccessibleDescription('Đã kiểm tra tổng tiền');

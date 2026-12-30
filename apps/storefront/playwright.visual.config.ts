@@ -61,7 +61,7 @@ export default defineConfig({
     },
     { name: 'catalog-group-contract-v1', testMatch:'home-v1-freshness.spec.ts',grep:/C02 Catalog whole group/,fullyParallel:true },
     { name: 'v1-checkout-review', testMatch:'checkout-v1-ui-review.spec.ts',grepInvert:/v3 reviews/i },
-    { name: 'v1-guest-checkout-artwork', testMatch:'guest-checkout.spec.ts',grep:/pickup and delivery options/,grepInvert:/\bv3\b|\bv43\b/ },
+    { name: 'v1-guest-checkout-artwork', testMatch:'guest-checkout.spec.ts',grep:/pickup and delivery options|two product images breathing room/,grepInvert:/\bv3\b|\bv43\b/ },
     {
       name: 'account-pattern-v1',
       testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts'],

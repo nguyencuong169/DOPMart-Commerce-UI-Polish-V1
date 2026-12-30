@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { semanticColor, expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expandCheckoutPanel } from './visualFixture';
+import { semanticColor, expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expandCheckoutPanel, expectVerticalRowGap } from './visualFixture';
 
 const catalog = [
   {id:'sku-07617',name:'Red Bull Extra',price:11200,unit:'Lon 250ml',category:'drinks',imagePath:'uploads/products/sku-07617/packshot.webp',qty:2},
@@ -408,6 +408,7 @@ for(const width of [320,375,390,430]) test('V1 mobile checkout independent discl
   const review=page.getByRole('button',{name:/Xem đơn •/});
   await review.click();await expect(body('products')).toBeVisible();await expect(toggle('products')).toBeFocused();
   await expect(toggle('delivery')).toHaveAttribute('aria-expanded','false');
+  await expectVerticalRowGap(body('products').locator('.checkout25-order-image'),16);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(process.env.CHECKOUT_PANEL_SHOTS&&width===390){
     await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CHECKOUT_PANEL_SHOTS+'/personal-compact.png',fullPage:true,animations:'disabled'});

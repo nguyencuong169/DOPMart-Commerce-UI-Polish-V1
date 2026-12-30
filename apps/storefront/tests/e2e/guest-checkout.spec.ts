@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import {fileURLToPath} from 'node:url';
 import {enter,guestPartner,targets} from './guestCheckoutTargets';
-import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure } from './visualFixture';
+import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expectVerticalRowGap } from './visualFixture';
 const product={id:'guest-qa',name:'Red Bull 250ml',price:12000,unit:'Lon',category:'drinks',brand:'Red Bull',active:true,imagePath:'uploads/products/sku-04990/can.webp',inventory:{quantity:12,availableQuantity:12},units:[{id:'guest-unit',name:'Lon',price:12000,multiplier:1,isDefault:true,imagePath:'uploads/products/sku-04990/can.webp'}]};
 const other={...product,id:'guest-other',name:'Món chưa chọn',units:[]};
-async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,statusAfter?:()=>string){
+async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,statusAfter?:()=>string, selectOther=false){
  const requests:any[]=[];
  const productRows=[partner?{...product,partnerStoreId:guestPartner.id,partnerStore:guestPartner}:product,other];
  await page.addInitScript(({rows})=>{
@@ -12,7 +12,7 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,s
    sessionStorage.setItem('guest-fixture-init','yes');
    localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
   }
- },{rows:[{id:'guest-qa:guest-unit',productId:'guest-qa',unitId:'guest-unit',qty:2,stock:12,unitPrice:12000,unitName:'Lon',checked:true},{id:'guest-other',productId:'guest-other',qty:1,stock:12,unitPrice:12000,checked:false}]});
+ },{rows:[{id:'guest-qa:guest-unit',productId:'guest-qa',unitId:'guest-unit',qty:2,stock:12,unitPrice:12000,unitName:'Lon',checked:true},{id:'guest-other',productId:'guest-other',qty:1,stock:12,unitPrice:12000,checked:selectOther}]});
  await page.route(url=>url.pathname==='/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
  await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
   const p=new URL(route.request().url()).pathname;let json:unknown=[];
@@ -20,8 +20,11 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,s
   if(p==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
   if(p==='/api/commerce/guest/quote'){
    expect(route.request().headers().authorization).toBeUndefined();
-   const b=route.request().postDataJSON();expect(b.lines).toEqual([{productId:'guest-qa',unitId:'guest-unit',quantity:2}]);
-   json={subtotal:24000,shippingFee:0,total:24000,reviewToken:'fixture-review',items:[{...b.lines[0],name:product.name,unitName:'Lon',unitPrice:12000}]};
+   const b=route.request().postDataJSON();
+   const expected=[{productId:'guest-qa',unitId:'guest-unit',quantity:2},...(selectOther?[{productId:'guest-other',unitId:'',quantity:1}]:[])];
+   expect(b.lines).toEqual(expected);
+   const total=selectOther?36000:24000;
+   json={subtotal:total,shippingFee:0,total,reviewToken:'fixture-review',items:b.lines.map((line:any)=>({...line,name:line.productId===product.id?product.name:other.name,unitName:'Lon',unitPrice:12000}))};
   }
   if(p==='/api/commerce/guest/checkout'){
    expect(route.request().headers().authorization).toBeUndefined();
@@ -150,4 +153,17 @@ for(const {version,origin} of targets)test.describe(version,()=>{
   await expect(page.getByRole('button',{name:'Xác nhận đặt hàng'})).toHaveCount(0);
   expect(requests).toHaveLength(0);
  });
+});
+
+
+test('V1 guest mobile checkout gives two product images breathing room',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const requests=await fixture(page,false,false,false,undefined,true);
+  await enter(page,'v1',targets[0]!.origin);
+  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
+  const rows=page.locator('.guest-items li .transaction-product-thumb');
+  await expect(rows).toHaveCount(2);
+  await expectVerticalRowGap(rows,16);
+  await expect(page.locator('.guest-v1-rail-amount strong')).toHaveText('36.000đ');
+  expect(requests).toHaveLength(0);
 });

@@ -92,3 +92,18 @@ export async function expandCheckoutPanel(page:Page, id:string){
   await expect(toggle).toBeVisible();
   if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
 }
+
+// Measure the rendered artwork rather than trusting a CSS declaration: the
+// space between actual product rows must remain legible on compact screens.
+export async function expectVerticalRowGap(artwork:Locator,minGap:number){
+  await expect(artwork.first()).toBeVisible();
+  const bounds=await artwork.evaluateAll(nodes=>nodes.map(node=>{
+    const r=node.getBoundingClientRect();
+    return {top:r.top,bottom:r.bottom,height:r.height};
+  }));
+  expect(bounds.length).toBeGreaterThan(1);
+  for(let i=1;i<bounds.length;i++){
+    expect(bounds[i].height).toBeCloseTo(64,0);
+    expect(bounds[i].top-bounds[i-1].bottom).toBeGreaterThanOrEqual(minGap-1);
+  }
+}
