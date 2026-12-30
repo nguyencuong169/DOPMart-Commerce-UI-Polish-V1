@@ -1,0 +1,22 @@
+<!doctype html><html lang="vi" data-storefront-design="v1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Smart cart component fixture</title></head><body><div id="app" class="storefront-content"></div>
+<script type="module">
+import {createApp, h, ref} from 'vue';
+import {createRouter, createMemoryHistory} from 'vue-router';
+import {createPinia} from 'pinia';
+import CartListContent from '../../../src/components/CartListContent.vue';
+import '@storefront-design.css';
+const product={id:'fixture-mini',name:'Nước kiểm thử',category:'drinks',unit:'Lon',price:12000,oldPrice:null,inventory:{quantity:20},units:[{id:'mini-can',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
+const items=ref([{id:'fixture-mini:mini-can',productId:product.id,unitId:'mini-can',unitName:'Lon',qty:1,stock:20,checked:true,unitPrice:product.price,product}]);
+async function mutate(id,delta){
+  const current=items.value.find(x=>x.id===id);
+  if(!current)return;
+  const next=current.qty+delta;
+  const response=await fetch('/api/commerce/cart/'+product.id,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({quantity:next,unitId:'mini-can',expectedQuantity:current.qty})});
+  if(!response.ok)return false;
+  items.value=next?items.value.map(x=>x.id===id?{...x,qty:next}:x):items.value.filter(x=>x.id!==id);
+  return true;
+}
+const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{render:()=>null}},{path:'/product',name:'pdp',component:{render:()=>null}}]});
+const app=createApp({render:()=>h('div',{style:{maxWidth:'420px',padding:'12px',margin:'auto'}},[h(CartListContent,{items:items.value,applied:null,mutate})])});
+app.use(createPinia()).use(router).mount('#app');
+</script></body></html>

@@ -1,5 +1,7 @@
 import { expect, test, type Browser, type Page, type Locator } from '@playwright/test';
 import { mockVisualApi } from './visualFixture';
+import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
 
 const sku = { id:'smart-phase2', name:'Nước QA', category:'drinks', brand:'DOP', unit:'Lon', price:12000, oldPrice:15000, active:true,
   inventory:{quantity:20,availableQuantity:20}, units:[{id:'smart-can',productId:'smart-phase2',name:'Lon',multiplier:1,price:12000,oldPrice:15000,isDefault:true}] };
@@ -8,12 +10,13 @@ const code='SMART5';
 const outstanding=new Set<()=>void>();
 function deferred(){let finish!:()=>void;const promise=new Promise<void>(r=>finish=r);const resolve=()=>{outstanding.delete(resolve);finish();};outstanding.add(resolve);return {promise,resolve};}
 
-async function setup(page:Page, signedIn=true, partner=false){
+async function setup(page:Page, signedIn=true, partner=false,options:{initialQty?:number;fullPrice?:boolean}={}){
   await mockVisualApi(page);
   const store={id:'smart-store',name:'Gian QA',status:'ACTIVE',themeTone:'orange',isOpenNow:true,availability:'open',activeProductCount:1,availableProductCount:1,inStockProductCount:1,voucherEligible:true};
-  const product=partner?{...sku,partnerStoreId:store.id,partnerStore:store}:sku;
-  let qty=0,saved=false;
-  const state={writes:[] as number[], cartGate:null as ReturnType<typeof deferred>|null, saveGate:null as ReturnType<typeof deferred>|null, readGate:null as ReturnType<typeof deferred>|null, loginGate:null as ReturnType<typeof deferred>|null};
+  const source=options.fullPrice?{...sku,oldPrice:null,units:sku.units.map(unit=>({...unit,oldPrice:null}))}:sku;
+  const product=partner?{...source,partnerStoreId:store.id,partnerStore:store}:source;
+  let qty=options.initialQty??0,saved=false;
+  const state={rejectCart:false,writes:[] as number[], cartGate:null as ReturnType<typeof deferred>|null, saveGate:null as ReturnType<typeof deferred>|null, readGate:null as ReturnType<typeof deferred>|null, loginGate:null as ReturnType<typeof deferred>|null};
   if(signedIn)await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','smart-phase2-fixture'));
   await page.route('**/api/**',async r=>{
     const p=new URL(r.request().url()).pathname, method=r.request().method();
@@ -27,7 +30,7 @@ async function setup(page:Page, signedIn=true, partner=false){
     if(p==='/api/commerce/cart/'+sku.id&&method==='PUT'){
       const body=r.request().postDataJSON() as {quantity:number;unitId:string;expectedQuantity?:number};
       state.writes.push(body.quantity);expect(body.unitId).toBe('smart-can');expect(body.expectedQuantity).toBe(qty);
-      const gate=state.cartGate;if(gate)await gate.promise;qty=body.quantity;json={ok:true};
+      const gate=state.cartGate;if(gate)await gate.promise;if(state.rejectCart){await new Promise(resolve=>setTimeout(resolve,400));await r.fulfill({status:409,json:{message:'Tồn kho đã thay đổi'}});return;}qty=body.quantity;json={ok:true};
     }
     if(p==='/api/promotions')json=[{code,kind:'fixed',value:5000,minimum:10000}];
     if(p==='/api/commerce/saved-vouchers'){const gate=state.readGate;if(gate)await gate.promise;json=saved?[{promotionCode:code}]:[];}
@@ -103,5 +106,83 @@ test('Phase 2 linked-market and mobile detail retain fresh exact-unit purchase g
   await p.goto('/product?id='+sku.id+'&unit=smart-can&ui=v1');
   const basket=p.locator('.pdp25-mobile-basket .smart-cart-control'),plus=basket.locator('.purchase-quantity button:last-child'),minus=basket.locator('.purchase-quantity button:first-child');
   await expect(plus).toBeEnabled();f.cartGate=deferred();await plus.click();await expect.poll(()=>f.writes.length).toBe(2);await expect(plus).toHaveAttribute('aria-busy','true');await expect(minus).not.toHaveAttribute('aria-busy','true');f.cartGate.resolve();await expect(basket.locator('output')).toHaveText('2');
+ });
+});
+
+// Phase 3 Cards. All stock and price changes are isolated API fixtures.
+for(const motion of ['reduce','no-preference'] as const){
+ test('Phase 3 cart row optimistic preview rolls back 409 and voucher meter stays confirmed '+motion,async({browser,page,baseURL})=>{
+  test.setTimeout(120000);
+  for(const width of viewportWidths(page))await withPage(browser,baseURL,width,motion,async p=>{
+   const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
+   const f=await setup(p,true,false,{initialQty:1,fullPrice:true});
+   await p.goto('/cart?ui=v1');
+   const row=p.locator('.cart25-items .smart-cart-row').first(),qty=row.locator('output'),plus=row.getByRole('button',{name:/^Tăng số lượng/}),minus=row.getByRole('button',{name:/^Giảm số lượng/});
+   await expect(qty).toHaveText('1');await expect(p.locator('.dop-voucher-meter')).toHaveAttribute('data-state','unlocked');
+   const pick=p.locator('.dop-voucher-meter').getByRole('button',{name:'Chọn mã'});await expect(pick).toBeEnabled();await pick.click();await expect(pick).toHaveCount(0);
+   f.rejectCart=true;f.cartGate=deferred();await plus.click();await expect.poll(()=>f.writes.length).toBe(1);
+   await expect(row).toHaveAttribute('data-state','updating');await expect(qty).toHaveText('2');await expect(qty).toHaveAttribute('data-optimistic','true');
+   await expect(plus).toHaveAttribute('aria-busy','true');await expect(minus).not.toHaveAttribute('aria-busy','true');
+   await plus.evaluate(el=>(el as HTMLButtonElement).click());expect(f.writes).toEqual([2]);f.cartGate.resolve();
+   await expect(qty).toHaveText('1');await expect(qty).not.toHaveAttribute('data-optimistic','true');await expect(row).toHaveAttribute('data-state','error');await expect(row.getByRole('alert')).toBeVisible();
+   await expect(plus).toBeEnabled();f.rejectCart=false;await plus.click();await expect(qty).toHaveText('2');await expect(row.getByRole('alert')).toHaveCount(0);expect(f.writes).toEqual([2,2]);
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
+  });
+ });
+}
+test('Phase 3 remove line undo toast stays available eight seconds and restores exact unit',async({page})=>{
+ const f=await setup(page,true,false,{initialQty:1});
+ await page.clock.install();await page.goto('/cart?ui=v1');
+ const remove=page.locator('.smart-cart-row').getByRole('button',{name:'Xóa Nước QA',exact:true});
+ await expect(remove).toBeEnabled();await remove.click();
+ const undo=page.locator('#toast').getByRole('button',{name:'Hoàn tác',exact:true});
+ await expect(undo).toBeVisible();await page.mouse.move(0,0);
+ await page.clock.fastForward(7600);await expect(undo).toBeVisible();
+ await page.clock.fastForward(600);await expect(undo).toHaveCount(0);
+ expect(f.writes).toEqual([0]);
+ // Seed the same row using its real add path then remove and undo once.
+ await page.goto('/products?ui=v1');
+ const add=page.locator('#catalog-results .smart-cart-control .cart-add-btn').first();await expect(add).toBeEnabled();await add.click();
+ await expect(page.locator('#catalog-results .card-qty-value').first()).toHaveText('1');
+ await page.goto('/cart?ui=v1');await remove.click();await expect(undo).toBeVisible();await undo.click();
+ await expect(page.locator('.smart-cart-row output')).toHaveText('1');expect(f.writes).toEqual([0,1,0,1]);
+});
+test('Phase 3 compact CartListContent has 44px targets and one write on double-click',async({browser,page})=>{
+ test.setTimeout(120000);
+ const root=fileURLToPath(new URL('../../',import.meta.url));
+ const port=4300+(page.viewportSize()?.width??390);
+ // CartListContent is used by the legacy dialog rather than the current /cart
+ // navigation. Exercise the actual component in a dedicated Vite fixture.
+ const server=await createServer({root,mode:'storefront-v1',server:{host:'127.0.0.1',port,strictPort:true,hmr:false},configFile:root+'vite.config.ts'});
+ await server.listen();
+ try{
+  for(const width of viewportWidths(page))await withPage(browser,'http://127.0.0.1:'+port,width,'reduce',async p=>{
+   const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));
+   await mockVisualApi(p);
+   let writes=0;const gate=deferred();
+   await p.route('**/api/commerce/cart/fixture-mini',async r=>{writes++;await gate.promise;await r.fulfill({json:{ok:true}});});
+   await p.goto('/tests/e2e/fixtures/smart-cart-list.html');
+   const row=p.locator('.smart-cart-row--compact'),plus=row.getByRole('button',{name:'Tăng Nước kiểm thử'}),minus=row.getByRole('button',{name:'Giảm Nước kiểm thử'});
+   await expect(plus).toBeEnabled();
+   for(const control of [plus,minus]){const b=await control.boundingBox();expect(b!.width).toBeGreaterThanOrEqual(44);expect(b!.height).toBeGreaterThanOrEqual(44);}
+   await plus.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});await expect.poll(()=>writes).toBe(1);
+   await expect(row.locator('output')).toHaveText('2');await expect(plus).toHaveAttribute('aria-busy','true');await expect(minus).not.toHaveAttribute('aria-busy','true');
+   gate.resolve();await expect(plus).toBeEnabled();await expect(row.locator('output')).toHaveText('2');expect(writes).toBe(1);
+   expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
+  });
+ }finally{await server.close();}
+});
+test('Phase 3 combo V1 V3 artwork has no visible child list and stays in viewport',async({browser,page,baseURL})=>{
+ test.setTimeout(120000);
+ for(const width of viewportWidths(page))for(const design of ['v1','v3'])await withPage(browser,baseURL,width,'reduce',async p=>{
+  const errors:string[]=[];p.on('pageerror',e=>errors.push(e.message));await mockVisualApi(p);
+  const children=[{...sku,id:'qa-child-a',name:'QA Món con độc nhất A',units:[]},{...sku,id:'qa-child-b',name:'QA Món con độc nhất B',units:[]}];
+  const combo={...sku,id:'combo:smart-qa',name:'Combo QA',category:'combo',price:20000,units:[],comboItems:children.map(c=>({productId:c.id,qty:1}))};
+  await p.route('**/api/**',r=>{const path=new URL(r.request().url()).pathname;return r.fulfill({json:path==='/api/products'?[...children,combo]:path==='/api/categories'?[{id:'drinks',name:'Đồ uống'},{id:'combo',name:'Combo'}]:path==='/api/combos'?[{id:'smart-qa',name:combo.name,comboPrice:combo.price,items:combo.comboItems}]:[]});});
+  await p.goto('/products?category=combo&ui='+design);
+  const card=p.locator('.smart-combo-card').first();await expect(card).toHaveAttribute('data-combo-state','ready');await expect(card.locator('.product-title')).toBeVisible();
+  const visible=await card.innerText();for(const child of children)expect(visible).not.toContain(child.name);
+  await expect(card.locator('.commerce-units-tag--contents')).toHaveCount(0);
+  expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
  });
 });

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SmartCartItemCard, {type SmartCartItemView} from "../components/cart/SmartCartItemCard.vue";
+import {useCartActionScope} from "../composables/useCartActionScope";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import { copyText } from "../../../clipboard-copy";
@@ -482,6 +484,21 @@ async function joinGroup(){
     }else failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";
   }
   finally{busy.value=false;}
+}
+const groupActions=useCartActionScope();
+const groupLineKey=(item:GroupItem)=>'group:'+group.value?.inviteCode+':'+item.productId+(item.unitId?':'+item.unitId:'');
+function groupRow(item:GroupItem):SmartCartItemView {
+  const product:Product={oldPrice:null,category:item.productId.startsWith('combo:')?'combo':'',badge:'',isNew:false,isFeatured:false,desc:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',...item.product};
+  return {id:item.id,productId:item.productId,name:item.product.name,product,unitId:item.unitId,unitName:item.product.unit,
+    unitPrice:item.product.price,qty:item.quantity,optimisticQty:groupActions.getLineState(groupLineKey(item)).optimisticQty,
+    lineTotal:item.quantity*item.product.price,stock:99,maxLimit:99,checked:true};
+}
+async function changeOwnQuantity(item:GroupItem,next:number){
+  if(!canEdit.value||busy.value||next===item.quantity)return;
+  const g=group.value;
+  await groupActions.runLineMutation(groupLineKey(item),{side:next>item.quantity?'inc':'dec',confirmedQty:item.quantity,nextQty:next,
+    work:async()=>{await setQuantity(item.productId,next,item.unitId);return group.value?.id===g?.id&&(myItems.value.find(i=>i.productId===item.productId&&(i.unitId??'')===(item.unitId??''))?.quantity??0)===next;},
+    errorMessage:'Chưa cập nhật được số lượng. Kiểm tra lại giỏ nhóm.'});
 }
 async function setQuantity(productId:string,quantity:number,unitId=""){
   const g=group.value, session=customer.sessionRevision();
@@ -1063,17 +1080,12 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
               </div>
               <template v-if="!groupStage&&isOpen">
                 <div v-if="myMember.items.length" class="cart25-table-head" aria-hidden="true"><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span></div>
-                <article v-for="item in myMember.items" :key="item.id" class="cart25-row gs-line" :class="{'gs-line-edit':canEdit}">
-                  <div class="cart25-product"><span class="cart25-image gs-photo-tile"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
-                    <div class="cart25-product-copy"><strong class="cart25-product-name">{{item.product.name}}</strong><div class="gs-cart-copy-meta"><span class="cart25-item-unit-badge">{{item.product.unit}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{productSeller(item.product).name}}</span></div>
-                    </div>
-                  </div>
-                  <div class="gs-line-calculation">
-                    <div class="cart25-quantity gs-qty"><QuantitySelector v-if="canEdit" :model-value="item.quantity" :min="0" :max="99" :disabled="busy" :label="'Số lượng '+item.product.name" :decrease-label="item.quantity===1?'Xóa '+item.product.name+' · '+item.product.unit:'Giảm số lượng '+item.product.name.toLowerCase()+' · '+item.product.unit" :increase-label="'Tăng số lượng '+item.product.name.toLowerCase()+' · '+item.product.unit" @update:model-value="setQuantity(item.productId,$event,item.unitId)" /><span v-else class="gs-read-quantity">{{item.quantity}}</span></div>
-                    <div class="gs-calc-prices"><div class="gs-calc-operand"><div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong></div><span class="gs-calc-sign" aria-hidden="true">×</span></div>
-                    <div class="gs-calc-result" role="group" aria-label="Thành tiền"><span class="gs-calc-sign" aria-hidden="true">=</span><strong class="cart25-line-total gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong></div></div>
-                  </div>
-                </article>
+                <SmartCartItemCard v-for="item in myMember.items" :key="item.id" :item="groupRow(item)" :to="{name:'pdp',query:{id:item.productId}}"
+                  variant="group" :selectable="false" :editable="canEdit" :removable="false" :busy="busy||groupActions.getLineState(groupLineKey(item)).busy"
+                  :pending-side="groupActions.getLineState(groupLineKey(item)).side" :error="groupActions.getLineState(groupLineKey(item)).error"
+                  @change-qty="changeOwnQuantity(item,$event)">
+                  <template #meta-extra><span v-if="hasPartnerSale" class="market-seller-chip">{{productSeller(item.product).name}}</span></template>
+                </SmartCartItemCard>
               </template>
               <template v-else>
               <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">

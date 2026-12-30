@@ -59,6 +59,9 @@ import DopSelect from "../components/common/DopSelect.vue";
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import '@storefront-cart-workspace.css';
+import SmartCartItemCard, { type SmartCartItemView } from "../components/cart/SmartCartItemCard.vue";
+import VoucherProgressMeter from "../components/common/VoucherProgressMeter.vue";
+import { useCartActionScope } from "../composables/useCartActionScope";
 import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 
 // This route is the personal basket, including the add buttons on its recommended items.
@@ -231,6 +234,11 @@ const partlyChecked = computed(
 const unavailable = computed(() =>
   commerce.cart.filter((i) => !enriched.value.some((x) => x.id === i.id)),
 );
+const cartActions=useCartActionScope();
+function cartRow(item:(typeof enriched.value)[number]):SmartCartItemView {
+  return {...item,name:item.product.name,qty:rawQty(item.id),oldUnitPrice:itemOldPrice(item),maxLimit:quantityLimit(item),
+    optimisticQty:cartActions.getLineState(item.id).optimisticQty};
+}
 const pending = ref(false);
 const removing = ref<{id:string; bulk:boolean}|null>(null);
 const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
@@ -261,7 +269,12 @@ async function changeQty(id: string, old: number, next: number) {
   const controls = trigger?.closest(".cart25-quantity");
   pending.value = true;
   try {
-    await actions.changeCart(id, next - old);
+    if(v2) await actions.changeCart(id,next-old);
+    else await cartActions.runLineMutation(id,{
+      side:next>old?'inc':'dec',confirmedQty:old,nextQty:next,
+      work:async()=>{await actions.changeCart(id,next-old);return rawQty(id)===next&&personalCartStatus.value==='ready';},
+      errorMessage:'Chưa cập nhật được số lượng. Kiểm tra lại giỏ và thử lại.',
+    });
   } finally {
     pending.value = false;
     if (controls) {
@@ -441,7 +454,15 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 {{ sellerGroup.name }}
                 <small>{{ sellerGroup.lines.length }} mặt hàng · {{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
               </component>
-            <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row">
+            <template v-for="item in sellerGroup.lines" :key="item.id">
+            <SmartCartItemCard v-if="!v2" :item="cartRow(item)" variant="full" selectable
+              :to="homeUnitDetailLink(item.productId||item.id,item.product.units?.find(u=>u.id===item.unitId))"
+              :busy="busy||cartActions.getLineState(item.id).busy" :pending-side="cartActions.getLineState(item.id).side"
+              :removing="removing?.id===item.id" :stock-review="quantityNeedsReview(item.id,item.stock)"
+              :shared-stock-note="quantityLimit(item)<item.stock&&rawQty(item.id)>=quantityLimit(item)?'Dùng chung tồn kho với quy cách đã chọn.':null"
+              :error="cartActions.getLineState(item.id).error" @toggle-check="actions.toggleCartItemCheck(item.id)"
+              @change-qty="changeQty(item.id,rawQty(item.id),$event)" @fix-stock="changeQty(item.id,rawQty(item.id),$event)" @remove="remove(item.id)"/>
+            <article v-else class="cart25-row">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"
                   ><input
@@ -540,6 +561,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 <Trash2 :size="19" aria-hidden="true" />
               </button>
             </article>
+            </template>
             </template>
             <div class="cart25-selection" :class="{ 'sr-only': v2 }" aria-live="polite">
               Đã chọn <strong>{{ selectedCount }}</strong> sản phẩm
@@ -709,8 +731,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 >Xem ưu đãi</RouterLink
               >
             </div>
+            <VoucherProgressMeter v-if="!v2" :progress="voucherProgress" :applied-code="checkoutDraft.voucher"
+              show-quick-pick :disabled="busy" @pick="chooseCheckoutVoucher"/>
             <div
-              v-if="voucherProgress"
+              v-else-if="voucherProgress"
               class="cart-voucher-progress"
               :class="{ 'is-unlocked': voucherProgress.unlocked }"
               role="status"

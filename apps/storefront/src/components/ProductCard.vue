@@ -43,7 +43,7 @@ const props = withDefaults(
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
-defineSlots<{ purchase?(): unknown }>();
+defineSlots<{ purchase?(): unknown; 'combo-status'?(): unknown }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
@@ -545,6 +545,7 @@ onBeforeUnmount(() => {
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
         <span v-if="v2 && stockInfo.isLow && !soldOut" class="commerce-stock-quantity card-stock-in-copy" data-low="true">{{ stockInfo.caption }}</span>
       </div>
+      <slot name="combo-status"/>
     </div>
     <div ref="bottomEl" class="product-bottom" :class="{ 'card-wide-price': !v2 && (inCart >= 100 || [displayed.price, displayed.oldPrice].some(amount => amount != null && formatMoney(amount).length > 7)) }">
       <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />

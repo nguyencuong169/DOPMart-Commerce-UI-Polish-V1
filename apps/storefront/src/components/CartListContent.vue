@@ -14,8 +14,15 @@ import {
 } from '../utils/voucherProgress';
 import { imageForSaleUnit } from '../utils/productArtwork';
 import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
+import SmartCartItemCard, {type SmartCartItemView} from './cart/SmartCartItemCard.vue';
+import DopAsyncButton from './common/DopAsyncButton.vue';
+import VoucherProgressMeter from './common/VoucherProgressMeter.vue';
+import {useCartActionScope} from '../composables/useCartActionScope';
+import {actions} from '../runtime/storefront';
+import {homeUnitDetailLink} from '../utils/homeSaleUnit';
+const v1=__STOREFRONT_DESIGN__==='v1';
 
-const props = defineProps<{ items: CartItem[]; applied: { code: string; amount: number } | null }>();
+const props = defineProps<{ items: CartItem[]; applied: { code: string; amount: number } | null; mutate?: (id:string,delta:number)=>Promise<unknown> }>();
 const availablePromos = ref<PromoThreshold[]>([]);
 onMounted(async () => {
   void loadProducts();
@@ -70,7 +77,24 @@ const voucherProgress = computed(() =>
     : null
 );
 
-function change(id: string, d: number) { emit('change', id, d); }
+const cartActions=useCartActionScope();
+const rowState=(id:string)=>cartActions.getLineState(id);
+function row(item:CartItem):SmartCartItemView {
+  const product=itemProduct(item)??{id:item.productId||item.id,name:itemDisplayName(item),price:itemUnitPrice(item),oldPrice:null,category:'',badge:'',isNew:false,isFeatured:false,desc:'',unit:item.unitName||'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:''};
+  return {id:item.id,productId:item.productId||product.id,name:itemDisplayName(item),product,unitId:item.unitId,unitName:item.unitName,
+    unitPrice:itemUnitPrice(item),qty:item.qty,optimisticQty:rowState(item.id).optimisticQty,lineTotal:itemUnitPrice(item)*item.qty,
+    stock:item.stock,maxLimit:Math.min(99,Math.max(0,item.stock)),checked:item.checked};
+}
+async function change(id:string,d:number){
+  if(!v1){emit('change',id,d);return;}
+  const current=props.items.find(item=>item.id===id);
+  if(!current||cartActions.pendingCount.value)return;
+  const next=Math.max(0,current.qty+d);
+  if(next===current.qty||d>0&&next>Math.min(99,current.stock))return;
+  await cartActions.runLineMutation(id,{side:d>0?'inc':'dec',confirmedQty:current.qty,nextQty:next,
+    work:async()=>{await (props.mutate??actions.changeCart)(id,d);return (props.items.find(item=>item.id===id)?.qty??0)===next;},
+    errorMessage:'Chưa cập nhật được số lượng. Kiểm tra lại giỏ và thử lại.'});
+}
 function placeOrder() { emit('order'); }
 </script>
 <template>
@@ -80,8 +104,9 @@ function placeOrder() { emit('order'); }
       <Truck :size="15" aria-hidden="true" />
       <span>{{ hasSelfFulfilled ? 'Quầy tự vận hành giao phần của mình' : 'Miễn phí giao hàng nội bộ văn phòng' }}</span>
     </div>
+    <VoucherProgressMeter v-if="v1" :progress="voucherProgress" :applied-code="applied?.code" compact/>
     <div
-      v-if="voucherProgress"
+      v-else-if="voucherProgress"
       class="mini-voucher-progress"
       :class="{ 'is-unlocked': voucherProgress.unlocked }"
       role="status"
@@ -100,7 +125,11 @@ function placeOrder() { emit('order'); }
     <div class="cart-rows">
       <template v-for="sellerGroup in itemGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
       <h4 v-if="sellerGroup.name" class="market-seller-group">{{ sellerGroup.name }}</h4>
-      <div v-for="item in sellerGroup.lines" :key="item.id" class="cart-row">
+      <template v-for="item in sellerGroup.lines" :key="item.id">
+      <SmartCartItemCard v-if="v1" :item="row(item)" :to="homeUnitDetailLink(item.productId||item.id.split(':')[0],itemProduct(item)?.units?.find(unit=>unit.id===item.unitId))"
+        variant="compact" :removable="false" :busy="cartActions.pendingCount.value>0" :pending-side="rowState(item.id).side" :error="rowState(item.id).error"
+        @change-qty="change(item.id,$event-item.qty)"/>
+      <div v-else class="cart-row">
         <div v-if="itemProduct(item)" class="cart-thumb">
           <CatalogProductArtwork :product="itemProduct(item)!" eager />
         </div>
@@ -118,12 +147,14 @@ function placeOrder() { emit('order'); }
         </div>
       </div>
       </template>
+      </template>
     </div>
     <div class="cart-total">
       <span>Tạm tính</span>
       <span>{{ formatMoney(total) }}</span>
     </div>
-    <button class="btn-pill-primary cart-order-cta" type="button" @click="placeOrder">
+    <DopAsyncButton v-if="v1" class="btn-pill-primary cart-order-cta" label="Thanh toán ngay" icon="arrow" lock-width :phase-labels="{idle:'Thanh toán ngay'}" :disabled="cartActions.pendingCount.value>0" @click="placeOrder"/>
+    <button v-else class="btn-pill-primary cart-order-cta" type="button" @click="placeOrder">
       <span>Thanh toán ngay</span>
       <ArrowRight :size="16" aria-hidden="true" />
     </button>

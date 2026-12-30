@@ -14,7 +14,7 @@ function close() { store.close(); }
 function backdropClose(e: Event) {
   if ((e.target as HTMLElement).id === 'cart-modal') close();
 }
-function onChange(id: string, d: number) { changeCart(id, d); }
+async function onChange(id: string, d: number) { await changeCart(id, d); }
 function onPlaceOrder() { close(); switchView('checkout'); }
 function onGotoShelf() { close(); switchView('storefront'); }
 </script>
@@ -26,7 +26,7 @@ function onGotoShelf() { close(); switchView('storefront'); }
       <button class="modal-close" @click="close">×</button>
     </div>
     <div id="cart-body">
-      <CartListContent v-if="m === 'cart'" :items="commerce.cart" :applied="checkoutState.coupon ?? null" @change="onChange" @order="onPlaceOrder" @close="close" @gotoShelf="onGotoShelf"></CartListContent>
+      <CartListContent v-if="m === 'cart'" :items="commerce.cart" :applied="checkoutState.coupon ?? null" :mutate="onChange" @change="onChange" @order="onPlaceOrder" @close="close" @gotoShelf="onGotoShelf"></CartListContent>
     </div>
   </div>
 </div>
