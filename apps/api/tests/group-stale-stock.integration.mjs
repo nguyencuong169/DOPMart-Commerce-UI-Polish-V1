@@ -90,6 +90,60 @@ try{
    assert.equal((await read(unavailable)).status,'LOCKED');
    await ok(groups+'/'+unavailable.id+'/cancel','POST',{},owner);
  }finally{await db.product.update({where:{id:sku},data:{active:true}});}
+ // HOME-01 H21: a public reviewed combo signature is shared by group reads
+ // and the transactional increase. Stock-only changes are not signed.
+ const third='H21-'+randomUUID();
+ let offer,roomH21,roomShared;
+ try{
+   await ok('/admin/products','POST',{id:third,name:'H21 món thay thế',category:'drinks',price:12000,unit:'Lon',initialStock:40,active:true},staff);
+   offer=await ok('/admin/combos','POST',{name:'H21 kiểm tra combo',comboPrice:20000,items:[{productId:sku,qty:1},{productId:'GUEST-OTHER',qty:1}]},staff);
+   const cid='combo:'+offer.id;
+   const publicOffer=()=>ok('/products/'+encodeURIComponent(cid));
+   const before=await publicOffer();
+   assert.equal(before.comboPurchase.signature,(await ok('/combos/'+offer.id)).offerSignature);
+   roomH21=await ok(groups,'POST',{name:'H21 điều khoản',durationMinutes:30,key:randomUUID()},owner);
+   await ok(groups+'/join','POST',{inviteCode:roomH21.inviteCode},member);
+   const path=groups+'/'+roomH21.id+'/items/'+encodeURIComponent(cid);
+   await ok(path,'PUT',{quantity:1},member); // legacy caller
+   const snapshot=await read(roomH21);
+   assert.equal(snapshot.members.find(m=>!m.isMe).items[0].product.comboPurchase.signature,before.comboPurchase.signature);
+   await ok('/admin/combos/'+offer.id,'PUT',{comboPrice:20000,items:[{productId:third,qty:1},{productId:'GUEST-OTHER',qty:1}]},staff);
+   const after=await publicOffer();
+   assert.deepEqual([before.name,before.price,before.oldPrice,before.inventory.quantity],[after.name,after.price,after.oldPrice,after.inventory.quantity]);
+   assert.notEqual(after.comboPurchase.signature,before.comboPurchase.signature);
+   const stale=await call(path,'PUT',{quantity:1,expectedQuantity:0,expectedOfferSignature:before.comboPurchase.signature},owner);
+   assert.equal(stale.status,409);assert.equal(stale.data.code,'COMBO_OFFER_CHANGED');
+   assert.equal((await read(roomH21)).members.find(m=>m.isMe).items.length,0);
+   assert.equal((await db.groupOrderItem.count({where:{groupId:roomH21.id}})),1);
+   await ok(path,'PUT',{quantity:1,expectedQuantity:0,expectedOfferSignature:after.comboPurchase.signature},owner);
+   assert.equal((await read(roomH21)).members.find(m=>m.isMe).items[0].quantity,1);
+   // Even stale tokens cannot prevent a legitimate decrement.
+   await ok(path,'PUT',{quantity:0,expectedQuantity:1,expectedOfferSignature:before.comboPurchase.signature},owner);
+   await ok(groups+'/'+roomH21.id+'/cancel','POST',{},owner);
+   roomH21=undefined;
+   await ok('/admin/combos/'+offer.id,'PUT',{comboPrice:30000,items:[{productId:sku,qty:2},{productId:'GUEST-OTHER',qty:1}]},staff);
+   const beforeStock=await stock();await adjust(2-beforeStock.quantity);
+   try{
+     const scarce=await publicOffer();
+     roomShared=await ok(groups,'POST',{name:'H21 tồn kho chung',durationMinutes:30,key:randomUUID()},owner);
+     await ok(groups+'/join','POST',{inviteCode:roomShared.inviteCode},member);
+     const sharedPath=groups+'/'+roomShared.id+'/items/'+encodeURIComponent(cid);
+     await ok(sharedPath,'PUT',{quantity:1,expectedQuantity:0,expectedOfferSignature:scarce.comboPurchase.signature},member);
+     const attempt=await call(groups+'/'+roomShared.id+'/items/'+sku,'PUT',{unitId:unit,quantity:1,expectedQuantity:0},owner);
+     assert.equal(attempt.status,409);assert.equal(attempt.data.code,'INSUFFICIENT_STOCK');
+     assert.equal((await read(roomShared)).members.find(m=>m.isMe).items.length,0);
+     await ok(sharedPath,'PUT',{quantity:0,expectedQuantity:1},member);
+     await add(roomShared,1,0);
+     assert.equal((await read(roomShared)).members.find(m=>m.isMe).items[0].quantity,1);
+     assert.equal((await stock()).reservedQuantity,0);
+     await ok(groups+'/'+roomShared.id+'/cancel','POST',{},owner);roomShared=undefined;
+   }finally{await adjust(beforeStock.quantity-2);}
+ }finally{
+   for(const room of [roomH21,roomShared])if(room)await call(groups+'/'+room.id+'/cancel','POST',{},owner);
+   if(offer)await ok('/admin/combos/'+offer.id+'/selling-status','PATCH',{status:'paused'},staff);
+   await call('/admin/products/'+third,'DELETE',undefined,staff);
+ }
+ console.log('PASS H21 same-price composition change rejected transactionally, explicit fresh consent, shared physical stock and safe decrement');
  console.log('PASS V1 quote/checkout stock conflict reopens exactly once, preserves shares, requires every member to re-ready and rejects the old quote');
  console.log('PASS failed last-ready and remove-idle reset ready state; safe decrement, rejected growth, lock/quote exact lines; no reserved stock');
 }finally{await db.$disconnect();}

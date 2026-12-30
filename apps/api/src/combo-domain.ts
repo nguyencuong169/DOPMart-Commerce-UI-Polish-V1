@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { partnerStoreIsOpen, type PartnerStoreStateLike } from './partner-store.ts';
 import { resolveSaleUnit, type SaleUnit } from './sale-unit.ts';
 /** A managed combo is a purchasable offer, not an independent inventory SKU. */
@@ -60,6 +61,22 @@ export function comboLineTotals(c:ComboOffer,quantity=1){
  });
 }
 
+/** Current physical demand and an opaque, stable purchase-terms token.
+ * Stock is deliberately not signed: a concurrent stock-only change is allowed
+ * if the authoritative whole-group plan still fits. Names, selected units,
+ * pack factors, retail and allocated prices are part of the reviewed offer. */
+export function comboPurchaseTerms(c:ComboOffer) {
+ const amounts=comboLineTotals(c);
+ const components=c.items.map((item,index)=>{
+  const sale=comboComponentUnit(item);
+  return {productId:item.productId,qty:item.qty,unitId:sale.id,multiplier:sale.multiplier,
+   name:item.product.name,unitName:sale.name,unitPrice:sale.price,lineNet:amounts[index],
+   availableBase:Math.max(0,(item.product.inventory?.quantity??0)-(item.product.inventory?.reservedQuantity??0))};
+ }).sort((a,b)=>a.productId<b.productId?-1:a.productId>b.productId?1:0);
+ const terms=[c.id,c.name,c.comboPrice,components.map(({availableBase,...part})=>part)];
+ return {signature:createHash('sha256').update(JSON.stringify(terms)).digest('hex'),components};
+}
+
 export function comboSummary(c:ComboOffer,now=new Date()){
  const amounts=comboLineTotals(c);
  const lines=c.items.map((item,index)=>{
@@ -78,7 +95,7 @@ export function comboSummary(c:ComboOffer,now=new Date()){
  // Never advertise a larger percentage than the actual saving (V1/V3).
  const savePct=totalRetail?Math.floor(totalDiscount*100/totalRetail):0;
  const availableSets=comboAvailable(c,now,Number.MAX_SAFE_INTEGER);
- return {itemsResolved:lines,totalRetail,totalDiscount,savePct,availableSets,
+ return {offerSignature:comboPurchaseTerms(c).signature,itemsResolved:lines,totalRetail,totalDiscount,savePct,availableSets,
   availabilityReason:comboAvailabilityReason(c,now),
   quantityRemaining:c.quantityLimit>0?Math.max(0,c.quantityLimit-c.quantitySold):availableSets};
 }
@@ -89,7 +106,7 @@ export function comboProduct(c:ComboOffer,now=new Date()){
  return {id:comboProductId(c.id),name:c.name,price:c.comboPrice,oldPrice:retail>c.comboPrice?retail:null,
   category:'combo',badge:'',isNew:false,isFeatured:false,desc:c.desc??'',unit:'gói',
   brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
-  active:comboIsVisible(c,now),inventory:{quantity:comboAvailable(c,now)},
+  active:comboIsVisible(c,now),inventory:{quantity:comboAvailable(c,now)},comboPurchase:comboPurchaseTerms(c),
   comboItems:c.items.map((i,index)=>({productId:i.productId,qty:i.qty,lineNet:amounts[index]}))};
 }
 

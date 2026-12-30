@@ -389,7 +389,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                         <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
-                        <span v-else-if="groupAtLimit" class="v1-search-badge is-out">Giỏ nhóm đã đủ</span>
+                        <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>
                         <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
                         <span v-else class="v1-search-badge is-in">Còn hàng</span>
                       </span>

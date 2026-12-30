@@ -132,6 +132,24 @@ export function groupPurchaseState(product: Product, rows: readonly GroupPurchas
     compare('name',raw?.name,product.name);
     compare('unit',raw?.unit,unit?.name??product.unit);
     compare('price',raw?.price,unit?.price??product.price);
+    // Only selected-unit oldPrice is authoritative (new API returns it).
+    compare('oldPrice',raw?.oldPrice,unit ? unit.oldPrice??null : product.oldPrice??null);
+    if(product.category==='combo'){
+      if(product.id.startsWith('combo:') && product.comboPurchase && !raw?.comboPurchase)changes.push(JSON.stringify([unitId,'missing-group-combo-terms']));
+      compare('comboStock',raw?.inventory?.quantity,available);
+      if(raw?.comboPurchase && product.comboPurchase){
+        compare('comboSignature',raw.comboPurchase.signature,product.comboPurchase.signature);
+        const parts=raw.comboPurchase.components;
+        if(!Array.isArray(parts)||parts.some(p=>!p||typeof p.productId!=='string'||!validBase(p.availableBase)))
+          changes.push(JSON.stringify([unitId,'invalid-combo-stock']));
+        else compare('comboPhysicalStock',physicalStockKey(parts),physicalStockKey(product.comboPurchase.components));
+      }
+      if(raw?.comboItems!==undefined && product.comboItems){
+        if(!Array.isArray(raw.comboItems)||raw.comboItems.some(i=>!i||typeof i.productId!=='string'||!Number.isSafeInteger(i.qty)||i.qty<1))
+          changes.push(JSON.stringify([unitId,'invalid-combo-composition']));
+        else compare('comboComposition',compositionKey(raw.comboItems),compositionKey(product.comboItems));
+      }
+    }
     compare('seller',raw?.partnerStoreId??raw?.partnerStore?.id??(raw?.partnerStoreId===null||raw?.partnerStore===null?null:undefined),product.partnerStoreId??product.partnerStore?.id??null);
     compare('sellerOpen',raw?.partnerStore?.isOpenNow,true);
     compare('sellerStatus',raw?.partnerStore?.status,'ACTIVE');
@@ -149,23 +167,125 @@ export function groupPurchaseState(product: Product, rows: readonly GroupPurchas
   return {available,usedBase,conflict:changes.sort().join('|')};
 }
 
+/** The backend uses a managed combo's resolved sale unit, not necessarily
+ * the smallest retail unit. The new projection includes the exact base
+ * multiplier. Legacy/mocked snapshots can resolve it from the catalogue. */
+const compositionKey=(items:readonly {productId:string;qty:number}[])=>JSON.stringify(items.map(i=>[i.productId,i.qty]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+const physicalStockKey=(items:readonly {productId:string;availableBase:number}[])=>JSON.stringify(items.map(i=>[i.productId,i.availableBase]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+const baseStock=(product:Product)=>product.inventory?.availableQuantity??product.inventory?.quantity??0;
+const validBase=(value:number)=>Number.isSafeInteger(value)&&value>=0;
+type GroupDemand={id:string;amount:number;available:number};
+function comboDemand(product:Product,catalog:ReadonlyMap<string,Product>):GroupDemand[]|null {
+  const projected=product.comboPurchase?.components;
+  if(projected){
+    if(projected.length<2 || new Set(projected.map(p=>p.productId)).size!==projected.length ||
+      (product.comboItems && compositionKey(product.comboItems)!==compositionKey(projected)))return null;
+    const result=projected.map(p=>({id:p.productId,amount:p.qty*p.multiplier,
+      available:catalog.has(p.productId)?Math.min(p.availableBase,baseStock(catalog.get(p.productId)!)):p.availableBase}));
+    if(projected.some(p=>!Number.isSafeInteger(p.qty)||p.qty<1||!Number.isSafeInteger(p.multiplier)||p.multiplier<1) ||
+      result.some(p=>!validBase(p.amount)||p.amount<1||!validBase(p.available)))return null;
+    return result;
+  }
+  if(!product.comboItems?.length || new Set(product.comboItems.map(x=>x.productId)).size!==product.comboItems.length)return null;
+  const result:GroupDemand[]=[];
+  for(const item of product.comboItems){
+    const part=catalog.get(item.productId);
+    if(!part || part.category==='combo' || part.partnerStore?.isOpenNow===false)return null;
+    const unit=part.units?.find(u=>u.isDefault)??part.units?.find(u=>u.multiplier===1);
+    const amount=item.qty*(unit?.multiplier??1),available=baseStock(part);
+    if(!validBase(amount)||amount<1||!validBase(available))return null;
+    result.push({id:item.productId,amount,available});
+  }
+  return result;
+}
+function ordinaryDemand(product:Product,unit?:ProductUnit|null):GroupDemand[] {
+  return [{id:product.id,amount:unit?.multiplier??1,available:baseStock(product)}];
+}
+export type GroupBasketProjection = {
+  catalog:ReadonlyMap<string,Product>;
+  used:ReadonlyMap<string,number>;
+  stock:ReadonlyMap<string,number>;
+  comboCount:ReadonlyMap<string,number>;
+  rowsById:ReadonlyMap<string,GroupPurchaseObservation[]>;
+  conflicts:string;
+  invalid:boolean;
+};
+/** Expand every member's exact-unit quantities once per group/catalog revision.
+ * All offers sharing stock draw from the same base SKU buckets. No independent
+ * combo reserve, no multiplying rounded availableUnitStock. */
+export function groupBasketProjection(catalog:readonly Product[],rows:readonly GroupPurchaseObservation[]):GroupBasketProjection {
+  const byId=new Map(catalog.map(p=>[p.id,p]));
+  const used=new Map<string,number>(),stock=new Map<string,number>(),comboCount=new Map<string,number>();
+  const conflicts=new Set<string>();let invalid=false;
+  const add=(part:GroupDemand,qty:number)=>{
+    const amount=part.amount*qty;
+    if(!validBase(amount)||!validBase(part.available)||!validBase((used.get(part.id)??0)+amount)){invalid=true;return;}
+    used.set(part.id,(used.get(part.id)??0)+amount);
+    stock.set(part.id,Math.min(stock.get(part.id)??Infinity,part.available));
+  };
+  const byRow=new Map<string,GroupPurchaseObservation[]>();
+  for(const row of rows)if(row.quantity!==0){
+    const list=byRow.get(row.productId)??[];list.push(row);byRow.set(row.productId,list);
+  }
+  for(const [id,observations] of byRow){
+    const product=byId.get(id);
+    if(product){
+      const mismatch=groupPurchaseState(product,observations).conflict;
+      if(mismatch)conflicts.add(JSON.stringify([id,mismatch]));
+    }
+    for(const row of observations){
+      const raw=row.product;
+      if(!Number.isSafeInteger(row.quantity)||row.quantity<1||row.quantity>99||
+         raw?.active===false||raw?.partnerStore?.isOpenNow===false||
+         product?.partnerStore?.isOpenNow===false){invalid=true;continue;}
+      if(id.startsWith('combo:')||product?.category==='combo'){
+        if(!product||id.startsWith('combo:')&&!product.comboPurchase){invalid=true;continue;}
+        const parts=comboDemand(product,byId);
+        // Legacy group rows without explicit composition cannot establish
+        // physical capacity for unknown components.
+        if(!parts){invalid=true;continue;}
+        comboCount.set(id,(comboCount.get(id)??0)+row.quantity);
+        const limit=baseStock(product);
+        if(!validBase(limit)||(comboCount.get(id)??0)>limit)invalid=true;
+        for(const part of parts)add(part,row.quantity);
+      }else if(product){
+        const unitId=groupPurchaseUnitId(product,row);
+        const unit=product.units?.find(u=>u.id===unitId);
+        if(unitId&&!unit){invalid=true;continue;}
+        add(ordinaryDemand(product,unit)[0]!,row.quantity);
+      }else{
+        // An absent SKU is not assumed available. Raw current group terms
+        // allow a valid independent public preview to be reconciled later.
+        const inv=raw?.inventory;
+        const available=inv?.availableQuantity??(inv?.reservedQuantity!==undefined?Math.max(0,inv.quantity-inv.reservedQuantity):undefined);
+        if(raw?.active!==true||available===undefined||!Number.isSafeInteger(row.unitMultiplier)||!(row.unitMultiplier!>0)){invalid=true;continue;}
+        add({id,amount:row.unitMultiplier!,available},row.quantity);
+      }
+    }
+  }
+  for(const [id,amount] of used)if(amount>(stock.get(id)??0))invalid=true;
+  return {catalog:byId,used,stock,comboCount,rowsById:byRow,conflicts:[...conflicts].sort().join('|'),invalid};
+}
+
 /** Own quantity is not group consumption. The 99-unit limit is per shopper;
  * physical stock is shared across every member and every sale unit. */
-export function groupHomePurchasePlan(product: Product, own: readonly CartItem[], rows: readonly GroupPurchaseObservation[], requested:number, unit?: ProductUnit | null) {
+export function groupHomePurchasePlan(product: Product, own: readonly CartItem[], rows: readonly GroupPurchaseObservation[], requested:number, unit?: ProductUnit | null, basket?:GroupBasketProjection) {
   const plan=purchasePlan(product,own,requested,unit);
-  const state=groupPurchaseState(product,rows);
+  const state=groupPurchaseState(product,basket?.rowsById.get(product.id)??(basket?[]:rows));
   const selected=unit?product.units?.find(item=>item.id===unit.id)??(product.units===undefined?unit:undefined):
     product.units?.find(item=>item.isDefault)??product.units?.[0];
-  const mult=selected?.multiplier??1;
   const price=selected?.price??product.price;
-  const hasGroupRows=rows.some(row=>row.productId===product.id && row.quantity>0);
-  // An absent observation (e.g. no member has this product) follows the
-  // ordinary validated catalogue plan.
-  if(!hasGroupRows)return {...plan,...state,reason:''};
-  const maxAdd=state.conflict || !plan.canAdd ? 0 : Math.max(0,Math.min(plan.maxAdd,Math.floor((state.available-state.usedBase)/mult)));
+  const whole=basket??groupBasketProjection([product],rows);
+  const combo=product.category==='combo';
+  const demand=combo?(product.id.startsWith('combo:')&&!product.comboPurchase?null:comboDemand(product,whole.catalog)):ordinaryDemand(product,selected);
+  const conflict=state.conflict||whole.conflicts;
+  const maxPhysical=demand?.length?Math.min(...demand.map(p=>Math.floor((Math.min(p.available,whole.stock.get(p.id)??Infinity)-(whole.used.get(p.id)??0))/p.amount))):0;
+  const remainingOffer=combo?state.available-(whole.comboCount.get(product.id)??0):Infinity;
+  const maxAdd=conflict||whole.invalid||!plan.canAdd ? 0 : Math.max(0,Math.min(plan.maxAdd,maxPhysical,remainingOffer));
   const addQuantity=Math.min(maxAdd,Math.max(1,Math.floor(requested)||1));
-  return {...plan,...state,maxAdd,limit:plan.inCart+maxAdd,addQuantity,checkoutQuantity:plan.inCart+addQuantity,
-    canAdd:addQuantity>0,canBuy:!state.conflict && state.usedBase<=state.available && plan.inCart+addQuantity>0,
+  const usedBase=combo?(whole.comboCount.get(product.id)??0):(whole.used.get(product.id)??state.usedBase);
+  return {...plan,...state,usedBase,conflict:state.conflict,maxAdd,limit:plan.inCart+maxAdd,addQuantity,checkoutQuantity:plan.inCart+addQuantity,
+    canAdd:addQuantity>0,canBuy:!conflict&&!whole.invalid&&!!demand&&usedBase<=state.available&&plan.inCart+addQuantity>0,
     addSubtotal:addQuantity*price,checkoutSubtotal:(plan.inCart+addQuantity)*price,
-    reason:state.conflict?'Thông tin món chưa xác nhận':maxAdd===0?'Giỏ nhóm đã đủ':''};
+    reason:conflict||!demand?'Thông tin món chưa xác nhận':whole.invalid?'Giỏ nhóm có món không khả dụng':maxAdd===0?'Giỏ nhóm đã đủ':''};
 }

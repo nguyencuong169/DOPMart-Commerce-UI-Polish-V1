@@ -104,7 +104,7 @@ function marketUnavailable(offer: HomeMarketPreview) {
   if (v1 && basketLines.value.some(line=>line.qty>0 && belongsToProduct(line,offer.product) &&
       !offer.product.units?.some(unit=>unit.id===canonicalCartUnit(line,offer.product))))
     return 'Kiểm tra quy cách trong giỏ';
-  if (!marketPlan(offer).canAdd) return 'Đã đủ';
+  if (!marketPlan(offer).canAdd) return marketPlan(offer).reason || 'Đã đủ';
   return '';
 }
 function marketRoute(store: PartnerStorePublic | null) {

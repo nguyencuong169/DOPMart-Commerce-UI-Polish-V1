@@ -4,6 +4,7 @@ export interface ComboDefinition {
   id: string;
   name: string;
   comboPrice: number;
+  offerSignature?:string;
   isActive?: boolean;
   status?: string;
   items?: { productId: string; qty: number }[];

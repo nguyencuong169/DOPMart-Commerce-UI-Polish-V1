@@ -112,7 +112,7 @@ const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value &
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!homePurchaseReason && !!groupConflict(props.product));
 const guardReason = computed(() => (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
-  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') : ''));
+  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -142,7 +142,8 @@ const atLimit = computed(() => {
 const physicalStock = computed(() => props.product.inventory?.quantity ?? 0);
 const displayedStock = computed(() => Math.floor(physicalStock.value / (displayUnit.value?.multiplier ?? 1)));
 // A low-stock caption is a purchase promise: report available, not reserved stock.
-const stockInfo = computed(() => resolveStockDisplay(v2
+const stockInfo = computed(() => resolveStockDisplay(homePurchaseReason && forGroup.value
+  ? groupPlan(props.product,1,displayUnit.value).maxAdd : v2
   ? displayedStock.value : stockLimit(props.product, displayUnit.value?.multiplier)));
 const adding = ref(false);
 const stepping = ref(false);

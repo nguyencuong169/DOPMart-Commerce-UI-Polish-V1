@@ -1,8 +1,8 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
-import { products } from './catalog';
+import { products, combos, homeComboPurchaseReason, refreshProducts, loadCombos } from './catalog';
 import type { CartItem } from '../types';
-import { groupHomePurchasePlan, groupPurchaseState, type GroupPurchaseObservation } from '../utils/productPurchase';
+import { groupHomePurchasePlan, groupBasketProjection, type GroupPurchaseObservation } from '../utils/productPurchase';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
 type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:Omit<GroupPurchaseObservation,'mine'>[]}[] };
@@ -194,24 +194,38 @@ export const homeGroupObservations=computed<GroupPurchaseObservation[]>(()=>{
  if(!groupFresh.value || !customer.connected.value || !room?.isMember || room.inviteCode!==groupTarget.value)return [];
  return room.members.flatMap(member=>member.items.map(row=>({...row,mine:!!member.isMe})));
 });
+export const homeGroupPurchaseBasket=computed(()=>{
+  const basket=groupBasketProjection(products,homeGroupObservations.value);
+  // A separately refreshed public artwork definition can already prove
+  // that a combo in the group no longer matches the product snapshot.
+  const mismatches=combos.flatMap(definition=>{
+    const id=definition.id.startsWith('combo:')?definition.id:'combo:'+definition.id;
+    const signature=basket.catalog.get(id)?.comboPurchase?.signature;
+    return basket.rowsById.has(id)&&signature&&definition.offerSignature&&signature!==definition.offerSignature
+      ? [JSON.stringify([id,signature,definition.offerSignature])] : [];
+  }).sort().join('|');
+  return {...basket,conflicts:[basket.conflicts,mismatches].filter(Boolean).join('|')};
+});
 export const homeGroupCatalogConflicts=computed(()=>{
- const rows=homeGroupObservations.value;
- if(!rows.length)return '';
- const ids=new Set(rows.map(row=>row.productId));
- return products.filter(product=>ids.has(product.id)).flatMap(product=>{
-  const conflict=groupPurchaseState(product,rows).conflict;
-  return conflict?[JSON.stringify([activeGroup.value?.id,product.id,conflict])]:[];
- }).sort().join('|');
+  const conflict=homeGroupPurchaseBasket.value.conflicts;
+  return conflict?JSON.stringify([activeGroup.value?.id,conflict]):'';
 });
 
 export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string,verifyHomeIncrease=false){
  if(!target||target!==groupTarget.value||groupBusy.value||groupRestoring.value||!canShopForGroup.value)return false;
  const group=activeGroup.value;
  if(!group||!Number.isSafeInteger(delta)||delta===0)return false;
+ // Freeze the terms shown when the user clicked, not whichever combo
+ // happens to be in the catalogue after the asynchronous group preflight.
+ const session=customer.sessionRevision(),roomGeneration=generation;
+ const stillHomeContext=()=>!verifyHomeIncrease||(session===customer.sessionRevision()&&roomGeneration===generation&&target===groupTarget.value&&activeGroup.value?.id===group.id);
+ const reviewed=verifyHomeIncrease&&delta>0?products.find(p=>p.id===id):undefined;
+ const signature=reviewed?.category==='combo'?reviewed.comboPurchase?.signature:undefined;
+ const terms=reviewed?.category==='combo'?JSON.stringify([reviewed.price,reviewed.oldPrice,reviewed.name,reviewed.comboItems,signature]):undefined;
  groupBusy.value=true;
  try{
   await refreshGroup(target);
-  if(activeGroup.value?.id!==group.id||target!==groupTarget.value||!canShopForGroup.value)return false;
+  if(activeGroup.value?.id!==group.id||target!==groupTarget.value||!canShopForGroup.value||!stillHomeContext())return false;
   const defaultId=defaultUnitId(id),requested=unitId||defaultId;
   const mine=myGroupMember.value?.items??[];
   const row=mine.find(i=>i.productId===id&&(i.unitId??'')===requested)
@@ -221,12 +235,34 @@ export async function changeGroupProduct(id:string,delta:number,unitId:string|un
   if(verifyHomeIncrease&&delta>0){
     const product=products.find(p=>p.id===id);
     if(!product || (requested && !product.units?.some(u=>u.id===requested)))return false;
-    const plan=groupHomePurchasePlan(product,groupCartLines.value,homeGroupObservations.value,delta,product.units?.find(u=>u.id===requested));
+    if(product.category==='combo' && ((product.id.startsWith('combo:')&&!signature) || homeComboPurchaseReason(product) ||
+      JSON.stringify([product.price,product.oldPrice,product.name,product.comboItems,product.comboPurchase?.signature])!==terms))return false;
+    const plan=groupHomePurchasePlan(product,groupCartLines.value,homeGroupObservations.value,delta,product.units?.find(u=>u.id===requested),homeGroupPurchaseBasket.value);
     if(plan.maxAdd<delta)return false;
   }
-  await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old});
-  await refreshGroup(target);return true;
- }catch{await refreshGroup(target);return false;}finally{groupBusy.value=false;}
+  await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old,...(signature?{expectedOfferSignature:signature}:{})});
+  if(!stillHomeContext())return false;
+  await refreshGroup(target);
+  if(!verifyHomeIncrease)return true;
+  if(!stillHomeContext()||!groupFresh.value)return false;
+  const confirmed=myGroupMember.value?.items.find(i=>i.productId===id&&(i.unitId??'')===(row?.unitId??requested));
+  const confirmedQuantity=(confirmed?.quantity??0)===quantity;
+  if(signature&&confirmedQuantity&&confirmed?.product?.comboPurchase?.signature!==signature){
+    // The write may have committed before a subsequent admin edit. The
+    // acknowledgement is not confirmation that the reviewed offer is still
+    // current. Show the new terms and ask the shopper to review, never replay.
+    await Promise.all([refreshProducts(),loadCombos(true)]);
+    return false;
+  }
+  return confirmedQuantity;
+ }catch(error){
+    if(!stillHomeContext())return false;
+    await refreshGroup(target);
+    // No write replay on a changed or uncertain combo offer. Reconcile the
+    // public terms/artwork so a new explicit click sees the current offer.
+    if(verifyHomeIncrease&&delta>0&&reviewed?.category==='combo')await Promise.all([refreshProducts(),loadCombos(true)]);
+    return false;
+ }finally{groupBusy.value=false;}
 }
 watch(customer.connected,(connected,wasConnected)=>{
  if(connected){void restoreGroup();void refreshGroupHistory();}

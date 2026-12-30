@@ -611,10 +611,21 @@ for (const width of [320,390,430,1440]) {
     expect(posts).toHaveLength(0);
     const draft=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('dopmart.home.group.draft.v1')||'{}'));
     expect(draft.owner).toBe('fixture-owner');
-    await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','other-token'));
-    await page.reload();await expect(name).toHaveValue('');await expect(duration).toContainText('30 phút');expect(posts).toHaveLength(0);
-    await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','fixture-token'));
-    await page.reload();await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    // Exercise real cross-tab auth replacement. The app itself reloads on a
+    // storage event; a simultaneous manual page.reload races that navigation
+    // and can abort the test without proving anything about draft isolation.
+    const authTab=await page.context().newPage();
+    await authTab.route('**/h11-account-switch',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Account switch fixture</title>'}));
+    await authTab.goto('/h11-account-switch');
+    try{
+      const switchAccount=async(token:string)=>{
+        const navigation=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+        await authTab.evaluate(value=>localStorage.setItem('dop_customer_access_token',value),token);
+        await navigation;await page.waitForLoadState('domcontentloaded');
+      };
+      await switchAccount('other-token');await expect(name).toHaveValue('');await expect(duration).toContainText('30 phút');expect(posts).toHaveLength(0);
+      await switchAccount('fixture-token');await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    }finally{await authTab.close();}
     await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
     await expect(page).toHaveURL(/group-order\/fixture-room/);expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({name:'Team QA Marketing',durationMinutes:60});
@@ -1280,4 +1291,118 @@ test('H20 group '+scenario+' at '+width,async({page})=>{
   }
   expect(writes).toBe(0);
  }finally{if(staleStarted)releaseOld();}
+});
+
+// H21 — the same basket counts physical product units across all members
+// and managed offers; a successful PUT cannot accept unseen combo terms.
+for(const width of [320,390,1440])for(const scenario of ['single-after-combo','combo-after-single','combo-after-combo','unavailable-other','composition','offer-race','independent','lost-response','account-switch','post-change'] as const)
+test('H21 whole group '+scenario+' at '+width,async({page})=>{
+ const sku=(id:string,name:string,quantity:number):Product=>({...h16Sample,id,name,category:'snacks',price:9000,oldPrice:null,isNew:true,homeShelf:'new',inventory:{quantity,availableQuantity:quantity},
+   units:[{id:id+'-unit',productId:id,name:'Gói',price:9000,oldPrice:null,multiplier:1,isDefault:true,sortOrder:0,imagePath:null}]});
+ const a=sku('h21-a','Snack A H21',['composition','offer-race','lost-response','account-switch','post-change'].includes(scenario)?20:2);
+ const b=sku('h21-b','Snack B H21',10),c=sku('h21-c','Snack C H21',20),d=sku('h21-d','Snack D H21',20);
+ const combo=(id:string,name:string,parts:{product:Product;qty:number}[],signature:string):Product=>({...h16Sample,id,name,category:'combo',unit:'gói',isNew:false,price:15000,oldPrice:18000,
+   inventory:{quantity:Math.min(...parts.map(p=>Math.floor(p.product.inventory!.quantity/p.qty)))},units:undefined,
+   comboItems:parts.map(p=>({productId:p.product.id,qty:p.qty,lineNet:7500})),
+   comboPurchase:{signature,components:parts.map(({product,qty})=>({productId:product.id,qty,unitId:product.units![0]!.id,multiplier:1,name:product.name,unitName:'Gói',unitPrice:9000,lineNet:7500,availableBase:product.inventory!.quantity}))}});
+ const original=combo('combo:h21-a','Combo H21 một',[{product:a,qty:['composition','offer-race','lost-response','account-switch','post-change'].includes(scenario)?1:2},{product:b,qty:1}],'a'.repeat(64));
+ const second=combo('combo:h21-b','Combo H21 hai',[{product:a,qty:1},{product:d,qty:1}],'b'.repeat(64));
+ const replacement=combo(original.id,original.name,[{product:c,qty:1},{product:b,qty:1}],'c'.repeat(64));
+ const row=(p:Product,quantity:number,active=true)=>({productId:p.id,unitId:p.category==='combo'?'':p.units![0]!.id,unitMultiplier:p.category==='combo'?undefined:1,quantity,
+   product:{...p,active,partnerStoreId:null,partnerStore:null,...(p.category==='combo'?{}:{inventory:{quantity:p.inventory!.quantity,reservedQuantity:0}})}});
+ let changed=false,removed=false,own=0,rev=1,writes=0,reads=0,held=false,release!:()=>void,holdGroup=false,groupRelease!:()=>void;
+ const gate=new Promise<void>(r=>release=r);
+ const actual=()=>changed?replacement:original;
+ const target=scenario==='single-after-combo'?a:scenario==='combo-after-combo'?second:scenario==='unavailable-other'||scenario==='independent'?c:original;
+ const activeProducts=()=>[...(scenario==='unavailable-other'&&!removed?[]:[a]),b,c,d,actual(),second];
+ const definition=(p:Product)=>({id:p.id.slice(6),name:p.name,comboPrice:p.price,isActive:true,status:'active',items:p.comboItems,offerSignature:p.comboPurchase!.signature});
+ function room(){
+  const prior=scenario==='combo-after-single'||scenario==='unavailable-other'?row(a,2,scenario!=='unavailable-other'):row(actual(),1);
+  return {id:'h21-group',inviteCode:'h21',name:'H21',status:'OPEN',revision:rev,expiresAt:new Date(Date.now()+180000).toISOString(),isOwner:true,isMember:true,
+    members:[{id:'me',isMe:true,customer:{id:'me',name:'Tôi'},items:own?[row(target.id===original.id?actual():target,own)]:[],readyAt:null},
+     {id:'other',isMe:false,customer:{id:'other',name:'Đồng nghiệp'},items:removed?[]:[prior],readyAt:null}]};
+ }
+ await page.addInitScript(()=>{
+   if(!localStorage.getItem('dop_customer_access_token')){localStorage.setItem('dop_customer_access_token','h21-owner');localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'h21',mode:'group',target:'h21'}));}
+   const base=window.fetch.bind(window);
+   window.fetch=(input,opts)=>{
+    if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/group-orders/h21-group/events'))return base(input,opts);
+    return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(controller){(window as any).h21sync=()=>controller.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+   };
+ });
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/api/products'||path==='/api/combos'){
+    if(held)await gate;
+    return r.fulfill({json:path==='/api/products'?activeProducts():[definition(actual()),definition(second)]});
+  }
+  if(path==='/api/categories')return r.fulfill({json:[{id:'snacks',name:'Snack'},{id:'combo',name:'Combo'}]});
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'me',name:'QA',email:'qa@example.test'}});
+  if(path.endsWith('/invite/h21')){
+    reads++;
+    if(r.request().headers()['authorization']==='Bearer h21-other-account')return r.fulfill({json:{...room(),isMember:false}});
+    if(holdGroup){holdGroup=false;await new Promise<void>(resolve=>groupRelease=resolve);}
+    try{return await r.fulfill({json:room()});}catch{return;}
+  }
+  if(r.request().method()==='PUT'&&path.includes('/group-orders/h21-group/items/')){
+    writes++;const payload=r.request().postDataJSON();
+    if(target.category==='combo'){
+      if(scenario==='offer-race'&&writes===1){
+        expect(payload.expectedOfferSignature).toBe(original.comboPurchase!.signature);
+        changed=true;rev++;
+        return r.fulfill({status:409,json:{code:'COMBO_OFFER_CHANGED',message:'Combo vừa thay đổi'}});
+      }
+      expect(payload.expectedOfferSignature).toBe((target.id===original.id?actual():target).comboPurchase!.signature);
+    }
+    own=payload.quantity;rev++;if(scenario==='post-change')changed=true;if(scenario==='lost-response')return r.abort('connectionreset');return r.fulfill({json:{ok:true}});
+  }
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const shelf=page.locator(target.category==='combo'?'#combo-shelf':'#new-shelf');await shelf.scrollIntoViewIfNeeded();
+ const card=shelf.locator('.commerce-product-card').filter({has:page.locator('a[href*="'+target.id+'"]')});
+ await card.scrollIntoViewIfNeeded();
+ const add=card.locator('.cart-add-btn');
+ await expect.poll(()=>page.evaluate(()=>typeof (window as any).h21sync)).toBe('function');
+ if(scenario==='composition'){
+   await expect(add).toBeEnabled();await expect(card.locator('.product-title')).toHaveAttribute('aria-label',/Snack A H21/);
+   held=true;changed=true;rev++;const before=reads;
+   await page.evaluate(()=>(window as any).h21sync());await expect.poll(()=>reads).toBeGreaterThan(before);
+   try{await expect(add).toBeDisabled();expect(writes).toBe(0);}
+   finally{held=false;release();}
+   await expect(card.locator('.product-title')).toHaveAttribute('aria-label',/Snack C H21/);
+   await expect(add).toBeEnabled();
+ }else if(scenario==='offer-race'){
+   await expect(add).toBeEnabled();await add.click();
+   await expect.poll(()=>writes).toBe(1);await expect(card.locator('.product-title')).toHaveAttribute('aria-label',/Snack C H21/);
+   await expect(add).toBeEnabled();expect(own).toBe(0);
+ }else if(scenario==='account-switch'){
+   await expect(add).toBeEnabled();holdGroup=true;await add.click();
+   await expect.poll(()=>typeof groupRelease).toBe('function');
+   const second=await page.context().newPage();
+   await second.route('**/h21-account-switch',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Session fixture</title>'}));
+   await second.goto('/h21-account-switch');
+   const reload=page.waitForEvent('framenavigated',frame=>frame===page.mainFrame());
+   await second.evaluate(()=>localStorage.setItem('dop_customer_access_token','h21-other-account'));
+   await reload;groupRelease();await second.close();
+   await page.waitForLoadState('domcontentloaded');await page.waitForTimeout(500);
+   expect(writes).toBe(0);expect(own).toBe(0);return;
+ }else if(scenario!=='independent'&&scenario!=='lost-response'&&scenario!=='post-change'){
+   await expect(add).toBeDisabled();expect(writes).toBe(0);
+   if(scenario==='unavailable-other')await expect(page.locator('[data-home-group-purchase-status]')).toContainText('Kiểm tra giỏ nhóm');
+   if(scenario==='single-after-combo'){
+     if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+     await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('Snack A H21');
+     const hit=page.locator('#commerce28-search-suggestions .v1-search-result-row').filter({hasText:'Snack A H21'});
+     await expect(hit.locator('.v1-search-quick-add')).toBeDisabled();
+     await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).press('Escape');
+   }
+   removed=true;rev++;let before=reads;await page.evaluate(()=>(window as any).h21sync());await expect.poll(()=>reads).toBeGreaterThan(before);
+   if(scenario==='unavailable-other')await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+   await expect(add).toBeEnabled();
+ }
+ await expect(add).toBeEnabled();
+ await add.click();await expect(card.locator('.card-qty-value')).toHaveText('1');
+ expect(own).toBe(1);if(scenario==='post-change'){await expect(card.locator('.product-title')).toHaveAttribute('aria-label',/Snack C H21/);await expect(page.locator('#toast').getByText('Chưa xác nhận được lần cập nhật giỏ nhóm. Kiểm tra giỏ trước khi tiếp tục.',{exact:true})).toBeVisible();}if(scenario==='lost-response')await page.waitForTimeout(600);expect(writes).toBe(scenario==='offer-race'?2:1);
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
 });

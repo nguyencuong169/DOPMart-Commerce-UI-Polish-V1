@@ -31,7 +31,14 @@ export function validCatalogProduct(row: unknown): row is Product {
       optional(value.sortOrder,count) && optional(value.isDefault,v=>typeof v==='boolean')) && uniqueIds(row.units) &&
     array(row.variants, value=>record(value) && nonempty(value.id) && nonempty(value.name) && money(value.price) &&
       optional(value.variantLabel,text) && optional(value.imagePath,text) && optional(value.stock,count)) && uniqueIds(row.variants) &&
-    array(row.comboItems, value=>record(value) && nonempty(value.productId) && count(value.qty) && value.qty>0);
+    array(row.comboItems, value=>record(value) && nonempty(value.productId) && count(value.qty) && value.qty>0) &&
+    (row.comboPurchase===undefined || record(row.comboPurchase) && typeof row.comboPurchase.signature==='string' &&
+      /^[a-f0-9]{64}$/.test(row.comboPurchase.signature) && Array.isArray(row.comboPurchase.components) &&
+      row.comboPurchase.components.length>=2 && row.comboPurchase.components.length<=100 &&
+      new Set(row.comboPurchase.components.map(p=>p?.productId)).size===row.comboPurchase.components.length &&
+      row.comboPurchase.components.every(p=>record(p)&&nonempty(p.productId)&&count(p.qty)&&p.qty>0&&
+        text(p.unitId)&&count(p.multiplier)&&p.multiplier>0&&text(p.name)&&text(p.unitName)&&
+        money(p.unitPrice)&&money(p.lineNet)&&count(p.availableBase)));
 }
 export function validCatalogSnapshot(rows: unknown): rows is Product[] {
   return Array.isArray(rows) && rows.every(validCatalogProduct) && uniqueIds(rows);
@@ -49,6 +56,7 @@ export function validComboSnapshot(rows: unknown): rows is ComboDefinition[] {
   for (const row of rows) {
     if (!record(row) || !nonempty(row.id) || !nonempty(row.name) ||
         !count(row.comboPrice) || row.comboPrice===0 || row.comboPrice>2_000_000_000 ||
+        (row.offerSignature!==undefined && (typeof row.offerSignature!=='string'||!/^[a-f0-9]{64}$/.test(row.offerSignature))) ||
         (row.isActive!==undefined && typeof row.isActive!=='boolean') ||
         (row.status!==undefined && row.status!=='active' && row.status!=='paused') ||
         !Array.isArray(row.items) || row.items.length<2 || row.items.length>100) return false;

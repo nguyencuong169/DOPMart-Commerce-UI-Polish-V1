@@ -74,6 +74,7 @@ import {
   comboOrderLines,
   comboComponentUnit,
   comboProduct,
+  comboPurchaseTerms,
   comboIsVisible,
   comboAvailable,
   managedComboId,
@@ -1109,6 +1110,7 @@ export class CommerceController {
           ...product,
           partnerStore:product.partnerStore?publicPartnerStoreSummary(product.partnerStore,now):null,
           active:product.active&&!!sale&&storeOpen,price:sale?.price??product.price,
+          oldPrice:sale?.id?sale.oldPrice??null:product.oldPrice??null,
           unit:sale?.name??product.unit,imagePath:sale?.imagePath??product.imagePath,
         }};
       }
@@ -1141,6 +1143,7 @@ export class CommerceController {
                     id: true,
                     name: true,
                     price: true,
+                    oldPrice: true,
                     unit: true,
                     imagePath: true,
                     active: true,
@@ -1162,6 +1165,7 @@ export class CommerceController {
                 id: true,
                 name: true,
                 price: true,
+                oldPrice: true,
                 unit: true,
                 imagePath: true,
                 active: true,
@@ -1188,7 +1192,7 @@ export class CommerceController {
     const members=await Promise.all(group.members.map(async m=>{
       const saved=allocation.memberAllocations?.find(a=>a.memberId===m.id);
       return {...m,customer:saved?{id:m.customerId,name:saved.customerName}:m.customer,isMe:m.customerId===customerId,
-        items:ordered?items.filter(i=>i.memberId===m.id):await this.decorateGroupItems(m.items)};
+        items:items.filter(i=>i.memberId===m.id).map(i=>{if(ordered)return i;const {member:_member,...row}=i;return row;})};
     }));
     const itemCount=ordered?allocation.memberAllocations
       ? allocation.memberAllocations.reduce((sum,m)=>sum+m.items.reduce((n,i)=>n+i.quantity,0),0)
@@ -1676,7 +1680,19 @@ export class CommerceController {
           // when stock fell; the last ready and checkout validate the full plan.
           const increasing = quantity > (own?.quantity ?? 0);
           if(increasing&&unavailable)throw unavailable;
-          if(increasing&&comboId!==null)await ensureComboReference(tx,productId,quantity);
+          if(increasing&&comboId!==null){
+            // Optional reviewed-offer guard is sent by HOME-01 V1 only. Legacy
+            // callers keep their existing contract, and safe decrements never
+            // require the offer to still be sellable.
+            if(b?.expectedOfferSignature!==undefined){
+              const supplied=b.expectedOfferSignature;
+              if(typeof supplied!=="string"||!/^[a-f0-9]{64}$/.test(supplied))throw new BadRequestException("Invalid combo offer signature");
+              const current=await findCombo(tx,comboId);
+              if(!current||!comboIsVisible(current)||comboPurchaseTerms(current).signature!==supplied)
+                throw new ConflictException({code:"COMBO_OFFER_CHANGED",message:"Thành phần hoặc giá combo vừa thay đổi. Kiểm tra lại trước khi thêm."});
+            }
+            await ensureComboReference(tx,productId,quantity);
+          }
           await tx.groupOrderItem.upsert({where:key,create:{groupId:id,...exact,quantity},update:{quantity}});
           if(increasing)await this.planGroupOrder(tx,id);
           return { ok: true };

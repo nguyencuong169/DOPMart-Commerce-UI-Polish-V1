@@ -47,6 +47,10 @@ export interface ProductVariantSibling {
   imagePath: string | null;
   stock: number;
 }
+export interface ComboPurchaseTerms {
+  signature: string;
+  components: {productId:string;qty:number;unitId:string;multiplier:number;name:string;unitName:string;unitPrice:number;lineNet:number;availableBase:number}[];
+}
 export interface Product {
   id: string;
   name: string;
@@ -71,7 +75,8 @@ export interface Product {
   sodium: string;
   protein: string;
   imagePath?: string | null;
-  comboItems?: { productId: string; qty: number }[];
+  comboItems?: { productId: string; qty: number; lineNet?:number }[];
+  comboPurchase?: ComboPurchaseTerms;
   inventory?: { quantity: number; availableQuantity?: number; stockedQuantity?: number } | null;
   partnerStoreId?: string | null;
   partnerStore?: PartnerStoreSummary | null;

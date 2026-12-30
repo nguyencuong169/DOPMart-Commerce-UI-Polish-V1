@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { purchasePlan,pairPlan,groupHomePurchasePlan,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
+import { purchasePlan,pairPlan,groupHomePurchasePlan,groupBasketProjection,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
 import { PRODUCTS } from './fixtures/catalog';
 import type { CartItem } from '../src/types';
 const primary={...PRODUCTS[0],inventory:{quantity:5}};
@@ -92,5 +92,61 @@ describe('HOME-01 H20 authoritative shared group stock',()=>{
     const raw=row(true,1,pack,18);delete raw.product!.inventory;
     // 18..23 physical units are compatible with 3 packs. Do not infer 18.
     expect(groupPurchaseState(sku,[raw]).conflict).toBe('');
+  });
+});
+
+describe('HOME-01 H21 whole group physical demand and reviewed combo terms',()=>{
+  const unit=(id:string,productId:string,multiplier=1,isDefault=true)=>({id,productId,name:id,multiplier,price:10000,oldPrice:null,imagePath:null,isDefault,sortOrder:0});
+  const a={...primary,id:'h21-a',inventory:{quantity:8,availableQuantity:8},units:[unit('single','h21-a',1,false),unit('pack','h21-a',4)]};
+  const b={...other,id:'h21-b',inventory:{quantity:9},units:[unit('single-b','h21-b')]};
+  const c={...other,id:'h21-c',inventory:{quantity:20},units:[unit('single-c','h21-c')]};
+  const combo=(id:string,parts:{product:typeof a|typeof b;qty:number}[],signature='a'.repeat(64))=>({...primary,id,category:'combo',unit:'gói',price:15000,oldPrice:18000,units:undefined,inventory:{quantity:2},
+    comboItems:parts.map(p=>({productId:p.product.id,qty:p.qty})),
+    comboPurchase:{signature,components:parts.map(({product,qty})=>{
+      const u=product.units.find(x=>x.isDefault)!;
+      return {productId:product.id,qty,unitId:u.id,multiplier:u.multiplier,availableBase:product.inventory.quantity,name:product.name,unitName:u.name,unitPrice:u.price,lineNet:7500};
+    })}});
+  const offer=combo('combo:h21-one',[{product:a,qty:2},{product:b,qty:1}]);
+  const second=combo('combo:h21-two',[{product:a,qty:1},{product:b,qty:1}],'b'.repeat(64));
+  const catalog=[a,b,c,offer,second];
+  const row=(p:typeof offer|typeof a|typeof b,qty:number,selected?:ReturnType<typeof unit>):GroupPurchaseObservation=>({mine:false,productId:p.id,quantity:qty,unitId:selected?.id??'',unitMultiplier:selected?.multiplier,product:{...p,active:true, ...(selected?{price:selected.price,unit:selected.name,oldPrice:selected.oldPrice}:{})}});
+  const plan=(p:typeof offer|typeof a|typeof b,rows:GroupPurchaseObservation[],selected?:ReturnType<typeof unit>)=>groupHomePurchasePlan(p,[],rows,1,selected,groupBasketProjection(catalog,rows));
+  it('expands a combo default pack ×4 and blocks a smallest-unit SKU and intersecting combo',()=>{
+    const rows=[row(offer,1)];
+    expect(plan(a,rows,a.units[0])).toMatchObject({usedBase:8,maxAdd:0,canAdd:false});
+    expect(plan(second,rows)).toMatchObject({maxAdd:0,canAdd:false});
+    expect(plan(c,rows,c.units[0])).toMatchObject({canAdd:true});
+    expect(plan(a,[],a.units[0])).toMatchObject({maxAdd:8,canAdd:true});
+  });
+  it('blocks combo after four-packs or several members taking the physical stock',()=>{
+    const rows=[row(a,1,a.units[1]),row(a,4,a.units[0])];
+    expect(plan(offer,rows).canAdd).toBe(false);
+    expect(plan(second,rows).canAdd).toBe(false);
+    expect(plan(c,rows).canAdd).toBe(true);
+  });
+  it('uses remaining quota across members without replacing the current shopper quantity',()=>{
+    const limited={...offer,comboItems:second.comboItems,comboPurchase:second.comboPurchase,inventory:{quantity:1}};
+    const rows=[row(limited,1)];
+    const result=groupHomePurchasePlan(limited,[],rows,1,undefined,groupBasketProjection([a,b,c,limited],rows));
+    expect(result).toMatchObject({inCart:0,usedBase:1,maxAdd:0,canAdd:false});
+  });
+  it('holds all increases when a previously selected unrelated item was disabled, even if omitted from catalogue',()=>{
+    const disabled={...row(a,1,a.units[0]),product:{...row(a,1,a.units[0]).product,active:false}};
+    expect(groupHomePurchasePlan(c,[],[disabled],1,c.units[0],groupBasketProjection([b,c], [disabled]))).toMatchObject({canAdd:false,reason:'Giỏ nhóm có món không khả dụng'});
+    expect(plan(c,[]).canAdd).toBe(true);
+  });
+  it('fails closed if a managed combo is missing its reviewed offer projection',()=>{
+    const old={...offer,comboPurchase:undefined};
+    expect(groupHomePurchasePlan(old,[],[],1,undefined,groupBasketProjection([a,b,old],[])).canAdd).toBe(false);
+    const missing={...row(offer,1),product:{...row(offer,1).product,comboPurchase:undefined}};
+    expect(plan(a,[missing],a.units[0]).canAdd).toBe(false);
+  });
+  it('detects same-price replacement and default unit signature changes; rejects an inconsistent raw combo even if IDs match',()=>{
+    const changed=combo(offer.id,[{product:c,qty:2},{product:b,qty:1}],'c'.repeat(64));
+    const rows=[row(changed,1)];
+    expect(groupPurchaseState(offer,rows).conflict).toContain('comboComposition');
+    expect(plan(offer,rows).canAdd).toBe(false);
+    const sameSku={...offer,comboPurchase:{...offer.comboPurchase,signature:'d'.repeat(64)}};
+    expect(plan(offer,[row(sameSku,1)]).conflict).toContain('comboSignature');
   });
 });

@@ -25,7 +25,7 @@ import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { actions, personalCartStatus, queueCartRefresh, retryPersonalCart } from "../runtime/storefront";
 import { connected, busy as customerBusy } from "../services/customer";
-import { shoppingForGroup, homeGroupCatalogConflicts, shoppingGroupCode, refreshGroup } from "../stores/groupShopping";
+import { shoppingForGroup, homeGroupCatalogConflicts, homeGroupPurchaseBasket, homeGroupObservations, groupFresh, groupCartLines, canShopForGroup, shoppingGroupCode, refreshGroup } from "../stores/groupShopping";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
@@ -40,6 +40,7 @@ import { ArrowRight, LoaderCircle } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 import { homeUnitDisplay, smallestHomeUnit } from "../utils/homeSaleUnit";
 import { stockLimit } from "../utils/guestCart";
+import { groupHomePurchasePlan } from "../utils/productPurchase";
 import { discountPercent } from "../utils/discountPercent";
 import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
 const HOME_SHELF_LIMIT = 6;
@@ -137,13 +138,15 @@ function retryComboSnapshot() {
 }
 // Same rounding as the card badge, and sold-out combos never drive the headline.
 const catalogHeadlineUnverified = computed(() => v1Home && (loading.value || !!error.value || !hasCatalogSnapshot.value));
+const groupOfferCanAdd=(p:(typeof products)[number])=>!v1Home||!shoppingForGroup.value||
+  (canShopForGroup.value&&groupHomePurchasePlan(p,groupCartLines.value,homeGroupObservations.value,1,smallestHomeUnit(p),homeGroupPurchaseBasket.value).canAdd);
 const comboSaving = computed(() => catalogHeadlineUnverified.value ? 0 : maxComboSaving(comboDealsOf(
-  v1Home ? (comboShelf.value?.items ?? []).filter(p => !homeComboPurchaseReason(p) && stockLimit(p) > 0) : products,
+  v1Home ? (comboShelf.value?.items ?? []).filter(p => !homeComboPurchaseReason(p) && stockLimit(p) > 0 && groupOfferCanAdd(p)) : products,
 )));
 const comboHeadlineUnverified = computed(() => v1Home && (catalogHeadlineUnverified.value ||
   (comboShelf.value?.items.length ?? 0) > 0 && !comboShelf.value?.items.some(p => !homeComboPurchaseReason(p))));
 const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
-const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.filter(p => !v1Home || (p.partnerStore?.isOpenNow !== false && stockLimit(p, smallestHomeUnit(p)?.multiplier ?? 1) > 0)).map(p => {
+const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.filter(p => !v1Home || (p.partnerStore?.isOpenNow !== false && stockLimit(p, smallestHomeUnit(p)?.multiplier ?? 1) > 0 && groupOfferCanAdd(p))).map(p => {
   const { price, oldPrice } = homeUnitDisplay(p);
   return discountPercent(price, oldPrice);
 })));
@@ -247,6 +250,12 @@ async function clearHomeViewed() {
       <p class="commerce214-stale" role="status">
         Chưa xác nhận được giỏ hàng cá nhân.
         <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
+      </p>
+    </div>
+    <div v-if="v1Home && shoppingForGroup && groupFresh && (homeGroupPurchaseBasket.invalid || homeGroupPurchaseBasket.conflicts)" class="container" data-home-group-purchase-status>
+      <p class="commerce214-stale" role="status">
+        Giỏ nhóm có món cần kiểm tra. Bạn vẫn có thể giảm hoặc xóa món.
+        <RouterLink :to="{name:'group-order',params:{code:shoppingGroupCode}}" class="purchase-text-link">Kiểm tra giỏ nhóm</RouterLink>
       </p>
     </div>
     <HomeMoodBlock v-if="hasCatalogItems || moodPending" :catalog-pending="moodPending" @shown-products="moodShownIds = $event" />

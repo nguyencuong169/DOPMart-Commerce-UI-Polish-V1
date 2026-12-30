@@ -121,11 +121,12 @@ function withCartPurchaseFields(catalogProduct:Product, fresh:Product):Product {
   return {...catalogProduct,units,
     variants:fresh.variants??catalogProduct.variants,inventory:fresh.inventory??catalogProduct.inventory,
     ...(singlePrice?{price:fresh.price,oldPrice:fresh.oldPrice??null}:{}),
-    ...(combo&&fresh.comboItems!==undefined?{comboItems:fresh.comboItems}:{})};
+    ...(combo&&fresh.comboItems!==undefined?{comboItems:fresh.comboItems}:{}),
+    ...(combo&&fresh.comboPurchase!==undefined?{comboPurchase:fresh.comboPurchase}:{})};
 }
 function comboTermsChanged(before:Product, after:Product) {
   return before.price!==after.price || before.oldPrice!==after.oldPrice ||
-    JSON.stringify(before.comboItems)!==JSON.stringify(after.comboItems);
+    JSON.stringify(before.comboItems)!==JSON.stringify(after.comboItems) || before.comboPurchase?.signature!==after.comboPurchase?.signature;
 }
 export function observeCartProduct(version:number, fresh:Product & {active:boolean}) {
   if(version<=latestCatalogObservation || (newerCartObservations.get(fresh.id)?.version??0)>version ||
@@ -185,6 +186,7 @@ export function homeComboPurchaseReason(product:Product|undefined):string {
   const definition=definitions.length===1?definitions[0]:undefined;
   if(product.id.startsWith('combo:') && (!definition || definition.isActive===false ||
     (definition.status!==undefined && definition.status!=='active')))return 'Chưa xác nhận thành phần combo';
+  if(product.comboPurchase && definition && definition.offerSignature!==product.comboPurchase.signature)return 'Thành phần combo vừa thay đổi';
   if(definition && (!Number.isSafeInteger(definition.comboPrice) || definition.comboPrice<=0 || definition.comboPrice!==product.price))return 'Giá combo vừa thay đổi';
   const composition=comboComposition.value.get(product.id);
   if(!composition?.length)return 'Chưa xác nhận thành phần combo';

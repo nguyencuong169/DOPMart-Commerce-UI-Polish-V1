@@ -2,7 +2,7 @@ import { computed } from 'vue';
 import { actions, personalCartStatus } from '../runtime/storefront';
 import { commerce } from '../stores/commerce';
 import {
-  canShopForGroup, changeGroupProduct, groupBusy, groupCartLines, homeGroupObservations,
+  canShopForGroup, changeGroupProduct, groupBusy, groupCartLines, homeGroupObservations, homeGroupPurchaseBasket,
   shoppingForGroup, shoppingGroupCode,
 } from '../stores/groupShopping';
 import { useRoute } from 'vue-router';
@@ -21,10 +21,10 @@ export function useBrowseBasket() {
       connected.value && busy.value ? 'Đang cập nhật giỏ hàng' : '');
   const lines = computed(() => shoppingForGroup.value ? groupCartLines.value : commerce.cart);
   const groupPlan = (product:Product, requested=1, unit?:ProductUnit|null) => {
-    if(home() && shoppingForGroup.value)return groupHomePurchasePlan(product,lines.value,homeGroupObservations.value,requested,unit);
+    if(home() && shoppingForGroup.value)return groupHomePurchasePlan(product,lines.value,homeGroupObservations.value,requested,unit,homeGroupPurchaseBasket.value);
     return {...purchasePlan(product,lines.value,requested,unit),reason:'',conflict:'',usedBase:0,available:product.inventory?.availableQuantity??product.inventory?.quantity??0};
   };
-  const groupConflict = (product:Product) => home() && shoppingForGroup.value ? groupPurchaseState(product,homeGroupObservations.value).conflict : '';
+  const groupConflict = (product:Product) => home() && shoppingForGroup.value ? groupPurchaseState(product,homeGroupPurchaseBasket.value.rowsById.get(product.id)??[]).conflict : '';
   const blockedReason = computed(() => shoppingForGroup.value ? (!canShopForGroup.value || groupBusy.value ? 'Giỏ nhóm chưa sẵn sàng' : '') : personalReason.value);
   const blocked = computed(() => !!blockedReason.value);
   const route = computed(() => shoppingForGroup.value
@@ -32,7 +32,7 @@ export function useBrowseBasket() {
     : '/cart');
   async function editGroup(id: string, quantity: number, unitId: string | undefined, target: string) {
     const ok = await changeGroupProduct(id, quantity, unitId, target, home());
-    if (!ok) actions.showToast('Chưa cập nhật được giỏ nhóm. Kiểm tra trạng thái nhóm hoặc tồn kho.', 'error');
+    if (!ok) actions.showToast(home()?'Chưa xác nhận được lần cập nhật giỏ nhóm. Kiểm tra giỏ trước khi tiếp tục.':'Chưa cập nhật được giỏ nhóm. Kiểm tra trạng thái nhóm hoặc tồn kho.', home()?'info':'error');
     return ok;
   }
   function add(id: string, quantity: number, unitId?: string, target = shoppingGroupCode.value) {

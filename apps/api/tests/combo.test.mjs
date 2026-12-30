@@ -89,3 +89,18 @@ test('line net rounds half up and the published price survives repricing',()=>{
  assert.equal(summary.totalDiscount,7650);
  assert.deepEqual(summary.itemsResolved.map(i=>i.lineNet),comboOrderLines(c,1,now).map(i=>i.unitPrice));
 });
+
+test('H21 reviewed combo signature binds exact components, pack and prices, not stock-only changes',()=>{
+ const c=make();
+ const initial=comboProduct(c,now).comboPurchase;
+ assert.equal(initial.signature,comboSummary(c,now).offerSignature);
+ assert.equal(initial.components[0].availableBase,8);
+ c.items[0].product.inventory.quantity=7;
+ assert.equal(comboProduct(c,now).comboPurchase.signature,initial.signature);
+ c.items[0].product.units=[{id:'a-pack',name:'Lốc 4',price:10000,multiplier:4,isDefault:true}];
+ const pack=comboProduct(c,now).comboPurchase;
+ assert.notEqual(pack.signature,initial.signature);
+ assert.equal(pack.components[0].multiplier,4);
+ c.items[0].productId='c';c.items[0].product.id='c';
+ assert.notEqual(comboProduct(c,now).comboPurchase.signature,pack.signature);
+});

@@ -227,7 +227,7 @@ function groupPickCurrent(pick:MoodPick, requireCapacity=false) {
   const product=products.find(p=>p.id===pick.product.id);
   if(!product)return false;
   const plan=groupPlan(product,1,product.units?.find(unit=>unit.id===pick.unitId));
-  return !plan.conflict && plan.usedBase<=plan.available && (!requireCapacity || plan.canAdd);
+  return !plan.conflict && plan.usedBase<=plan.available && (requireCapacity ? plan.canAdd : plan.canBuy);
 }
 const selectedPair = computed(() => choices.value.find(p => p.key === selectedKey.value) ?? choices.value[0]);
 // A successfully completed add is historical. Keep the acknowledgement but
