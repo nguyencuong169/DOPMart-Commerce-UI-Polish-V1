@@ -34,17 +34,17 @@
     padding-block-end: 8px;
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
-    grid-template-columns: 64px minmax(0,1fr) auto;
+    grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) auto;
     padding-block: 5px;
     column-gap: 12px;
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-image {
-    width: 64px;
-    height: 64px;
+    width: var(--v1-transaction-thumb);
+    height: var(--v1-transaction-thumb);
   }
   @media (min-width:1200px) {
     html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
-      grid-template-columns: 64px minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
+      grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
     }
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar {
@@ -73,7 +73,7 @@
   }
   @media (max-width:1199px) {
     html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar > .purchase-btn {
-      min-width: min(175px,100%);
+      min-width: min(175px,48%);
     }
   }
 }

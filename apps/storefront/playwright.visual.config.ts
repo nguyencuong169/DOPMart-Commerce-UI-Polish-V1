@@ -60,6 +60,7 @@ export default defineConfig({
       testMatch: ['catalog-group2.spec.ts','catalog-group3.spec.ts','catalog-polish.spec.ts','catalog-v29.spec.ts','v1-catalog-recovery.spec.ts','v1-catalog-freshness.spec.ts'],
     },
     { name: 'catalog-group-contract-v1', testMatch:'home-v1-freshness.spec.ts',grep:/C02 Catalog whole group/,fullyParallel:true },
+    { name: 'v1-guest-checkout-artwork', testMatch:'guest-checkout.spec.ts',grep:/pickup and delivery options/,grepInvert:/\bv3\b|\bv43\b/ },
     {
       name: 'account-pattern-v1',
       testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts'],

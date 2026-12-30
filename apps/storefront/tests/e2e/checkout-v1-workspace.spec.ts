@@ -62,6 +62,14 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      const art=order.locator('.checkout25-order-image img[data-photo-calibrated][data-loaded]').first();
      await expect(art).toBeVisible();
      await expect(art).toHaveCSS('filter',/drop-shadow/);
+     const first = order.locator('.checkout25-order-item').first();
+     const calc = first.locator('.checkout-line-calculation:visible');
+     await expect(calc).toHaveCount(1);
+     await expect(calc).toHaveText('11.200đ × 2 =');
+     await expect(first.locator('.checkout25-order-price')).toHaveText('22.400đ');
+     await expect(first.locator('button')).toHaveCount(0);
+     const bounds=await first.boundingBox(), amount=await first.locator('.checkout25-order-price').boundingBox();
+     expect(amount!.x+amount!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);
    }
    if(!before){
      await semanticColor(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}),'background-color','--cta-primary-bg');
@@ -79,10 +87,27 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      await expect(form.locator('.checkout-v1-tender[data-selected="true"]')).toHaveCount(1);
      await expect(form.getByRole('radio')).toHaveCount(2);
      await expect(order.getByRole('radio')).toHaveCount(0);
-     for(const prop of ['padding-top','border-top-width','border-top-left-radius','background-color']){
+     for(const prop of ['padding-top','border-top-left-radius','background-color']){
        expect(await form.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop)).toEqual(await order.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop))
      }
+     const stepHeader=page.locator('#checkout-view .purchase-page-header');
+     const workspace=page.locator('#checkout-view .purchase-layout');
+     await expect(stepHeader).toHaveCount(1);
+     await expect(stepHeader).toHaveCSS('margin-bottom','0px');
+     await expect(workspace).toHaveCSS('gap','0px');
+     await expect(form).toHaveCSS('box-shadow','none');
+     await expect(order).toHaveCSS('box-shadow','none');
+     if(width<960)await expect(order).toHaveCSS('border-top-width','1px');
+     else await expect(form).toHaveCSS('border-right-width','1px');
+     const h=(await stepHeader.boundingBox())!,w=(await workspace.boundingBox())!;
+     expect(Math.abs(h.y+h.height-w.y)).toBeLessThanOrEqual(1);
+     expect(Math.abs(h.x-w.x)).toBeLessThanOrEqual(1);
+     expect(Math.abs(h.width-w.width)).toBeLessThanOrEqual(1);
      const f=(await form.boundingBox())!,o=(await order.boundingBox())!;
+     const thumb=order.locator('.checkout25-order-image').first();
+     await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+     await expect(thumb).toHaveCSS('padding','0px');
+     await expect(thumb).toHaveCSS('width',width<768?'64px':'72px');
      const cta=order.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
      const rail=order.locator('.purchase-action-bar');
      if(width>=768){
@@ -91,7 +116,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
        await expect(amount).toBeVisible();
        await expect(order.locator('.summary-total-row')).toBeHidden();
        const money=(await amount.boundingBox())!;
-       expect(a.width).toBeLessThanOrEqual(260);
+       expect(a.width).toBeLessThanOrEqual(Math.min(320,r.width*.5)+1);
        expect(a.width).toBeLessThan(r.width);
        expect(a.height).toBeGreaterThanOrEqual(44);
        expect(a.x).toBeGreaterThanOrEqual(money.x+money.width);
@@ -99,7 +124,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
        expect(Math.abs(a.x+a.width-r.x-r.width)).toBeLessThanOrEqual(2);
      }
      if(width>=960){
-       expect(o.x).toBeGreaterThanOrEqual(f.x+f.width);expect(Math.abs(o.y-f.y)).toBeLessThanOrEqual(1);
+       expect(Math.abs(o.x-f.x-f.width)).toBeLessThanOrEqual(1);expect(Math.abs(o.y-f.y)).toBeLessThanOrEqual(1);
        expect(Math.abs(f.width-o.width)).toBeLessThanOrEqual(1);
        await expect(order.locator('.checkout25-order-item').first().locator('.checkout25-order-price')).toHaveText('22.400đ');
        const options=form.locator('.checkout-v1-tender');
@@ -113,11 +138,11 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
        if(width>=1200){
          expect(Math.abs(option1.y-option2.y)).toBeLessThanOrEqual(1);
          await expect(order.locator('.checkout-v1-line-calc').first()).toBeVisible();
-         await expect(order.locator('.checkout-v1-line-calc').first()).toHaveText('11.200đ × 2');
+         await expect(order.locator('.checkout-v1-line-calc').first()).toHaveText('11.200đ × 2 =');
          await expect(order.locator('.checkout-v1-compact-qty').first()).toBeHidden();
        }
      }
-     else {expect(Math.abs(o.x-f.x)).toBeLessThanOrEqual(1);expect(o.y).toBeGreaterThanOrEqual(f.y+f.height)}
+     else {expect(Math.abs(o.x-f.x)).toBeLessThanOrEqual(1);expect(Math.abs(o.y-f.y-f.height)).toBeLessThanOrEqual(1)}
      if(width===1366){
        await page.evaluate(()=>scrollTo(0,0));
        const action=(await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).boundingBox())!;
@@ -162,6 +187,13 @@ for (const width of [320,390,1024,1440,1920]) {
     }
     if(process.env.CTA_BASELINE)return;
     await semanticColor(action,'background-color','--cta-primary-bg');
+    const thumb=page.locator('.cart25-image').first();
+    await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(thumb).toHaveCSS('padding','0px');
+    const size=(await thumb.boundingBox())!;
+    expect(size.width).toBeGreaterThanOrEqual(width<768?78:width<1200?76:88);
+    expect(Math.abs(size.width-size.height)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     const a=(await action.boundingBox())!;
     const rail=(await summary.locator('.purchase-action-bar').boundingBox())!;
     expect(a.height).toBeGreaterThanOrEqual(44);
@@ -176,7 +208,7 @@ for (const width of [320,390,1024,1440,1920]) {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     if(width>=768){
-      expect(a.width).toBeLessThanOrEqual(260);
+      expect(a.width).toBeLessThanOrEqual(Math.min(320,rail.width*.5)+1);
       expect(a.width).toBeLessThan(rail.width);
       await expect(summary.locator('.purchase-rail-amount')).toBeVisible();
       await expect(summary.locator('.purchase-estimate')).toBeHidden();

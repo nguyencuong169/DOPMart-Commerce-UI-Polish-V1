@@ -114,13 +114,21 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      const art=own.locator('img[data-photo-calibrated][data-loaded]').first();
      await expect(art).toBeVisible();
      await expect(art).toHaveCSS('filter',/drop-shadow/);
+     const lines=summary.locator('.gs-line');
+     for(const [index,calc,amount] of [[0,'70.700đ × 1 =','70.700đ'],[1,'11.200đ × 2 =','22.400đ'],[2,'11.200đ × 3 =','33.600đ'],[3,'30.600đ × 1 =','30.600đ']] as const){
+       const line=lines.nth(index);
+       await expect(line.locator('.checkout-line-calculation:visible')).toBeVisible();
+       await expect(line.locator('.checkout-line-calculation:visible')).toHaveText(calc);
+       await expect(line.locator('.gs-line-price')).toHaveText(amount);
+       await expect(line.locator('button')).toHaveCount(0);
+     }
      await expect(summary.locator('.gs-member').nth(1)).toContainText('64.200đ');
      const rail=summary.locator('.gs-v1-review-rail');
      const a=(await rail.getByRole('button').boundingBox())!,r=(await rail.boundingBox())!;
      await expect(rail.locator('.purchase-rail-amount strong')).toHaveText(stage==='delivery'?'157.300đ':'142.300đ');
      expect(a.height).toBeGreaterThanOrEqual(44);
      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-     if(width>=768){expect(a.width).toBeLessThanOrEqual(260);expect(a.width).toBeLessThan(r.width);}
+     if(width>=768){expect(a.width).toBeLessThanOrEqual(Math.min(320,r.width*.5)+1);expect(a.width).toBeLessThan(r.width);}
      if(width>=901){const left=(await page.locator('.gs-sections > .gs-desk').boundingBox())!,right=(await summary.boundingBox())!;expect(Math.abs(left.width-right.width)).toBeLessThanOrEqual(1);}
      if(width===1440){
        const metrics=await summary.locator('.gs-v1-review-items').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight,style:getComputedStyle(el).cssText,max:getComputedStyle(el).maxHeight,overflow:getComputedStyle(el).overflowY,children:Array.from(el.children).map(c=>({h:c.getBoundingClientRect().height,top:c.getBoundingClientRect().top,bottom:c.getBoundingClientRect().bottom,margin:getComputedStyle(c).margin,rows:Array.from(c.querySelectorAll('.gs-line')).map(x=>({height:x.getBoundingClientRect().height,bottom:x.getBoundingClientRect().bottom,scroll:x.scrollHeight,client:x.clientHeight}))}))}));
@@ -128,7 +136,21 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      }
      if([390,1440].includes(width))await shot(page,'group-'+stage,width);
    };
-   await expect(page.locator('.gs-review-stage-label')).toContainText('Nhập thông tin nhận hàng');
+   await expect(page.locator('.gs-review-stage-label')).toHaveCount(0);
+   await expect(page.getByRole('heading',{name:'Thông tin nhận hàng'})).toBeVisible();
+   const shell=page.locator('.group-studio.gs-v1-review');
+   const header=await shell.locator('.gs-overview').boundingBox();
+   const body=await shell.locator('.gs-scroll').boundingBox();
+   expect(Math.abs(header!.y+header!.height-body!.y)).toBeLessThanOrEqual(1);
+   expect(Math.abs(header!.x-body!.x)).toBeLessThanOrEqual(1);
+   expect(Math.abs(header!.width-body!.width)).toBeLessThanOrEqual(1);
+   await expect(shell.locator('.gs-sections')).toHaveCSS('gap','0px');
+   await expect(shell.locator('.gs-sections > .gs-desk')).toHaveCSS('box-shadow','none');
+   await expect(shell.locator('.gs-roster')).toHaveCSS('box-shadow','none');
+   const thumb=shell.locator('.gs-photo-tile').first();
+   await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+   await expect(thumb).toHaveCSS('padding','0px');
+   await expect(thumb).toHaveCSS('width',width<768?'64px':'72px');
    await result('delivery');
    await primary.click();
    await expect(page.getByRole('alert').filter({hasText:'Kiểm tra thông tin nhận hàng'})).toBeVisible();

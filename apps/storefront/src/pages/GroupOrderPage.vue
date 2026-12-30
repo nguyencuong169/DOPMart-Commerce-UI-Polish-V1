@@ -1098,8 +1098,8 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           <section v-if="reviewInline" class="gs-desk gs-checkout-delivery" :data-step="v1Review?'2':undefined" aria-labelledby="gs-checkout-delivery-title"
             :data-testid="quote?'group-payment-panel':undefined">
             <header class="gs-checkout-card-title">
-              <div v-if="v1Review" class="gs-review-stage-label"><span>2 · Thanh toán</span><strong>{{quote?'Đã kiểm tra tổng tiền':'Nhập thông tin nhận hàng'}}</strong></div>
               <h2 id="gs-checkout-delivery-title" ref="reviewHeading" tabindex="-1"><template v-if="v1Review">{{quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'}}</template><template v-else><span v-if="quote" class="sr-only">Kiểm tra · </span>Thông tin nhận hàng</template></h2>
+              <span v-if="v1Review&&quote" class="gs-review-stage-label" role="status">Đã kiểm tra tổng tiền</span>
               <p class="gs-muted">{{ hasSelfFulfilledSale
                 ? 'Quầy tự vận hành giao và thu tiền cho phần của mình theo thông tin bên dưới.'
                 : 'DOP giao chung một lần theo thông tin bên dưới.' }}</p>
@@ -1303,7 +1303,8 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
               <template v-else>
               <div v-for="item in member.items" :key="item.id" class="gs-line">
                 <span class="gs-photo-tile" :data-v2-tone="packTones ? 'pack' : undefined" :style="photoFrame(item.product)"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
-                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span><small v-if="!groupStage&&isOpen&&item.quantity>1" class="gs-unit-calculation">{{formatMoney(item.product.price)}} × {{item.quantity}}</small><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
+                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}}<template v-if="!v1Review"> · SL {{item.quantity}}</template></span><small v-if="v1Review" class="checkout-line-calculation gs-review-compact-calc">{{formatMoney(item.product.price)}} × {{item.quantity}} =</small><small v-else-if="!groupStage&&isOpen&&item.quantity>1" class="gs-unit-calculation">{{formatMoney(item.product.price)}} × {{item.quantity}}</small><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
+                <span v-if="v1Review" class="checkout-line-calculation gs-review-wide-calc">{{formatMoney(item.product.price)}} × {{item.quantity}} =</span>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
               </div>
               </template>

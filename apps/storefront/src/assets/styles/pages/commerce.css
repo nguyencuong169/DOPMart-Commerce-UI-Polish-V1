@@ -4618,22 +4618,37 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   outline-offset: 2px;
 }
 
-/* V1 checkout: one task workspace and one order summary, using the commerce
-   surface tokens. V2/V3 keep their independent flow and presentation. */
+/* V1 checkout: a single contiguous paper surface, with the step header
+   joined to two internal regions. Recovery and empty states remain separate. */
+.storefront-content #checkout-view.checkout-v1 > .container:has(> .purchase-layout) > .purchase-page-header {
+  margin-bottom:0; border:1px solid var(--commerce-line);
+  border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+  background:var(--commerce-paper); box-shadow:none;
+}
 .storefront-content #checkout-view.checkout-v1 .purchase-layout {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(14px, 1.6vw, 22px);
-  align-items: start;
+  gap:0; align-items:stretch;
+  border:1px solid var(--commerce-line); border-block-start:0;
+  border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);
+  background:var(--commerce-paper);
 }
 .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel) {
   padding: clamp(16px, 1.5vw, 22px) var(--v1-task-inset);
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-panel-radius);
-  background: var(--commerce-paper);
-  box-shadow: var(--commerce-panel-shadow);
-  min-width: 0;
+  border:0; border-radius:0; background:transparent; box-shadow:none;
+  min-width:0;
 }
-.storefront-content #checkout-view.checkout-v1 #checkout-order-form { gap: 0; }
+.storefront-content #checkout-view.checkout-v1 #checkout-order-form { gap:0; align-content:start; }
+.storefront-content #checkout-view.checkout-v1 .checkout-v1-summary { align-self:start; }
+.storefront-content #checkout-view.checkout-v1 > .container:has(> .purchase-layout) > .checkout-v1-retry-note {
+  margin:0; border:1px solid var(--commerce-line); border-block-start:0;
+  border-radius:0; box-shadow:none;
+}
+@media (min-width:960px) {
+  .storefront-content #checkout-view.checkout-v1 #checkout-order-form.purchase-panel { border-inline-end:1px solid var(--commerce-line); }
+}
+@media (max-width:959px) {
+  .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel).checkout-v1-summary { border-block-start:1px solid var(--commerce-line); }
+}
 .checkout-v1-delivery,.checkout-v1-payment,.checkout-v1-vouchers { min-width:0; }
 .checkout-v1-payment { border-top: 1px solid var(--commerce-line); padding-top: var(--space-4); margin-top: var(--space-4); }
 .checkout-v1-vouchers { margin-top: var(--space-4); }
@@ -4677,8 +4692,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   min-height:48px; border-radius:var(--commerce-control-radius); text-align:center;
 }
 #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-list { gap: var(--space-2-5); margin-bottom: 14px; padding-bottom: 14px; }
-#checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns: 64px minmax(0,1fr) auto; gap: var(--space-2-5); }
-#checkout-view.checkout-v1 .checkout25-order-image { width:64px; height:64px; padding:6px; }
+#checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) auto; gap: var(--space-2-5); }
+#checkout-view.checkout-v1 .checkout25-order-image { width:var(--v1-transaction-thumb); height:var(--v1-transaction-thumb); padding:0; background:transparent; border-radius:0; }
 #checkout-view.checkout-v1 .checkout25-order-copy strong { font-size:.87rem; }
 #checkout-view.checkout-v1 .checkout25-order-price { font-size:.88rem; }
 #checkout-view.checkout-v1 .checkout-v1-summary .summary-row { margin-bottom: 7px; min-height:0; gap: var(--space-2); }
@@ -4686,7 +4701,17 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 #checkout-view.checkout-v1 .checkout-v1-summary .summary-total-row { margin-top:11px; padding:11px 12px; }
 #checkout-view.checkout-v1 .checkout-v1-summary .purchase-summary-foot { margin-top:10px; }
 #checkout-view.checkout-v1 .commerce226-ready { margin-block:10px 0; }
+/* Read-only checkout line arithmetic: match cart price hierarchy without
+   reintroducing quantity controls after products have been selected. */
+html[data-storefront-design="v1"] .checkout-line-calculation {
+  color:var(--text-secondary); font-size:var(--text-xs); font-weight:400;
+  font-variant-numeric:tabular-nums; line-height:1.4;
+  overflow-wrap:anywhere;
+}
 .checkout-v1-line-calc { display:none; }
+@media (max-width:1199px) {
+  #checkout-view.checkout-v1 :is(.checkout25-order-copy,.checkout25-order-price) { align-self:end; }
+}
 /* Equal-width panels on desktop; one column on smaller screens.
    Payment options share a common size and the order totals remain compact. */
 @media (min-width:960px) {
@@ -4699,11 +4724,11 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #checkout-view.checkout-v1 .checkout-v1-tender strong { flex:none; }
   #checkout-view.checkout-v1 .checkout-v1-tender small { min-width:0; }
   #checkout-view.checkout-v1 .checkout25-order-item {
-    grid-template-columns: 76px minmax(0,1fr) auto;
+    grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) auto;
     gap:14px; padding:8px 0; border-bottom:1px solid var(--commerce-line);
   }
   #checkout-view.checkout-v1 .checkout25-order-item:last-child { border-bottom:none; }
-  #checkout-view.checkout-v1 .checkout25-order-image { width:76px; height:76px; }
+  #checkout-view.checkout-v1 .checkout25-order-image { width:var(--v1-transaction-thumb); height:var(--v1-transaction-thumb); }
   #checkout-view.checkout-v1 .checkout25-order-copy strong { font-size:var(--commerce-body-size); }
   #checkout-view.checkout-v1 .checkout25-order-price { font-size:var(--text-base); }
   #checkout-view.checkout-v1 .checkout-v1-costs-ready { display:flex; flex-wrap:wrap; gap:var(--space-2) 18px; align-items:flex-start; }
@@ -4722,7 +4747,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #checkout-view.checkout-v1 .checkout-v1-tender { min-height:66px; padding:10px 12px; }
   #checkout-view.checkout-v1 .checkout-v1-tender span { display:grid; gap:var(--space-1); }
   #checkout-view.checkout-v1 .checkout25-order-item {
-    grid-template-columns:76px minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
+    grid-template-columns:var(--v1-transaction-thumb) minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
     column-gap:clamp(12px,1.2vw,22px);
   }
   #checkout-view.checkout-v1 .checkout-v1-compact-qty { display:none; }
@@ -4743,8 +4768,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #checkout-view.checkout-v1 .checkout25-heading h2 { font-size:var(--commerce-panel-heading-size); }
   #checkout-view.checkout-v1 .checkout25-heading { margin-bottom:11px; }
   #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-list { gap:var(--space-1-5); margin-bottom:10px; padding-bottom:10px; }
-  #checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns:48px minmax(0,1fr) auto; gap:var(--space-2); }
-  #checkout-view.checkout-v1 .checkout25-order-image { width:48px; height:48px; padding:4px; }
+  #checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns:var(--v1-transaction-thumb) minmax(0,1fr) auto; gap:var(--space-2); }
+  #checkout-view.checkout-v1 .checkout25-order-image { width:var(--v1-transaction-thumb); height:var(--v1-transaction-thumb); padding:0; }
   #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-action-bar) .checkout-v1-costs .summary-total-row { display:none; }
 
   /* One quoted total, now also the review shortcut on the fixed V1 rail.
@@ -4824,8 +4849,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border-top:1px solid var(--commerce-line);
   }
   :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-action-bar > .purchase-btn {
-    flex:0 0 auto;
-    width:auto;
+    flex:0 1 var(--v1-transaction-cta);
+    width:var(--v1-transaction-cta);
     max-width:100%;
     min-height:48px;
     padding-inline:18px;
@@ -4836,12 +4861,12 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border-radius:var(--commerce-control-radius);
   }
   #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar > .purchase-btn {
-    min-width:min(214px,100%);
-    max-width:min(260px,100%);
+    min-width:min(176px,48%);
+    max-width:320px;
   }
   #cart-view:not(.v2-cart) .purchase-summary .purchase-action-bar > .purchase-btn {
-    min-width:min(154px,100%);
-    max-width:min(220px,100%);
+    min-width:min(144px,48%);
+    max-width:320px;
   }
   /* The rail reuses the same total already computed by the cart or quote.
      Do not introduce a second visual total or a confirmed amount before a quote. */
@@ -5012,17 +5037,17 @@ html[data-storefront-design="v1"] .checkout-v1-summary-body { display: contents;
     padding-block-end: 8px;
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
-    grid-template-columns: 64px minmax(0,1fr) auto;
+    grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) auto;
     padding-block: 5px;
     column-gap: var(--space-3);
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-image {
-    width: 64px;
-    height: 64px;
+    width: var(--v1-transaction-thumb);
+    height: var(--v1-transaction-thumb);
   }
   @media (min-width:1200px) {
     html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
-      grid-template-columns: 64px minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
+      grid-template-columns: var(--v1-transaction-thumb) minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
     }
   }
   html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar {
@@ -5051,7 +5076,7 @@ html[data-storefront-design="v1"] .checkout-v1-summary-body { display: contents;
   }
   @media (max-width:1199px) {
     html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar > .purchase-btn {
-      min-width: min(175px,100%);
+      min-width: min(175px,48%);
     }
   }
 }

@@ -92,12 +92,12 @@ html[data-storefront-design="v1"] .cart-workspace { --cart-workspace-panel-paddi
   --gs-panel-padding: var(--cart-workspace-panel-padding);
 }
 
-.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room) :is(.gs-overview,.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form,.gs-inner > .gs-desk) {
+.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room,.gs-v1-review) :is(.gs-overview,.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form,.gs-inner > .gs-desk) {
   border-radius: var(--commerce-panel-radius);
   box-shadow: var(--commerce-panel-shadow);
 }
 
-.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room) :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
+.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room,.gs-v1-review) :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
 
 /* The optional group entry follows the actual basket in V1. */
 html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry { margin:0; }
@@ -120,4 +120,31 @@ html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .c
   background:var(--commerce-action-soft);
   color:var(--commerce-action-hover);
   border-color:var(--commerce-action-hover);
+}
+
+/* V1 basket artwork: transparent stage and a larger exact-unit silhouette.
+   The image column and its artwork share one size on compact screens. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-image {
+  width:var(--v1-cart-thumb); height:var(--v1-cart-thumb);
+  background:transparent; padding:0; border:0; border-radius:0; box-shadow:none;
+}
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row {
+    --cart25-mobile-columns:44px var(--v1-cart-thumb) minmax(0,1fr);
+    --cart25-image-size:var(--v1-cart-thumb);
+  }
+}
+
+/* Row details support the payment decision, without competing with its CTA. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row :is(.cart25-unit-price strong,.cart25-item-unit-badge,.cart25-mobile-price small) {
+  font-weight:var(--font-regular);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-product-copy .cart25-stock:not(.cart25-stock--review) {
+  color:var(--text-secondary); font-weight:var(--font-regular);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row :is(.cart25-line-total,.cart25-mobile-price strong) {
+  color:var(--text-primary); font-weight:var(--font-bold);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row:has(.cart25-item-check input:not(:checked)) :is(.cart25-line-total,.cart25-mobile-price strong) {
+  color:var(--text-secondary); font-weight:var(--font-regular);
 }

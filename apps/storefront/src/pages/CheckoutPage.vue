@@ -1311,10 +1311,13 @@ async function submit() {
               <div class="checkout25-order-copy">
                 <strong>{{ item.product.name }}</strong><small
                   v-if="v2"><template v-if="item.unitName">{{ item.unitName }} · </template>× {{ item.qty }}</small>
-                <small v-else><template v-if="item.unitName">{{ item.unitName }}</template><span class="checkout-v1-compact-qty"><template v-if="item.unitName"> · </template>× {{ item.qty }}</span></small>
+                <template v-else>
+                  <small v-if="item.unitName">{{ item.unitName }}</small>
+                  <small class="checkout-v1-compact-qty checkout-line-calculation">{{ linePricesUnverified ? '× ' + item.qty : formatMoney(item.unitPrice) + ' × ' + item.qty + ' =' }}</small>
+                </template>
               </div>
-              <span v-if="!v2" class="checkout-v1-line-calc">
-                {{ (linePricesUnverified ? "" : formatMoney(item.unitPrice) + " ") + "× " + item.qty }}
+              <span v-if="!v2" class="checkout-v1-line-calc checkout-line-calculation">
+                {{ linePricesUnverified ? '× ' + item.qty : formatMoney(item.unitPrice) + ' × ' + item.qty + ' =' }}
               </span>
               <strong class="checkout25-order-price">
                 <template v-if="linePricesUnverified"><span aria-hidden="true">—</span><span class="sr-only">Giá theo tổng mới</span></template>

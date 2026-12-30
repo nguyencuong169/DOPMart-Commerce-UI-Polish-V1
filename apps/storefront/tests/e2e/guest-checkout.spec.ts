@@ -51,6 +51,29 @@ for(const {version,origin} of targets)test.describe(version,()=>{
     const art=panel.locator('.guest-items img[data-photo-calibrated][data-loaded]').first();
     await expect(art).toBeVisible();
     await expect(art).toHaveCSS('filter',/drop-shadow/);
+    const row=panel.locator('.guest-items li').first();
+    const thumb=row.locator('.transaction-product-thumb');
+    await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(thumb).toHaveCSS('width',width<768?'64px':'72px');
+    await expect(thumb).toHaveCSS('padding','0px');
+    await expect(row.locator('.checkout-line-calculation')).toHaveText('12.000đ × 2 =');
+    await expect(row.locator('strong')).toHaveText('24.000đ');
+    await expect(row.locator('button')).toHaveCount(0);
+    await expect(panel).toHaveCSS('gap','0px');
+    await expect(panel.locator('.guest-kicker')).toHaveCount(0);
+    await expect(panel.locator('.guest-checkout-banner h1')).toHaveCount(1);
+    await expect(panel.locator('.guest-summary')).toHaveCSS('box-shadow','none');
+    const header=(await panel.locator('.guest-checkout-banner').boundingBox())!, layout=(await panel.boundingBox())!;
+    expect(Math.abs(header.width-(layout.width-2))).toBeLessThanOrEqual(1);
+    if(width>=768){
+      const form=(await panel.locator('#guest-order-form').boundingBox())!,order=(await panel.locator('.guest-summary').boundingBox())!;
+      expect(Math.abs(form.width-order.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(form.x+form.width-order.x)).toBeLessThanOrEqual(1);
+      const confirm=(await submit.boundingBox())!;
+      expect(confirm.width).toBeLessThanOrEqual(Math.min(320,order.width*.5)+1);
+      expect(Math.abs((confirm.x+confirm.width/2)-(order.x+order.width/2))).toBeLessThanOrEqual(2);
+      expect(confirm.height).toBeGreaterThanOrEqual(44);
+    }
   }
   await expect(panel.getByLabel('Tên người nhận')).toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('pickup.png')});
