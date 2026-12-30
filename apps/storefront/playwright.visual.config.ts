@@ -13,6 +13,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      grepInvert: /C02 Catalog whole group/,
       testMatch: [
         'v1-visual-system.spec.ts',
         'not-found-v1.spec.ts',
@@ -37,12 +38,6 @@ export default defineConfig({
         'home-v1-freshness.spec.ts',
         'home-v1-discovery.spec.ts',
         'v1-smart-cart-control.spec.ts',
-        // Catalog history, search/filter, responsive grid and stale read recovery.
-        'catalog-group2.spec.ts',
-        'catalog-group3.spec.ts',
-        'catalog-polish.spec.ts',
-        'catalog-v29.spec.ts',
-        'v1-catalog-recovery.spec.ts',
         'pdp-pair-recovery-v1.spec.ts',
         'notification-preferences.spec.ts',
         'notifications.spec.ts',
@@ -59,6 +54,11 @@ export default defineConfig({
         'guest-checkout-v1-response-integrity.spec.ts',
       ],
     },
+    {
+      name: 'catalog-v1',
+      testMatch: ['catalog-group2.spec.ts','catalog-group3.spec.ts','catalog-polish.spec.ts','catalog-v29.spec.ts','v1-catalog-recovery.spec.ts','v1-catalog-freshness.spec.ts'],
+    },
+    { name: 'catalog-group-contract-v1', testMatch:'home-v1-freshness.spec.ts',grep:/C02 Catalog whole group/,fullyParallel:true },
     {
       name: 'account-pattern-v1',
       testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts'],

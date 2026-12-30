@@ -15,7 +15,7 @@ import { newestFirst, popularFirst } from '../utils/homeShelfOrder';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
 import { stageSellerSearchText } from '../utils/stageSellerDiscovery';
-import { browseOfferPrices } from '../utils/homeSaleUnit';
+import { browseOfferPrices, smallestHomeUnit, browseSaleUnit } from '../utils/homeSaleUnit';
 
 export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
@@ -39,7 +39,9 @@ export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.valu
 // their own availability policies; the global search reads it only on /products.
 export const catalogOffline=ref(false);
 export const catalogBrowsePurchaseReason=computed(()=>catalogOffline.value?'Mất kết nối mạng':
-  error.value?'Chưa cập nhật được sản phẩm':loading.value?'Đang cập nhật sản phẩm':'');
+  error.value?'Chưa cập nhật được sản phẩm':loading.value?'Đang cập nhật sản phẩm':
+  catalog.store&&partnerStoresError.value?'Chưa cập nhật được gian hàng':
+  catalog.store&&partnerStoresLoading.value?'Đang cập nhật gian hàng':'');
 
 
 export const catalog = reactive({...DEFAULT_FILTERS});
@@ -47,6 +49,11 @@ export const catalog = reactive({...DEFAULT_FILTERS});
 export function listingPrices(product: Product) {
   return typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1'
     ? browseOfferPrices(product) : product;
+}
+function listingStock(product:Product) {
+  const unit = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1'
+    ? smallestHomeUnit(product)??browseSaleUnit(product) : undefined;
+  return stockLimit(product,unit?.multiplier??1);
 }
 export function listingDiscount(product: Product) {
   const {price,oldPrice}=listingPrices(product);
@@ -72,7 +79,7 @@ const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.produc
   (catalog.quick !== 'best' || (typeof p.salesRank === 'number' && p.salesRank > 0)) &&
   (catalog.quick !== 'sale' || listingDiscount(p)) &&
   (!catalog.maxPrice || listingPrices(p).price <= catalog.maxPrice) &&
-  (!catalog.inStock || stockLimit(p)>0) && (!catalog.outOfStock || stockLimit(p)===0)
+  (!catalog.inStock || listingStock(p)>0) && (!catalog.outOfStock || listingStock(p)===0)
 ));
 export const matchingProducts = computed(()=>matchingWithoutBrand.value.filter(p=>!catalog.brand||p.brand===catalog.brand));
 export const availableBrands = computed(()=>[...new Set([
@@ -91,7 +98,7 @@ export const filtered = computed(() => {
     case 'new': return list.sort(newestFirst);
     // Default: relevance while searching, otherwise what sells best, then what is newest.
     // Sold-out products sink to the end of the default order so the first screen is always buyable.
-    default: return catalog.query.trim() ? list : list.sort((a,b)=>Number(stockLimit(b)>0)-Number(stockLimit(a)>0)||popularFirst(a,b));
+    default: return catalog.query.trim() ? list : list.sort((a,b)=>Number(listingStock(b)>0)-Number(listingStock(a)>0)||popularFirst(a,b));
   }
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));

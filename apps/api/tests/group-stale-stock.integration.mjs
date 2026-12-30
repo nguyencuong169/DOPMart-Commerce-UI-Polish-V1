@@ -115,6 +115,22 @@ try{
    assert.equal(stale.status,409);assert.equal(stale.data.code,'COMBO_OFFER_CHANGED');
    assert.equal((await read(roomH21)).members.find(m=>m.isMe).items.length,0);
    assert.equal((await db.groupOrderItem.count({where:{groupId:roomH21.id}})),1);
+   // PRODUCT-LIST-02: the same reviewed terms are enforced transactionally
+   // for a personal cart, not just rooms. No row on stale or malformed terms.
+   const personal='/commerce/cart/'+encodeURIComponent(cid);
+   const bad=await call(personal,'PUT',{quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedOfferSignature:'invalid'},owner);
+   assert.equal(bad.status,400);
+   const personalStale=await call(personal,'PUT',{quantity:1,expectedQuantity:0,reviewedBrowse:true,expectedOfferSignature:before.comboPurchase.signature},owner);
+   assert.equal(personalStale.status,409);assert.equal(personalStale.data.code,'COMBO_OFFER_CHANGED');
+   assert.equal(await db.cartItem.count({where:{productId:cid}}),0);
+   await ok(personal,'PUT',{quantity:2,expectedQuantity:0,reviewedBrowse:true,expectedOfferSignature:after.comboPurchase.signature},owner);
+   assert.equal((await ok('/commerce/cart','GET',undefined,owner)).find(r=>r.productId===cid).quantity,2);
+   // Personal safe decrease uses the exact existing row even if the offer changes.
+   await ok(personal,'PUT',{quantity:1,expectedQuantity:2,reviewedBrowse:true,expectedOfferSignature:before.comboPurchase.signature},owner);
+   assert.equal((await ok('/commerce/cart','GET',undefined,owner)).find(r=>r.productId===cid).quantity,1);
+   await ok(personal,'PUT',{quantity:0,expectedQuantity:1,reviewedBrowse:true},owner);
+   assert.equal(await db.cartItem.count({where:{productId:cid}}),0);
+
    await ok(path,'PUT',{quantity:1,expectedQuantity:0,expectedOfferSignature:after.comboPurchase.signature},owner);
    assert.equal((await read(roomH21)).members.find(m=>m.isMe).items[0].quantity,1);
    // Even stale tokens cannot prevent a legitimate decrement.
@@ -138,6 +154,14 @@ try{
      assert.equal((await stock()).reservedQuantity,0);
      await ok(groups+'/'+roomShared.id+'/cancel','POST',{},owner);roomShared=undefined;
    }finally{await adjust(beforeStock.quantity-2);}
+   const finalOffer=await publicOffer();
+   await ok(personal,'PUT',{quantity:2,expectedQuantity:0,reviewedBrowse:true,expectedOfferSignature:finalOffer.comboPurchase.signature},owner);
+   await ok('/admin/combos/'+offer.id+'/selling-status','PATCH',{status:'paused'},staff);
+   await ok(personal,'PUT',{quantity:1,expectedQuantity:2,reviewedBrowse:true},owner);
+   assert.equal((await db.cartItem.findFirst({where:{productId:cid}})).quantity,1);
+   await ok(personal,'PUT',{quantity:0,expectedQuantity:1,reviewedBrowse:true},owner);
+   assert.equal(await db.cartItem.count({where:{productId:cid}}),0);
+   console.log('PASS C02 personal stale combo signature, exact fresh consent and paused reduction');
  }finally{
    for(const room of [roomH21,roomShared])if(room)await call(groups+'/'+room.id+'/cancel','POST',{},owner);
    if(offer)await ok('/admin/combos/'+offer.id+'/selling-status','PATCH',{status:'paused'},staff);

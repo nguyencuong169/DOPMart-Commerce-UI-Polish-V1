@@ -1295,8 +1295,8 @@ test('H20 group '+scenario+' at '+width,async({page})=>{
 
 // H21 — the same basket counts physical product units across all members
 // and managed offers; a successful PUT cannot accept unseen combo terms.
-for(const width of [320,390,1440])for(const scenario of ['single-after-combo','combo-after-single','combo-after-combo','unavailable-other','composition','offer-race','independent','lost-response','account-switch','post-change'] as const)
-test('H21 whole group '+scenario+' at '+width,async({page})=>{
+for(const screen of ['home','catalog'] as const)for(const width of [320,390,1440])for(const scenario of ['single-after-combo','combo-after-single','combo-after-combo','unavailable-other','composition','offer-race','independent','lost-response','account-switch','post-change'] as const)
+test((screen==='home'?'H21 whole group ':'C02 Catalog whole group ')+scenario+' at '+width,async({page})=>{
  const sku=(id:string,name:string,quantity:number):Product=>({...h16Sample,id,name,category:'snacks',price:9000,oldPrice:null,isNew:true,homeShelf:'new',inventory:{quantity,availableQuantity:quantity},
    units:[{id:id+'-unit',productId:id,name:'Gói',price:9000,oldPrice:null,multiplier:1,isDefault:true,sortOrder:0,imagePath:null}]});
  const a=sku('h21-a','Snack A H21',['composition','offer-race','lost-response','account-switch','post-change'].includes(scenario)?20:2);
@@ -1358,9 +1358,9 @@ test('H21 whole group '+scenario+' at '+width,async({page})=>{
   }
   return r.fulfill({json:[]});
  });
- await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
- const shelf=page.locator(target.category==='combo'?'#combo-shelf':'#new-shelf');await shelf.scrollIntoViewIfNeeded();
- const card=shelf.locator('.commerce-product-card').filter({has:page.locator('a[href*="'+target.id+'"]')});
+ await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto(screen==='home'?'/?ui=v1':'/products?ui=v1');
+ const shelf=page.locator(screen==='catalog'?'#catalog-view':target.category==='combo'?'#combo-shelf':'#new-shelf');await shelf.scrollIntoViewIfNeeded();
+ const card=shelf.locator('.commerce-product-card').filter({has:page.locator('a[href*="id='+target.id+'"],a[href*="id='+encodeURIComponent(target.id)+'"]')});
  await card.scrollIntoViewIfNeeded();
  const add=card.locator('.cart-add-btn');
  await expect.poll(()=>page.evaluate(()=>typeof (window as any).h21sync)).toBe('function');
@@ -1389,7 +1389,7 @@ test('H21 whole group '+scenario+' at '+width,async({page})=>{
    expect(writes).toBe(0);expect(own).toBe(0);return;
  }else if(scenario!=='independent'&&scenario!=='lost-response'&&scenario!=='post-change'){
    await expect(add).toBeDisabled();expect(writes).toBe(0);
-   if(scenario==='unavailable-other')await expect(page.locator('[data-home-group-purchase-status]')).toContainText('Kiểm tra giỏ nhóm');
+   if(scenario==='unavailable-other')await expect(page.locator(screen==='home'?'[data-home-group-purchase-status]':'[data-catalog-group-purchase-status]')).toContainText('Kiểm tra giỏ nhóm');
    if(scenario==='single-after-combo'){
      if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
      await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('Snack A H21');

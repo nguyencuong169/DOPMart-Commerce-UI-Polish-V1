@@ -1,6 +1,6 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { comboAvailable, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
+import { comboAvailable, comboIsVisible, comboProduct, comboPurchaseTerms, managedComboId } from './combo-domain';
 
 type Db=Prisma.TransactionClient;
 // Use the same order for the checkout rounding remainder and every preview.
@@ -16,6 +16,14 @@ export const comboInclude = {
 } satisfies Prisma.ComboInclude;
 export async function findCombo(db:Db,id:string){
  return db.combo.findUnique({where:{id},include:comboInclude});
+}
+/** Only reviewed increases opt in; older clients keep their established contract. */
+export async function assertReviewedCombo(db:Db,comboId:string,supplied:unknown){
+ if(supplied===undefined)return;
+ if(typeof supplied!=="string"||!/^[a-f0-9]{64}$/.test(supplied))throw new BadRequestException("Invalid combo offer signature");
+ const current=await findCombo(db,comboId);
+ if(!current||!comboIsVisible(current)||comboPurchaseTerms(current).signature!==supplied)
+  throw new ConflictException({code:"COMBO_OFFER_CHANGED",message:"Thành phần hoặc giá combo vừa thay đổi. Kiểm tra lại trước khi thêm."});
 }
 export async function findCombosByIds(db:Db,ids:readonly string[]){
  const unique=[...new Set(ids)];

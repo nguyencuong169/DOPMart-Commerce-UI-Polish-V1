@@ -75,9 +75,10 @@ const unavailable = computed(() => soldOut.value && !props.loading && !slots.pur
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
 const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
 const catalogPurchaseReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
+const verifiedPurchaseReason = homePurchaseReason ?? catalogPurchaseReason;
 const noticeClosed = computed(() => !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
-const stockNotice = computed(() => homePurchaseReason?.value
-  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:homePurchaseReason.value }
+const stockNotice = computed(() => verifiedPurchaseReason?.value
+  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:verifiedPurchaseReason.value }
   : noticeClosed.value
   ? { state: 'closed', icon: Clock, title: stageClosed.value || 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
   : displayedStock.value > 0
@@ -111,9 +112,9 @@ onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
-const groupTermsUnconfirmed = computed(()=>!!homePurchaseReason && !!groupConflict(props.product));
-const guardReason = computed(() => catalogPurchaseReason?.value || (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
-  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
+const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
+const guardReason = computed(() => (verifiedPurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+  verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason && noticeClosed.value?'Gian hàng chưa nhận đơn':'') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -123,7 +124,7 @@ const addLabel = computed(() => forGroup.value ? 'Thêm vào giỏ nhóm' : 'Th�
 const cartLines = computed(() =>
   basketLines.value.filter(i => !v2 ? belongsToProduct(i, props.product) : i.id === props.product.id || i.productId === props.product.id)
 );
-const homeBasketReview = computed(() => !v2 && !!homePurchaseReason && cartLines.value.some(line=>line.qty>0));
+const homeBasketReview = computed(() => !v2 && !!verifiedPurchaseReason && cartLines.value.some(line=>line.qty>0));
 const exactUnit = (line: CartItem) => canonicalCartUnit(line, props.product);
 const primaryCartLine = computed(() => !v2 && displayUnit.value
   ? cartLines.value.find(i => exactUnit(i) === displayUnit.value?.id)
@@ -143,7 +144,7 @@ const atLimit = computed(() => {
 const physicalStock = computed(() => props.product.inventory?.quantity ?? 0);
 const displayedStock = computed(() => Math.floor(physicalStock.value / (displayUnit.value?.multiplier ?? 1)));
 // A low-stock caption is a purchase promise: report available, not reserved stock.
-const stockInfo = computed(() => resolveStockDisplay(homePurchaseReason && forGroup.value
+const stockInfo = computed(() => resolveStockDisplay(verifiedPurchaseReason && forGroup.value
   ? groupPlan(props.product,1,displayUnit.value).maxAdd : v2
   ? displayedStock.value : stockLimit(props.product, displayUnit.value?.multiplier)));
 const adding = ref(false);
@@ -229,7 +230,7 @@ function positionPicker() {
 }
 
 function unitCanAdd(u: ProductUnit) {
-  return !catalogPurchaseReason?.value && !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
+  return !(!props.purchaseGuard && verifiedPurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
 }
 
 function openUnitPicker(event?: MouseEvent) {

@@ -13,9 +13,10 @@ import { matchesCatalogSource } from '../utils/v1SellerDisplay';
 import { readCatalogQuery } from '../utils/catalogNavigation';
 import { productSeller } from '../utils/v1SellerDisplay';
 import { rankProducts } from '../utils/smartSearch';
+import type { Product } from '../types';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
-import { browseSaleUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
+import { browseSaleUnit, smallestHomeUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
 import { belongsToProduct, canonicalCartUnit } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
@@ -43,6 +44,8 @@ const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const reviewedSearch=()=>v1&&(route.path==='/'||route.name==='catalog');
+const searchSaleUnit=(product:Product)=>v1&&route.name==='catalog'?smallestHomeUnit(product)??browseSaleUnit(product):browseSaleUnit(product);
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
@@ -51,7 +54,7 @@ const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
 const v1HotProducts = computed(() => {
   const inStock = products.flatMap(product=>{
-    const unit=browseSaleUnit(product);
+    const unit=searchSaleUnit(product);
     const displayed=unit ? homeUnitDisplay(product,unit) : product;
     return !stageSellerClosedLabel(product) && stockLimit(product,unit?.multiplier)>0 && displayed.imagePath ? [product] : [];
   });
@@ -85,9 +88,9 @@ const v1QuickShelves = computed(() => {
 });
 const quickAddingId = ref<string | null>(null);
 function homeSearchPurchaseReason(productId:string) {
-  if(v1&&route.name==='catalog')return catalogBrowsePurchaseReason.value;
-  return v1 && route.path==='/' ? catalogError.value ? 'Chưa cập nhật được sản phẩm' :
-    catalogLoading.value ? 'Đang cập nhật sản phẩm' : homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'') : '';
+  if(!reviewedSearch())return '';
+  const reason=route.name==='catalog'?catalogBrowsePurchaseReason.value:catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
+  return reason || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
   if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
@@ -254,7 +257,7 @@ const suggestions = computed(() => hits.value.slice(0, 5));
 // The search card advertises the same sellable unit as ordinary browse and
 // detail. Always add that exact unit to the currently selected basket.
 const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(({product})=>product) : v1HotProducts.value).map(product => {
-  const unit = browseSaleUnit(product);
+  const unit = searchSaleUnit(product);
   const closed = stageSellerClosedLabel(product);
   const soldOut=stockLimit(product, unit?.multiplier) === 0;
   const plan=browsePlan(product,1,unit);
@@ -264,12 +267,12 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
   return {
     product: unit ? homeUnitDisplay(product, unit) : product,
     unitId: unit?.id, quantity,
-    soldOut, closed, groupTermsUnconfirmed:!!plan.conflict, groupAtLimit:browseForGroup.value && v1 && route.path==='/' && atLimit,
+    soldOut, closed, groupTermsUnconfirmed:!!plan.conflict, groupAtLimit:browseForGroup.value && reviewedSearch() && atLimit,
     canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value && !purchaseReason,
-    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(v1 && route.path==='/' ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
+    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
-const homeStockUnconfirmed = computed(()=>v1 && (route.path==='/' ? !!catalogError.value || catalogLoading.value : route.name==='catalog' && !!catalogBrowsePurchaseReason.value));
+const homeStockUnconfirmed = computed(()=>reviewedSearch() && (route.name==='catalog'?!!catalogBrowsePurchaseReason.value:!!catalogError.value||catalogLoading.value));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -387,7 +390,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || (route.name==='catalog'&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || (route.name==='catalog'&&catalogBrowsePurchaseReason&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>

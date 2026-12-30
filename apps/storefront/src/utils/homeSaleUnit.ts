@@ -26,7 +26,7 @@ export function browseSaleUnit(product: Product): ProductUnit | undefined {
 }
 
 export function browseOfferPrices(product: Product): Pick<Product, 'price' | 'oldPrice'> {
-  const unit = browseSaleUnit(product);
+  const unit = smallestHomeUnit(product) ?? browseSaleUnit(product);
   return unit ? {price:unit.price,oldPrice:unit.oldPrice??null} : product;
 }
 

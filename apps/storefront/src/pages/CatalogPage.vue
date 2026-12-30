@@ -11,7 +11,7 @@ import {
   categories,
   products,
   loadCategories, categoriesLoading, categoriesError, comboComposition,
-  partnerStores, loadPartnerStores,
+  partnerStores, loadPartnerStores, partnerStoresError, partnerStoresLoading, homeComboCartRevision, combosError, combosLoading,
 } from "../stores/catalog";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { Clock3, Store as StoreIcon, UserRound, Phone } from "@lucide/vue";
@@ -27,7 +27,9 @@ import { formatMoney } from "../utils/formatMoney";
 import { buildSearchCardTitles } from "../utils/searchCardTitle";
 import { DEFAULT_FILTERS, PAGE_SIZE, clampPage, pageWindow, catalogPriceOptions, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from "../utils/catalogNavigation";
 
-import { actions } from "../runtime/storefront";
+import { actions, personalCartStatus, queueCartRefresh, retryPersonalCart } from "../runtime/storefront";
+import { connected, busy as customerBusy } from "../services/customer";
+import { shoppingForGroup, shoppingGroupCode, groupFresh, homeGroupCatalogConflicts, homeGroupPurchaseBasket, refreshGroup } from "../stores/groupShopping";
 // Discounted products are reached through the "Đang giảm giá" filter and the /deals page, not as a category.
 const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
@@ -39,46 +41,6 @@ if(!v2){
   catalogOffline.value=typeof navigator!=='undefined'&&!navigator.onLine;
   provide('catalog-browse-purchase-reason',catalogBrowsePurchaseReason);
 }
-let catalogMounted=false,returnRefreshQueued=false,returnRefreshScheduled=false;
-let returnRefreshTask:Promise<unknown>|undefined;
-function drainCatalogRefresh(){
-  if(!catalogMounted||document.hidden||catalogOffline.value||!returnRefreshQueued||returnRefreshTask||returnRefreshScheduled)return;
-  // Same-turn focus/visibility/online events share one read. A later event
-  // during a request gets one trailing read rather than replaying any write.
-  returnRefreshScheduled=true;
-  queueMicrotask(()=>{
-    returnRefreshScheduled=false;
-    if(!catalogMounted||document.hidden||catalogOffline.value||!returnRefreshQueued||returnRefreshTask)return;
-    returnRefreshQueued=false;
-    returnRefreshTask=Promise.all([refreshProducts(),loadCategories(),loadCombos(true),...(catalog.store?[loadPartnerStores(true)]:[])])
-      .finally(()=>{returnRefreshTask=undefined;drainCatalogRefresh();});
-  });
-}
-function refreshCatalogOnReturn(){
-  if(v2||!catalogMounted||document.hidden)return;
-  catalogOffline.value=!navigator.onLine;
-  if(catalogOffline.value)return;
-  returnRefreshQueued=true;
-  drainCatalogRefresh();
-}
-function markCatalogOffline(){ catalogOffline.value=true; }
-onMounted(()=>{
-  if(v2)return;
-  catalogMounted=true; catalogOffline.value=!navigator.onLine;
-  window.addEventListener('focus',refreshCatalogOnReturn);
-  window.addEventListener('online',refreshCatalogOnReturn);
-  window.addEventListener('offline',markCatalogOffline);
-  document.addEventListener('visibilitychange',refreshCatalogOnReturn);
-});
-onBeforeUnmount(()=>{
-  if(v2)return;
-  catalogMounted=false;
-  window.removeEventListener('focus',refreshCatalogOnReturn);
-  window.removeEventListener('online',refreshCatalogOnReturn);
-  window.removeEventListener('offline',markCatalogOffline);
-  document.removeEventListener('visibilitychange',refreshCatalogOnReturn);
-});
-
 const StageSellerFilter = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerFilter.vue'))
   : null;
@@ -243,9 +205,55 @@ function onV2FilterEscape(event: KeyboardEvent) {
 const brands=availableBrands;
 const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
-loadCategories();
-loadProducts();
-void loadCombos();
+// Same snapshot and purchase contract as HOME-01. The list owns one
+// foreground refresh, including the selected stall, and one trailing read.
+let alive=true, refreshQueued=false, refreshScheduled=false, groupReconcileQueued=false;
+let refreshTask:Promise<unknown>|undefined, refreshTimer:ReturnType<typeof setInterval>|undefined;
+function trackRefresh(task:Promise<unknown>){
+  refreshTask=task.finally(()=>{refreshTask=undefined;drainRefresh();});
+}
+function drainRefresh(){
+  if(v2||!alive||document.hidden||catalogOffline.value||refreshTask||refreshScheduled||!refreshQueued)return;
+  refreshScheduled=true;
+  queueMicrotask(()=>{
+    refreshScheduled=false;
+    if(!alive||document.hidden||catalogOffline.value||refreshTask||!refreshQueued)return;
+    refreshQueued=false;
+    const group=groupReconcileQueued?shoppingGroupCode.value:'';
+    groupReconcileQueued=false;
+    trackRefresh(Promise.all([refreshProducts(),loadCategories(true),loadCombos(true),
+      ...(catalog.store?[loadPartnerStores(true)]:[]),...(group?[refreshGroup(group)]:[])]));
+  });
+}
+function refreshVisible(){
+  if(v2||!alive||document.hidden)return;
+  catalogOffline.value=!navigator.onLine;
+  if(catalogOffline.value)return;
+  if(personalCartStatus.value!=='loading')queueCartRefresh();
+  refreshQueued=true;drainRefresh();
+}
+function markOffline(){catalogOffline.value=true;}
+function retryCatalog(){
+  if(!v2){refreshQueued=true;drainRefresh();}else void loadProducts();
+}
+function retryCombo(){if(!v2){refreshQueued=true;drainRefresh();}else void loadCombos(true);}
+const initialRead=Promise.all([loadCategories(),loadProducts(),loadCombos()]);
+if(!v2){
+  trackRefresh(initialRead);
+  watch(homeComboCartRevision,()=>{refreshQueued=true;drainRefresh();});
+  watch(homeGroupCatalogConflicts,conflict=>{if(conflict){groupReconcileQueued=true;refreshQueued=true;drainRefresh();}},{immediate:true});
+  onMounted(()=>{
+    window.addEventListener('focus',refreshVisible);window.addEventListener('online',refreshVisible);window.addEventListener('offline',markOffline);
+    document.addEventListener('visibilitychange',refreshVisible);
+    refreshTimer=setInterval(refreshVisible,25_000);
+    if(connected.value&&personalCartStatus.value!=='loading')queueCartRefresh();
+  });
+  onBeforeUnmount(()=>{
+    alive=false;clearInterval(refreshTimer);
+    window.removeEventListener('focus',refreshVisible);window.removeEventListener('online',refreshVisible);window.removeEventListener('offline',markOffline);
+    document.removeEventListener('visibilitychange',refreshVisible);
+  });
+}
 function readRoute(){
   if(route.name!=='catalog')return;
   const state=readCatalogQuery(route.query);
@@ -522,6 +530,15 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
+          <p v-if="!v2 && shoppingForGroup && groupFresh && (homeGroupPurchaseBasket.invalid || homeGroupPurchaseBasket.conflicts)" class="commerce214-stale" role="status" data-catalog-group-purchase-status>
+            Giỏ nhóm có món cần kiểm tra. Bạn vẫn có thể giảm hoặc xóa món.
+            <RouterLink :to="{name:'group-order',params:{code:shoppingGroupCode}}" class="purchase-text-link">Kiểm tra giỏ nhóm</RouterLink>
+          </p>
+          <p v-if="!v2 && connected && !shoppingForGroup && (personalCartStatus==='stale'||personalCartStatus==='error')" class="commerce214-stale" role="status">
+            Chưa xác nhận được giỏ hàng cá nhân. <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
+          </p>
+          <p v-if="!v2 && catalog.store && partnerStoresError" class="commerce214-stale" role="status">Chưa cập nhật được gian hàng. <button type="button" class="purchase-text-link" @click="retryCatalog">Thử lại gian hàng</button></p>
+          <p v-if="!v2 && combosError && pageItems.some(p=>p.category==='combo')" class="commerce214-stale" role="status">Chưa cập nhật được thành phần combo. <button type="button" class="purchase-text-link" @click="retryCombo" :disabled="combosLoading">Thử lại combo</button></p>
           <p v-if="!v2 && categoriesError" class="commerce214-stale" :role="categories.length ? 'status' : 'alert'">
             {{ categories.length ? 'Chưa cập nhật được danh mục. Bạn đang xem dữ liệu gần nhất.' : 'Chưa tải được danh mục.' }}
             <button type="button" class="purchase-text-link" @click="loadCategories()">Thử lại</button>
@@ -703,8 +720,8 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&(catalogOffline||refreshing)))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <button class="purchase-text-link" :disabled="!v2&&(catalogOffline||refreshing)" :aria-busy="!v2&&refreshing||undefined" @click="loadProducts">{{ !v2&&refreshing?'Đang tải…':'Thử lại' }}</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
-            <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&(catalogOffline||refreshing)))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <button class="purchase-text-link" :disabled="!v2&&(catalogOffline||refreshing)" :aria-busy="!v2&&refreshing||undefined" @click="retryCatalog">{{ !v2&&refreshing?'Đang tải…':'Thử lại' }}</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
+            <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="retryCatalog"/>
             <div v-else-if="searchComboCount" class="v3-catalog-search-sections">
               <section v-for="section in searchSections" :key="section.id" :aria-labelledby="'catalog-search-'+section.id">
                 <h2 :id="'catalog-search-'+section.id">{{ section.label }}</h2>

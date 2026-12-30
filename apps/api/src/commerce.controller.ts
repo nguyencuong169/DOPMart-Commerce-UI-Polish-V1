@@ -74,13 +74,12 @@ import {
   comboOrderLines,
   comboComponentUnit,
   comboProduct,
-  comboPurchaseTerms,
   comboIsVisible,
   comboAvailable,
   managedComboId,
   cartProductIdFromSelectionKey,
 } from "./combo-domain";
-import { ensureComboReference, findCombo, findCombosByIds } from "./combo-offers";
+import { assertReviewedCombo, ensureComboReference, findCombosByIds } from "./combo-offers";
 import { partnerStoreIsOpen, publicPartnerStoreSummary, type PartnerStoreStateLike } from "./partner-store";
 function selection(b: any) {
   if (b?.productIds === undefined) return {};
@@ -889,6 +888,16 @@ export class CommerceController {
         }
         if (managedComboId(productId) !== null && (unitId || (b.unitId !== undefined && typeof b.unitId !== "string")))
           throw new BadRequestException("Combo does not accept a sale unit");
+        // A reviewed Catalog edit may trim an existing exact row even if the
+        // offer has become unavailable; no new reference or stock is created.
+        if(b?.reviewedBrowse===true&&expected!==undefined&&previous&&quantity<=previous.quantity){
+          const row=await db.cartItem.update({where:{customerId_productId_unitId:{customerId,productId,unitId}},data:{quantity}});
+          if(previous.quantity!==quantity)await publishCustomerCommerce(db,customerId,"cart");
+          return row;
+        }
+        const comboId=managedComboId(productId);
+        if(comboId!==null&&quantity>(previous?.quantity??0))
+          await assertReviewedCombo(db,comboId,b?.expectedOfferSignature);
         const isCombo = await ensureComboReference(db, productId, quantity);
         if (!isCombo) {
           const prod = await db.product.findFirst({
@@ -1681,16 +1690,8 @@ export class CommerceController {
           const increasing = quantity > (own?.quantity ?? 0);
           if(increasing&&unavailable)throw unavailable;
           if(increasing&&comboId!==null){
-            // Optional reviewed-offer guard is sent by HOME-01 V1 only. Legacy
-            // callers keep their existing contract, and safe decrements never
-            // require the offer to still be sellable.
-            if(b?.expectedOfferSignature!==undefined){
-              const supplied=b.expectedOfferSignature;
-              if(typeof supplied!=="string"||!/^[a-f0-9]{64}$/.test(supplied))throw new BadRequestException("Invalid combo offer signature");
-              const current=await findCombo(tx,comboId);
-              if(!current||!comboIsVisible(current)||comboPurchaseTerms(current).signature!==supplied)
-                throw new ConflictException({code:"COMBO_OFFER_CHANGED",message:"Thành phần hoặc giá combo vừa thay đổi. Kiểm tra lại trước khi thêm."});
-            }
+            // HOME and Catalog V1 supply the reviewed terms. Reductions remain legal.
+            await assertReviewedCombo(tx,comboId,b?.expectedOfferSignature);
             await ensureComboReference(tx,productId,quantity);
           }
           await tx.groupOrderItem.upsert({where:key,create:{groupId:id,...exact,quantity},update:{quantity}});
