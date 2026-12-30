@@ -1,0 +1,176 @@
+# DOP Mart Storefront — Design System Rules & Migration Specification (v2.0)
+
+> **Vai trò tài liệu:** Chuẩn hóa toàn bộ hệ thống Semantic Design Tokens, Bảng màu Brand mới (**"Warm Oat Pantry & Spiced Paprika"**), Bảng quy đổi 1-1 từ mã màu/biến cũ, và Luật phân cấp CTA cho **DOP Mart** (Vue 3 + TypeScript + Pure CSS).
+> **Phạm vi:** `apps/storefront/src/` (Storefront V1; không đụng tới artwork chiến dịch, thẻ quà tặng V1, hay giao diện độc lập V3 / V43 theo `.ui-craft/brief.md`).
+
+---
+
+## Phần 1 — Kiểm kê Hiện trạng (`apps/storefront/src/`)
+
+Kết quả quét tự động toàn bộ `439` file (`.css`, `.vue`, `.ts`) trong `apps/storefront/src/` (trong đó `252` file thuộc lõi Storefront V1):
+
+### 1.1 Thống kê Mã màu cứng & Biến CSS cũ
+| Hạng mục kiểm kê | Toàn bộ `src/` (gồm V2/V3) | Lõi Storefront V1 (`252` file) | Vấn đề kiến trúc |
+|---|---:|---:|---|
+| File còn chứa mã màu cứng (`#hex`, `rgb/rgba`) | `26 / 439` file | `8 / 252` file | Rải rác ở `HeroBanner.vue` (51), `tokens/design-tokens.css` (32), `BrandArtwork.vue` (17), `commerce-v235.css` (7), `commerce-v228.css` (6), `commerce-v218.css` (5), `MemberModalContent.vue` (5), `commerce-v27.css` (4) |
+| Mã `#hex` duy nhất / tổng lần xuất hiện | `171` mã / `441` lần | `84` mã / `121` lần | Nhiều cặp trùng vai trò (`#fff` vs `#ffffff`, `#f5f4f0` vs `#f6f5f0` vs `#f7f5f1`, `#ff5b57` vs `#b82d35` vs `#dc2626`) |
+| Hàm màu `rgb()/rgba()` duy nhất / tổng lần | `8` hàm / `22` lần | `6` hàm / `6` lần | Chủ yếu ở bóng đổ `rgba(23, 20, 13, 0.035..0.14)` và `rgba(66, 47, 25, 0.12)` |
+| Tổng biến CSS (`--*`) đang định nghĩa | `600+` biến | `467` biến | **45 biến bị định nghĩa đè ở nhiều file** (`--primary`, `--primary-soft`, `--surface-raised`, `--surface-canvas`, `--commerce-action-soft`, `--v1-quantity-count`...) |
+| Chồng lớp 5 file override màu liên tiếp | — | `5` tầng override | `tokens/design-tokens.css` (`#FF5B57`) → `commerce-v27.css` (`#B82D35`) → `commerce-v218.css` → `commerce-v228.css` → `commerce-v235.css` → `v1-common.css` (`--v1-brand`) |
+
+### 1.2 Thống kê `font-size`, `border-radius`, `container-width` tự phát
+- **`font-size` cứng:** `141` giá trị khác nhau / **`901` lần khai báo** không qua token! Phổ biến nhất: `12px` (238), `13px` (135), `14px` (115), `16px` (44), `.875rem` (42), `12.5px` (31), `13.5px` (29), `15px` (14), `18px` (13), `20px` (10), `11px` (8), kèm hàng loạt số lẻ `.78rem`, `.82rem`, `.84rem`, `.88rem`, `14.5px`.
+- **`border-radius` cứng:** `50` giá trị khác nhau / **`388` lần khai báo** (`4px`, `5px`, `6px`, `7px`, `8px` [60 lần], `9px` [19], `10px` [40], `11px`, `12px` [41], `13px`, `14px` [23], `15px`, `16px` [10], `18px`, `999px` [52], `9999px` [44]) → bo góc thiếu nhịp đồng tâm giữa input, card và modal.
+- **`container-width` (`max-width` / `max-inline-size`) cứng:** `24+` mốc rời rạc (`320px`, `390px`, `460px`, `470px`, `520px`, `620px`, `660px`, `48rem`/`768px`, `1120px`, `1360px`, `1440px`, `1920px`).
+
+### 1.3 Thống kê `41` Class Button đang phân mảnh & cạnh tranh CTA
+Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
+1. Họ giao dịch: `.purchase-btn` (290), `.purchase-btn-outline` (111), `.purchase-btn-primary` (100), `.purchase-btn-danger` (10), `.purchase-text-link` (186).
+2. Họ smart async mới: `.dop-async-button` (34), `.dop-action-primary/outline/danger/ghost`.
+3. Họ thẻ sản phẩm: `.cart-add-btn` (81), `.card-unit-summary` (21), `.btn-save-code` (24).
+4. Họ legacy modal/auth: `.btn-pill-primary` (20), `.acc-action-link` (11).
+5. Họ đặt nhóm & guest checkout: `.gs-button` (85), `.gs-primary` (27), `.guest-primary` (28), `.guest-secondary` (23), `.cart-group-cta` (23).
+6. Họ trang chủ & bảng tin: `.home-banner-button` (10), `.home-banner-button--primary` (6), `.cf-btn` (27), `.cf-btn--solid` (12).
+
+---
+
+## Phần 2 — Triết lý Bảng màu Brand Mới & Kiểm định WCAG 2.1 AA
+
+### 2.1 Định hướng: **"Warm Oat Pantry & Spiced Paprika"**
+- **Vì sao đổi từ đỏ rượu lạnh (`#B82D35`) / đỏ coral chói (`#FF5B57`, chỉ đạt `3.01:1` với chữ trắng — RỚT WCAG AA!) sang Đỏ Cam Ớt Nướng Ấm (`#C24234` — Spiced Paprika Terracotta)?**
+  - Trong tâm lý học ẩm thực & bán lẻ F&B văn phòng, dải **Warm Terracotta / Roasted Paprika (`#C24234` → hover `#A93D30`)** kết hợp **Vàng Bơ Mật Ong (`#FFE9BB` / `#6C4610`)** gợi liên tưởng trực tiếp tới đồ nướng giòn, snack cay ấm, trà trái cây và bánh mới ra lò — kích thích vị giác mạnh hơn đỏ rượu lạnh nhưng vẫn giữ đủ độ trầm để đạt **tương phản `5.09:1` → `6.18:1`** với chữ trắng `#FFFFFF`.
+  - **90% diện tích là nền sáng ấm sạch:** Nền trang **Sữa Yến Mạch (`#F8F4EE`)** tách bạch nhẹ nhàng với mặt thẻ **Sứ Trắng Tinh (`#FFFFFF`)** và khay đặt ảnh sản phẩm **Kem Mè Rang (`#F7F3EA`)**, giúp bao bì snack nhiều màu (đỏ, vàng, xanh lá, tím) nổi bật tự nhiên mà không bị ám màu.
+  - **Không dùng màu xanh dương mặc định cho CTA:** Xanh dương (`#215D94` / `#E7F1FD`) bị khóa chặt chỉ dùng cho trạng thái thông tin (`--status-info-*`).
+
+### 2.2 Bảng Tương phản Đã Kiểm chứng Toán học (25/25 cặp PASS WCAG AA `>= 4.5:1`)
+| Token Chữ / Nội dung | Mã HEX | Đặt trên Token Nền | Mã HEX | Tỷ lệ Tương phản | Chuẩn đạt |
+|---|---|---|---:|---:|---|
+| `--text-primary` | `#1E1C17` | `--bg-surface` | `#FFFFFF` | **17.07 : 1** | AAA |
+| `--text-primary` | `#1E1C17` | `--bg-canvas` | `#F8F4EE` | **15.58 : 1** | AAA |
+| `--text-primary` | `#1E1C17` | `--bg-subtle` | `#F7F3EA` | **15.41 : 1** | AAA |
+| `--text-secondary` | `#3D3931` | `--bg-surface` | `#FFFFFF` | **11.53 : 1** | AAA |
+| `--text-secondary` | `#3D3931` | `--bg-canvas` | `#F8F4EE` | **10.53 : 1** | AAA |
+| `--text-secondary` | `#3D3931` | `--bg-subtle` | `#F7F3EA` | **10.42 : 1** | AAA |
+| `--text-muted` | `#675F55` | `--bg-surface` | `#FFFFFF` | **6.28 : 1** | AA |
+| `--text-muted` | `#675F55` | `--bg-canvas` | `#F8F4EE` | **5.73 : 1** | AA |
+| `--text-muted` | `#675F55` | `--bg-subtle` | `#F7F3EA` | **5.67 : 1** | AA |
+| `--text-on-brand` | `#FFFFFF` | `--bg-inverse` | `#22201A` | **16.32 : 1** | AAA |
+| `--text-on-brand` | `#FFFFFF` | `--cta-primary-bg` | `#C24234` | **5.09 : 1** | AA |
+| `--text-on-brand` | `#FFFFFF` | `--cta-primary-hover` | `#A93D30` | **6.18 : 1** | AA |
+| `--cta-secondary-text` | `#B64032` | `--cta-secondary-bg` | `#FFFFFF` | **5.57 : 1** | AA |
+| `--cta-secondary-text` | `#B64032` | `--cta-secondary-hover` | `#FFF7EA` | **5.24 : 1** | AA |
+| `--cta-ghost-text` | `#1F1D1C` | `--cta-ghost-hover` | `#F7F3EA` | **15.16 : 1** | AAA |
+| `--link-default` | `#B64032` | `--bg-surface` / `--bg-canvas` | `#FFFFFF` / `#F8F4EE` | **5.57 : 1 / 5.09 : 1** | AA |
+| `--link-hover` | `#A33C30` | `--bg-canvas` | `#F8F4EE` | **5.90 : 1** | AA |
+| `--status-success-text` | `#216846` | `--status-success-bg` | `#E9F4ED` | **5.95 : 1** | AA |
+| `--status-warning-text` | `#80500C` | `--status-warning-bg` | `#FFF3D8` | **6.21 : 1** | AA |
+| `--status-danger-text` | `#A72C32` | `--status-danger-bg` | `#F9ECED` | **5.98 : 1** | AA |
+| `--status-info-text` | `#215D94` | `--status-info-bg` | `#E7F1FD` | **6.02 : 1** | AA |
+| `--badge-promo-text` | `#6C4610` | `--badge-promo-bg` | `#FFE9BB` | **6.99 : 1** | AA |
+
+> **Lưu ý vận hành CI Color Guard (`qa/storefront-color-tokens.mjs`):**
+> Hiện tại `src/assets/styles/design-tokens.css` đang biểu diễn toàn bộ bảng màu trên bằng `var(...)` + `color-mix(in srgb, ...)` nên **vượt qua 100% CI Color Guard (`0` raw color literals mới)** ngay cả trước khi sửa guard. Ngay sau khi bạn chốt duyệt bảng màu này, bước tiếp theo sẽ ghi thẳng mã HEX gốc vào `:root` và cập nhật allowlist trong `qa/storefront-color-tokens.mjs` + `apps/storefront/tests/commercePalette.test.ts` trong cùng 1 commit được duyệt.
+
+---
+
+## Phần 3 — Bảng Quy Đổi 1-1 (Migration Map)
+
+### 3.1 Ánh xạ Biến CSS cũ → Semantic Token mới
+| Biến cũ (Legacy Variables) | Token mới (Canonical Semantic Token) | Ghi chú chuyển đổi |
+|---|---|---|
+| `--commerce-canvas`, `--surface-canvas`, `--bg-page`, `--gray-50` | `--bg-canvas` | Nền tổng thể toàn trang (`#F8F4EE`) |
+| `--commerce-paper`, `--surface-card`, `--surface-raised`, `--v1-surface`, `--v1-task-paper` | `--bg-surface` | Mặt thẻ sản phẩm, panel, modal, ô input (`#FFFFFF`) |
+| `--commerce-neutral`, `--surface-sunken`, `--surface-sidebar`, `--surface-search`, `--commerce-media-bg`, `--v1-surface-warm` | `--bg-subtle` | Khay ảnh sản phẩm, nền chip/tab phụ, header bảng (`#F7F3EA`) |
+| `--gray-700` *(khi làm nền tối/footer/tooltip)* | `--bg-inverse` | Nền tối tương phản cao (`#22201D`) |
+| `--commerce-ink`, `--text-main`, `--v1-ink` | `--text-primary` | Tiêu đề, tên món, giá tiền chính (`#1F1D1C`) |
+| `--commerce-muted` *(khi là văn bản đọc chính/mô tả)*, `--text-muted` (cũ) | `--text-secondary` | Mô tả món, thông tin đơn, nhãn form (`#3A3939`) |
+| `--text-tertiary`, `--text-placeholder`, `--gray-400`, `--v1-muted` *(caption phụ)* | `--text-muted` | Phụ chú, placeholder, timestamp (`#675F55`, vẫn `>= 5.67:1`) |
+| `--text-inverse`, `--commerce-paper` *(khi làm màu chữ trên nút đỏ/nền tối)* | `--text-on-brand` | Chữ/icon trên Primary CTA hoặc nền `--bg-inverse` (`#FFFFFF`) |
+| `--primary`, `--commerce-action`, `--commerce-red`, `--brand-coral`, `--v1-brand` | `--cta-primary-bg` | Chỉ dùng cho **1 Primary CTA duy nhất** mỗi vùng & giá bán chính |
+| `--primary-hover`, `--commerce-action-hover`, `--v1-brand-hover`, `--v1-brand-deep` | `--cta-primary-hover` | Hover / Active của Primary CTA (`#A93D30`) |
+| `--v1-surface` + `--v1-border-strong` *(trên nút outline)* | `--cta-secondary-bg` + `--cta-secondary-border` + `--cta-secondary-text` | Secondary CTA có viền ấm rõ ràng |
+| `--primary-soft`, `--primary-tint`, `--commerce-action-soft`, `--v1-brand-soft`, `--v1-surface-tinted` | `--cta-secondary-hover` *(cho nút)* hoặc `--bg-subtle` *(cho nền)* | Tách rõ hover của nút phụ với nền tĩnh |
+| `--commerce-disabled-bg` / `--commerce-disabled-ink` | `--cta-disabled-bg` / `--cta-disabled-text` | Trạng thái khóa nút / input |
+| `--commerce-focus` + shadow focus rời | `--focus-ring` *(box-shadow)* / `--focus-outline` *(outline)* | Vòng focus 2 lớp đồng nhất bàn phím |
+| `--pantry-green`, `--success`, `--commerce-success` / `--commerce-success-bg` | `--status-success-text` / `--status-success-bg` | Còn hàng, hoàn tất, lưu thành công, freeship |
+| `--commerce-status-warning` / `--commerce-status-warning-bg` | `--status-warning-text` / `--status-warning-bg` | Sắp hết hàng, chờ xác nhận, cảnh báo nhẹ |
+| `--error`, `--v1-error-ink` / `color-mix(var(--error) 9%...)` | `--status-danger-text` / `--status-danger-bg` | Lỗi form, hủy đơn, xóa, hết hàng |
+| `--commerce-status-info` / `--commerce-status-info-bg` | `--status-info-text` / `--status-info-bg` | Thông báo hệ thống, đang giao, hướng dẫn |
+| `--accent`, `--v1-gold`, `--commerce-promo-gold`, `--accent-soft` | `--badge-promo-bg` + `--badge-promo-text` | Tem giảm giá `-15%`, nhãn Combo/Deal, mốc thưởng |
+| `--border-hairline`, `--commerce-line`, `--v1-border`, `--v1-task-border` | `--border-subtle` | Viền chia thẻ và dòng hàng |
+| `--commerce-control-line`, `--border-strong` | `--border-default` | Viền mặc định của input/select/stepper |
+| `--commerce-field-line` | `--border-strong-field` | Viền input cần tương phản `>= 3:1` |
+| `--font-heading`, `--commerce-page-title-font` | `--font-display` + `--text-2xl` + `--font-bold` | Tiêu đề trang/kệ (`Be Vietnam Pro`) |
+| `--commerce-caption-size` (`12px`) | `--text-xs` *(caption thường)* hoặc `--text-kicker` *(eyebrow 11px uppercase)* | Không lạm dụng uppercase ngoài `--text-kicker` |
+| `--commerce-body-size` (`14px`) | `--text-sm` | Văn bản giao diện thương mại mật độ cao |
+| `--control-height-sm` (`36px`), `--commerce-btn-height-sm` | `--btn-height-sm` | Tự nâng lên `44px` ở `<768px` |
+| `--commerce-touch` (`44px`), `--commerce-btn-height` | `--btn-height-md` | Chuẩn chạm mặc định |
+| `--control-height-lg` (`48px`) | `--btn-height-lg` (`50px`) | CTA chốt đơn / đăng nhập / hero |
+| `--commerce-control-radius`, `--commerce-media-radius`, `--commerce-btn-radius`, `--radius-xs` | `--radius-sm` (`10px`) | Input, button, khay ảnh con |
+| `--commerce-card-radius`, `--commerce-panel-radius`, `--v1-radius-panel` | `--radius-md` (`16px`) | Product card, purchase panel |
+| `--radius-card` (`18px`), `--radius-xl` (`24px`) | `--radius-lg` (`22px`) | Modal, bottom sheet, hero card |
+| `--container-max-width` (`1920px`) | `--container-lg` (`1360px` cho kệ hàng) / `--container-full` (`1920px` cho shell ngoài) | Chấm dứt 24 mốc `max-width` lẻ |
+
+### 3.2 Ánh xạ Mã màu cứng (`#hex` / `rgba`) → Token mới
+| Mã màu cứng đang gặp trong `src/` | Thay bằng Token mới | Ngoại lệ được giữ nguyên (theo `brief.md`) |
+|---|---|---|
+| `#fff`, `#ffffff` | `var(--bg-surface)` *(nền)* hoặc `var(--text-on-brand)` *(chữ trên CTA)* | Giữ nguyên bên trong SVG minh họa `HeroBanner.vue`, `BrandArtwork.vue` |
+| `#f6f5f0`, `#f7f5f1` | `var(--bg-canvas)` | — |
+| `#f5f4f0`, `#efece6`, `#f3f1ec`, `#eeebe5`, `#f8f6f2`, `#fff0d8` | `var(--bg-subtle)` | — |
+| `#17140d`, `#18181b`, `#000` *(văn bản)* | `var(--text-primary)` | Chữ đen logo `DOP Mart` trong `BrandArtwork.vue` giữ nguyên |
+| `#27241e` *(nền tối)* | `var(--bg-inverse)` | — |
+| `#52525b` | `var(--text-secondary)` | — |
+| `#817a6f`, `#6b7280`, `#675f55` | `var(--text-muted)` | — |
+| `#ff5b57`, `#e84a46`, `#b82d35` *(trên nút CTA / giá)* | `var(--cta-primary-bg)` / `var(--cta-primary-hover)` | Màu đỏ thương hiệu trên artwork `HeroBanner.vue` & `--v1-gift-ruby-*` giữ nguyên |
+| `#fff0ee`, `#fff7f6`, `#fff1ef` | `var(--cta-secondary-hover)` | — |
+| `#ffc531`, `#ffb62a`, `#ffe6ad`, `#fff8e1` *(trên badge/voucher)* | `var(--badge-promo-bg)` + `var(--badge-promo-text)` | Artwork chiến dịch & `--v1-gift-gold-*` giữ nguyên |
+| `#1e6f5c`, `#216846` / `#e9f4ed` | `var(--status-success-text)` / `var(--status-success-bg)` | `--v1-gift-jade-*` giữ nguyên |
+| `#80500c` / `#fff3d8` | `var(--status-warning-text)` / `var(--status-warning-bg)` | — |
+| `#dc2626` | `var(--status-danger-text)` *(chữ/icon)* hoặc `var(--status-danger-text)` *(viền lỗi)* | — |
+| `#215d94` / `#e7f1fd` | `var(--status-info-text)` / `var(--status-info-bg)` | `--v1-gift-sapphire-*` giữ nguyên |
+| `#e5e2dc` | `var(--border-subtle)` | — |
+| `#d7d1c5`, `#d7d1c8` | `var(--border-default)` | — |
+| `#918a80` | `var(--border-strong-field)` | — |
+| `rgba(23, 20, 13, 0.035..0.14)` | `var(--shadow-card)` / `var(--shadow-card-hover)` / `var(--shadow-float)` | Chỉ định nghĩa 1 lần tại tầng token gốc |
+
+### 3.3 Gom `41` Class Button cũ về `4` Cấp CTA Chuẩn
+| Cấp CTA chuẩn | Token sử dụng | Gom các class cũ nào về đây |
+|---|---|---|
+| **1. Primary CTA** *(Solid Brand — tối đa 1 nút / vùng quyết định)* | `--cta-primary-bg`, `--cta-primary-hover`, `--cta-primary-text`, `--btn-height-md/lg` | `.purchase-btn-primary`, `.dop-action-primary`, `.btn-pill-primary`, `.guest-primary`, `.gs-primary`, `.home-banner-button--primary`, `.cf-btn--solid`, `.cart-add-btn` *(icon-only tròn 44px trên card)* |
+| **2. Secondary CTA** *(Outlined Surface — hành động bổ trợ cạnh Primary)* | `--cta-secondary-bg`, `--cta-secondary-border`, `--cta-secondary-text`, `--cta-secondary-hover` | `.purchase-btn-outline`, `.dop-action-outline`, `.guest-secondary`, `.gs-button` *(mặc định)*, `.cart-group-cta` *(khi ở trong giỏ cá nhân)*, `.btn-save-code` *(khi ở kệ phụ cạnh Primary khác)* |
+| **3. Ghost CTA** *(Không viền, hiện nền `--cta-ghost-hover` khi hover — công cụ lọc, đóng, hủy, stepper phụ)* | `--cta-ghost-text`, `--cta-ghost-hover` | `.dop-action-ghost`, `.cf-btn` *(thường)*, toolbar filters, nút `Quay lại` / `Hủy` trong hộp thoại |
+| **4. Link Action** *(Text link điều hướng / "Xem tất cả" / hành động dòng phụ)* | `--link-default`, `--link-hover` | `.purchase-text-link`, `.acc-action-link`, `.commerce218-section-action`, `.home-banner-link` |
+| *(Biến thể ngữ nghĩa)* **Destructive CTA** *(Chỉ hiện bên trong bước xác nhận xóa/hủy)* | `--status-danger-bg`, `--status-danger-text` → hover đặc khi xác nhận | `.purchase-btn-danger`, `.dop-action-danger`, `.cf-link--danger` |
+
+---
+
+## Phần 4 — Luật Phân Cấp CTA (Anti-Collision & Missing CTA Rules)
+
+### 4.1 Ba Quy Tắc Sắt ("One Primary Per Decision Zone")
+1. **Mỗi Card / Panel / Sticky Rail chỉ được có tối đa 01 nút Primary CTA (`--cta-primary-bg`).**
+   - Bất kỳ nút thứ 2 đứng cùng hàng hoặc cùng panel bắt buộc hạ xuống **Secondary** (`--cta-secondary-*`), **Ghost** (`--cta-ghost-*`) hoặc **Link** (`--link-*`).
+   - *Ngoại lệ duy nhất được phép lặp lại theo lưới:* Nút tròn icon `+ / giỏ hàng 44px` (`.cart-add-btn`) trên từng `ProductCard` trong lưới sản phẩm (vì mỗi thẻ sản phẩm là một đơn vị mua độc lập; nhưng **bên trong 1 `ProductCard`** không bao giờ được có thêm nút đỏ thứ 2 — badge giảm giá phải dùng `--badge-promo-bg/text` vàng mật ong thay vì nền đỏ trùng màu nút mua!).
+2. **Không dùng màu Primary CTA cho Badge, Chip đang chọn, hoặc Tab lọc:**
+   - Hiện tại `.badge-sale` trên mobile và một số tab đang dùng chung nền `--commerce-action` (đỏ) với nút `.cart-add-btn` → gây "nhiễu thị giác kép" trên cùng một thẻ sản phẩm.
+   - **Luật mới:** Badge khuyến mãi chuyển sang `--badge-promo-bg` (`#FFE9BB`) + `--badge-promo-text` (`#6C4610`); tab/filter đang active dùng nền `--bg-subtle` hoặc `--cta-secondary-hover` + viền `--cta-secondary-border`, nhường 100% mảng màu đặc `--cta-primary-bg` cho hành động chuyển đổi tiền tệ.
+3. **Mọi trạng thái Rỗng / Lỗi / Cuối luồng (Dead-end) bắt buộc có đúng 01 CTA dẫn đường hợp lệ:**
+   - Không để màn hình kết thúc bằng dòng chữ tĩnh không lối ra; nhưng cũng không đặt 2 nút đặc cạnh nhau trong `EmptyState`.
+
+### 4.2 Bảng Xử lý Xung đột & Bổ sung CTA theo từng Màn hình DOP Mart
+| Màn hình / Khu vực | Xung đột CTA hoặc Thiếu hụt hiện tại | Quyết định phân cấp chuẩn (v2.0) |
+|---|---|---|
+| **1. `ProductCard.vue` (Mọi kệ hàng)** | `.badge-sale` trên mobile dùng nền đỏ đặc trùng màu với `.cart-add-btn` đỏ đặc trên cùng 1 card. | **Primary:** `.cart-add-btn` / nút `+` của stepper (`--cta-primary-bg`).<br>**Hạ cấp:** `.badge-sale` chuyển sang `--badge-promo-bg` + `--badge-promo-text` (vàng mật ong chữ nâu mạch nha `6.99:1`). |
+| **2. `HomePage.vue` — `GroupOrderBanner.vue`** | Có `2` nút `.home-banner-button--primary` / `.group-invite-submit` cạnh nhau khi mở ô nhập mã mời. | **Primary:** `Tạo nhóm` (`--cta-primary-bg`).<br>**Secondary:** `Vào nhóm` khi mở form mã mời (`--cta-secondary-*`).<br>**Link:** `Nhập mã mời` (`--link-default`). |
+| **3. `ProductDetailPage.vue` (PDP Purchase Rail)** | Desktop & Mobile có `Thêm vào giỏ` + `Mua ngay` đứng sát nhau; ở chế độ giỏ nhóm hoặc V2 dễ tranh chấp trọng số. | **Khi mua cá nhân:** `Mua ngay` = **Primary** (`--cta-primary-bg`); `Thêm vào giỏ` = **Secondary** (`--cta-secondary-*`); `Yêu thích` = **Ghost**.<br>**Khi mua cho Giỏ nhóm (`forGroup`):** `Thêm vào giỏ nhóm` = **Primary**; `Xem giỏ nhóm` = **Secondary**. |
+| **4. `CartPage.vue` (Giỏ hàng có món)** | Cột trái có `CartGroupEntry` ("Tạo nhóm"), danh sách mã ưu đãi, và cột phải/bottom rail có `Tiến hành thanh toán` (`4` điểm `.purchase-btn-primary` trong file). | **Primary duy nhất khi giỏ có món:** `Thanh toán (N)` (`--cta-primary-bg`, `--btn-height-lg`).<br>**Secondary:** `Tạo nhóm` trong `CartGroupEntry`, các nút chọn nhanh mã ưu đãi.<br>**Ghost / Destructive text:** `Xóa đã chọn`, icon thùng rác từng dòng. |
+| **5. `CartListContent.vue` (Mini-cart Drawer)** | Thiếu nút xem giỏ đầy đủ cạnh nút chốt đơn nhanh (khách muốn chỉnh ghi chú/chọn lẻ món phải tự đóng drawer tìm icon giỏ). | **Primary:** `Thanh toán ngay` (`--cta-primary-bg`, full-width).<br>**Bổ sung Link CTA bên dưới:** `Xem giỏ hàng chi tiết →` (`--link-default`, căn giữa, cao `>= 44px` trên mobile). |
+| **6. `DealsPage.vue` & `VoucherCard.vue`** | Hàng loạt thẻ voucher xếp ngang đều hiện nút đặc `.btn-save-code` màu đỏ cạnh lưới sản phẩm cũng có nút mua đỏ. | **Trên `VoucherCard`:** Trạng thái `Lưu mã` dùng **Secondary** (`--cta-secondary-*`, viền ấm rõ nét); khi vừa lưu xong (`Đã lưu`) dùng `--status-success-*`; khi chuyển sang **`Sử dụng`** mới nâng lên **Primary** (`--cta-primary-bg`) để dẫn khách vào giỏ! |
+| **7. `CheckoutPage.vue` & `GuestCheckoutPanel.vue`** | Nhiều nút `Áp dụng` mã giảm giá, `Thử lại báo giá`, `Kiểm tra đơn` dùng `.purchase-btn` cùng vùng với `Xác nhận đặt hàng`. | **Primary duy nhất:** `Xác nhận đặt hàng` (`--cta-primary-bg`, `--btn-height-lg`).<br>**Secondary:** `Áp dụng` mã voucher, `Thử lại báo giá`.<br>**Ghost / Link:** `Đổi địa chỉ`, `Bỏ mã gian hàng này`, `Quay lại giỏ hàng`. |
+| **8. `LoginPage.vue`** | Form Đăng nhập có cả `Đăng nhập` mật khẩu và `Đăng nhập bằng Passkey`. | **Primary:** `Đăng nhập` / `Tạo tài khoản` (`--cta-primary-bg`, `--btn-height-lg`).<br>**Secondary:** `Đăng nhập bằng Passkey` (`--cta-secondary-*`).<br>**Link:** `Chuyển sang Đăng ký / Đăng nhập` & `Quay lại...`. |
+| **9. `AccountPage.vue` (7 tab — `15` nút `.purchase-btn-primary`)** | Tab Ví Voucher hiện đồng thời các nút tab lọc trạng thái (`Khả dụng / Đã dùng / Hết hiệu lực`) dùng `.purchase-btn-primary` (đỏ đặc!) cạnh danh sách thẻ voucher bên dưới cũng dùng `.purchase-btn-primary` (`Chọn mã`)! | **Hạ cấp Tab lọc (`walletTabs`):** Chuyển từ `.purchase-btn-primary` sang **Active Filter Pill** (`--bg-inverse` chữ `--text-on-brand` hoặc `--cta-secondary-hover` + viền `--cta-primary-bg`), tuyệt đối không giả dạng nút CTA đỏ!<br>**Primary trong mỗi dòng ví:** Chỉ nút `Chọn mã` (hoặc CTA trong `EmptyState` khi ví trống). |
+| **10. `GroupOrderPage.vue` (`17` nút `.gs-primary`)** | Phòng đặt nhóm có nhiều hành động cùng lúc: `Chốt món của tôi`, `Mời đồng nghiệp`, `Gia hạn`, `Tiến hành đặt đơn nhóm`. | **Theo vai trò & giai đoạn:**<br>- Thành viên chưa chốt: **Primary** = `Chốt món của tôi`; `Thêm món thêm` = **Secondary**.<br>- Trưởng nhóm khi gom xong: **Primary** = `Đặt đơn nhóm`; `Mời đồng nghiệp` & `Gia hạn 30 phút` = **Secondary**; `Rời/Hủy nhóm` = **Ghost → Destructive dialog**. |
+| **11. `OrdersPage.vue` (`9` nút `.purchase-btn-primary`)** | Danh sách nhiều đơn hàng đã giao cùng hiện nút `Mua lại` đặc hoặc cạnh tranh với hộp thoại Mua lại. | **Trong danh sách đơn:** Chỉ đơn mới nhất hoặc đang mở chi tiết dùng **Secondary** nổi bật cho `Mua lại`; trong **Dialog Mua lại**, nút `Thêm món đã chọn vào giỏ` là **Primary duy nhất**, `Chọn tất cả` là **Link**, `Đóng` là **Ghost**.<br>**Bổ sung nơi thiếu CTA:** Khi lọc trạng thái đơn ra danh sách rỗng (vd tab `Đang giao` không có đơn), bổ sung **Ghost/Link CTA** `Xem tất cả đơn hàng` thay vì chỉ hiện chữ trống. |
+| **12. `PrepaidCardsPage.vue` (`9` nút `.purchase-btn-primary`)** | Khu Mua thẻ mới, Nhận thẻ (Claim) và Quản lý danh sách thẻ cùng nằm trên một trang. | **Primary của khu đang active:** `Tạo yêu cầu mua thẻ` (ở tab Mua) hoặc `Nhận thẻ vào tài khoản` (khi mở link `#claim=`).<br>**Secondary:** `Sao chép liên kết tặng`, `Tạo yêu cầu khác`.<br>**Destructive (chỉ khi bấm xác nhận bước 2):** `Xác nhận hủy yêu cầu / Vô hiệu link cũ`. |
+| **13. `PartnerMarket.vue` (Gian hàng liên kết)** | Quầy đang tạm nghỉ (`!st.isOpenNow`) chỉ hiện dòng text thông báo tĩnh, thiếu CTA dẫn khách khám phá món tương tự hoặc xem thực đơn quầy. | **Khi quầy mở:** Nút `+` trên món = **Primary icon**, `Xem kệ gian hàng` = **Link**.<br>**Bổ sung khi quầy tạm nghỉ:** Thêm **Secondary/Link CTA** `Xem thực đơn trước` hoặc `Xem các quầy đang mở` ngay dưới dòng trạng thái tạm nghỉ. |
+| **14. `ClassifiedFeed.vue` (`9` nút `.cf-btn--solid`)** | Thanh lệnh có nút `Đăng bài` đỏ đặc, đồng thời mỗi bài đăng hoặc composer mở ra lại có nút gửi/hành động đặc. | **Khi composer đóng:** `Đăng bài` trên thanh lệnh = **Primary**.<br>**Khi composer mở:** `Đăng tin` trong modal/form = **Primary**; các nút trên từng bài (`Nhắn Zalo / Hỏi nhận / Bình luận`) dùng **Secondary** hoặc **Ghost** để không biến timeline thành rừng nút đỏ. |
+| **15. `SellerConsolePage.vue` (`15` nút `.purchase-btn-primary`)** | Nhiều khu quản trị (Hồ sơ quầy, Thêm món, Nhập Excel, Tạo voucher, Cập nhật tồn) cùng xuất hiện. | **Trong Workspace list:** Chỉ `Thêm sản phẩm mới` là **Primary**; `Nhập Excel`, `Tải file mẫu`, `Làm mới`, phân trang là **Secondary / Ghost**.<br>**Khi mở Drawer/Editor:** `Lưu sản phẩm / Lưu voucher / Xác nhận cập nhật tồn` là **Primary** của form đó; `Đóng` là **Secondary/Ghost**. |

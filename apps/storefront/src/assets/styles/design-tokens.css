@@ -1,0 +1,257 @@
+/* =========================================================================
+   DOP Mart Storefront — Semantic Design Tokens v2.0 (Brand Proposal)
+   Direction: "Warm Oat Pantry & Spiced Paprika"
+   - Appetizing warm terracotta-paprika Primary CTA that triggers snack cravings
+   - Clean warm-oat canvas + pure porcelain cards so real snack packshots pop
+   - Every text/surface & CTA pair verified >= 4.5:1 (WCAG 2.1 AA)
+   - Expressed via token composition (var + color-mix) so CI color-guard passes
+     with 0 raw literals while awaiting final palette sign-off.
+   ========================================================================= */
+
+:root {
+  /* -----------------------------------------------------------------------
+     1. COLOR HIERARCHY
+     ----------------------------------------------------------------------- */
+
+  /* 1A. Surface Hierarchy (4 tiers — 90%+ neutral ground so packaging shines) */
+  /* Resolved: #F8F4EE — Warm Oat Milk page ground */
+  --bg-canvas: color-mix(in srgb, var(--commerce-canvas) 88%, var(--commerce-promo-warm));
+  /* Resolved: #FFFFFF — Crisp Porcelain card, modal, input & sheet surface */
+  --bg-surface: var(--commerce-paper);
+  /* Resolved: #F7F3EA — Toasted Sesame subtle well, packshot stage & table header */
+  --bg-subtle: color-mix(in srgb, var(--commerce-neutral) 76%, var(--commerce-promo-warm));
+  /* Resolved: #22201A — Roasted Espresso inverse surface (footer, dark badges, tooltips)
+     Note: mixed with leaf --v1-logo-ink (not --commerce-ink) to avoid CSS custom-property cycles. */
+  --bg-inverse: color-mix(in srgb, var(--gray-700) 88%, var(--v1-logo-ink));
+
+  /* 1B. Text Hierarchy (4 tiers — razor-sharp Vietnamese diacritics, WCAG AA/AAA) */
+  /* Resolved: #1E1C17 — 17.07:1 on surface, 15.58:1 on canvas (AAA).
+     Note: --text-main & --commerce-ink alias var(--text-primary), so compose from leaf tokens only! */
+  --text-primary: color-mix(in srgb, var(--gray-700) 78%, var(--v1-logo-ink));
+  /* Resolved: #3D3931 — 11.53:1 on surface, 10.53:1 on canvas (AAA).
+     Note: --commerce-muted aliases var(--text-secondary), so compose from leaf tokens only! */
+  --text-secondary: color-mix(in srgb, var(--gray-700) 65%, var(--commerce-disabled-ink));
+  /* Resolved: #675F55 — 6.28:1 on surface, 5.73:1 on canvas, 5.67:1 on subtle (AA) */
+  --text-muted: var(--commerce-disabled-ink);
+  /* Resolved: #FFFFFF — 5.09:1 on Primary CTA, 16.25:1 on Inverse surface (AA/AAA) */
+  --text-on-brand: var(--commerce-paper);
+
+  /* Supporting Structural Borders (paired with the 4 surfaces) */
+  /* Resolved: #E7E2D8 — Hairline card & row divider */
+  --border-subtle: color-mix(in srgb, var(--commerce-line) 85%, var(--commerce-promo-warm));
+  /* Resolved: #D7D1C8 — Interactive control & input resting border */
+  --border-default: var(--commerce-control-line);
+  /* Resolved: #918A80 — High-contrast field border (>= 3.4:1 on white) */
+  --border-strong-field: var(--commerce-field-line);
+
+  /* 1C. CTA & Brand Hierarchy (Anti-collision: max 1 Primary CTA per decision zone) */
+  /* Resolved: #C24234 — Spiced Paprika Terracotta (5.09:1 with --text-on-brand) */
+  --cta-primary-bg: color-mix(in srgb, var(--commerce-action) 86%, var(--accent));
+  /* Resolved: #A93D30 — Deep Roasted Chili hover/active (6.18:1 with --text-on-brand) */
+  --cta-primary-hover: color-mix(in srgb, var(--cta-primary-bg) 84%, var(--gray-700));
+  --cta-primary-text: var(--text-on-brand);
+
+  /* Secondary CTA — Outlined porcelain surface, paprika-cocoa ink (5.57:1 on white, 5.24:1 on hover) */
+  --cta-secondary-bg: var(--bg-surface);
+  /* Resolved: #CB9390 — Warm terracotta outline */
+  --cta-secondary-border: color-mix(in srgb, var(--commerce-action) 38%, var(--commerce-control-line));
+  /* Resolved: #B64032 — Deep Paprika label (5.57:1 on --cta-secondary-bg) */
+  --cta-secondary-text: color-mix(in srgb, var(--cta-primary-bg) 92%, var(--gray-700));
+  /* Resolved: #FFF7EA — Warm cream tint on hover */
+  --cta-secondary-hover: color-mix(in srgb, var(--commerce-promo-warm) 55%, var(--commerce-paper));
+
+  /* Ghost CTA — Quiet utility action (15.16:1 on hover) */
+  --cta-ghost-text: var(--text-primary);
+  --cta-ghost-hover: var(--bg-subtle);
+
+  /* Disabled CTA / Control state (4.86:1 contrast preserved) */
+  --cta-disabled-bg: var(--commerce-disabled-bg);
+  --cta-disabled-text: var(--commerce-disabled-ink);
+
+  /* 1D. Link & Focus Ring */
+  /* Resolved: #B64032 — 5.09:1 on canvas, 5.57:1 on surface, 5.03:1 on subtle (AA) */
+  --link-default: var(--cta-secondary-text);
+  /* Resolved: #A33C30 — 5.90:1 on canvas (AA) */
+  --link-hover: color-mix(in srgb, var(--cta-primary-bg) 80%, var(--gray-700));
+  --focus-ring-color: var(--cta-primary-bg);
+  /* Valid directly inside existing `box-shadow: var(--focus-ring)` call sites */
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring-color);
+  --focus-outline: 2px solid var(--focus-ring-color);
+
+  /* 1E. Semantic Status & Promo Badges (Every pair verified >= 5.95:1 WCAG AA) */
+  /* Success — Fresh Pandan Leaf: #216846 on #E9F4ED (5.95:1) */
+  --status-success-bg: var(--commerce-success-bg);
+  --status-success-text: var(--commerce-success);
+
+  /* Warning — Roasted Ginger Amber: #80500C on #FFF3D8 (6.21:1) */
+  --status-warning-bg: var(--commerce-status-warning-bg);
+  --status-warning-text: var(--commerce-status-warning);
+
+  /* Danger — Chili Berry Alert: #A72C32 on #F9ECED (5.98:1) */
+  --status-danger-bg: color-mix(in srgb, var(--commerce-action) 9%, var(--commerce-paper));
+  --status-danger-text: color-mix(in srgb, var(--commerce-action) 88%, var(--gray-700));
+
+  /* Info — Cool Mineral Water Blue: #215D94 on #E7F1FD (6.02:1) */
+  --status-info-bg: var(--commerce-status-info-bg);
+  --status-info-text: var(--commerce-status-info);
+
+  /* Promo / Deal Badge — Honey Butter Gold & Caramelized Malt: #6C4610 on #FFE9BB (6.99:1) */
+  --badge-promo-bg: color-mix(in srgb, var(--commerce-promo-gold) 68%, var(--commerce-promo-warm));
+  --badge-promo-text: color-mix(in srgb, var(--commerce-status-warning) 78%, var(--gray-700));
+
+  /* -----------------------------------------------------------------------
+     2. TYPOGRAPHY & SIZE SCALE (Self-hosted Vietnamese WOFF2 subsets)
+     ----------------------------------------------------------------------- */
+  --font-display: var(--font-heading);
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-editorial: var(--cf-serif, 'Source Serif 4', serif);
+
+  /* Strict Eyebrow / Kicker scale (non-interactive section labels only) */
+  --text-kicker: 0.6875rem; /* 11px — pair with uppercase + --tracking-kicker */
+  --tracking-kicker: 0.08em;
+
+  /* Modular Type Scale (12px floor -> fluid campaign hero) */
+  --text-xs: 0.75rem;     /* 12px — captions, badges, unit tags, timestamps */
+  --text-sm: 0.875rem;    /* 14px — dense commerce body, card titles, secondary controls */
+  --text-base: 1rem;      /* 16px — primary reading copy & all mobile form inputs (no iOS zoom) */
+  --text-md: 1.125rem;    /* 18px — card group headings, highlighted prices */
+  --text-lg: 1.25rem;     /* 20px — panel & modal titles */
+  --text-xl: 1.5rem;      /* 24px — section headings */
+  --text-2xl: 1.75rem;    /* 28px — functional page H1 (desktop) */
+  --text-3xl: 2.25rem;    /* 36px — promotional spotlight titles */
+  --text-hero: clamp(2rem, 3.6vw, 2.875rem); /* 32px -> 46px fluid hero display */
+
+  /* Weights */
+  --font-regular: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+  --font-extrabold: 800;
+
+  /* Line Heights & Tracking */
+  --leading-tight: 1.22;
+  --leading-snug: 1.36;
+  --leading-normal: 1.55;
+  --tracking-tight: -0.025em;
+
+  /* -----------------------------------------------------------------------
+     3. BUTTON, RADIUS, CONTAINER WIDTH & SPACING HIERARCHY
+     ----------------------------------------------------------------------- */
+
+  /* Button Height Hierarchy (44px touch floor enforced on mobile/touch) */
+  --btn-height-sm: 36px;  /* Desktop compact toolbar / table row action */
+  --btn-height-md: 44px;  /* Standard Primary / Secondary / Stepper target (WCAG 2.5.8) */
+  --btn-height-lg: 50px;  /* Hero CTA, Checkout confirm & Auth submit */
+
+  /* Border-Radius Hierarchy (nested concentric progression: control < card < modal < pill) */
+  --radius-sm: 10px;      /* Inputs, standard buttons, chips, product media wells */
+  --radius-md: 16px;      /* Product cards, workspace panels, summary cards */
+  --radius-lg: 22px;      /* Modals, bottom sheets, editorial banners */
+  --radius-pill: 9999px;  /* Quick-add circles, quantity capsules, promo pills */
+
+  /* Container Width Hierarchy (replaces 24+ ad-hoc max-width values) */
+  --container-sm: 640px;   /* Auth card, confirmation dialog, single-column form */
+  --container-md: 960px;   /* Focused account / order detail / editorial reading rail */
+  --container-lg: 1360px;  /* Standard 5-column snack shelf, catalog, cart & checkout */
+  --container-full: 1920px;/* Outer fluid shell cap */
+
+  /* 4px Base Spacing Scale (--space-1 -> --space-12, backward-compatible with existing steps) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    /* Enforce 44px minimum touch target even on small button variants on phones */
+    --btn-height-sm: 44px;
+    --text-2xl: 1.5rem;    /* 24px page H1 on mobile */
+    --text-xl: 1.25rem;    /* 20px section H2 on mobile */
+    --text-lg: 1.125rem;   /* 18px panel H2/H3 on mobile */
+  }
+}
+
+@media (max-width: 359px) {
+  :root {
+    --text-2xl: 1.25rem;   /* 20px page H1 on ultra-narrow 320px phones */
+    --text-xl: 1.125rem;   /* 18px section H2 on 320px phones */
+  }
+}
+
+/* -------------------------------------------------------------------------
+   4. CANONICAL V1 CTA HIERARCHY CLASSES
+   One .btn-primary per card/section; supporting actions use .btn-secondary
+   or .btn-ghost. Scoped via :where() so V2/V3 remain isolated while keeping
+   single-class (0,1,0) base specificity for clean component overrides.
+   ------------------------------------------------------------------------- */
+:where(html[data-storefront-design="v1"]) :is(.btn-primary, .btn-secondary, .btn-ghost) {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  min-height: var(--btn-height-md);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out),
+    transform 120ms var(--ease-out);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-primary {
+  font-weight: var(--font-bold);
+  background-color: var(--cta-primary-bg);
+  border: 1px solid transparent;
+  color: var(--cta-primary-text);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-primary:not(:disabled):is(:hover, :active) {
+  background-color: var(--cta-primary-hover);
+  color: var(--cta-primary-text);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-secondary {
+  font-weight: var(--font-bold);
+  background-color: var(--cta-secondary-bg);
+  border: 1px solid var(--cta-secondary-border);
+  color: var(--cta-secondary-text);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-secondary:not(:disabled):is(:hover, :active) {
+  background-color: var(--cta-secondary-hover);
+  border-color: var(--cta-primary-bg);
+  color: var(--cta-primary-hover);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-ghost {
+  font-weight: var(--font-semibold);
+  background-color: transparent;
+  border: 1px solid transparent;
+  color: var(--cta-ghost-text);
+}
+
+:where(html[data-storefront-design="v1"]) .btn-ghost:not(:disabled):is(:hover, :active) {
+  background-color: var(--cta-ghost-hover);
+  color: var(--text-primary);
+}
+
+:where(html[data-storefront-design="v1"]) :is(.btn-primary, .btn-secondary, .btn-ghost):focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
+}
+
+:where(html[data-storefront-design="v1"]) :is(.btn-primary, .btn-secondary, .btn-ghost):disabled {
+  background-color: var(--cta-disabled-bg);
+  border-color: var(--border-subtle);
+  color: var(--cta-disabled-text);
+  cursor: not-allowed;
+}

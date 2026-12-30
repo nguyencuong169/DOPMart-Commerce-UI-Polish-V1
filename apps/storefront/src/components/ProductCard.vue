@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
           type="button"
           class="wish-btn"
           v-if="!previewOnly"
-          :class="{ active: favorite }"
+          :class="{ active: favorite, 'btn-ghost': !v2 }"
           :aria-pressed="favorite"
           :aria-label="withCardSpec('Yêu thích ' + product.name, displayed)"
           :disabled="loading || wishlistPending !== null"
@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
         <template v-else>{{ product.name }}</template>
       </RouterLink>
       <div v-if="specLine || (v2 && stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
-        <button v-if="specLine && smartMulti" ref="specTriggerEl" class="commerce-units-tag card-unit-trigger" type="button" :aria-label="'Đổi quy cách cho '+product.name" :aria-expanded="showUnitPicker" @click.stop="openUnitPicker($event)" :title="specLine"><span>{{ specLine }}</span><ChevronDown :size="12" aria-hidden="true" /></button>
+        <button v-if="specLine && smartMulti" ref="specTriggerEl" class="btn-ghost commerce-units-tag card-unit-trigger" type="button" :aria-label="'Đổi quy cách cho '+product.name" :aria-expanded="showUnitPicker" @click.stop="openUnitPicker($event)" :title="specLine"><span>{{ specLine }}</span><ChevronDown :size="12" aria-hidden="true" /></button>
         <span v-else-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
         <span v-if="v2 && stockInfo.isLow && !soldOut" class="commerce-stock-quantity card-stock-in-copy" data-low="true">{{ stockInfo.caption }}</span>
@@ -515,7 +515,7 @@ onBeforeUnmount(() => {
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
-      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="card-unit-summary" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" :disabled="groupBlocked || guardPending || loading || stepping || adding" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
+      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="btn-primary card-unit-summary" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" :disabled="groupBlocked || guardPending || loading || stepping || adding" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
       <QuantitySelector v-else-if="!v2 && (!hasUnits || smartInline) && inCart > 0 && (!soldOut || purchaseGuard)"
         card :model-value="inCart" :min="0" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :label="'Số lượng ' + product.name + ' trong giỏ'"
         :decrease-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
@@ -554,7 +554,7 @@ onBeforeUnmount(() => {
         ref="unitTriggerEl"
         type="button"
         class="cart-add-btn"
-        :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': !smartMulti && hasUnits && inCart > 0, 'market-card-add': purchaseGuard }"
+        :class="{ 'btn-primary': !v2, added: showAdded, 'has-units': hasUnits, 'has-unit-cart': !smartMulti && hasUnits && inCart > 0, 'market-card-add': purchaseGuard }"
         :data-market-pick="purchaseGuard ? true : undefined"
         :aria-label="guardReason ? guardReason + ': ' + product.name : withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed) + (!v2 && !smartMulti && hasUnits && inCart > 0 ? ' — ' + inCart + ' trong giỏ' : '')"
         :aria-description="!v2 && seller.storeId ? 'Gian hàng: ' + seller.name : undefined"
@@ -613,7 +613,7 @@ onBeforeUnmount(() => {
           <span class="card-unit-title">Chọn quy cách</span>
           <span class="card-unit-product">{{ product.name }} · {{ addLabel }}</span>
         </div>
-        <button type="button" class="card-unit-close" @click="closeUnitPicker(true)" aria-label="Đóng chọn quy cách">
+        <button type="button" class="card-unit-close" :class="{ 'btn-ghost': !v2 }" @click="closeUnitPicker(true)" aria-label="Đóng chọn quy cách">
           <X :size="16" aria-hidden="true" />
         </button>
       </div>
@@ -623,7 +623,7 @@ onBeforeUnmount(() => {
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
             <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || 'Chưa đủ tồn'}}</small></span>
             <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
-            <button v-else type="button" class="cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
+            <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
           </div>
           <RouterLink v-if="chosenLines.some(x=>!x.unit)" :to="forGroup ? {name:'group-order',params:{code:target}} : '/cart'" class="purchase-text-link">Kiểm tra quy cách cũ trong giỏ</RouterLink>
         </template>
@@ -659,7 +659,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: var(--commerce-card-leading, 1.38);
+  line-height: var(--commerce-card-leading, var(--leading-snug));
   height: auto;
   min-height: 0;
   max-height: none;
@@ -670,7 +670,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   margin-top: 2px;
   /* One spec line; low stock adds a second. Keeps rows aligned across cards. */
-  min-height: 16px;
+  min-height: var(--space-4);
   justify-content: flex-start;
   min-width: 0;
   max-width: 100%;
@@ -680,10 +680,10 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.32;
-  color: var(--commerce-muted);
-  font-weight: 500;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--text-muted);
+  font-weight: var(--font-medium);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -700,17 +700,17 @@ onBeforeUnmount(() => {
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 12px;
-  line-height: 1.32;
-  color: var(--commerce-muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--text-muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .commerce-stock-quantity[data-low="true"] {
-  color: var(--commerce-status-warning);
-  font-weight: 600;
+  color: var(--status-warning-text);
+  font-weight: var(--font-semibold);
 }
 .badge-spacer {
   flex: 1;
@@ -727,22 +727,22 @@ onBeforeUnmount(() => {
 }
 .card-unit-popover {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  background: var(--commerce-paper);
-  border: 1px solid var(--commerce-line);
-  border-radius: 12px;
-  padding: 8px;
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--commerce-ink) 18%, transparent);
+  left: var(--space-2);
+  right: var(--space-2);
+  bottom: var(--space-2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--text-primary) 18%, transparent);
   z-index: 30;
 }
 .card-unit-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
   padding: 0 2px;
 }
 .card-unit-heading {
@@ -753,16 +753,16 @@ onBeforeUnmount(() => {
   flex: 1;
 }
 .card-unit-title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
   letter-spacing: 0.01em;
-  color: var(--commerce-ink);
+  color: var(--text-primary);
 }
 .card-unit-product {
   display: none;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--commerce-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -771,76 +771,76 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  margin: -4px -4px -4px 0;
-  border-radius: 9999px;
+  width: var(--btn-height-sm);
+  height: var(--btn-height-sm);
+  min-width: var(--btn-height-sm);
+  min-height: var(--btn-height-sm);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0;
+  border-radius: var(--radius-pill);
   border: 1px solid transparent;
-  background: var(--commerce-neutral);
-  color: var(--commerce-ink);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 .card-unit-close:hover {
-  background: var(--commerce-action-soft);
-  color: var(--commerce-action);
+  background: var(--cta-secondary-hover);
+  color: var(--cta-primary-bg);
 }
 .card-unit-close:focus-visible {
-  outline: 2px solid var(--commerce-focus);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 .card-unit-list {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--space-1);
 }
 .card-unit-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 40px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--commerce-line);
-  background: var(--commerce-canvas);
+  gap: var(--space-3);
+  min-height: var(--space-10);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
   cursor: pointer;
   text-align: left;
   transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
 }
 .card-unit-option:hover {
-  border-color: var(--commerce-action);
-  background: var(--commerce-action-soft);
+  border-color: var(--cta-primary-bg);
+  background: var(--cta-secondary-hover);
 }
 .card-unit-option:focus-visible {
-  outline: 2px solid var(--commerce-focus);
+  outline: var(--focus-outline);
   outline-offset: 1px;
 }
 @media (pointer: coarse) {
   .card-unit-close {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
+    width: var(--btn-height-md);
+    height: var(--btn-height-md);
+    min-width: var(--btn-height-md);
+    min-height: var(--btn-height-md);
   }
   .card-unit-option {
-    min-height: 44px;
+    min-height: var(--btn-height-md);
   }
 }
 .card-unit-info {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
   flex: 1;
 }
 .card-unit-name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--commerce-ink);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -863,17 +863,17 @@ onBeforeUnmount(() => {
   }
 }
 .card-unit-in-cart {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--commerce-action);
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--cta-primary-bg);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .card-unit-price {
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
   font-variant-numeric: tabular-nums;
-  color: var(--commerce-ink);
+  color: var(--text-primary);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -883,13 +883,13 @@ onBeforeUnmount(() => {
   right: -5px;
   min-width: 18px;
   height: 18px;
-  padding: 0 4px;
-  border-radius: 9999px;
-  background: var(--commerce-ink);
-  color: var(--commerce-paper);
-  border: 1.5px solid var(--commerce-paper);
-  font-size: 12px;
-  font-weight: 750;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--bg-inverse);
+  color: var(--text-on-brand);
+  border: 1.5px solid var(--bg-surface);
+  font-size: var(--text-xs);
+  font-weight: var(--font-bold);
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
@@ -912,55 +912,55 @@ onBeforeUnmount(() => {
     display: block;
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--commerce-ink) 42%, transparent);
+    background: color-mix(in srgb, var(--text-primary) 42%, transparent);
     z-index: 70;
   }
   .card-unit-popover {
     position: fixed;
-    left: 12px;
-    right: 12px;
-    bottom: calc(max(var(--commerce-nav-space,64px), var(--commerce-rail-space,0px)) + 8px);
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(max(var(--commerce-nav-space,64px), var(--commerce-rail-space,0px)) + var(--space-2));
     max-height: min(70dvh, 520px);
     overflow-y: auto;
-    padding: 12px;
-    border-radius: 16px;
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
     z-index: 80;
-    box-shadow: 0 18px 42px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
+    box-shadow: 0 18px 42px color-mix(in srgb, var(--text-primary) 28%, transparent);
   }
   .card-unit-header {
-    margin-bottom: 6px;
+    margin-bottom: var(--space-2);
     padding: 0;
   }
   .card-unit-title {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .card-unit-product {
     display: block;
   }
   .card-unit-close {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    margin: -6px -4px -6px 0;
+    width: var(--btn-height-md);
+    height: var(--btn-height-md);
+    min-width: var(--btn-height-md);
+    min-height: var(--btn-height-md);
+    margin: -6px calc(-1 * var(--space-1)) -6px 0;
   }
   .card-unit-list {
-    gap: 6px;
+    gap: var(--space-2);
   }
   .card-unit-option {
-    min-height: 44px;
-    padding: 8px 12px;
-    border-radius: 10px;
+    min-height: var(--btn-height-md);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
   }
   .card-unit-name,
   .card-unit-price {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
   .card-unit-in-cart {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
   .commerce-card-subinfo {
-    min-height: 16px;
+    min-height: var(--space-4);
   }
 }
 </style>

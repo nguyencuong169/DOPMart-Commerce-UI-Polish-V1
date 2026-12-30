@@ -7,10 +7,10 @@
 
 /* ── DOP Deals ─────────────────────────────────────────────── */
 #storefront-view.commerce-home > #sale-shelf.home-deals:not(#hero-section) {
-  --deals-ink: var(--commerce-ink);
+  --deals-ink: var(--text-primary);
   padding-block: var(--home-space);
   background: linear-gradient(var(--home-ground) 55%, var(--home-deals-end));
-  color: var(--commerce-ink);
+  color: var(--text-primary);
 }
 
 #storefront-view.commerce-home > #sale-shelf.home-deals::before,
@@ -24,44 +24,44 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px 20px;
+  gap: var(--space-3) var(--space-5);
   margin-bottom: var(--home-heading-gap);
 }
 
 #storefront-view.commerce-home .home-band-head .section-heading {
   margin: 0;
-  font: italic 900 clamp(24px, 2.6vw, 38px)/1.1 var(--font-heading);
-  letter-spacing: -0.03em;
+  font: italic var(--font-extrabold) clamp(var(--text-xl), 2.6vw, var(--text-3xl))/1.1 var(--font-display);
+  letter-spacing: var(--tracking-tight);
 }
 
 #storefront-view.commerce-home .home-band-head p {
-  margin: 4px 0 0;
-  font: 500 14px/1.45 var(--font-body);
+  margin: var(--space-1) 0 0;
+  font: var(--font-medium) var(--text-sm)/var(--leading-normal) var(--font-body);
 }
 
 #storefront-view.commerce-home .home-band-link {
   flex-shrink: 0;
-  min-height: 44px;
+  min-height: var(--btn-height-md);
 }
 
 #storefront-view.commerce-home .home-band-link:focus-visible {
-  outline: 2px solid var(--commerce-focus);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 
 #storefront-view.commerce-home #sale-shelf .home-band-head .section-heading {
-  color: var(--commerce-action-hover);
+  color: var(--cta-primary-hover);
 }
 
 #storefront-view.commerce-home #sale-shelf .home-band-head .section-heading::before {
-  background: var(--accent);
+  background: var(--badge-promo-bg);
 }
 
 #storefront-view.commerce-home .home-band-tools {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 /* The grid adds no outer margin. */
@@ -71,71 +71,74 @@
 
 /* Full-bleed entry to the voucher section, with content on the same rail. */
 #storefront-view.commerce-home > #home-voucher-break {
-  background: linear-gradient(var(--home-deals-end), var(--commerce-promo-gold));
-  color: var(--commerce-ink);
+  background: linear-gradient(var(--home-deals-end), var(--badge-promo-bg));
+  color: var(--text-primary);
 }
-#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--commerce-promo-gold); }
+#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--badge-promo-bg); }
 #home-voucher-break .deals-voucher-inner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: clamp(12px, 2vw, 28px);
-  padding-block: clamp(16px, 2vw, 26px);
+  gap: clamp(var(--space-3), 2vw, var(--space-7));
+  padding-block: clamp(var(--space-4), 2vw, var(--space-7));
 }
 
 #home-voucher-break .deals-voucher-ticket {
   display: grid;
   justify-items: center;
   min-width: 92px;
-  padding-right: clamp(12px, 2vw, 28px);
-  border-right: 2px dashed color-mix(in srgb, var(--commerce-action-hover) 45%, transparent);
-  color: var(--commerce-action);
+  padding-right: clamp(var(--space-3), 2vw, var(--space-7));
+  border-right: 2px dashed color-mix(in srgb, var(--badge-promo-text) 45%, transparent);
+  color: var(--cta-primary-hover);
 }
 
 #home-voucher-break .deals-voucher-ticket strong {
-  font: italic 900 clamp(24px, 2.7vw, 40px)/1 var(--font-heading);
-  letter-spacing: -0.05em;
+  font: italic var(--font-extrabold) clamp(var(--text-xl), 2.7vw, var(--text-3xl))/1 var(--font-display);
+  letter-spacing: var(--tracking-tight);
 }
 
 #home-voucher-break .deals-voucher-ticket span {
-  margin-top: 4px;
-  font: 800 12px/1.2 var(--font-body);
-  letter-spacing: 0.08em;
-  color: var(--commerce-action-hover);
+  margin-top: var(--space-1);
+  font: var(--font-extrabold) var(--text-xs)/var(--leading-tight) var(--font-body);
+  letter-spacing: var(--tracking-kicker);
+  color: var(--badge-promo-text);
 }
 
 #home-voucher-break .deals-voucher-copy h2 {
-  margin: 0 0 4px;
-  color: var(--commerce-action-hover);
-  font: italic 900 clamp(19px, 2vw, 28px)/1.1 var(--font-heading);
-  letter-spacing: -0.03em;
+  margin: 0 0 var(--space-1);
+  color: var(--cta-primary-hover);
+  font: italic var(--font-extrabold) clamp(var(--text-lg), 2vw, var(--text-2xl))/1.12 var(--font-display);
+  letter-spacing: var(--tracking-tight);
 }
 
 #home-voucher-break .deals-voucher-copy p {
   margin: 0;
-  font: 500 14px/1.45 var(--font-body);
-  color: var(--commerce-ink);
+  font: var(--font-medium) var(--text-sm)/var(--leading-normal) var(--font-body);
+  color: var(--text-primary);
 }
 
 #home-voucher-break .deals-voucher-action {
   white-space: nowrap;
-  border-radius: 999px;
-  padding-inline: 18px;
+  border-radius: var(--radius-pill);
+  padding-inline: var(--space-5);
+  background: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
 }
 
 #home-voucher-break .deals-voucher-action:is(:hover, :active) {
-  background: var(--commerce-action-hover);
+  background: var(--cta-primary-hover);
+  color: var(--cta-primary-text);
 }
 
 #home-voucher-break .deals-voucher-action:focus-visible {
-  outline: 2px solid var(--commerce-action-hover);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 
 /* ── DOP Combo ─────────────────────────────────────────────── */
 #storefront-view.commerce-home > #combo-shelf.home-combos:not(#hero-section) {
-  padding-block: calc(var(--home-space) + 8px);
-  background: var(--commerce-action);
+  padding-block: calc(var(--home-space) + var(--space-2));
+  background: var(--cta-primary-bg);
 }
 
 #storefront-view.commerce-home > #combo-shelf.home-combos::before,
@@ -144,24 +147,24 @@
 }
 
 #storefront-view.commerce-home #combo-shelf .home-band-head :is(.section-heading, p) {
-  color: var(--commerce-paper);
+  color: var(--text-on-brand);
 }
 
 #storefront-view.commerce-home #combo-shelf .home-band-head p strong {
-  color: var(--commerce-paper);
-  font-weight: 700;
+  color: var(--text-on-brand);
+  font-weight: var(--font-bold);
 }
 
 /* Same link on the red band: paper text, a faint paper wash on hover. */
 #storefront-view.commerce-home #combo-shelf .home-band-link {
-  color: var(--commerce-paper);
+  color: var(--text-on-brand);
 }
 #storefront-view.commerce-home #combo-shelf .home-band-link:is(:hover, :active) {
-  background: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
-  color: var(--commerce-paper);
+  background: color-mix(in srgb, var(--text-on-brand) 16%, transparent);
+  color: var(--text-on-brand);
 }
 #storefront-view.commerce-home #combo-shelf .home-band-link:focus-visible {
-  outline-color: var(--accent);
+  outline-color: var(--badge-promo-bg);
 }
 
 /* A small collection is a real product shelf, not a giant redundant CTA.
@@ -228,33 +231,34 @@
 
 /* Shared typography, with a distinct accent for each shelf. */
 #storefront-view.commerce-home > #categories-bar {
-  --home-shelf-ink: color-mix(in srgb, var(--commerce-status-info) 70%, var(--gray-700));
+  --home-shelf-ink: color-mix(in srgb, var(--status-info-text) 72%, var(--bg-inverse));
 }
 #storefront-view.commerce-home > #new-shelf,
 #storefront-view.commerce-home > #personal-shelf,
 #storefront-view.commerce-home > #sale-shelf {
-  --home-shelf-ink: var(--commerce-action-hover);
+  --home-shelf-ink: var(--cta-primary-hover);
 }
 #storefront-view.commerce-home > #best-shelf {
-  --home-shelf-ink: color-mix(in srgb, var(--pantry-green) 70%, var(--gray-700));
-  --home-kicker-paper: color-mix(in srgb, var(--pantry-green) 10%, var(--commerce-paper));
+  --home-shelf-ink: color-mix(in srgb, var(--status-success-text) 78%, var(--bg-inverse));
+  --home-kicker-paper: var(--status-success-bg);
   background: linear-gradient(var(--home-mint), var(--home-ground) 75%);
 }
 #storefront-view.commerce-home .home-shelf-kicker {
   display: table;
-  margin: 0 0 6px;
-  padding: 4px 8px;
-  border-radius: 5px;
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--home-kicker-paper);
   color: var(--home-shelf-ink);
-  font: 800 12px/1.2 var(--font-body);
-  letter-spacing: .065em;
+  font: var(--font-extrabold) var(--text-kicker)/var(--leading-tight) var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-kicker);
 }
 #storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .section-heading {
   margin: 0;
   color: var(--home-shelf-ink);
-  font: italic 900 clamp(24px, 2.6vw, 38px)/1.1 var(--font-heading);
-  letter-spacing: -.03em;
+  font: italic var(--font-extrabold) clamp(var(--text-xl), 2.6vw, var(--text-3xl))/1.1 var(--font-display);
+  letter-spacing: var(--tracking-tight);
 }
 #storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #best-shelf, #personal-shelf) .section-head .section-heading::before {
   background: var(--home-shelf-ink);
@@ -269,7 +273,7 @@
   outline-color: var(--home-shelf-ink);
 }
 #storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {
-  background: var(--accent);
+  background: var(--badge-promo-bg);
 }
 
 /* Verified empty, loading and error states are a compact information strip,
@@ -278,9 +282,9 @@
 #home-voucher-break.deals-voucher--compact .deals-voucher-inner {
   display: flex;
   flex-wrap: wrap;
-  column-gap: clamp(8px, 1.2vw, 18px);
-  row-gap: 4px;
-  padding-block: 8px;
+  column-gap: clamp(var(--space-2), 1.2vw, var(--space-4));
+  row-gap: var(--space-1);
+  padding-block: var(--space-2);
 }
 #home-voucher-break.deals-voucher--compact .deals-voucher-ticket {
   display: flex;
@@ -292,14 +296,14 @@
   flex: 1 1 180px;
 }
 #home-voucher-break.deals-voucher--compact .deals-voucher-copy h2 {
-  font: 700 clamp(14px, 1.15vw, 17px)/1.3 var(--font-body);
+  font: var(--font-bold) var(--text-base)/var(--leading-snug) var(--font-body);
   margin: 0;
   letter-spacing: normal;
 }
 #home-voucher-break.deals-voucher--compact .deals-voucher-action {
-  min-height: 44px;
+  min-height: var(--btn-height-md);
   margin-inline-start: auto;
-  padding-inline: 12px;
+  padding-inline: var(--space-3);
 }
 
 @media (min-width:768px) {

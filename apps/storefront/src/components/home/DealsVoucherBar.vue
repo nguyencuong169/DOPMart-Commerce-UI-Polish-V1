@@ -47,7 +47,7 @@ onMounted(async () => {
             : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
         </p>
       </div>
-      <RouterLink class="home-banner-button home-banner-button--primary deals-voucher-action" to="/deals#deals-vouchers">
+      <RouterLink class="btn-primary home-banner-button home-banner-button--primary deals-voucher-action" to="/deals#deals-vouchers">
         {{ compact ? 'Kho mã ưu đãi' : 'Xem mã giảm giá' }} <ArrowRight :size="16" aria-hidden="true" />
       </RouterLink>
     </div>

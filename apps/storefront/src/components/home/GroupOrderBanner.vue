@@ -172,7 +172,7 @@ if (isV1) {
               />
             </div>
 
-            <DopAsyncButton v-if="isV1" class="home-banner-button home-banner-button--primary group-banner-cta"
+            <DopAsyncButton v-if="isV1" class="btn-primary home-banner-button home-banner-button--primary group-banner-cta"
               :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo phòng…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
               :disabled="busy" @click="handleCreateGroup"/>
             <button v-else
@@ -189,6 +189,7 @@ if (isV1) {
             <button
               type="button"
               class="home-banner-link group-invite-toggle"
+              :class="{ 'btn-ghost': isV1 }"
               :aria-expanded="showInviteInput"
               aria-controls="home-group-invite-form"
               @click="toggleInviteInput"
@@ -223,7 +224,7 @@ if (isV1) {
               @input="inviteError = ''"
             />
             </template>
-            <button type="submit" class="home-banner-button group-invite-submit">
+            <button type="submit" class="home-banner-button group-invite-submit" :class="{ 'btn-secondary': isV1 }">
               Vào nhóm
             </button>
             <p v-if="!isV1 && inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">
@@ -269,11 +270,11 @@ if (isV1) {
 <style scoped>
 .group-banner-card {
   display: grid;
-  grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(calc(var(--container-sm) * 0.53), 2fr) minmax(0, 3fr);
   align-items: center;
-  gap: clamp(18px, 2.5vw, 36px);
-  padding: clamp(22px, 2.6vw, 38px);
-  background: linear-gradient(115deg, color-mix(in srgb, var(--pantry-green) 74%, var(--gray-700)), var(--pantry-green));
+  gap: clamp(var(--space-4), 2.5vw, var(--space-9));
+  padding: clamp(var(--space-5), 2.6vw, var(--space-9));
+  background: linear-gradient(115deg, color-mix(in srgb, var(--status-success-text) 78%, var(--bg-inverse)), var(--status-success-text));
 }
 
 .group-banner-card--compact {
@@ -285,12 +286,12 @@ if (isV1) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .group-banner-copy .home-banner-title {
-  font-size: clamp(30px, 3.7vw, 56px);
+  font-size: var(--text-hero);
 }
 
 .group-banner-copy .home-banner-description {
@@ -301,28 +302,28 @@ if (isV1) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: var(--space-2) var(--space-3);
   width: 100%;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
-.group-banner-name { display:grid; gap:4px; flex:1 0 100%; max-width:none; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; color:var(--commerce-paper); }
-.group-banner-name .group-invite-input { width:100%; max-width:390px; }
+.group-banner-name { display:grid; gap:var(--space-1); flex:1 0 100%; max-width:none; min-width:0; font-size:var(--text-xs); font-weight:var(--font-bold); color:var(--text-on-brand); }
+.group-banner-name .group-invite-input { width:100%; max-width:calc(var(--container-sm) * 0.62); }
 .group-banner-name :deep(.dop-field-label) { color:inherit; font:inherit; }
 .group-invite-field { flex:1 1 auto; }
-:is(.group-banner-name,.group-invite-field) :deep(.dop-field-error) { color:var(--commerce-promo-gold); }
+:is(.group-banner-name,.group-invite-field) :deep(.dop-field-error) { color:var(--badge-promo-bg); }
 .group-invite-form:has(.group-invite-field) { align-items:start; }
 
 .group-invite-error {
   flex: 1 1 100%;
-  margin: 4px 0 0;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--commerce-promo-gold);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--badge-promo-bg);
 }
 
 .group-duration-field :deep(.dop-select-trigger) {
-  min-height: 44px;
+  min-height: var(--btn-height-md);
 }
 
 .group-banner-cta,
@@ -330,62 +331,88 @@ if (isV1) {
   white-space: nowrap;
 }
 
-/* The default red action sits at 1.2:1 on this green card. Gold keeps the action the brightest
-   element here; the duration picker is the quiet inverse select. */
+/* On the dark emerald banner, warm honey-gold keeps the single Primary CTA
+   at >= 6.99:1 label contrast and >= 8:1 against the card; secondary & ghost
+   actions step back clearly. */
 .group-banner-cta:not(:disabled) {
-  background: var(--commerce-promo-gold);
-  color: var(--commerce-ink);
+  background: var(--badge-promo-bg);
+  border-color: transparent;
+  color: var(--badge-promo-text);
 }
 
 .group-banner-cta:not(:disabled):is(:hover, :active) {
-  background: color-mix(in srgb, var(--commerce-promo-gold) 86%, var(--commerce-paper));
+  background: color-mix(in srgb, var(--badge-promo-bg) 88%, var(--bg-surface));
+  color: var(--badge-promo-text);
+}
+
+.group-invite-submit.btn-secondary:not(:disabled) {
+  background: var(--cta-secondary-bg);
+  border: 1px solid var(--cta-secondary-border);
+  color: var(--cta-secondary-text);
+}
+
+.group-invite-submit.btn-secondary:not(:disabled):is(:hover, :active) {
+  background: var(--cta-secondary-hover);
+  border-color: var(--cta-primary-bg);
+  color: var(--cta-primary-hover);
+}
+
+.group-invite-toggle.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-on-brand);
+}
+
+.group-invite-toggle.btn-ghost:not(:disabled):is(:hover, :active) {
+  background: color-mix(in srgb, var(--text-on-brand) 14%, transparent);
+  color: var(--badge-promo-bg);
 }
 
 .group-invite-form {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   width: 100%;
-  max-width: 390px;
+  max-width: calc(var(--container-sm) * 0.62);
 }
 
 .group-invite-input {
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-btn-radius);
-  background: var(--commerce-paper);
-  color: var(--commerce-ink);
-  font: 550 14px/1.3 var(--font-body);
+  min-height: var(--btn-height-md);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: var(--font-medium) var(--text-sm)/var(--leading-snug) var(--font-body);
 }
 
 .group-invite-input::placeholder {
-  color: var(--commerce-muted);
+  color: var(--text-muted);
 }
 
 .group-picks {
   display: flex;
   justify-content: center;
-  gap: clamp(10px, 1.4vw, 22px);
+  gap: clamp(var(--space-2), 1.4vw, var(--space-6));
 }
 
 .group-pick {
   display: flex;
   flex: 1 1 0;
   min-width: 0;
-  max-width: 240px;
+  max-width: calc(var(--container-sm) * 0.375);
   flex-direction: column;
   align-items: center;
-  padding: 8px 8px 14px;
-  gap: 2px;
-  border-radius: 50% 50% 16px 16px / 45% 45% 16px 16px;
-  background: var(--commerce-media-bg);
-  color: var(--commerce-ink);
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  gap: var(--space-1);
+  border-radius: 50% 50% var(--radius-md) var(--radius-md) / 45% 45% var(--radius-md) var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
   text-decoration: none;
   text-align: center;
-  font: 700 14px/1.35 var(--font-body);
+  font: var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-body);
   overflow-wrap: anywhere;
 }
 
@@ -415,21 +442,22 @@ if (isV1) {
 }
 
 .group-pick small {
-  font: 500 12px/1.4 var(--font-body);
-  margin-top: 2px;
+  font: var(--font-medium) var(--text-xs)/var(--leading-snug) var(--font-body);
+  color: var(--text-secondary);
+  margin-top: var(--space-1);
 }
 
 .group-pick strong {
-  margin-top: 3px;
-  color: var(--commerce-action-hover);
-  font: 800 18px/1.2 var(--font-heading);
+  margin-top: var(--space-1);
+  color: var(--cta-primary-bg);
+  font: var(--font-extrabold) var(--text-md)/var(--leading-tight) var(--font-display);
 }
 
 /* Group suggestions use the standard card. Only the rail belongs to the banner. */
 .group-picks--v1 {
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:10px;
+  gap:var(--space-3);
   min-width:0;
 }
 @media(max-width:767px) {
@@ -441,7 +469,7 @@ if (isV1) {
     scrollbar-width:none;
   }
   .group-picks--v1 > :deep(.commerce-product-card) {
-    flex:0 0 calc((100% - 10px) / 2);
+    flex:0 0 calc((100% - var(--space-3)) / 2);
     min-width:0;
     scroll-snap-align:start;
   }
@@ -450,15 +478,15 @@ if (isV1) {
 @media (max-width: 850px) {
   .group-banner-card {
     grid-template-columns: minmax(0, 1fr);
-    padding: 20px 16px;
+    padding: var(--space-5) var(--space-4);
   }
 
   .group-banner-actions {
-    column-gap: 7px;
+    column-gap: var(--space-2);
   }
 
   .group-banner-actions .group-banner-cta {
-    padding-inline: 10px;
+    padding-inline: var(--space-3);
   }
 
   .group-banner-cta svg:last-child {
@@ -466,8 +494,8 @@ if (isV1) {
   }
 
   .group-pick {
-    font-size: clamp(12px, 2.5vw, 14px);
-    padding: 4px 5px 10px;
+    font-size: var(--text-xs);
+    padding: var(--space-1) var(--space-1) var(--space-2);
   }
 
   .group-pick-stage {
@@ -475,7 +503,7 @@ if (isV1) {
   }
 
   .group-pick strong {
-    font-size: clamp(14px, 3vw, 17px);
+    font-size: var(--text-sm);
   }
 }
 </style>

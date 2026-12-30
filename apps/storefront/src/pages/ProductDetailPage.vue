@@ -776,12 +776,12 @@ void refreshComboContents();
               <RouterLink
                 v-if="v1Mobile && browseOrigin && browseOrigin.path !== '/products'"
                 :to="browseOrigin.path"
-                class="purchase-btn pdp25-stage-return"
+                class="btn-ghost purchase-btn pdp25-stage-return"
                 :aria-label="browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả sản phẩm'"
               >
                 <ChevronLeft :size="20" aria-hidden="true" />
               </RouterLink>
-              <button v-if="v1Mobile" type="button" class="purchase-btn pdp25-favorite pdp25-stage-favorite"
+              <button v-if="v1Mobile" type="button" class="btn-ghost purchase-btn pdp25-favorite pdp25-stage-favorite"
                 :aria-pressed="favorite" :aria-label="'Yêu thích ' + p.name"
                 :disabled="busy || wishlistPending !== null" :aria-busy="wishing || undefined"
                 @click="actions.toggleWish(p.id)">
@@ -797,6 +797,7 @@ void refreshComboContents();
                 v-if="hasArtwork"
                 type="button"
                 class="pdp211-zoom"
+                :class="{ 'btn-ghost': !v2 }"
                 @click="showZoom"
                 aria-label="Phóng to ảnh sản phẩm"
               >
@@ -821,6 +822,7 @@ void refreshComboContents();
                 <button
                   type="button"
                   class="pdp211-dialog-close"
+                  :class="{ 'btn-ghost': !v2 }"
                   aria-label="Đóng ảnh"
                   @click="closeZoom"
                   autofocus
@@ -1034,7 +1036,8 @@ void refreshComboContents();
                   :max="mobileCanAdd ? plan.limit : inCart" :disabled="busy"
                   :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
                   @update:model-value="stepMobileBasket"/>
-                <button v-else type="button" class="purchase-btn purchase-btn-outline pdp25-mobile-add"
+                <button v-else type="button" class="purchase-btn pdp25-mobile-add"
+                  :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
                   :disabled="busy || !mobileCanAdd" :aria-busy="pendingAction === 'add' || undefined"
                   :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="mobilePurchase()">
                   <LoaderCircle v-if="pendingAction === 'add'" :size="20" class="commerce214-spinner" aria-hidden="true"/>
@@ -1042,22 +1045,22 @@ void refreshComboContents();
                 </button>
               </div>
               <DopAsyncButton v-else class="purchase-btn"
-                :class="forGroup ? 'purchase-btn-primary' : 'purchase-btn-outline'"
+                :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
                 :variant="forGroup ? 'primary' : 'outline'" icon="cart"
                 :label="pendingAction === 'add' ? 'Đang thêm…' : added ? 'Đã thêm' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
                 :phase="pendingAction === 'add' ? 'pending' : added ? 'success' : 'idle'"
                 :disabled="busy || !maxQty" @click="addProduct()"/>
-              <RouterLink v-if="forGroup" :to="basketRoute" class="purchase-btn purchase-btn-outline">
+              <RouterLink v-if="forGroup" :to="basketRoute" class="btn-secondary purchase-btn purchase-btn-outline">
                 Xem giỏ nhóm <ArrowRight :size="18" aria-hidden="true" />
               </RouterLink>
-              <DopAsyncButton v-else class="purchase-btn purchase-btn-primary"
+              <DopAsyncButton v-else class="btn-primary purchase-btn purchase-btn-primary"
                 :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
                 :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
                 :disabled="busy || !(v1Mobile ? mobileCanBuy : plan.canBuy)"
                 @click="v1Mobile ? mobilePurchase(true) : addProduct(true)"/>
               <button v-if="!v1Mobile"
                 type="button"
-                class="purchase-btn pdp25-favorite"
+                class="btn-ghost purchase-btn pdp25-favorite"
                 :aria-pressed="favorite"
                 :aria-label="'Yêu thích ' + p.name"
                 :disabled="busy || wishlistPending !== null"
@@ -1139,7 +1142,7 @@ void refreshComboContents();
             >
               <div class="purchase-panel-heading">
                 <h2 id="details-heading">
-                  <button v-if="v1Mobile" type="button" class="pdp25-mobile-info-toggle"
+                  <button v-if="v1Mobile" type="button" class="btn-ghost pdp25-mobile-info-toggle"
                     :aria-expanded="mobileInfoExpanded" aria-controls="pdp25-detail-content"
                     @click="mobileInfoExpanded = !mobileInfoExpanded">
                     <Info :size="18" aria-hidden="true"/> <span>Thông tin sản phẩm</span>
@@ -1321,13 +1324,13 @@ void refreshComboContents();
             </template>
             <div class="pdp211-bundle-summary">
               <span>{{ pairAttempt ? 'Tổng lần thêm trước' : 'Tổng 2 sản phẩm' }}</span>
-              <strong aria-live="polite" style="font-variant-numeric: tabular-nums">{{ formatMoney(pairTotal) }}</strong>
+              <strong aria-live="polite" class="pdp211-bundle-total">{{ formatMoney(pairTotal) }}</strong>
               <p v-if="!pairAttempt">Giá bán hiện tại · theo quy cách trên</p>
               <p v-if="pairStatus" role="status" class="pdp211-pair-warning">{{ pairStatus }}</p>
               <p v-else-if="!pairAttempt && !bundle.canAdd" class="pdp211-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
-              <DopAsyncButton class="purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
+              <DopAsyncButton class="btn-secondary purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
                 :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
                 :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
               <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"
@@ -1389,11 +1392,12 @@ void refreshComboContents();
             v-if="loadError"
             type="button"
             class="purchase-btn purchase-btn-outline"
+            :class="{ 'btn-secondary': !v2 }"
             @click="loadProduct"
           >
             Thử lại
           </button>
-          <RouterLink to="/products" class="purchase-btn purchase-btn-primary"
+          <RouterLink to="/products" class="purchase-btn purchase-btn-primary" :class="{ 'btn-primary': !v2 }"
             >{{ v2 ? "Xem sản phẩm" : "Khám phá cửa hàng" }} <ArrowRight :size="17" aria-hidden="true"
           /></RouterLink>
         </template>

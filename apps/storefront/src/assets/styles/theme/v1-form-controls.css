@@ -39,17 +39,17 @@
 html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"]):disabled { opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="checking"]):disabled {
-  background:var(--commerce-action-hover); border-color:var(--commerce-action-hover); color:var(--commerce-paper); opacity:1;
+  background:var(--cta-primary-hover); border-color:var(--cta-primary-hover); color:var(--cta-primary-text); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-outline:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"]):disabled {
-  background:var(--commerce-paper); border-color:var(--commerce-action-hover); color:var(--commerce-action-hover); opacity:1;
+  background:var(--cta-secondary-bg); border-color:var(--cta-secondary-border); color:var(--cta-secondary-text); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-danger:is([data-phase="pending"],[data-phase="checking"]):disabled {
-  background:color-mix(in srgb, var(--error) 9%, var(--commerce-paper)); border-color:var(--error); color:var(--error); opacity:1;
+  background:var(--status-danger-bg); border-color:var(--status-danger-text); color:var(--status-danger-text); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost:is([data-phase="pending"],[data-phase="checking"]):disabled { opacity:1; }
 html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabled {
-  background:var(--success); border-color:var(--success); color:var(--commerce-paper); opacity:1;
+  background:var(--status-success-text); border-color:var(--status-success-text); color:var(--text-on-brand); opacity:1;
 }
 .dop-async-button:is([data-phase="pending"],[data-phase="checking"])::after {
   position:absolute; inset-inline-start:0; bottom:0; width:32%; height:2px; content:'';
@@ -62,10 +62,10 @@ html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabl
 @media(prefers-reduced-motion:reduce){.dop-async-button,.dop-action-copy,.dop-async-button .dop-action-icon,.dop-inline-action .dop-action-icon,.dop-async-button::after{animation:none!important;transition:none!important}}
 
 html[data-storefront-design="v1"] .dop-async-button[data-phase="next"]:not(:disabled) {
-  background:var(--accent); border-color:var(--accent); color:var(--commerce-ink); box-shadow:none;
+  background:var(--cta-primary-bg); border-color:var(--cta-primary-bg); color:var(--cta-primary-text); box-shadow:none;
 }
 html[data-storefront-design="v1"] .dop-async-button[data-phase="next"]:not(:disabled):hover {
-  background:color-mix(in srgb,var(--accent) 90%,var(--commerce-ink)); color:var(--commerce-ink);
+  background:var(--cta-primary-hover); border-color:var(--cta-primary-hover); color:var(--cta-primary-text);
 }
 
 .dop-action-mobile-copy { display:none; }

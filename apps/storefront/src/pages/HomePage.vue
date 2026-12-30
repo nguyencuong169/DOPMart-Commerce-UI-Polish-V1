@@ -167,7 +167,7 @@ onMounted(loadHome);
     <div v-else-if="error" class="container commerce214-home-state">
       <p class="commerce214-stale" role="status">
         Chưa cập nhật được sản phẩm. Bạn đang xem danh sách đã tải trước đó.
-        <button type="button" class="purchase-text-link" @click="retryHome">Thử lại</button>
+        <button type="button" class="btn-ghost purchase-text-link" @click="retryHome">Thử lại</button>
       </p>
     </div>
     <div v-else-if="showEmptyCatalog" class="container commerce214-home-state">
@@ -195,7 +195,7 @@ onMounted(loadHome);
               <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
             <div class="home-band-tools">
-              <button type="button" class="inline-link home-band-link" @click="actions.openCollection(shelf.title, shelf.mode)">
+              <button type="button" class="btn-ghost inline-link home-band-link" @click="actions.openCollection(shelf.title, shelf.mode)">
                 Xem tất cả <ArrowRight :size="18" aria-hidden="true" />
               </button>
             </div>
@@ -263,7 +263,7 @@ onMounted(loadHome);
     </template>
     <section v-if="!hasCatalogItems && error && !retrying" class="section-block home-voucher-fallback">
       <div class="container">
-        <RouterLink to="/deals" class="home-banner-link">
+        <RouterLink to="/deals" class="btn-secondary home-banner-link">
           Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
       </div>
@@ -297,7 +297,7 @@ onMounted(loadHome);
             </p>
           </div>
           <div class="home-band-tools">
-            <button type="button" class="inline-link home-band-link" @click="actions.openCollection(comboShelf.title, comboShelf.mode)">
+            <button type="button" class="btn-ghost inline-link home-band-link" @click="actions.openCollection(comboShelf.title, comboShelf.mode)">
               Xem tất cả <ArrowRight :size="18" aria-hidden="true" />
             </button>
           </div>
@@ -326,7 +326,7 @@ onMounted(loadHome);
 }
 :deep([data-reveal][data-reveal-state="hidden"]) {
   opacity: 0;
-  transform: translate3d(0, 14px, 0);
+  transform: translate3d(0, var(--space-3), 0);
 }
 :deep([data-reveal][data-reveal-state="visible"]) {
   opacity: 1;
@@ -338,22 +338,23 @@ onMounted(loadHome);
 }
 .commerce-home :deep(.commerce29-state--compact .commerce29-state-copy) {
   display: grid;
-  flex: 1 1 320px;
+  flex: 1 1 calc(var(--container-sm) / 2);
   grid-template-columns: auto 1fr;
-  gap: 2px 12px;
+  gap: var(--space-1) var(--space-3);
 }
 .commerce-home :deep(.commerce29-state--compact .commerce27-state-icon) {
   grid-row: span 2;
-  width: 38px;
-  height: 38px;
+  width: var(--btn-height-sm);
+  height: var(--btn-height-sm);
 }
 .home-retry-progress {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 88px;
-  color: var(--commerce-ink);
+  gap: var(--space-2);
+  min-height: calc(var(--btn-height-md) * 2);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
 }
 #storefront-view > .home-voucher-fallback {
   text-align: center;

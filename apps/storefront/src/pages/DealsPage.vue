@@ -178,7 +178,7 @@ async function loadVouchers(silent = false) {
       condition: (p.minimum > 0 ? "Món nguyên giá từ " + formatMoney(p.minimum) : "Chỉ món nguyên giá") + (p.dailyAccountLimited ? " · 1 mã khai trương/ngày/tài khoản" : p.accountLimit ? " · "+p.accountLimit+" lượt/tài khoản" : ""),
       tone: "peach",
       icon: "ticket",
-      iconBg: "var(--primary-tint)",
+      iconBg: "var(--bg-subtle)",
     }));
     voucherError.value = false;
     voucherStale.value = false;
@@ -342,11 +342,11 @@ function pick(id: string) {
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
 
               <div class="deals-hero-actions">
-                <button type="button" class="purchase-btn purchase-btn-primary v1-deals-desktop-cta" aria-label="Xem món giảm giá" @click="pick('all')">
+                <button type="button" class="btn-primary purchase-btn purchase-btn-primary v1-deals-desktop-cta" aria-label="Xem món giảm giá" @click="pick('all')">
                   <span>Xem món giảm giá</span><span aria-hidden="true">→</span>
                 </button>
-                <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers"><Ticket :size="17" aria-hidden="true" /> Mã ưu đãi</a>
-                <RouterLink class="purchase-text-link deals-voucher-jump" to="/prepaid"><Gift :size="17" aria-hidden="true" /> DOP Gift</RouterLink>
+                <a class="btn-ghost purchase-text-link deals-voucher-jump" href="#deals-vouchers"><Ticket :size="17" aria-hidden="true" /> Mã ưu đãi</a>
+                <RouterLink class="btn-ghost purchase-text-link deals-voucher-jump" to="/prepaid"><Gift :size="17" aria-hidden="true" /> DOP Gift</RouterLink>
               </div>
             </div>
 
@@ -478,7 +478,7 @@ function pick(id: string) {
             >
               <template #trigger-icon><ArrowUpDown class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
             </DopSelect>
-            <button type="button" class="v1-deals-list-cart inline-link"
+            <button type="button" class="btn-ghost v1-deals-list-cart inline-link"
               :aria-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount})`"
               @click="router.push(basketRoute)">
               <ShoppingCart class="v1-deals-cart-symbol" :size="17" aria-hidden="true" />
@@ -653,14 +653,14 @@ function pick(id: string) {
 .deals-voucher-jump {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--btn-height-md);
 }
 .deals-voucher-jump:focus-visible {
-  outline: 2px solid var(--commerce-focus);
+  outline: var(--focus-outline);
   outline-offset: 3px;
 }
 #deals-vouchers {
   margin-top: 0;
-  scroll-margin-top: var(--commerce-anchor-offset, 96px);
+  scroll-margin-top: var(--commerce-anchor-offset, calc(var(--space-12) * 2));
 }
 </style>

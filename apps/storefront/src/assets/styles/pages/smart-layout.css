@@ -70,17 +70,17 @@ html[data-storefront-design="v1"] .card-unit-option {
   flex: none;
   display:grid;
   grid-template-columns: 42px minmax(0,1fr);
-  gap:4px 8px;
+  gap:var(--space-1) var(--space-2);
   align-items:center;
   min-block-size:58px;
   padding:6px;
-  background:var(--commerce-paper);
-  border-color:var(--commerce-line);
-  border-radius:var(--commerce-control-radius);
+  background:var(--bg-surface);
+  border-color:var(--border-subtle);
+  border-radius:var(--radius-sm);
 }
 html[data-storefront-design="v1"] .card-unit-option:not(:disabled):hover {
-  background:var(--commerce-action-soft);
-  border-color:var(--commerce-action);
+  background:var(--cta-secondary-hover);
+  border-color:var(--cta-primary-bg);
 }
 html[data-storefront-design="v1"] .card-unit-art {
   grid-column:1;
@@ -90,8 +90,8 @@ html[data-storefront-design="v1"] .card-unit-art {
   place-items:center;
   width:42px;
   height:42px;
-  border-radius:var(--commerce-media-radius);
-  background:var(--commerce-media-bg);
+  border-radius:var(--radius-sm);
+  background:var(--bg-subtle);
   flex:none;
 }
 html[data-storefront-design="v1"] .card-unit-art img {
@@ -103,29 +103,29 @@ html[data-storefront-design="v1"] .card-unit-art .artwork-empty {
 html[data-storefront-design="v1"] .card-unit-art .artwork-empty svg { width:22px;height:22px; }
 html[data-storefront-design="v1"] .card-unit-multiplier {
   position:absolute;inset:auto 2px 2px auto;border-radius:4px;
-  padding:1px 4px;font:700 11px/1.2 var(--font-body);
-  color:var(--commerce-action-hover);background:var(--commerce-paper);
+  padding:1px 4px;font:var(--font-bold) var(--text-kicker)/var(--leading-tight) var(--font-body);
+  color:var(--cta-primary-hover);background:var(--bg-surface);
 }
 html[data-storefront-design="v1"] .card-unit-option .card-unit-info { grid-column:2;min-width:0;width:auto; }
-html[data-storefront-design="v1"] .card-unit-option .card-unit-price { grid-column:2;justify-self:start;color:var(--commerce-action-hover);font-variant-numeric:tabular-nums; }
+html[data-storefront-design="v1"] .card-unit-option .card-unit-price { grid-column:2;justify-self:start;color:var(--cta-primary-bg);font-variant-numeric:tabular-nums; }
 html[data-storefront-design="v1"] .card-unit-option .card-unit-add-icon { display:none; }
 html[data-storefront-design="v1"] .card-unit-option:disabled { cursor:not-allowed;opacity:.65; }
 html[data-storefront-design="v1"] .card-unit-info { flex-direction: column; align-items: flex-start; gap: 2px; }
 html[data-storefront-design="v1"] .card-unit-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 @media (max-width:767px) {
-  html[data-storefront-design="v1"] .card-unit-popover { inset-inline:0; width:100%; max-width:none; inset-block-end:max(var(--commerce-nav-space,64px),var(--commerce-rail-space,0px)); max-height:min(70dvh,520px); padding:14px 12px 12px; border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0; }
-  html[data-storefront-design="v1"] .card-unit-header { padding:0 3px 10px; border-bottom:1px solid var(--commerce-line); }
+  html[data-storefront-design="v1"] .card-unit-popover { inset-inline:0; width:100%; max-width:none; inset-block-end:max(var(--commerce-nav-space,64px),var(--commerce-rail-space,0px)); max-height:min(70dvh,520px); padding:14px 12px 12px; border-radius:var(--radius-md) var(--radius-md) 0 0; }
+  html[data-storefront-design="v1"] .card-unit-header { padding:0 3px 10px; border-bottom:1px solid var(--border-subtle); }
   html[data-storefront-design="v1"] .card-unit-title { font:var(--commerce-panel-title-font); }
-  html[data-storefront-design="v1"] .card-unit-product { font-size:var(--commerce-caption-size); }
+  html[data-storefront-design="v1"] .card-unit-product { font-size:var(--text-xs); }
   html[data-storefront-design="v1"] .card-unit-option {
     grid-template-columns:54px minmax(0,1fr) max-content 30px;
-    gap:8px; min-height:70px; padding:6px 8px;
+    gap:var(--space-2); min-height:70px; padding:6px 8px;
   }
   html[data-storefront-design="v1"] .card-unit-art { grid-row:1; width:54px;height:54px; }
-  html[data-storefront-design="v1"] .card-unit-option .card-unit-price { grid-column:3; justify-self:end; font-size:var(--commerce-body-size); }
+  html[data-storefront-design="v1"] .card-unit-option .card-unit-price { grid-column:3; justify-self:end; font-size:var(--text-sm); }
   html[data-storefront-design="v1"] .card-unit-option .card-unit-add-icon {
-    grid-column:4;display:block;width:30px;height:30px;padding:7px;border-radius:50%;
-    color:var(--commerce-paper);background:var(--commerce-action);
+    grid-column:4;display:block;width:30px;height:30px;padding:7px;border-radius:var(--radius-pill);
+    color:var(--cta-primary-text);background:var(--cta-primary-bg);
   }
   html[data-storefront-design="v1"] .card-unit-info { width:auto;flex:1; }
 }

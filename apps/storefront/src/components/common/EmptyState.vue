@@ -32,10 +32,10 @@ const emit=defineEmits<{action:[]}>();
     </div>
     <div v-if="actionLabel || $slots.actions" class="commerce29-state-actions">
       <slot name="actions">
-        <DopAsyncButton v-if="actionLabel && v1 && variant==='error'" class="purchase-btn purchase-btn-outline"
+        <DopAsyncButton v-if="actionLabel && v1 && variant==='error'" class="btn-secondary purchase-btn purchase-btn-outline"
           variant="outline" icon="refresh" :phase="actionBusy?'checking':'idle'"
           :label="actionBusy?'Đang tải…':actionLabel" :disabled="actionDisabled" @click="emit('action')" />
-        <button v-else-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
+        <button v-else-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" :class="{ 'btn-secondary': v1 }" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
       </slot>
     </div>
   </div>

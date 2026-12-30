@@ -60,7 +60,8 @@ function press(){
       <p class="voucher-ticket-description">{{ v.condition || v.desc }}</p>
       <small v-if="v.expiry" class="voucher-ticket-description">{{v.expiry}}</small>
     </div>
-    <DopAsyncButton v-if="v1" class="btn-save-code" :label="label" :phase="phase"
+    <DopAsyncButton v-if="v1" class="btn-save-code" :class="phase==='next' ? 'btn-primary' : 'btn-secondary'"
+      :variant="phase==='next' ? 'primary' : 'outline'" :label="label" :phase="phase"
       :icon="phase==='idle'?'none':phase==='recovery'?'search':'arrow'"
       :disabled="busy" :aria-label="name" :described-by="problem?messageId:undefined" @click="press" />
     <p v-if="v1&&problem&&!saving&&!checking" :id="messageId" class="voucher-action-error dop-action-status" role="alert" data-tone="error">{{problem.message}}</p>

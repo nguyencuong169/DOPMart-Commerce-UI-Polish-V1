@@ -464,7 +464,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 <li v-if="activeStore.ownerName"><UserRound :size="15" aria-hidden="true" /><span>{{ activeStore.ownerName }}</span></li>
                 <li v-if="activeStore.contactInfo"><Phone :size="15" aria-hidden="true" /><span>{{ activeStore.contactInfo }}</span></li>
               </ul>
-              <RouterLink class="store-banner-back" :to="v3 ? { name: 'stage-community', hash: '#v2-office-shops' } : { name: 'partner-market' }">Tất cả gian hàng</RouterLink>
+              <RouterLink class="store-banner-back" :class="{ 'btn-secondary': !v2 }" :to="v3 ? { name: 'stage-community', hash: '#v2-office-shops' } : { name: 'partner-market' }">Tất cả gian hàng</RouterLink>
             </div>
           </section>
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3,'v1-catalog-toolbar':!v2}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
@@ -479,8 +479,8 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           <p v-else-if="!v2 && categoriesLoading" class="commerce214-refresh-label" role="status">Đang tải danh mục…</p>
           <div v-if="!v2" class="v1-catalog-tools">
             <div class="v1-catalog-categories" role="group" aria-label="Danh mục sản phẩm">
-              <button type="button" :aria-pressed="catalog.category === 'all'" :aria-description="v1CategoryCounts.all+' sản phẩm'" @click="category('all')">Tất cả</button>
-              <button v-for="item in catList" :key="item.id" type="button"
+              <button type="button" class="btn-ghost" :aria-pressed="catalog.category === 'all'" :aria-description="v1CategoryCounts.all+' sản phẩm'" @click="category('all')">Tất cả</button>
+              <button v-for="item in catList" :key="item.id" type="button" class="btn-ghost"
                 :aria-pressed="catalog.category === item.id" :aria-description="v1CategoryCounts[item.id]+' sản phẩm'"
                 :class="{'is-empty': !v1CategoryCounts[item.id]}" @click="category(item.id)">{{ item.name }}</button>
             </div>
@@ -494,7 +494,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 @change="changeFilter({ sort: String($event) })">
                 <template #trigger-icon><ArrowDownUp :size="15" aria-hidden="true" /></template>
               </DopSelect>
-              <button ref="filterToggle" type="button" class="v1-catalog-filter-toggle"
+              <button ref="filterToggle" type="button" class="btn-secondary v1-catalog-filter-toggle"
                 :aria-label="v1AppliedFilters.length ? 'Bộ lọc, '+v1AppliedFilters.length+' đang dùng' : 'Bộ lọc'"
                 :aria-expanded="mobileFiltersOpen" aria-haspopup="dialog" aria-controls="catalog-filter-panel"
                 @click="mobileFiltersOpen ? closeFilters() : mobileFiltersOpen = true">
@@ -504,7 +504,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             </div>
           </div>
           <div v-if="!v2 && v1AppliedFilters.length" class="v1-catalog-applied" role="group" aria-label="Bộ lọc đang dùng">
-            <button v-for="item in v1AppliedFilters" :key="item.id" type="button" :aria-label="'Bỏ lọc '+item.label"
+            <button v-for="item in v1AppliedFilters" :key="item.id" type="button" class="btn-ghost" :aria-label="'Bỏ lọc '+item.label"
               @click="removeV1Filter(item.reset)">{{ item.label }} <X :size="13" aria-hidden="true" /></button>
           </div>
           <div v-if="v3" class="v3-catalog-actions" @keydown.esc="onV2FilterEscape">
@@ -571,7 +571,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
                   <strong id="catalog-sheet-title">{{ v3 ? 'Bộ lọc' : v2Combo ? 'Bộ lọc combo' : v2 ? 'Bộ lọc sản phẩm' : 'Bộ lọc' }}</strong>
-                  <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters()"><X :size="18" aria-hidden="true"/></button>
+                  <button ref="sheetClose" type="button" class="catalog-sheet-close" :class="{ 'btn-ghost': !v2 }" aria-label="Đóng bộ lọc" @click="closeFilters()"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
               <div v-if="v2Mobile && !v3" class="catalog-filter-field">
@@ -646,8 +646,8 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 <button type="button" :aria-pressed="mode === 'list'" @click="selectMode('list')"><List :size="16" aria-hidden="true"/> Danh sách</button>
               </div>
               <div class="catalog-sheet-actions">
-                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" @click="resetSheetFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
-                <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" @click="closeFilters()"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} {{ resultNoun }}</button>
+                <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" :class="{ 'btn-secondary': !v2 }" @click="resetSheetFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
+                <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" :class="{ 'btn-primary': !v2 }" @click="closeFilters()"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} {{ resultNoun }}</button>
               </div>
             </div>
           </div>
@@ -680,7 +680,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
               </div>
               <EmptyState v-else variant="search" :title="emptyComboCatalog ? 'Chưa có combo đang bán' : 'Chưa tìm thấy sản phẩm'" :message="emptyComboCatalog ? 'Mời bạn chọn các món lẻ trong lúc chờ combo mới.' : emptyCopy.message">
                 <template v-if="emptyCopy.actions.length" #actions>
-                  <button v-for="action in emptyCopy.actions" :key="action.id" type="button" class="purchase-btn purchase-btn-outline" @click="runEmptyAction(action.id)">{{ action.label }}</button>
+                  <button v-for="(action, idx) in emptyCopy.actions" :key="action.id" type="button" class="purchase-btn" :class="!v2 && idx === 0 ? 'btn-primary purchase-btn-primary' : (!v2 ? 'btn-secondary purchase-btn-outline' : 'purchase-btn-outline')" @click="runEmptyAction(action.id)">{{ action.label }}</button>
                 </template>
               </EmptyState>
             </div>
@@ -691,16 +691,18 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 <div class="catalog-page-controls">
                   <button
                     class="catalog-page-btn catalog-page-arrow"
+                    :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang trước"
                     :disabled="catalog.page === 1"
                     @click="goToPage(catalog.page-1)"
                   >
                     ‹</button
                   ><template v-for="n in pages" :key="n">
-                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
+                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:catalog.page===n, 'btn-ghost': !v2 && catalog.page!==n}" :aria-current="catalog.page===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
                     <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
                   </template><button
                     class="catalog-page-btn catalog-page-arrow"
+                    :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang sau"
                     :disabled="catalog.page === totalPages"
                     @click="goToPage(catalog.page+1)"

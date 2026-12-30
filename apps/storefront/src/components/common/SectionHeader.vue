@@ -13,15 +13,15 @@ const emit=defineEmits<{action:[]}>();
       <div v-else-if="$slots.eyebrow && !compact" class="section-eyebrow"><slot name="eyebrow"/></div>
     </div>
     <slot name="before-action" />
-    <button v-if="actionLabel" type="button" class="inline-link commerce218-section-action" :aria-label="compact ? actionLabel + ' · ' + title : undefined" @click="emit('action')"><span>{{actionLabel}}</span><ArrowRight v-if="compact" :size="18" aria-hidden="true" /></button>
+    <button v-if="actionLabel" type="button" class="btn-ghost inline-link commerce218-section-action" :aria-label="compact ? actionLabel + ' · ' + title : undefined" @click="emit('action')"><span>{{actionLabel}}</span><ArrowRight v-if="compact" :size="18" aria-hidden="true" /></button>
   </div>
 </template>
 
 <style scoped>
-.section-head--compact { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block-end:12px; }
+.section-head--compact { display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); margin-block-end:var(--space-3); }
 .section-head--compact .commerce218-heading-copy { min-width:0; }
-.section-head--compact .section-heading { margin:0; font-size:clamp(18px,2vw,30px); line-height:1.2; overflow-wrap:anywhere; }
-.section-head--compact .commerce218-section-action { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:44px; min-height:44px; padding:0 6px; flex-shrink:0; }
-.section-head--compact .commerce218-section-action:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.section-head--compact .section-heading { margin:0; font-size:var(--text-xl); line-height:var(--leading-tight); overflow-wrap:anywhere; }
+.section-head--compact .commerce218-section-action { display:inline-flex; align-items:center; justify-content:center; gap:var(--space-1); min-width:var(--btn-height-md); min-height:var(--btn-height-md); padding:0 var(--space-2); flex-shrink:0; }
+.section-head--compact .commerce218-section-action:focus-visible { outline:var(--focus-outline); outline-offset:2px; }
 /* The label stays visible on phones: every shelf says "Xem tất cả", never a bare arrow. */
 </style>
