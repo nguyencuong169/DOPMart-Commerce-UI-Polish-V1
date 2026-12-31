@@ -10,7 +10,7 @@ import { fillComboRows } from '../utils/comboRows';
 import { useComboColumns } from '../composables/useComboColumns';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
 import type { ShelfBadgeContext } from '../utils/productCardDisplay';
-const props = withDefaults(defineProps<{ items: Product[]; keepOrder?: boolean; loading?: boolean; skeletonCount?: number; eagerCount?: number; stageAdd?: boolean; smallestUnit?: boolean; error?: boolean | string | null; emptyActionLabel?: string; emptyMessage?: string; shelfContext?: ShelfBadgeContext; searchCardTitles?: ReadonlyMap<string, SearchCardTitle>; allUnits?: boolean }>(), { loading: false, skeletonCount: 4, eagerCount: 0, emptyMessage: 'Không có sản phẩm phù hợp.', shelfContext: 'default' });
+const props = withDefaults(defineProps<{ items: Product[]; keepOrder?: boolean; loading?: boolean; skeletonCount?: number; eagerCount?: number; stageAdd?: boolean; smallestUnit?: boolean; error?: boolean | string | null; emptyActionLabel?: string; emptyMessage?: string; shelfContext?: ShelfBadgeContext; searchCardTitles?: ReadonlyMap<string, SearchCardTitle>; allUnits?: boolean }>(), { loading: false, skeletonCount: __STOREFRONT_DESIGN__ === "v1" ? 6 : 4, eagerCount: 0, emptyMessage: 'Không có sản phẩm phù hợp.', shelfContext: 'default' });
 // Only mixed V3 shelves have variable-width combo tracks; dedicated combo shelves preserve the source order.
 const smartCombos = __STOREFRONT_DESIGN__ !== 'v2';
 const columns = useComboColumns();

@@ -269,3 +269,28 @@ test('V1 combo-only related carousel and saved combo grid reserve one slot',asyn
     expect(b.total).toBe(8);
   }
 });
+
+test('V1 account and Deals loading previews reserve six regular card slots',async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:1920,height:900});
+  for(const [path,selector] of [
+    ['/account?tab=overview','#account-view .customer26-grid.commerce-adaptive-grid'],
+    ['/account?tab=wishlist','#account-view .v1-wish-listing .commerce-adaptive-grid'],
+    ['/deals','#deals-hot-grid'],
+  ] as const){
+    let release!:()=>void;
+    const hold=new Promise<void>(r=>release=r);
+    const handler=async(route:import('@playwright/test').Route)=>{await hold;await route.fulfill({json:rows});};
+    await page.route('**/api/products',handler);
+    try{
+      await page.goto(path,{waitUntil:'domcontentloaded'});
+      await expect(page.locator(selector+' .commerce27-card-skeleton')).toHaveCount(6);
+      await expect(page.locator(selector+' .commerce27-card-skeleton:visible')).toHaveCount(6);
+    }finally{
+      release();
+      await page.unroute('**/api/products',handler);
+    }
+    await expect(page.locator(selector+' .commerce27-card-skeleton')).toHaveCount(0);
+    await expect(page.locator(selector+' .commerce-product-card').first()).toBeVisible();
+  }
+});
