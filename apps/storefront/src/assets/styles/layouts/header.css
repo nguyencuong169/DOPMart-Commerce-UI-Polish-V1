@@ -1569,7 +1569,9 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
   .v1-search-result-row { padding-block: 2px; }
   .v1-search-result-row .v1-search-thumb { width: 40px; height: 40px; }
-  .v1-search-info .v1-search-meta { column-gap: var(--space-1); }
+  /* Reserve a separate status line: a longer stock-check message must not
+     add a third line or move the other results during Smart Cart writes. */
+  .v1-search-info .v1-search-meta { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 2px; }
 }
 .v1-search-info {
   display: grid;
