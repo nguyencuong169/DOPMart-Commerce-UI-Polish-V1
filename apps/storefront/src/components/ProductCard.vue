@@ -75,9 +75,9 @@ const soldOut = computed(() => !!catalogObservedClosed.value || stockLimit(props
 // V2 keeps its ribbon over the media.
 const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
-const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
-const catalogPurchaseReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
-const dealsPurchaseReason = inject<ComputedRef<string>>('deals-browse-purchase-reason');
+const homePurchaseReason = inject<ComputedRef<string> | undefined>('home-catalog-purchase-reason', undefined);
+const catalogPurchaseReason = inject<ComputedRef<string> | undefined>('catalog-browse-purchase-reason', undefined);
+const dealsPurchaseReason = inject<ComputedRef<string> | undefined>('deals-browse-purchase-reason', undefined);
 const verifiedPurchaseReason = homePurchaseReason ?? catalogPurchaseReason ?? dealsPurchaseReason;
 const catalogCard=!!catalogPurchaseReason;
 const catalogWishlistUnknown=computed(()=>!!catalogPurchaseReason&&wishlistStatus.value!=='ready');

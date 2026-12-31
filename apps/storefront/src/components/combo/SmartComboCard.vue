@@ -27,7 +27,7 @@ defineOptions({ inheritAttrs: false });
 const legacy = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v2';
 // V1 CatalogPage already owns the single global combo-refresh CTA. Keep
 // card retry for item-level missing artwork and other designs, not N copies.
-const catalogReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
+const catalogReason = inject<ComputedRef<string> | undefined>('catalog-browse-purchase-reason', undefined);
 const catalogV1 = (typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1') && !!catalogReason;
 const catalogComboReason = computed(() => catalogV1 ? homeComboPurchaseReason(props.combo) : '');
 const catalogHandlesError = computed(() => !!catalogComboReason.value);
