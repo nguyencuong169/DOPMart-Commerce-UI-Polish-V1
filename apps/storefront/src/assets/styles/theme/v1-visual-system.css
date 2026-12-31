@@ -99,7 +99,7 @@ html[data-storefront-design="v1"] .storefront-content :is(
   #cart-view :is(.cart25-items,.purchase-summary),
   #cart-group-order:not(.cart-group-entry--hub),
   #orders-view .customer26-order,
-  #account-view .customer26-content > section.purchase-panel,
+  #account-view .customer26-content > :is(section.purchase-panel,.commerce28-shelf),
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame .prepaid-panel
 ) {
   padding-inline: var(--v1-task-inset);

@@ -195,3 +195,77 @@ test('V1 home recommendations exclude actual contextual cards without changing e
   await expect(market.locator('.product-card:visible')).toHaveCount(6);
   await expect.poll(async()=>{const x=await read();return x.personal.filter(id=>x.contextual.includes(id));}).toEqual([]);
 });
+
+test('V1 account suggestions, wishlist and recent history fill their actual shared rail',async({page})=>{
+  await setup(page,undefined,true);
+  for(const width of [390,768,1024,1280,1366,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/account?tab=overview');
+    const suggested='#account-view .customer26-grid.commerce-adaptive-grid';
+    const history='#account-view [data-discovery="recent"] .commerce-adaptive-grid';
+    await expect(page.locator(suggested+' .commerce-product-card')).toHaveCount(6);
+    await expect(page.locator(history+' .commerce-product-card')).toHaveCount(6);
+    const a=await measure(page,suggested),b=await measure(page,history);
+    const slots=width>=1440&&a.rail>=1280?6:width>=1280&&a.rail>=1000?5:width>=960&&a.rail>=810?4:width>=768&&a.rail>=520?3:2;
+    expect(a.firstRow).toBe(slots);
+    expect(b.firstRow).toBe(slots);
+    expect(Math.abs(a.rail-b.rail)).toBeLessThan(2);
+    expect(Math.abs(a.width-b.width)).toBeLessThan(2);
+    await page.goto('/account?tab=wishlist');
+    const saved='#account-view .v1-wish-listing .commerce-adaptive-grid';
+    const c=await measure(page,saved);
+    expect(c.total).toBe(8);
+    expect(c.firstRow).toBe(slots);
+    expect(Math.abs(a.width-c.width)).toBeLessThan(2);
+    expect(c.scrollWidth).toBeLessThanOrEqual(c.viewport);
+  }
+});
+
+test('V1 group suggestions retain regular carousel slots with extra unseen items reachable',async({page})=>{
+  await setup(page,undefined,true);
+  await page.goto('/');
+  const selector='#group-order-banner .group-picks--v1';
+  for(const width of [390,768,1024,1280,1366,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    const rail=page.locator(selector);
+    await expect(rail.locator('.commerce-product-card')).toHaveCount(6);
+    await rail.evaluate(el=>el.scrollLeft=0);
+    await expect.poll(async()=>{
+      const m=await measure(page,selector);
+      const slots=width>=1440&&m.rail>=1280?6:width>=1280&&m.rail>=1000?5:width>=960&&m.rail>=810?4:width>=768&&m.rail>=520?3:2;
+      return {fits:m.firstRow===slots,cardWidth:Math.abs(m.width-(m.rail-(slots-1)*m.gap)/slots)<5,overflow:m.scrollWidth<=m.viewport};
+    }).toEqual({fits:true,cardWidth:true,overflow:true});
+    if(width===1920){
+      await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
+      await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<=2)).toBe(true);
+    }
+  }
+});
+
+test('V1 combo-only related carousel and saved combo grid reserve one slot',async({page})=>{
+  await setup(page);
+  const combos=Array.from({length:8},(_,i):Product=>({
+    ...rows[i]!,id:'combo:rail-bundle-'+i,name:'Combo Rail '+i,category:'combo',price:15000,oldPrice:20000,
+    units:undefined,comboItems:[{productId:'rail-0',qty:1},{productId:'rail-1',qty:1}],
+  }));
+  await page.route('**/api/products',route=>route.fulfill({json:[...rows,...combos]}));
+  await page.route('**/api/products/combo%3Arail-bundle-0',route=>route.fulfill({json:combos[0]}));
+  await page.route('**/api/products/combo:rail-bundle-0',route=>route.fulfill({json:combos[0]}));
+  await page.route('**/api/combos',route=>route.fulfill({json:combos.map(c=>({id:c.id.slice(6),name:c.name,comboPrice:c.price,isActive:true,status:'active',items:c.comboItems}))}));
+  await page.route('**/api/commerce/wishlist',route=>route.fulfill({json:combos.map(c=>({productId:c.id}))}));
+  for(const width of [390,1280,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/product?id='+encodeURIComponent(combos[0]!.id));
+    const related='.pdp211-related-carousel';
+    await expect(page.locator(related+' .commerce-combo-card').first()).toBeVisible();
+    const a=await measure(page,related);
+    const base=width>=1440&&a.rail>=1280?6:width>=1280&&a.rail>=1000?5:width>=960&&a.rail>=810?4:width>=768&&a.rail>=520?3:2;
+    expect(a.firstRow).toBe(Math.max(1,base-1));
+    await page.goto('/account?tab=wishlist');
+    const saved='#account-view .v1-wish-listing .commerce-adaptive-grid';
+    const b=await measure(page,saved);
+    const wishBase=width>=1440&&b.rail>=1280?6:width>=1280&&b.rail>=1000?5:width>=960&&b.rail>=810?4:width>=768&&b.rail>=520?3:2;
+    expect(b.firstRow).toBe(Math.max(1,wishBase-1));
+    expect(b.total).toBe(8);
+  }
+});

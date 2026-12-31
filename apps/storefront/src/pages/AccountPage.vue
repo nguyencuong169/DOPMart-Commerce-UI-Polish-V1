@@ -400,11 +400,11 @@ const suggestions = computed(() =>
     viewed: discovery.viewed,
     wishlist: commerce.wishlist,
     cart: commerce.cart,
-    limit: 4,
+    limit: v2 ? 4 : 6,
   }),
 );
 const recentlyViewed = computed(() =>
-  resolveRecent(products, discovery.viewed, "", 4),
+  resolveRecent(products, discovery.viewed, "", v2 ? 4 : 6),
 );
 const busy = ref(false),
   addressLoading = ref(false),
@@ -1360,7 +1360,7 @@ const activeOrderArtwork = computed(() => {
               </div>
               <div
                 class="product-grid customer26-grid commerce-adaptive-grid"
-                :class="{ 'commerce-adaptive-grid--combo': suggestions.length && suggestions.every(item => item.category === 'combo') }"
+                :class="{ 'commerce-adaptive-grid--combo': suggestions.length && suggestions.every(item => item.category === 'combo'), 'commerce-adaptive-grid--preview': !v2 }"
                 :aria-busy="catalogLoading"
               >
                 <ProductGrid

@@ -186,11 +186,14 @@
   --commerce-max-columns: 5;
 }
 .storefront-layout .dop-carousel--product > .dop-carousel-track {
-  --carousel-cols: min(var(--commerce-product-columns), var(--carousel-max-columns, 6));
+  --carousel-cols: max(1, min(calc(var(--commerce-product-columns) - var(--carousel-column-offset, 0)), var(--carousel-max-columns, 6)));
   --carousel-gap: var(--commerce-grid-gap);
 }
 .storefront-layout .dop-carousel--product > .dop-carousel-track:has(> .commerce-combo-card) {
   --carousel-max-columns: 5;
+}
+.storefront-layout .dop-carousel--product > .dop-carousel-track:has(> .commerce-combo-card):not(:has(> :not(.commerce-combo-card))) {
+  --carousel-column-offset: 1;
 }
 @media (min-width: 768px) {
   @container commerce-card-rail (min-width: 520px) {
@@ -238,7 +241,7 @@
 /* Home is a preview (the section link opens the full list). Hide the partial
    last row of ordinary products only; keep every loaded combo accessible. */
 @media (max-width: 767px) {
-  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5 of .product-card) {
+  :is(.commerce-adaptive-grid--home, .commerce-adaptive-grid--preview):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) {
     display: none;
   }
 
@@ -261,22 +264,22 @@
 /* One-row editorial and ordinary recent previews on desktop. Phone history swipes. */
 @media (960px <= width < 1280px) {
   @container commerce-card-rail (min-width: 810px) {
-    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
+    :is(.commerce-adaptive-grid--home, .commerce-adaptive-grid--preview, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
   }
 }
 @media (min-width: 1280px) {
   @container commerce-card-rail (810px <= width < 1000px) {
-    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
+    :is(.commerce-adaptive-grid--home, .commerce-adaptive-grid--preview, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
   }
 }
 @media (1280px <= width < 1440px) {
   @container commerce-card-rail (min-width: 1000px) {
-    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
+    :is(.commerce-adaptive-grid--home, .commerce-adaptive-grid--preview, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
   }
 }
 @media (min-width: 1440px) {
   @container commerce-card-rail (1000px <= width < 1280px) {
-    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
+    :is(.commerce-adaptive-grid--home, .commerce-adaptive-grid--preview, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
   }
 }
 .commerce-adaptive-grid.deals-filtered-combos {

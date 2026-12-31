@@ -19,6 +19,7 @@ import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
 import ProductCard from '../ProductCard.vue';
+import HorizontalCarousel from '../common/HorizontalCarousel.vue';
 
 // Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
@@ -167,7 +168,12 @@ const groupPicks = computed(() => {
     product.category !== 'combo' && stockLimit(product, unitFor(product)?.multiplier) > 0 &&
     imageFor(product) && !failedImages.value.has(imageFor(product)),
   );
-  return pickGroupProducts(available, new Set(props.excludeIds ?? []));
+  const excluded = new Set(props.excludeIds ?? []);
+  // Keep the original three diverse picks when unique choices are scarce.
+  // On a wider V1 rail offer more unseen products, without repeating editorial
+  // cards just to fill extra slots; overflow stays reachable by scrolling.
+  const limit = isV1 ? Math.max(3, Math.min(6, available.filter(product=>!excluded.has(product.id)).length)) : 3;
+  return pickGroupProducts(available, excluded, limit);
 });
 if (isV1) {
   watch(groupPicks, picks => emit('shown-products', picks.map(product => product.id)), { immediate: true });
@@ -321,11 +327,11 @@ if (isV1) {
           </form>
         </div>
 
-        <nav v-if="groupPicks.length" class="group-picks" :class="{ 'group-picks--v1': isV1 }" aria-label="Gợi ý món đặt nhóm">
-          <template v-if="isV1">
+        <nav v-if="groupPicks.length" class="group-picks" aria-label="Gợi ý món đặt nhóm">
+          <HorizontalCarousel v-if="isV1" label="Gợi ý món đặt nhóm" track-class="group-picks--v1" item-variant="product">
             <ProductCard v-for="product in groupPicks" :key="product.id"
               :product="product" :smallest-unit="smallestUnit" @wish="actions.toggleWish" />
-          </template>
+          </HorizontalCarousel>
           <template v-else>
           <RouterLink
             v-for="product in groupPicks"
@@ -558,27 +564,9 @@ if (isV1) {
   font: var(--font-extrabold) var(--text-md)/var(--leading-tight) var(--font-display);
 }
 
-/* Group suggestions use the standard card. Only the rail belongs to the banner. */
-.group-picks--v1 {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:var(--space-3);
-  min-width:0;
-}
-@media(max-width:767px) {
-  .group-picks--v1 {
-    display:flex;
-    justify-content:flex-start;
-    overflow-x:auto;
-    scroll-snap-type:x proximity;
-    scrollbar-width:none;
-  }
-  .group-picks--v1 > :deep(.commerce-product-card) {
-    flex:0 0 calc((100% - var(--space-3)) / 2);
-    min-width:0;
-    scroll-snap-align:start;
-  }
-}
+/* V1 suggestions share the standard product carousel. A short list is
+   centered at regular card sizes, while overflow remains native scroll. */
+.group-picks :deep(.group-picks--v1) { justify-content:safe center; }
 
 @media (max-width: 850px) {
   .group-banner-card {
