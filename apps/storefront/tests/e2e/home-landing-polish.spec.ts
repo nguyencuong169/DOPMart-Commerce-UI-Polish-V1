@@ -489,7 +489,8 @@ test('V1 market preview filters real exact-unit offers; board preview reads only
   const market=page.locator('#home-market-community'), board=page.locator('#home-classifieds-community');
   await market.scrollIntoViewIfNeeded();
   await expect(market.locator('.commerce-product-card')).toHaveCount(2);
-  await expect(market.locator('.community-panel--market')).toHaveCount(2);
+  await expect(market.locator('.community-panel--market')).toHaveCount(1);
+  await expect(market.locator('.community-stall-intro h3')).toHaveText('Quầy thực');
   await expect(market.locator('.card-preview-only')).toHaveCount(0);
   await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
   await expect(market.locator('.commerce-product-card')).toHaveCount(1);

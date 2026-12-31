@@ -294,8 +294,11 @@ test('H9-01 Home fallback poll is read-only and stops after leaving Home',async(
   await page.clock.runFor(200);
   await expect(card.locator('.card-qty-value')).toHaveText('2');
   expect(state.reads).toBe(initial+1);expect(state.writes).toBe(0);
-  await page.locator('#categories-bar').getByRole('button',{name:'Xem tất cả · DOP Catalog'}).click();
-  await expect(page).toHaveURL(/\/products/);
+  // Catalog owns its own independent 25s poll. Leave for Gift instead
+  // so any later catalogue/cart reads would genuinely originate from Home.
+  await page.locator('#home-voucher-break a[href^="/prepaid"]').first().click();
+  await expect(page).toHaveURL(/\/prepaid/);
+  await expect(page.locator('#storefront-view')).toHaveCount(0);
   const left=state.reads;await page.clock.fastForward(26_000);await page.clock.runFor(200);
   expect(state.reads).toBe(left);expect(state.writes).toBe(0);
 });
