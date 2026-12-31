@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1798732199.2041574,
-    "seen": 1798732214.198988,
-    "ast_hash": "4aa4f9de4ae5f2720ea24e5dac204a54",
+    "mtime": 1798732418.6084871,
+    "seen": 1798732432.0448937,
+    "ast_hash": "0e9f2e85dc15a190c7081605bca9879a",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
@@ -7638,9 +7638,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-checkout-v1-workspace.spec.ts": {
-    "mtime": 1798732199.2309377,
-    "seen": 1798732214.1994894,
-    "ast_hash": "ff6a89497f841246e25dffb68899b00f",
+    "mtime": 1798732418.620972,
+    "seen": 1798732432.0453727,
+    "ast_hash": "0d3145600d429368ec329842b2f668f2",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-product-rail-consistency.spec.ts": {
@@ -10542,9 +10542,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/group-studio.css": {
-    "mtime": 1798732199.1679518,
-    "seen": 1798732214.1984012,
-    "ast_hash": "ea8936cc0d141266414cdfb181dcaea4",
+    "mtime": 1798732418.5944338,
+    "seen": 1798732432.0443013,
+    "ast_hash": "69efc9f37b693de63ac29ba79c53a418",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/guest-checkout.css": {
