@@ -119,7 +119,9 @@ const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContex
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
-const guardReason = computed(() => (verifiedPurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+const isTransientCartSync = computed(() => !v2 && basketBlockedReason.value === 'Đang cập nhật giỏ hàng');
+const persistentBasketReason = computed(() => isTransientCartSync.value ? '' : basketBlockedReason.value);
+const guardReason = computed(() => (verifiedPurchaseReason ? persistentBasketReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
   verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason ? catalogStorePurchaseReason(props.product) : '') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
@@ -187,7 +189,8 @@ const smartCartMode = computed(() => cartAction.value.busy && cartAction.value.s
 const cardAddName = computed(() => withCardSpec(hasUnits.value ? 'Chọn quy cách cho '+props.product.name :
   'Thêm '+buyName.value+(forGroup.value?' vào giỏ nhóm':' vào giỏ'),displayed.value));
 const cardAddTitle = computed(() => guardReason.value || (soldOut.value ? 'Hết hàng' : atLimit.value ? 'Đã đạt giới hạn' : hasUnits.value ? 'Chọn quy cách' : addLabel.value));
-const cardDisabled = computed(() => !!(groupBlocked.value || (guardPending.value && !cartAction.value.busy) || props.loading ||
+const cardPendingLock = computed(() => !v2 && isTransientCartSync.value && !cartAction.value.busy);
+const cardDisabled = computed(() => !!((groupBlocked.value && !isTransientCartSync.value) || (guardPending.value && !cartAction.value.busy) || props.loading ||
   (!cartAction.value.busy && (adding.value || stepping.value)) ||
   (smartCartMode.value==='add' && !smartMulti.value && (guardReason.value || soldOut.value || (!hasUnits.value && atLimit.value)))));
 const morphCart = ref(false);
@@ -569,7 +572,7 @@ onBeforeUnmount(() => {
       <template v-else-if="!previewOnly">
       <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
         :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
-        :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded"
+        :disabled="cardDisabled" :pending-lock="cardPendingLock" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded"
         :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
         :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
         :unit-badge-count="!smartMulti && hasUnits && inCart > 0 ? inCart : undefined"

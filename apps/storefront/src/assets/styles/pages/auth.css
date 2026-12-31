@@ -212,15 +212,15 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-2-5);
-  border-radius: 8px;
-  min-height: 46px;
+  border-radius: var(--radius-sm);
+  min-height: var(--btn-height-lg);
 }
 
 .commerce-auth-error {
   font-size: var(--text-label);
-  color: var(--primary);
-  margin: 10px 0;
-  line-height: 1.5;
+  color: var(--status-danger-text);
+  margin: var(--space-2-5) 0;
+  line-height: var(--leading-normal);
 }
 
 @media (max-width: 767px) {
@@ -252,8 +252,8 @@
   background: var(--cta-primary-bg);
   color: var(--cta-primary-text);
   border: 1px solid transparent;
-  border-radius: var(--commerce-btn-radius, 10px);
-  font-weight: 700;
+  border-radius: var(--radius-sm);
+  font-weight: var(--font-bold);
   cursor: pointer;
   transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out);
 }
@@ -268,13 +268,13 @@
 }
 
 .commerce-login .login-eye-btn {
-  width: var(--commerce-touch);
-  height: var(--commerce-touch);
+  width: var(--btn-height-md);
+  height: var(--btn-height-md);
 }
 
 .commerce-login .commerce-auth-submit:disabled {
-  background: var(--commerce-neutral);
-  color: var(--commerce-muted);
+  background: var(--cta-disabled-bg);
+  color: var(--cta-disabled-text);
   cursor: wait;
 }
 

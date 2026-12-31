@@ -15,6 +15,9 @@
 | Base Smart Async Button | `apps/storefront/src/components/common/DopAsyncButton.vue` | `DONE` | CSS Grid Label Stack (`lockWidth` cả Desktop & Mobile), external `aria-live`, không remount `:key` |
 | Base Smart Stepper | `apps/storefront/src/components/common/QuantitySelector.vue` | `DONE` | `pendingSide` spinner đúng phía vừa bấm, `displayValue`, `tabular-nums`, giữ focus bàn phím |
 | Cart Read Recovery Notice | `apps/storefront/src/components/common/CartReadNotice.vue` | `DONE` | Nâng cấp sang `DopAsyncButton` khóa `lockWidth` (`Tải lại giỏ hàng` ↔ `Đang tải lại…`) |
+| Smart Add-to-Cart Button (Giai đoạn 2) | `apps/storefront/src/components/common/SmartCartButton.vue` | `DONE` | Morph `Thêm vào giỏ` ↔ stepper `[- 1 +]` / `summary`, khóa `--v1-cart-slot-width` & focus continuity |
+| Smart Voucher Action Button (Giai đoạn 2) | `apps/storefront/src/components/deals/VoucherActionButton.vue` | `DONE` | Vòng đời `Lưu mã → Đang lưu… → Đã lưu → Sử dụng`, `lockWidth` + inline error `role="alert"` |
+| Smart Auth Submit Button (Giai đoạn 2) | `apps/storefront/src/components/common/AuthSubmitButton.vue` | `DONE` | Vòng đời `Đăng nhập → Đang xác thực… → Thành công → Đang chuyển hướng…`, `lockWidth` cho `login/register/passkey` |
 
 ---
 

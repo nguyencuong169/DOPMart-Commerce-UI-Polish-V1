@@ -363,11 +363,11 @@
   border-block-start: 1px solid var(--commerce-line);
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit {
-  min-height: 46px;
+  min-height: var(--btn-height-lg);
   gap: var(--space-2);
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit:not(:disabled) {
-  border-color: var(--commerce-field-line);
+  border-color: var(--cta-secondary-border);
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box {
@@ -1000,22 +1000,22 @@
   padding: 0;
   background: transparent;
   border: 0;
-  color: var(--commerce-muted);
+  color: var(--text-secondary);
   font-family: var(--font-body);
-  font-size: 12.5px;
-  font-weight: 500;
-  line-height: 1.4;
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  line-height: var(--leading-snug);
   overflow-wrap: anywhere;
 }
-#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="error"] { color:var(--v1-error-ink); }
-#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="success"] { color:var(--success); }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="error"] { color:var(--status-danger-text); }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="warning"] { color:var(--status-warning-text); }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="success"] { color:var(--status-success-text); }
 /* Submit button: refined height and text size */
 #login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-submit {
-  border-radius: var(--commerce-control-radius);
-  min-height: 46px;
-  height: 46px;
-  font-size: 14px;
-  font-weight: 700;
+  border-radius: var(--radius-sm);
+  min-height: var(--btn-height-lg);
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
   box-shadow: none;
 }
 
