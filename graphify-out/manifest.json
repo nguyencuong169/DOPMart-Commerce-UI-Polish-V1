@@ -1710,9 +1710,9 @@
     "semantic_hash": ""
   },
   "scripts/graphify-sync-check.mjs": {
-    "mtime": 1798726754.8860443,
-    "seen": 1798726791.7423093,
-    "ast_hash": "c7b59ac9ab2123b245ade85e1c9e47f7",
+    "mtime": 1798730739.6751697,
+    "seen": 1798730748.6697602,
+    "ast_hash": "abbeca92a6a73d8cb136a2b3da210a52",
     "semantic_hash": ""
   },
   "server.ts": {
