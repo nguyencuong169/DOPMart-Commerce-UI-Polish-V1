@@ -27,6 +27,11 @@ try {
 JS
 }
 stop_api() {
+  if [[ -n "${admin_preview_pid:-}" ]]; then
+    kill "$admin_preview_pid" 2>/dev/null || true
+    wait "$admin_preview_pid" || true
+    unset admin_preview_pid
+  fi
   if [[ -n "${preview_pid:-}" ]]; then
     kill "$preview_pid" 2>/dev/null || true
     wait "$preview_pid" || true
@@ -165,3 +170,28 @@ run_integration cart-rebuy
 
 run_integration cart-claim
 run_integration customer-realtime
+
+# Browser journeys own a fresh fixture: earlier API suites deliberately mutate stock,
+# orders and account settings. Both preview servers proxy the same guarded API.
+if [[ "${DOP_V1_JOURNEY_QA:-}" == 1 ]]; then
+  echo "Running V1 commerce browser journeys"
+  guest_database DROP "$guest_db"
+  guest_db=
+  name=dopmart_qa_guest_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")
+  guest_database CREATE "$name"
+  guest_db=$name
+  export DATABASE_URL="${seller_url%/*}/$guest_db"
+  node tests/guest-checkout.fixture.mjs
+  API_HOST=127.0.0.1 PORT=3000 start_api
+  (cd ../storefront && DOP_DEV_LAN=0 exec ../../node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort) &
+  preview_pid=$!
+  (cd ../admin && DOP_DEV_LAN=0 exec ../../node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort) &
+  admin_preview_pid=$!
+  for port in 5173 5174; do
+    curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "http://127.0.0.1:$port/api/categories" >/dev/null
+  done
+  kill -0 "$preview_pid" "$admin_preview_pid"
+  (cd ../storefront && DOP_GUEST_LIVE=1 DOP_GUEST_V1_ONLY=1 DOP_GUEST_V1_ORIGIN=http://127.0.0.1:5173 \
+    timeout 300 ../../node_modules/.bin/playwright test -c playwright.guest.config.ts guest-checkout.live.spec.ts)
+  stop_api
+fi
