@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
-    "mtime": 1798726753.4596941,
-    "seen": 1798726791.7414916,
-    "ast_hash": "b0719d8df7d68e5f82a4a022ceb21f50",
+    "mtime": 1798737336.6998749,
+    "seen": 1798737345.0758433,
+    "ast_hash": "6627c694a4178eef22e793925c5f6018",
     "semantic_hash": ""
   },
   "apps/storefront/tests/groupPicks.test.ts": {
