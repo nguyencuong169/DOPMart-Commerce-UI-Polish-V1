@@ -4546,10 +4546,10 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   }
   #cart-view:not(.v2-cart) .cart25-items {
     display: flex;
-    flex: 1;
+    flex: 0 0 auto;
     flex-direction: column;
   }
-  #cart-view:not(.v2-cart) .cart25-selection { margin-block-start: auto; }
+  #cart-view:not(.v2-cart) .cart25-selection { margin-block-start: var(--space-2); }
 }
 
 /* V1 group overview uses the shared storefront shell and purchase controls. */

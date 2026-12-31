@@ -508,7 +508,7 @@ for (const width of [320,390,430]) {
 }
 
 for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
-  test('V1 cart and checkout keep both cards on the same content edges '+width, async ({page}) => {
+  test('V1 cart and checkout keep unified workspaces on the same content edges '+width, async ({page}) => {
     await page.setViewportSize({width, height:900});
     await fixture(page);
     for (const [path, selector] of [['/cart', '.cart25-items'], ['/checkout', '#checkout-order-form']]) {
@@ -525,11 +525,33 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
           await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
           await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
         }
-        // Cart keeps the two cards; approved checkout is one paper workspace
-        // with square interior panels and a single boundary.
-        await expect(card).toHaveCSS('border-top-left-radius', checkout?'0px':'16px');
+        // Both transaction workspaces now have square interior panels.
+        await expect(card).toHaveCSS('border-top-left-radius','0px');
+        if(!checkout)await expect(card).toHaveCSS('box-shadow','none');
       }
       if(checkout)await expectFullBleedCheckoutRail(page,page.locator('#checkout-view > .container'),layout);
+      else {
+        const main=page.locator('#cart-view .cart-main-card');
+        await expect(main).toBeVisible();
+        await expect(main).toHaveCSS('border-top-left-radius',width<768?'0px':'16px');
+        await expect(main.locator('.purchase-page-header')).toHaveCSS('box-shadow','none');
+        const group=main.locator('#cart-group-order');
+        await expect(group).toBeVisible();
+        await expect(group).toHaveCSS('border-top-width','1px');
+        await expect(group).toHaveCSS('box-shadow','none');
+        const frame=(await main.boundingBox())!;
+        const steps=(await main.locator('.purchase-page-header').boundingBox())!;
+        const body=(await layout.boundingBox())!;
+        expect(Math.abs(steps.y+steps.height-body.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(frame.x-body.x)).toBeLessThanOrEqual(1);
+        const groupBox=(await group.boundingBox())!;
+        const summaryBox=(await end.boundingBox())!;
+        expect(Math.abs(groupBox.x-body.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(groupBox.width-body.width)).toBeLessThanOrEqual(1);
+        expect(groupBox.y).toBeGreaterThanOrEqual(summaryBox.y+summaryBox.height-1);
+        if(width<768){expect(frame.x).toBeCloseTo(0,0);expect(frame.width).toBeCloseTo(width,0);}
+        await expect(page.getByRole('button',{name:/^Thanh toán/})).toHaveCount(1);
+      }
       const a = await inside(page, start), b = await inside(page, end), frame = await inside(page, layout);
       expect(Math.abs(a.x - frame.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(b.x + b.width - frame.x - frame.width)).toBeLessThanOrEqual(1);
@@ -547,7 +569,9 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
         expect(Math.abs(a.width-b.width)).toBeLessThanOrEqual(1);
         await expect(start).toHaveCSS('border-inline-end-width','1px');
       }else {
-        expect(b.x).toBeGreaterThan(a.x + a.width);
+        expect(Math.abs(b.x-a.x-a.width)).toBeLessThanOrEqual(1);
+        await expect(layout.locator('.purchase-column')).toHaveCSS('border-inline-end-width','1px');
+        await expect(end).toHaveCSS('position','sticky');
       }
     }
   });

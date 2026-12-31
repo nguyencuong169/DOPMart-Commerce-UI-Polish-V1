@@ -513,3 +513,32 @@ test('GRP-02 homepage pending create disables join and preserves intent after le
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual(bodies[0]);
 });
+
+// Empty and unavailable states must use the same outer transaction surface;
+// the group entry remains reachable and the payment rail exists only for items.
+for (const width of [320,390,1440]) test('V1 unified cart shell empty, error and recovered '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await setup(page);state.cart=[];
+  await page.goto('/cart?ui=v1');
+  const main=page.locator('#cart-view .cart-main-card');
+  await expect(main).toBeVisible();
+  await expect(main.getByRole('heading',{name:/Giỏ hàng đang trống/})).toBeVisible();
+  const group=main.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
+  await expect(group).toBeVisible();
+  await expect(group).toHaveCSS('box-shadow','none');
+  await expect(main.locator('.cart-empty-panel')).toHaveCSS('border-radius','0px');
+  await expect(main.locator('.purchase-mobile-rail')).toHaveCount(0);
+  state.cartUnavailable=true;
+  await page.reload();
+  await expect(main.getByRole('heading',{name:/Chưa tải được giỏ hàng/})).toBeVisible();
+  const retry=main.getByRole('button',{name:'Tải lại giỏ hàng'});
+  await expect(retry).toBeVisible();
+  state.cartUnavailable=false;state.cart=[line];
+  await retry.click();
+  await expect(main.locator('.cart25-row')).toHaveCount(1);
+  await expect(main.locator('.purchase-page-header')).toBeVisible();
+  await expect(main.getByRole('button',{name:/^Thanh toán/})).toBeEnabled();
+  await expect(group).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  expect(state.writes).toHaveLength(0);
+});

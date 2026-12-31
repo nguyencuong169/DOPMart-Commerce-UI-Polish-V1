@@ -6,7 +6,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
-import { computed, nextTick, ref, onMounted, onUnmounted, watch, provide } from "vue";
+import { computed, nextTick, ref, onMounted, onUnmounted, watch, provide, h, Fragment, type FunctionalComponent } from "vue";
 import { RouterLink } from "vue-router";
 import {
   ArrowLeft,
@@ -68,6 +68,9 @@ import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 // Switching mode does not forget the active group or change either basket.
 setShoppingMode("personal");
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+// One transaction surface in V1; the other storefronts retain their original DOM.
+const CartMainSurface: FunctionalComponent = (_, { slots }) =>
+  v2 ? h(Fragment, null, slots.default?.()) : h("div", { class: "cart-main-card" }, slots.default?.());
 usePersonalCartRefresh();
 useGuestCartRefresh();
 const v3 = __STOREFRONT_DESIGN__ === "v3";
@@ -437,6 +440,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
         </RouterLink>
       </header>
       <BreadcrumbTrail v-if="!v2" :current="cartTitle" />
+      <CartMainSurface>
       <h1 v-if="cartBlank" class="sr-only">{{ cartTitle }}</h1>
       <PurchasePageHeader v-if="!v2 && !cartBlank"
         step="cart"
@@ -659,7 +663,6 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               </button>
             </div>
           </section>
-          <CartGroupEntry v-if="!v2" />
         </div>
         <aside
           class="purchase-panel purchase-summary"
@@ -857,7 +860,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             trước khi xác nhận.
           </p>
         </aside>
+        <CartGroupEntry v-if="!v2" />
       </div>
+      </CartMainSurface>
       <section
         v-if="(personalCartStatus === 'ready' || quietCartRead) && enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
