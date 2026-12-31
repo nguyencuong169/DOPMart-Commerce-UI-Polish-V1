@@ -454,6 +454,12 @@
 }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-art > svg { color:var(--commerce-action); }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame { box-shadow:none; }
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame > .dop-offline-banner {
+  inline-size:auto; margin:var(--space-3) var(--gift-space);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame > .dop-offline-banner[data-tone="info"] {
+  background:var(--status-info-bg); color:var(--status-info-text); border-color:var(--status-info-border);
+}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-tabs {
   position:static; display:flex; align-items:stretch; gap:1.5rem;
   margin:0; padding:0 var(--gift-space); border-block-end:1px solid var(--commerce-line);
