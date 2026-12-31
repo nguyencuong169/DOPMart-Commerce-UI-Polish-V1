@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopTaskHeading from "../components/common/DopTaskHeading.vue";
@@ -631,7 +632,7 @@ async function rebuy(o: Order) {
   }
 }
 const ORDER_REFRESH_INTERVAL = 15_000;
-let orderRefreshTimer: number | undefined;
+
 let orderEventsStop: (() => void) | undefined;
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
 let liveRead = false, liveQueued = false, disposed = false;
@@ -671,15 +672,16 @@ onMounted(() => {
     window.addEventListener('offline', orderWentOffline);
     window.addEventListener('online', orderWentOnline);
   }
-  if (remote) {
-    orderRefreshTimer = window.setInterval(() => {
-      if (document.visibilityState === "visible" && connected.value) {
-        void loadCurrentPage();
-      }
-    }, ORDER_REFRESH_INTERVAL);
-    document.addEventListener("visibilitychange", refreshWhenVisible);
-    window.addEventListener("focus", refreshWhenVisible);
-  }
+});
+useVisibleRefresh(refreshWhenVisible, {
+  enabled: remote,
+  online: false,
+  intervalMs: ORDER_REFRESH_INTERVAL,
+  onInterval: () => {
+    if (document.visibilityState === "visible" && connected.value) {
+      void loadCurrentPage();
+    }
+  },
 });
 onUnmounted(() => {
   disposed = true; orderEventsStop?.(); clearTimeout(liveTimer);
@@ -687,9 +689,6 @@ onUnmounted(() => {
   window.removeEventListener('online', orderWentOnline);
   if(filterTimer)clearTimeout(filterTimer);
   splitMedia?.removeEventListener("change", updateSplitOrders);
-  if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
-  document.removeEventListener("visibilitychange", refreshWhenVisible);
-  window.removeEventListener("focus", refreshWhenVisible);
 });
 </script>
 <template>

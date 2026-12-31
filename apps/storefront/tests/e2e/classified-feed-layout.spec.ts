@@ -579,3 +579,63 @@ test('V1 actual post actions keep finish and renew locked with visible waiting s
  await expect.poll(()=>writes).toEqual(['finish','renew']);release();
  await expect(card.getByRole('button',{name:'Sửa',exact:true})).toBeEnabled();
 });
+
+test('classified visibility bursts share pending list and thread reads and recover after failure', async ({ page }) => {
+  const now = Date.now();
+  const entry: Classified = {
+    id: 'refresh-post', author: 'QA', title: 'Refresh QA', type: 'Chia sẻ', body: 'QA thread', contact: 'QA', detail: null,
+    created: now, until: now + 86_400_000, own: false, ended: false, expired: false, version: 1,
+    likeCount: 0, commentCount: 1, liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 }, images: [],
+  };
+  const comment: ClassifiedComment = { id: 'one', author: 'QA', own: false, body: 'Refresh comment', created: now, parentId: null, likeCount: 0, liked: false };
+  let reads = 0, threadReads = 0, writes = 0, hold = false, fail = false;
+  let release = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-refresh-test'));
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/classifieds') || path.endsWith('/refresh-post/comments')) {
+      if (route.request().method() !== 'GET') { writes++; return route.fulfill({ status: 405, json: {} }); }
+      const isList = path.endsWith('/classifieds');
+      if (isList) reads++; else threadReads++;
+      if (hold) await gate;
+      if (fail) return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({ json: isList ? { entries: [entry], mine: [], hiddenCount: 0 } : { comments: [comment], commentCount: 1 } });
+    }
+    return route.fulfill({ json: path.endsWith('/profile') ? { id: 'qa', name: 'QA', email: 'qa@example.test' } : path.endsWith('/notifications') ? { unreadCount: 0, items: [] } : [] });
+  });
+  await page.goto('/rao-vat?ui=v1');
+  const card = page.locator('#cf-post-refresh-post');
+  await card.getByRole('button', { name: /^Bình luận/ }).click();
+  await expect(card.getByText('Refresh comment', { exact: true })).toBeVisible();
+  const initialReads = reads, initialThreads = threadReads;
+  const burst = () => page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+  });
+  hold = true;
+  try {
+    await burst();
+    await expect.poll(() => [reads - initialReads, threadReads - initialThreads]).toEqual([1, 1]);
+    await burst();
+    // Hold the server response open while all six synthetic events are delivered.
+    await page.waitForTimeout(200);
+    expect([reads - initialReads, threadReads - initialThreads]).toEqual([1, 1]);
+    fail = true;
+  } finally { hold = false; release(); }
+  await expect(page.locator('.cf-feed')).toContainText('Refresh QA');
+  // A failed read must release the gates so that the next focus can recover.
+  await page.waitForTimeout(200);
+  fail = false;
+  await burst();
+  await expect.poll(() => [reads - initialReads, threadReads - initialThreads]).toEqual([2, 2]);
+  await expect(card.getByText('Refresh comment', { exact: true })).toBeVisible();
+  expect(writes).toBe(0);
+  await page.getByRole('link', { name: 'Sản phẩm', exact: true }).first().click();
+  await expect(page).toHaveURL(/products/);
+  const afterLeave = [reads, threadReads];
+  await burst();
+  await page.waitForTimeout(200);
+  expect([reads, threadReads]).toEqual(afterLeave);
+});

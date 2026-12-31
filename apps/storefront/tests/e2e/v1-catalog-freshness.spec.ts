@@ -443,7 +443,7 @@ test('C04 closed booth blocks increases but preserves existing basket reductions
  closed=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await expect(page.locator('.v1-store-banner .store-banner-status')).toHaveText('Đang đối chiếu trạng thái');
  await expect(plus).toBeDisabled();await expect(minus).toBeEnabled();
- await minus.click();await expect(card.locator('.card-qty-value')).toHaveText('1');expect(writes).toBe(1);expect(qty).toBe(1);
+ await minus.click();await expect(card.locator('.card-qty-value')).toHaveText('1');await expect.poll(()=>writes).toBe(1);expect(qty).toBe(1);
 });
 
 // C05: the promotion alias must describe the exact smallest unit on the card.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import DopAsyncButton from "./common/DopAsyncButton.vue";
 import DopFormField from "./common/DopFormField.vue";
 import DopSearchField from "./common/DopSearchField.vue";
@@ -270,10 +271,12 @@ const deletePostReview = ref<Classified | null>(null);
 
 interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; operation?:'send'|'remove'; revision: number; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
 const threads = reactive<Record<string, Thread>>({});
+const threadReads = new WeakMap<Thread, number>();
 const openThreads = ref<string[]>([]);
 
 let timer: number | undefined;
 let revision = 0;
+let readingRevision: number | undefined;
 let mounted = false;
 
 const myName = computed(() => auth.profile.name || 'Bạn');
@@ -315,8 +318,9 @@ function showWaiting() {
   });
 }
 async function load(quiet = true) {
-  if (!connected.value || (v1Board && quiet && manualLoadBusy.value)) return;
+  if (!connected.value || (quiet && (readingRevision === revision || (v1Board && manualLoadBusy.value)))) return;
   const mine = ++revision;
+  readingRevision = mine;
   try {
     const next = await classifiedsApi.list();
     if (mine !== revision) return;
@@ -332,6 +336,8 @@ async function load(quiet = true) {
     if (v1Board) for (const post of new Map([...snapshot.value.entries, ...snapshot.value.mine].map(row => [row.id,row])).values()) refreshOpen(post);
   } catch {
     if (mine === revision) loadFailed.value = true;
+  } finally {
+    if (readingRevision === mine) readingRevision = undefined;
   }
 }
 async function retryFeed() {
@@ -341,7 +347,7 @@ async function retryFeed() {
   try { await load(false); } finally { manualLoadBusy.value = false; }
 }
 function visibleRefresh() {
-  if (document.hidden) return;
+  if (!mounted || !connected.value || document.hidden) return;
   void load();
   void recheckLinked();
   void recheckBoardActions();
@@ -357,11 +363,9 @@ function stop() {
   timer = undefined;
   revision++;
 }
+useVisibleRefresh(visibleRefresh);
 onMounted(() => {
   mounted = true;
-  document.addEventListener('visibilitychange', visibleRefresh);
-  window.addEventListener('online', visibleRefresh);
-  window.addEventListener('focus', visibleRefresh);
   if (connected.value) start();
   window.addEventListener('dop:classified-notification-open', reopenLinked);
   void openLinked();
@@ -373,9 +377,6 @@ onUnmounted(() => {
   linkedRevision++;
   mounted = false;
   stop();
-  document.removeEventListener('visibilitychange', visibleRefresh);
-  window.removeEventListener('online', visibleRefresh);
-  window.removeEventListener('focus', visibleRefresh);
 });
 watch(connected, ok => {
   if (!mounted) return;
@@ -1208,8 +1209,9 @@ async function reconcileCommentCount(post: Classified, t: Thread, count: unknown
 }
 async function loadThread(id: string, quiet = false) {
   const t = thread(id), pendingAtRead = t.pending;
-  if (t.busy) return;
+  if (t.busy || (quiet && threadReads.get(t) === t.revision)) return;
   const readRevision = ++t.revision;
+  threadReads.set(t, readRevision);
   const current = () => threads[id] === t && t.revision === readRevision && !t.busy && t.pending === pendingAtRead;
   try {
     const focus = linkedTarget.value?.postId === id ? linkedTarget.value.commentId : undefined;
@@ -1222,6 +1224,8 @@ async function loadThread(id: string, quiet = false) {
     applyCommentCount(id, commentCount);
   } catch {
     if (current() && !quiet) t.error = 'Chưa tải được bình luận.';
+  } finally {
+    if (threadReads.get(t) === readRevision) threadReads.delete(t);
   }
 }
 async function toggleThread(post: Classified) {

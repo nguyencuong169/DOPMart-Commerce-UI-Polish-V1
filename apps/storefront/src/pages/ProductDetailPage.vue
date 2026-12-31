@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { useDetailProductFloor } from '../composables/useDetailProductFloor';
@@ -611,14 +612,12 @@ watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit
   mobileInfoExpanded.value = false;
   void loadProduct();
 }, { immediate: true });
+useVisibleRefresh(refreshVisibleDetail, { online: !v2 });
 onMounted(() => {
   detailMounted=true;
   phoneMedia?.addEventListener("change", syncPhone);
-  window.addEventListener("focus", refreshVisibleDetail);
   window.addEventListener("pageshow", refreshVisibleDetail);
-  document.addEventListener("visibilitychange", refreshVisibleDetail);
   if(!v2){
-    window.addEventListener("online",refreshVisibleDetail);
     window.addEventListener("offline",markDetailOffline);
   }
 });
@@ -626,11 +625,8 @@ onBeforeUnmount(() => {
   detailMounted=false;detailRefreshQueued=false;
   phoneMedia?.removeEventListener("change", syncPhone);
   requestId++;
-  window.removeEventListener("focus", refreshVisibleDetail);
   window.removeEventListener("pageshow", refreshVisibleDetail);
-  document.removeEventListener("visibilitychange", refreshVisibleDetail);
   if(!v2){
-    window.removeEventListener("online",refreshVisibleDetail);
     window.removeEventListener("offline",markDetailOffline);
   }
   closeZoom();

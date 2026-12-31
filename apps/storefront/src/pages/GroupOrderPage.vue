@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import DopCheckoutPanelBody from "../components/common/DopCheckoutPanelBody";
 import DopCheckoutDisclosure from "../components/common/DopCheckoutDisclosure.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
@@ -107,7 +108,7 @@ if(!groupStage){
 
 const delivery=ref({recipient:"",phone:"",address:""});
 const now=ref(Date.now());
-let ticker:number|undefined,poller:number|undefined;
+let ticker:number|undefined;
 const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getTime()-now.value));
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
@@ -875,7 +876,7 @@ watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity
 },{flush:'post'});
 onMounted(()=>window.addEventListener('resize',measureReviewList));
 onUnmounted(()=>window.removeEventListener('resize',measureReviewList));
-onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);});
 const groupOffline=ref(typeof navigator!=="undefined"&&navigator.onLine === false);
 function markGroupOffline(){groupOffline.value=true;}
 watch(checkoutOnline, online=>{
@@ -891,8 +892,17 @@ watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>sta
 watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exitIntent.value=null;exitCompleted.value=null;removeTarget.value="";removingMember.value=null;unresolvedMutation=null;}});
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
 watch(code,()=>{stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
-onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);window.addEventListener("offline",markGroupOffline);});
-onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);window.removeEventListener("offline",markGroupOffline);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+useVisibleRefresh(refreshVisible, {
+  focus: false,
+  intervalMs: 2500,
+  onInterval: () => {
+    if (!busy.value && document.visibilityState === "visible" && (!realtime.value || Date.now() - lastSnapshot > 15000)) {
+      void loadGroup(true);
+    }
+  },
+});
+onMounted(()=>{window.addEventListener("offline",markGroupOffline);});
+onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);window.removeEventListener("offline",markGroupOffline);if(ticker)clearInterval(ticker);});
 </script>
 
 <template>

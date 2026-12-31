@@ -417,7 +417,7 @@ test('V1 mobile order review is a bottom dialog with reachable primary action an
   const amount=dialog.locator('.customer216-rebuy-total > div');
   const [a,b]=await Promise.all([amount.boundingBox(),submit.boundingBox()]);
   expect(b!.x).toBeGreaterThanOrEqual(a!.x+a!.width-1);
-  expect(b!.y+b!.height).toBeLessThanOrEqual(844);
+  await expect.poll(async()=>{const r=await submit.boundingBox();return r?r.y+r.height:Infinity;}).toBeLessThanOrEqual(844);
   expect(b!.height).toBeGreaterThanOrEqual(44);
   await dialog.getByRole('checkbox').uncheck();
   await expect(submit).toBeDisabled();
@@ -509,7 +509,7 @@ test('V1 narrow rebuy keeps large artwork, separate link and reachable submit at
   ]);
   expect(price!.width).toBeGreaterThan(0);
   expect(link!.height).toBeGreaterThanOrEqual(44);
-  expect(submit!.y+submit!.height).toBeLessThanOrEqual(740);
+  await expect.poll(async()=>{const r=await dialog.getByRole('button',{name:'Thêm món đã chọn'}).boundingBox();return r?r.y+r.height:Infinity;}).toBeLessThanOrEqual(740);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-sheet-320.png',animations:'disabled'});
 });

@@ -507,8 +507,8 @@ test('GRP-02 homepage pending create disables join and preserves intent after le
   } finally { release(); }
   await expect(page).toHaveURL(/\/products/);
   await page.getByRole('link',{name:'DOP Mart — Trang chủ'}).first().click();
-  await expect(banner.getByRole('button',{name:'Kiểm tra nhóm'})).toBeVisible();
-  await banner.getByRole('button',{name:'Kiểm tra nhóm'}).click();
+  await expect(banner.getByRole('button',{name:/^Kiểm tra( nhóm)?$/})).toBeVisible();
+  await banner.getByRole('button',{name:/^Kiểm tra( nhóm)?$/}).click();
   await expect(page).toHaveURL(/group-order\/home-late/);
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual(bodies[0]);

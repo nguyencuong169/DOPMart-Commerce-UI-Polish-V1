@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopTextField from "../components/common/DopTextField.vue";
 import DopTaskHeading from "../components/common/DopTaskHeading.vue";
@@ -139,7 +140,7 @@ let targetPending = false;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshQueued = false;
 let stopEvents: (() => void) | undefined;
-let pollTimer: ReturnType<typeof setInterval> | undefined;
+
 const openHistoryIds = new Set<string>();
 const claimBusy = ref(false), claimError = ref(""), claimNotice = ref("");
 const giftKey = "dop.prepaid.gift.v1";
@@ -414,22 +415,20 @@ function resumePrepaid() {
 }
 const mobileQuery = window.matchMedia("(max-width: 48rem)");
 function closeDesktopAmount() { if (!mobileQuery.matches) amountDialog.value?.close(); }
+useVisibleRefresh(resumePrepaid, {
+  online: v1,
+  intervalMs: 30_000,
+  onInterval: requestLiveRefresh,
+});
 onMounted(() => {
   mobileQuery.addEventListener("change", closeDesktopAmount);
-  pollTimer = setInterval(requestLiveRefresh, 30_000);
-  window.addEventListener('focus', resumePrepaid);
-  document.addEventListener('visibilitychange', resumePrepaid);
-  if (v1) window.addEventListener('online', resumePrepaid);
   window.addEventListener('dop:prepaid-notification-open', followTarget);
 });
 onBeforeUnmount(() => {
   clearTimeout(requestCopyTimer);
   mobileQuery.removeEventListener("change", closeDesktopAmount);
   alive = false; ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
-  stopEvents?.(); clearTimeout(refreshTimer); clearInterval(pollTimer);
-  window.removeEventListener('focus', resumePrepaid);
-  document.removeEventListener('visibilitychange', resumePrepaid);
-  if (v1) window.removeEventListener('online', resumePrepaid);
+  stopEvents?.(); clearTimeout(refreshTimer);
   window.removeEventListener('dop:prepaid-notification-open', followTarget);
 });
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import { displayedSellerGroups, productSeller } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
@@ -226,19 +227,14 @@ function onCartOnline(event:Event){
 function onCartOffline(){cartOffline.value=true;cartOfferRecovery.value=true;catalogOffline.value=true;}
 if (usesLiveGuestStock() && commerce.cart.length) refreshGuestCatalog();
 else void loadProducts();
+useVisibleRefresh(refreshGuestCatalog, { enabled: !v2, onOnline: onCartOnline });
 if (!v2) {
   onMounted(() => {
-    window.addEventListener("focus", refreshGuestCatalog);
-    window.addEventListener("online", onCartOnline);
     window.addEventListener("offline", onCartOffline);
-    document.addEventListener("visibilitychange", refreshGuestCatalog);
   });
   onUnmounted(() => {
     cartUnmounted=true;refreshQueued=false;
-    window.removeEventListener("focus", refreshGuestCatalog);
-    window.removeEventListener("online", onCartOnline);
     window.removeEventListener("offline", onCartOffline);
-    document.removeEventListener("visibilitychange", refreshGuestCatalog);
   });
 }
 function itemOldPrice(item: { unitId?: string; product: { oldPrice?: number | null; units?: { id: string; oldPrice?: number | null }[] } }): number | null {
