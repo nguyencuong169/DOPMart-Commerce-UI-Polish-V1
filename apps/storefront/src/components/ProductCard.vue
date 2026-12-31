@@ -69,7 +69,7 @@ const browseUnit = computed(() => v2 ? undefined : smallestHomeUnit(props.produc
 const displayUnit = computed(() => homeUnit.value ?? browseUnit.value);
 const displayed = computed(() => displayUnit.value ? homeUnitDisplay(props.product, displayUnit.value) : props.product);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value ?? (!v2 && displayUnit.value?.id !== browseSaleUnit(props.product)?.id ? displayUnit.value : undefined)));
-const catalogObservedClosed=computed(()=>catalogPurchaseReason?catalogObservedSellerClosed(props.product):undefined);
+const catalogObservedClosed=computed(()=>(catalogPurchaseReason||dealsPurchaseReason)?catalogObservedSellerClosed(props.product):undefined);
 const soldOut = computed(() => !!catalogObservedClosed.value || stockLimit(props.product, displayUnit.value?.multiplier) === 0);
 // V1 and V3: an unavailable card shows one notice in place of name, seller, size, price and cart, and cannot be opened.
 // V2 keeps its ribbon over the media.
@@ -77,13 +77,14 @@ const unavailable = computed(() => soldOut.value && !props.loading && !slots.pur
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
 const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
 const catalogPurchaseReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
-const verifiedPurchaseReason = homePurchaseReason ?? catalogPurchaseReason;
+const dealsPurchaseReason = inject<ComputedRef<string>>('deals-browse-purchase-reason');
+const verifiedPurchaseReason = homePurchaseReason ?? catalogPurchaseReason ?? dealsPurchaseReason;
 const catalogCard=!!catalogPurchaseReason;
 const catalogWishlistUnknown=computed(()=>!!catalogPurchaseReason&&wishlistStatus.value!=='ready');
 const catalogWishlistUnread=computed(()=>catalogWishlistUnknown.value&&wishlistStatus.value!=='stale');
 const noticeClosed = computed(() => !!catalogObservedClosed.value || !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
-const stockNotice = computed(() => (verifiedPurchaseReason?.value || (catalogPurchaseReason && !noticeClosed.value && catalogStorePurchaseReason(props.product)))
-  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:verifiedPurchaseReason?.value || catalogStorePurchaseReason(props.product) }
+const stockNotice = computed(() => (verifiedPurchaseReason?.value || ((catalogPurchaseReason||dealsPurchaseReason) && !noticeClosed.value && catalogStorePurchaseReason(props.product,!!catalogPurchaseReason)))
+  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:verifiedPurchaseReason?.value || catalogStorePurchaseReason(props.product,!!catalogPurchaseReason) }
   : noticeClosed.value
   ? { state: 'closed', icon: Clock, title: catalogObservedClosed.value || stageClosed.value || 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
   : displayedStock.value > 0
@@ -119,7 +120,7 @@ const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value &
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, writing, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
 const guardReason = computed(() => (verifiedPurchaseReason && !writing.value ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
-  verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason ? catalogStorePurchaseReason(props.product) : '') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
+  verifiedPurchaseReason ? verifiedPurchaseReason.value || ((catalogPurchaseReason||dealsPurchaseReason) ? catalogStorePurchaseReason(props.product,!!catalogPurchaseReason) : '') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -201,7 +202,7 @@ const quietRefreshGuard = computed(() => !v2 && !soldOut.value && !atLimit.value
     (props.purchaseGuard?.quiet === true && !!guardReason.value && !props.purchaseGuard.priceUnconfirmed) ||
     (!props.purchaseGuard && hasCatalogSnapshot.value &&
       ['Đang cập nhật sản phẩm','Đang cập nhật giá và tồn kho'].includes(guardReason.value) &&
-      !catalogStorePurchaseReason(props.product) && !homeComboPurchaseReason(props.product))
+      !catalogStorePurchaseReason(props.product,!dealsPurchaseReason) && !homeComboPurchaseReason(props.product))
   ));
 const waitingForBasket = computed(() => !cartAction.value.busy && !props.purchaseGuard?.busy &&
   (writing.value || guardPending.value || quietRefreshGuard.value) &&

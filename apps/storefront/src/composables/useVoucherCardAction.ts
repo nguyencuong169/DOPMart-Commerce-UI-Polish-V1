@@ -1,7 +1,7 @@
 import { reactive, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import * as customer from '../services/customer';
-import { dealsState, loadSavedVouchers, loadPartnerVouchers, saveVoucher, savePartnerVoucher, voucherIssue, partnerVoucherIssue } from '../stores/deals';
+import { dealsState, dealsOffline, loadSavedVouchers, loadPartnerVouchers, saveVoucher, savePartnerVoucher, voucherIssue, partnerVoucherIssue } from '../stores/deals';
 import { chooseCheckoutVoucher, chooseCheckoutPartnerVoucher } from '../stores/checkoutDraft';
 import { shoppingForGroup, shoppingGroupCode } from '../stores/groupShopping';
 import { useCartTotals } from './useCartTotals';
@@ -18,7 +18,7 @@ export function useVoucherCardAction() {
   const saved = (v:Target)=>v.id ? !!dealsState.partnerOffers.find(p=>p.id===v.id)?.saved : dealsState.saved.includes(v.code);
   const issue=(v:Target)=>v.id ? (dealsState.partnerOffers.find(p=>p.id===v.id) ? partnerVoucherIssue(dealsState.partnerOffers.find(p=>p.id===v.id)!) : 'Không còn khả dụng') : voucherIssue(v.code);
   const problem=(v:Target)=>problems[key(v)];
-  const blocked=()=>!!active.value||!!checking.value||dealsState.walletBusy;
+  const blocked=()=>!!active.value||!!checking.value||dealsState.walletBusy||(__STOREFRONT_DESIGN__==='v1'&&route.name==='deals'&&dealsOffline.value);
   watch(customer.connected,()=>{for(const k of Object.keys(problems))delete problems[k];active.value='';checking.value='';},{flush:'sync'});
   async function save(v:Target) {
     if (blocked() || saved(v) || issue(v) || problem(v)?.uncertain) return;

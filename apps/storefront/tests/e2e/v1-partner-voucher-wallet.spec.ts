@@ -612,3 +612,73 @@ test('V1 wallet keeps one prepaid destination and a reachable offers action', as
   await expect(menu.getByRole('link',{name:'Thẻ trả trước'})).toBeVisible();
   await expect(menu.getByRole('link',{name:'Khám phá ưu đãi'})).toBeVisible();
 });
+
+const dopCard=(page:Page)=>page.locator('.voucher-ticket[data-voucher-issuer="dop"]').first();
+const partnerCard=(page:Page,name='Gian hàng A')=>page.locator('.voucher-ticket[data-voucher-issuer="partner"]').filter({hasText:name});
+for(const width of [390,1366])test('V1 Deals malformed DOP and partner promotion terms do not replace verified snapshot '+width,async({page})=>{
+ await fixture(page);
+ await page.setViewportSize({width,height:width===390?844:768});
+ await page.goto('/deals?ui=v1');await expect(dopCard(page)).toBeVisible();await expect(partnerCard(page)).toBeVisible();
+ await expect(dopCard(page)).toContainText('1.000đ');
+ await expect(partnerCard(page)).toContainText('2.000đ');
+ // HTTP 200 alone is not a valid snapshot: retain the last verified rows.
+ await page.route('**/api/promotions',r=>r.fulfill({json:[{code:'BAD-DOP',kind:'percent',value:999,minimum:-10}]}));
+ await page.route('**/api/commerce/partner-voucher-catalog',r=>r.fulfill({json:[{...offers[0],code:'BAD-PARTNER',kind:'percent',value:999,minimum:-10}]}));
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(page.getByText('Chưa cập nhật được mã ưu đãi.')).toBeVisible();await expect(page.getByText('Chưa tải được voucher gian hàng.')).toBeVisible();
+ await expect(dopCard(page)).toContainText('1.000đ');await expect(partnerCard(page)).toContainText('2.000đ');
+ await expect(dopCard(page).getByRole('button',{name:'Lưu mã '+code,exact:true})).toBeDisabled();await expect(partnerCard(page).getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A',exact:true})).toBeDisabled();
+ await page.locator('#deals-vouchers').scrollIntoViewIfNeeded();
+ if(process.env.CAPTURE_DEALS_RECOVERY)await page.screenshot({path:process.env.CAPTURE_DEALS_RECOVERY+'/deals-fixed-malformed-'+width+'.png',animations:'disabled'});
+ await expect(page.getByText('BAD-DOP',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('BAD-PARTNER',{exact:true})).toHaveCount(0);
+});
+for(const width of [390,1366])test('V1 Deals partner retry prevents simultaneous repeated requests '+width,async({page})=>{
+ await fixture(page);
+ await page.setViewportSize({width,height:width===390?844:768});
+ await page.goto('/deals?ui=v1');await expect(partnerCard(page).getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A',exact:true})).toBeEnabled();
+ await expect(page.locator('#hdr-account-btn')).toHaveClass(/is-signed-in/);
+ await page.route('**/api/commerce/partner-voucher-catalog',r=>r.fulfill({status:503,json:{}}));
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ const shelf=page.locator('#deals-partner-vouchers');
+ await expect(shelf.getByText('Chưa tải được voucher gian hàng.')).toBeVisible();
+ let resolve=()=>{},reads=0;const tokens:string[]=[];const gate=new Promise<void>(r=>resolve=r);
+ await page.route('**/api/commerce/partner-voucher-catalog',async r=>{reads++;tokens.push(r.request().method()+':'+(r.request().headers().authorization||'guest'));await gate;return r.fulfill({json:offers});});
+ const retry=shelf.getByRole('button',{name:'Thử lại',exact:true});
+ await expect(retry).toBeEnabled();
+ try{
+   await retry.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});
+   await expect.poll(()=>reads).toBeGreaterThan(0);await page.waitForTimeout(250);
+   expect(reads,JSON.stringify(tokens)).toBe(1);const waiting=shelf.getByRole('button',{name:'Đang tải…',exact:true});await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+ }finally{resolve();}
+});
+for(const width of [390,1366])test('V1 Deals offline voucher action stays locked until refresh '+width,async({page,context})=>{
+ await fixture(page);await page.setViewportSize({width,height:844});let writes=0;page.on('request',r=>{if(r.method()==='PUT'&&/saved-(?:partner-)?vouchers\//.test(r.url()))writes++;});await page.goto('/deals?ui=v1');
+ const dop=dopCard(page).getByRole('button',{name:'Lưu mã '+code,exact:true});
+ const seller=partnerCard(page).getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A',exact:true});
+ await expect(dop).toBeEnabled();await expect(seller).toBeEnabled();
+ await context.setOffline(true);
+ await expect(dop).toBeDisabled();await expect(seller).toBeDisabled();
+ await dop.evaluate(el=>(el as HTMLButtonElement).click());await seller.evaluate(el=>(el as HTMLButtonElement).click());
+ await context.setOffline(false);await expect(dop).toBeEnabled();await expect(seller).toBeEnabled();expect(writes).toBe(0);
+});
+test('V1 Deals two tabs synchronize exact issuer independently',async({page,context})=>{
+ const {rows}=await fixture(page);
+ await page.goto('/deals?ui=v1');
+ const other=await context.newPage();await other.goto('/deals?ui=v1');
+ let writes=0;context.on('request',r=>{if(r.method()==='PUT'&&/saved-(?:partner-)?vouchers\//.test(r.url()))writes++;});
+ const saveDop=(p:Page)=>dopCard(p).getByRole('button',{name:'Lưu mã '+code,exact:true});
+ const saveA=(p:Page)=>partnerCard(p).getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A',exact:true});
+ await expect(saveDop(page)).toBeEnabled();await expect(saveDop(other)).toBeEnabled();
+ await saveDop(page).click();await expect(dopCard(other).getByRole('button',{name:'Sử dụng '+code,exact:true})).toBeEnabled();
+ await expect(saveA(other)).toBeEnabled();await saveA(page).click();
+ await expect(partnerCard(other).getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A',exact:true})).toBeEnabled();
+ await expect(partnerCard(other,'Gian hàng B').getByRole('button',{name:'Lưu mã '+code+' · Gian hàng B',exact:true})).toBeEnabled();
+ expect(rows[0].saved).toBe(true);expect(rows[1].saved).toBe(false);expect(writes).toBe(2);
+ // Account replacement in the other tab must discard this account's wallet.
+ await other.evaluate(()=>localStorage.setItem('dop_customer_access_token','fixture-other'));
+ await expect(saveDop(page)).toBeEnabled();
+ await expect(saveA(page)).toBeEnabled();
+ expect(writes).toBe(2);
+ await other.close();
+});

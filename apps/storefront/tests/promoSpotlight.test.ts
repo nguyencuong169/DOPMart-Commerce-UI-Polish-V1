@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../src/types';
 import { discountPercent } from '../src/utils/discountPercent';
-import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo, validPromotionSnapshot, currentlyAdvertisablePromotions } from '../src/utils/promoSpotlight';
+import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo, validPromotionSnapshot, validPartnerVoucherSnapshot, currentlyAdvertisablePromotions } from '../src/utils/promoSpotlight';
 
 const combo = (id: string, price: number, oldPrice: number | null, quantity = 10, extra: Partial<Product> = {}): Product => ({
   id, name: id, price, oldPrice, category: 'combo', badge: '', isNew: false, isFeatured: false, desc: '', unit: 'gói',
@@ -83,4 +83,20 @@ describe('HOME-01 public voucher contract',()=>{
     expect(validPromotionSnapshot([valid,valid])).toBe(false);
     expect(pickHeadlineOffer([{...valid,minimum:-100}])).toBeUndefined();
   });
+});
+
+describe('partner voucher snapshots',()=>{
+ const one={...promo('SAME','percent',10,10000),id:'one',partnerStoreId:'shop-a',issuerName:'Shop A',storeOpen:true,status:'available',endsAt:null,saved:false,ownUses:0};
+ it('accepts same code for different issuers and legitimate archived receipts',()=>{
+  const two={...one,id:'two',partnerStoreId:'shop-b',issuerName:'Shop B'};
+  const archived={...one,id:'archived:shop-c',partnerStoreId:'shop-c',kind:null,value:null,minimum:null,status:'archived',storeOpen:false,ownUses:1};
+  expect(validPartnerVoucherSnapshot([one,two,archived])).toBe(true);
+ });
+ it.each([null,{...one,value:999},{...one,minimum:-1},{...one,status:'unknown'},{...one,endsAt:'bad'},{...one,id:''},{...one,partnerStoreId:''}])('rejects malformed partner voucher %j',row=>{
+  expect(validPartnerVoucherSnapshot([row])).toBe(false);
+ });
+ it('rejects duplicate identity or same issuer and code',()=>{
+  expect(validPartnerVoucherSnapshot([one,one])).toBe(false);
+  expect(validPartnerVoucherSnapshot([one,{...one,id:'other'}])).toBe(false);
+ });
 });

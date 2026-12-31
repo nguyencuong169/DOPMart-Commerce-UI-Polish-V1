@@ -756,7 +756,16 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                   :disabled="catalogOffline || refreshBatchBusy || loading || combosLoading" @click="retryCombo" />
               </p>
               <div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
-            <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="retryCatalog"/>
+            <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." :action-label="v2 ? 'Thử lại' : undefined" @action="retryCatalog">
+              <template v-if="!v2" #actions>
+                <DopAsyncButton variant="primary" icon="refresh" lock-width live
+                  :phase="refreshing || loading ? 'checking' : 'retry'"
+                  :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại' }"
+                  :label="refreshing || loading ? 'Đang tải…' : 'Thử lại'"
+                  :disabled="refreshing || loading"
+                  @click="retryCatalog" />
+              </template>
+            </EmptyState>
             <div v-else-if="searchComboCount" class="v3-catalog-search-sections">
               <section v-for="section in searchSections" :key="section.id" :aria-labelledby="'catalog-search-'+section.id">
                 <h2 :id="'catalog-search-'+section.id">{{ section.label }}</h2>

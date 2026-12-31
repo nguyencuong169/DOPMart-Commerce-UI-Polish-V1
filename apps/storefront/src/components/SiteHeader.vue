@@ -6,6 +6,7 @@ import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, Ar
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
+import { dealsBrowsePurchaseReason } from '../stores/deals';
 import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed, catalogOffline } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
@@ -44,7 +45,7 @@ const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
-const reviewedSearch=()=>v1&&(route.path==='/'||route.name==='catalog');
+const reviewedSearch=()=>v1&&(route.path==='/'||route.name==='catalog'||route.name==='deals');
 const searchSaleUnit=(product:Product)=>v1&&route.name==='catalog'?smallestHomeUnit(product)??browseSaleUnit(product):browseSaleUnit(product);
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
@@ -90,13 +91,14 @@ const quickAddingId = ref<string | null>(null);
 function searchCatalogReadReason(){
   if(!v1)return '';
   if(route.name==='cart')return catalogOffline.value?'Mất kết nối mạng':catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
+  if(route.name==='deals')return dealsBrowsePurchaseReason.value;
   if(route.name==='catalog'||route.name==='pdp')return catalogBrowsePurchaseReason.value;
   return reviewedSearch()?(catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':''):'';
 }
 function homeSearchPurchaseReason(productId:string) {
   if(!reviewedSearch() && !(v1&&(route.name==='pdp'||route.name==='cart')))return '';
   const reason=searchCatalogReadReason();
-  return reason || (route.name==='catalog'?catalogStorePurchaseReason(products.find(p=>p.id===productId)):'') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
+  return reason || ((route.name==='catalog'||route.name==='deals')?catalogStorePurchaseReason(products.find(p=>p.id===productId),route.name==='catalog'):'') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
   if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;

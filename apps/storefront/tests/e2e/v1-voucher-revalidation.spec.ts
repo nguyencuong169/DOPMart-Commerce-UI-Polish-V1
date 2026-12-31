@@ -22,5 +22,5 @@ for(const unavailable of [true,false]) test('V1 rejected voucher save '+(unavail
  await expect.poll(()=>reads).toBeGreaterThanOrEqual(2);
  await expect(page.getByRole('button',{name:'Lưu mã GOOD',exact:true})).toBeVisible();
  if(unavailable)await expect(button).toHaveCount(0);
- else await expect(button).toBeEnabled();
+ else { await expect(button).toHaveCount(0); await expect(page.getByRole('button',{name:'Thử lại STALE',exact:true})).toBeDisabled(); await expect(page.locator('#deals-vouchers').getByRole('button',{name:'Thử lại',exact:true})).toBeEnabled(); }
 });

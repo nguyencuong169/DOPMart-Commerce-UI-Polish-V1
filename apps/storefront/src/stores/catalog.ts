@@ -85,12 +85,12 @@ export function catalogObservedSellerClosed(product:Product|undefined) {
   const id=product&&sellerIdentity(product);
   return id?closedCartSellers.get(id)?.label:undefined;
 }
-export function catalogStorePurchaseReason(product:Product|undefined):string {
+export function catalogStorePurchaseReason(product:Product|undefined, selectedStore=true):string {
   if(!product)return '';
   const latest=newerCartObservations.get(product.id)?.product;
   if(latest&&sellerIdentityConflict(product,latest))return 'Thông tin gian hàng vừa thay đổi';
   if(catalogObservedSellerClosed(product))return 'Gian hàng chưa nhận đơn';
-  if(catalog.store&&product.partnerStoreId===catalog.store)return catalogSelectedStoreState.value.reason;
+  if(selectedStore&&catalog.store&&product.partnerStoreId===catalog.store)return catalogSelectedStoreState.value.reason;
   return product.partnerStore?.isOpenNow===false?'Gian hàng chưa nhận đơn':'';
 }
 

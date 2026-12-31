@@ -118,6 +118,9 @@ html[data-storefront-design="v1"] .storefront-content :is(
   border-radius: var(--v1-task-radius);
   box-shadow: var(--commerce-panel-shadow);
 }
+html[data-storefront-design="v1"] .storefront-content #catalog-view.v1-catalog-unified .v1-catalog-panel {
+  border-radius: var(--radius-lg);
+}
 html[data-storefront-design="v1"] .market-v1 .partner-market {
   padding: var(--v1-task-inset);
 }
