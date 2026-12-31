@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/qa.yml": {
-    "mtime": 1798739207.6173751,
-    "seen": 1798739235.8870883,
-    "ast_hash": "7729bd52d94fe511e0c76826d3b11a34",
+    "mtime": 1798745605.4141524,
+    "seen": 1798745667.9725146,
+    "ast_hash": "628368e5d2bef653802c6292a62ba136",
     "semantic_hash": ""
   },
   ".vscode/settings.json": {
@@ -7320,15 +7320,15 @@
     "semantic_hash": ""
   },
   "scripts/commerce-integration.sh": {
-    "mtime": 1798739208.6308525,
-    "seen": 1798739235.8893032,
-    "ast_hash": "bd41d0952b472a6ddace6053edd0822f",
+    "mtime": 1798745605.4139423,
+    "seen": 1798745667.9745345,
+    "ast_hash": "fe48130b9f5248a9c0491c23d30bd017",
     "semantic_hash": ""
   },
   "docs/audit-v1-remediation.md": {
-    "mtime": 1798739207.938901,
-    "seen": 1798739235.8894691,
-    "ast_hash": "f246b94841eb85ed0f2ef32e648b0d16",
+    "mtime": 1798745605.4142976,
+    "seen": 1798745667.974693,
+    "ast_hash": "103d7851ddde896f5d45f2a81ab878cb",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/production-empty-actions.spec.ts": {
@@ -7602,9 +7602,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/guest-checkout.live.spec.ts": {
-    "mtime": 1798739207.8951697,
-    "seen": 1798739235.8886075,
-    "ast_hash": "c9c311c328a0fde90ae28f84eb535d13",
+    "mtime": 1798745647.3502398,
+    "seen": 1798745667.9739008,
+    "ast_hash": "c96b3869971bb5f87a82c48c2b9c1c7d",
     "semantic_hash": ""
   },
   "apps/clipboard-copy.ts": {
