@@ -10,6 +10,7 @@ import {availablePartnerVouchers,dealsState,dealsOffline,loadPartnerVouchers,sav
 import {connected,sessionRevision} from '../../services/customer';
 import {actions} from '../../runtime/storefront';
 import {formatMoney} from '../../utils/formatMoney';
+import {viDateTimeShort} from '../../utils/formatDate';
 const props=defineProps<{storeId?:string;hideLoadError?:boolean}>();
 const router=useRouter(),route=useRoute();
 const v1=__STOREFRONT_DESIGN__==='v1', action=useVoucherCardAction();
@@ -26,7 +27,7 @@ async function retryPartner(){
   try{await loadPartnerVouchers();}finally{retrying.value=false;}
 }
 
-const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
+const date=viDateTimeShort;
 function item(p:PartnerOffer):VoucherItem{
   return {code:p.code,title:p.code,issuer:p.issuerName,issuerKind:'partner',benefitLabel:'Giảm',benefit:p.kind==='percent'?p.value+'%':formatMoney(p.value??0),
     condition:(p.minimum?'Món nguyên giá từ '+formatMoney(p.minimum):'Chỉ món lẻ nguyên giá')+(p.accountLimit?' · '+p.accountLimit+' lượt/tài khoản':''),

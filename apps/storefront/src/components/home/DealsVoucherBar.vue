@@ -6,6 +6,7 @@ import DopAsyncButton from '../common/DopAsyncButton.vue';
 import HomeRewardsStage from './HomeRewardsStage.vue';
 import { request } from '../../services/customer';
 import { formatMoney } from '../../utils/formatMoney';
+import { useVisibleRefresh } from '../../composables/useVisibleRefresh';
 import { pickHeadlineOffer, validPromotionSnapshot, currentlyAdvertisablePromotions, type Promotion, type TimedPromotion } from '../../utils/promoSpotlight';
 
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
@@ -22,7 +23,6 @@ const statusHeading = computed(() => ({
 
 let alive=true;
 let pending: AbortController|undefined;
-let refreshTimer: ReturnType<typeof setInterval>|undefined;
 let expiryTimer: ReturnType<typeof setTimeout>|undefined;
 const busy=ref(false);
 let refreshQueued = false;
@@ -85,19 +85,12 @@ async function refreshOffers() {
     status.value = 'error';
   } finally {pending=undefined;busy.value=false;refreshingAdvertised.value=false;if(v1)drainRefresh();}
 }
+useVisibleRefresh(refreshVisible, { enabled: v1, intervalMs: 25_000 });
 onMounted(()=>{
   void refreshOffers();
-  if(!v1)return;
-  window.addEventListener('focus',refreshVisible);
-  window.addEventListener('online',refreshVisible);
-  document.addEventListener('visibilitychange',refreshVisible);
-  refreshTimer=setInterval(refreshVisible,25_000);
 });
 onBeforeUnmount(()=>{
-  alive=false;pending?.abort();clearTimeout(expiryTimer);clearInterval(refreshTimer);
-  window.removeEventListener('focus',refreshVisible);
-  window.removeEventListener('online',refreshVisible);
-  document.removeEventListener('visibilitychange',refreshVisible);
+  alive=false;pending?.abort();clearTimeout(expiryTimer);
 });
 </script>
 <template>

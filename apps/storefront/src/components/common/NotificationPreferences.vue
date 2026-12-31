@@ -5,6 +5,7 @@ import DopAsyncButton from './DopAsyncButton.vue';
 import { Bell, Newspaper, Tag, LoaderCircle, ChevronDown } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
+import { useVisibleRefresh } from '../../composables/useVisibleRefresh';
 
 defineProps<{pageHeading?: boolean;settingsSection?:boolean;mobileAccordion?:boolean;expanded?:boolean}>();
 const emit=defineEmits<{toggleSettings:[]}>();
@@ -159,13 +160,11 @@ watch(connected, signedIn => {
   if (signedIn) void load();
 }, { flush: 'sync' });
 
+useVisibleRefresh(refreshVisible, { enabled: v1 });
 onMounted(() => {
   mounted = true;
   if(v1){
     stopEvents=subscribeCustomerCommerce(kind=>{if(kind==='customer-preferences'||kind==='customer-resync')refreshFromPeer();});
-    window.addEventListener('online',refreshVisible);
-    window.addEventListener('focus',refreshVisible);
-    document.addEventListener('visibilitychange',refreshVisible);
   }
   if (v1 && typeof BroadcastChannel !== 'undefined') {
     changes = new BroadcastChannel('dop-notification-preferences');
@@ -180,11 +179,6 @@ onBeforeUnmount(() => {
   changes = undefined;
   stopEvents?.();
   clearTimeout(refreshTimer);refreshTimer=undefined;
-  if(v1){
-    window.removeEventListener('online',refreshVisible);
-    window.removeEventListener('focus',refreshVisible);
-    document.removeEventListener('visibilitychange',refreshVisible);
-  }
   mounted = false;
   ++session;
 });

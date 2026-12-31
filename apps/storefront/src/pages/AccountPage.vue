@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AccountVouchersPanel, { type AccountWalletRow } from '../components/account/AccountVouchersPanel.vue';
 import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import DopResponsiveFormSheet from '../components/common/DopResponsiveFormSheet.vue';
 import DopTaskHeading from '../components/common/DopTaskHeading.vue';
@@ -10,6 +11,7 @@ import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { useFieldValidation } from "../composables/useFieldValidation";
 import { useVoucherCardAction } from "../composables/useVoucherCardAction";
+import { viDateTimeShort } from "../utils/formatDate";
 import * as customer from "../services/customer";
 import AccountAuthMethods from "../components/common/AccountAuthMethods.vue";
 import {
@@ -228,7 +230,7 @@ const v1Wallet=__STOREFRONT_DESIGN__ === 'v1';
 const issuerWallet=__STOREFRONT_DESIGN__ !== 'v2';
 const walletTab=ref<'available'|'used'|'expired'>('available');
 const walletIssuer=ref<'all'|'dop'|'partner'>('all');
-const walletDates=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
+const walletDates=viDateTimeShort;
 const visibleWalletCodes=computed(()=>issuerWallet?(walletIssuer.value==='partner'?[]:walletCodes.value[walletTab.value]):dealsState.saved);
 const visiblePartnerCodes=computed(()=>issuerWallet?(walletIssuer.value==='dop'?[]:partnerWalletCodes.value[walletTab.value]):[]);
 const walletCount=(tab:'available'|'used'|'expired')=>
@@ -1606,126 +1608,46 @@ const activeOrderArtwork = computed(() => {
               Một số sản phẩm đã lưu không còn trong danh mục hiện tại.
             </p>
           </section>
-          <section v-else-if="tab === 'vouchers'" class="purchase-panel" :class="{ 'customer26-voucher-panel': !v2 }">
-            <div class="customer26-section-heading">
-              <div>
-                <DopTaskHeading v-if="!v2" level="h1" class="commerce-page-title" :icon="Ticket" title="Kho mã ưu đãi"/><h2 v-else>Kho mã ưu đãi</h2>
-                <p>
-                  {{ issuerWallet ? "Tối đa 30 mã khả dụng. Mã đã dùng hoặc hết hiệu lực vẫn có thể xem lại." : "Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra khi thanh toán." }}
-                </p>
-              </div>
-              <RouterLink
-                v-if="!v1Wallet && (dealsState.saved.length||visiblePartnerCodes.length)"
-                to="/deals"
-                class="purchase-text-link"
-                >Khám phá ưu đãi <ArrowRight :size="16"
-              /></RouterLink>
-              <nav v-if="v1Wallet && !accountMobile && (walletRows.length || walletSourceUnknown)" class="v1-wallet-links" aria-label="Liên kết ưu đãi">
-                <RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-              </nav>
-            </div>
-            <RouterLink v-if="showPrepaidCards && !v1Wallet" to="/prepaid" class="purchase-btn purchase-btn-outline">
-              Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
-            </RouterLink>
-            <p v-if="walletSourceLoading && (!v1Wallet || !walletRows.length)" role="status">Đang tải ưu đãi đã lưu…</p>
-            <EmptyState
-              v-else-if="dealsState.walletError && !v1Wallet"
-              variant="error"
-              :message="dealsState.walletError"
-              action-label="Thử lại"
-              @action="loadSavedVouchers"
-            />
-            <template v-else>
-              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <DopAsyncButton variant="ghost" icon="refresh" class="purchase-text-link" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="dealsState.walletLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.walletLoading?'Đang tải…':'Thử lại'" @click="loadSavedVouchers"/></p>
-              <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
-              <div v-if="issuerWallet" class="v1-wallet-toolbar">
-                <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
-                  <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn purchase-btn-outline"
-                    :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
-                    {{ item.label }} ({{ walletSourceUnknown ? "—" : walletCount(item.key) }})
-                  </button>
-                </div>
-                <DopSelect class="v1-wallet-issuer" label="Bên phát hành" :show-label="false" :model-value="walletIssuer" :active="walletIssuer!=='all'"
-                  :options="[{value:'all',label:'Tất cả bên phát hành'},{value:'dop',label:'DOP Mart'},{value:'partner',label:'Gian hàng liên kết'}]"
-                  @change="walletIssuer=$event as 'all'|'dop'|'partner'" />
-              </div>
-            <EmptyState
-              v-if="!walletRows.length && !walletSourceUnknown"
-              class="purchase-empty"
-              icon="voucher"
-              heading-level="h3"
-               :title="issuerWallet && walletTab !== 'available' ? 'Chưa có voucher ' + (walletTab==='used'?'đã dùng':'hết hiệu lực') : issuerWallet ? 'Chưa có mã khả dụng' : 'Chưa có mã đã lưu'"
-              :message="!issuerWallet || walletTab==='available'?'Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.':'Các mã tương ứng sẽ xuất hiện tại đây.'"
-            >
-              <template #actions
-                ><RouterLink
-                  to="/deals"
-                  class="purchase-btn purchase-btn-primary"
-                  >Xem ưu đãi</RouterLink
-                ></template
-              >
-            </EmptyState>
-            <div v-else-if="walletRows.length" class="customer212-vouchers" :aria-busy="v1Wallet&&walletSourceLoading||undefined">
-              <article
-                v-for="row in walletRows"
-                :key="row.key" :id="row.partner ? 'partner-voucher-'+row.partner.id : undefined"
-                class="customer212-voucher" :tabindex="row.partner ? -1 : undefined" :data-voucher-issuer="issuerWallet ? (row.partner ? 'partner' : 'dop') : undefined"
-              >
-                <Ticket v-if="!v1Wallet" :size="24" />
-                <div>
-                  <small v-if="v1Wallet" class="wallet-issuer-name voucher-issuer-name"><Store v-if="row.partner" :size="14" aria-hidden="true"/><Ticket v-else :size="14" aria-hidden="true"/><span>{{row.issuer}}</span></small>
-                  <small v-else-if="issuerWallet">{{row.issuer}}</small>
-                  <strong>{{row.code}}</strong>
-                  <small class="wallet-voucher-status">{{row.issue || (row.saved?(v1Wallet?"Đã lưu":"MÃ ĐÃ LƯU"):(v1Wallet?"Đã sử dụng":"ĐÃ SỬ DỤNG"))}}</small>
-                  <small v-if="v1Wallet&&walletBenefit(row)" class="wallet-benefit">{{walletBenefit(row)}}</small>
-                  <small v-if="v1Wallet&&row.offer?.endsAt&&Number.isFinite(Date.parse(row.offer.endsAt))">Đến {{walletDates.format(new Date(row.offer.endsAt))}}</small>
-                  <small v-if="v1Wallet&&!row.partner&&row.offer?.dailyAccountLimited">1 mã khai trương/ngày/tài khoản</small>
-                  <small v-if="v1Wallet&&(row.offer?.ownUses??0)>0">Đã dùng {{row.offer?.ownUses}} lượt</small>
-                  <small v-if="row.partner&&!row.partner.storeOpen&&!row.issue">Gian hàng chưa nhận đơn</small>
-                </div>
-                <div v-if="v1Wallet" class="customer216-voucher-actions">
-                  <DopAsyncButton v-if="row.saved" class="purchase-text-link" variant="ghost"
-                    :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
-                    :label="changingWallet===row.key?(checkingWalletRemoval?'Đang kiểm tra…':'Đang bỏ lưu…'):removalProblems[row.key]?.uncertain?'Kiểm tra lại':'Bỏ lưu'"
-                    :phase="changingWallet===row.key?(checkingWalletRemoval?'checking':'pending'):removalProblems[row.key]?.uncertain?'recovery':removalProblems[row.key]?'retry':'idle'"
-                    :disabled="walletBlocked" icon="none" lock-width :phase-labels="{idle:'Bỏ lưu',pending:'Đang bỏ lưu…',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại',retry:'Bỏ lưu'}" @click="changeWalletRow(row)"/>
-                  <DopAsyncButton v-if="row.saved && !row.issue" class="purchase-btn purchase-btn-primary"
-                    :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
-                    :label="choosingWallet===row.key?'Đang kiểm tra…':walletChoiceProblem(walletTarget(row))?.uncertain?'Kiểm tra lại':'Chọn mã'"
-                    :phase="choosingWallet===row.key?'checking':walletChoiceProblem(walletTarget(row))?.uncertain?'recovery':'next'"
-                    :disabled="walletBlocked||!!removalProblems[row.key]?.uncertain"
-                    icon="none" lock-width :phase-labels="{next:'Chọn mã',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại'}" @click="chooseWalletRow(row)"/>
-                  <small v-if="removalProblems[row.key] || walletChoiceProblem(walletTarget(row))" role="alert">
-                    {{ removalProblems[row.key]?.message || walletChoiceProblem(walletTarget(row))?.message }}
-                  </small>
-                </div>
-                <div v-else class="customer216-voucher-actions">
-                  <button v-if="row.saved && !row.issue"
-                    class="purchase-btn purchase-btn-primary"
-                    type="button"
-                    :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
-                    @click="row.partner?choosePartnerOffer(row.partner):chooseVoucher(row.code)"
-                  >
-                    Chọn mã</button
-                  ><button type="button"
-                    v-if="row.saved" class="purchase-text-link"
-                    :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
-                    :disabled="dealsState.walletBusy"
-                    @click="row.partner?removePartnerOffer(row.partner):removeVoucher(row.code)"
-                  >
-                    Bỏ lưu
-                  </button>
-                </div>
-              </article>
-            </div>
-            </template>
-            <p v-if="dealsState.saved.length || (issuerWallet && dealsState.partnerOffers.some(p=>p.saved))" class="purchase-note">
-              {{ v1Wallet ? "Dùng mã ở bước thanh toán." : "Bạn có thể chọn các mã đã lưu tại bước thanh toán." }}
-              <RouterLink to="/cart" :aria-label="v1Wallet ? 'Xem giỏ hàng' : undefined" class="purchase-text-link"
-                >{{ v1Wallet ? "Giỏ hàng" : "Xem giỏ hàng" }}</RouterLink
-              >
-            </p>
-          </section>
+          <AccountVouchersPanel
+            v-else-if="tab === 'vouchers'"
+            :v2="v2"
+            :v1-wallet="v1Wallet"
+            :issuer-wallet="issuerWallet"
+            :account-mobile="accountMobile"
+            :show-prepaid-cards="showPrepaidCards"
+            :has-legacy-links="Boolean(dealsState.saved.length || visiblePartnerCodes.length)"
+            :has-saved-any="Boolean(dealsState.saved.length || (issuerWallet && dealsState.partnerOffers.some(p => p.saved)))"
+            :wallet-source-loading="walletSourceLoading"
+            :wallet-source-unknown="walletSourceUnknown"
+            :wallet-error="dealsState.walletError"
+            :wallet-loading="dealsState.walletLoading"
+            :wallet-busy="dealsState.walletBusy"
+            :partner-error="dealsState.partnerError"
+            :partner-loading="dealsState.partnerLoading"
+            :wallet-rows="walletRows"
+            :wallet-tabs="walletTabs"
+            :wallet-tab="walletTab"
+            :wallet-issuer="walletIssuer"
+            :wallet-blocked="walletBlocked"
+            :changing-wallet="changingWallet"
+            :checking-wallet-removal="checkingWalletRemoval"
+            :choosing-wallet="choosingWallet"
+            :removal-problems="removalProblems"
+            :wallet-dates="walletDates"
+            :wallet-count="walletCount"
+            :wallet-benefit="(row: AccountWalletRow) => walletBenefit(row as WalletRow)"
+            :wallet-choice-problem="(row: AccountWalletRow) => walletChoiceProblem(walletTarget(row as WalletRow))"
+            @update:wallet-tab="walletTab = $event"
+            @update:wallet-issuer="walletIssuer = $event"
+            @load-saved="loadSavedVouchers"
+            @load-partner="loadPartnerVouchers($event)"
+            @change-row="changeWalletRow($event as WalletRow)"
+            @choose-row="chooseWalletRow($event as WalletRow)"
+            @choose-partner="choosePartnerOffer($event)"
+            @choose-voucher="chooseVoucher($event)"
+            @remove-partner="removePartnerOffer($event)"
+            @remove-voucher="removeVoucher($event)"
+          />
           <template v-else-if="settingsWorkspace || isSettingsTab(tab)">
             <header v-if="settingsWorkspace" class="v1-settings-workspace-heading">
               <DopTaskHeading level="h1" class="commerce-page-title" :icon="Settings" title="Hồ sơ & cài đặt"/>

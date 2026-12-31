@@ -1,4 +1,5 @@
 import { formatMoney } from '../utils/formatMoney';
+import { formatViDateTime } from '../utils/formatDate';
 import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
 import { sellerOrderLinkId } from '../utils/notificationDestination';
 import { recordProductImageReplacement } from '../../../product-image-revision';
@@ -66,8 +67,7 @@ export const sellerOrderActions: Record<string, Record<string, string>> = {
 };
 const legacySellerVnd = new Intl.NumberFormat('vi-VN', { style:'currency', currency:'VND' }).format;
 export const sellerVnd = typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1' ? (amount: number) => formatMoney(amount) : legacySellerVnd;
-const timeFormat = new Intl.DateTimeFormat('vi-VN', { timeZone:'Asia/Ho_Chi_Minh', dateStyle:'short', timeStyle:'short' });
-export const sellerDate = (value: string) => Number.isFinite(Date.parse(value)) ? timeFormat.format(new Date(value)) : '';
+export const sellerDate = formatViDateTime;
 const messageFor = (e: unknown) => {
   if (e && typeof e === 'object' && 'customerMessage' in e && typeof e.customerMessage === 'string') return e.customerMessage;
   if (e instanceof Error && !/^API |fetch|Network|Load failed|Failed to fetch|The operation/i.test(e.message)) return e.message;

@@ -6,6 +6,8 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
 import { isPrepaidFinancialNotice, prepaidNoticeLines, prepaidNoticeParts } from '../../../../prepaid-commerce';
 import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId, voucherWalletDestination } from '../../utils/notificationDestination';
+import { viDateLong, viDateTimeShort, vnDayKey } from '../../utils/formatDate';
+import { useVisibleRefresh } from '../../composables/useVisibleRefresh';
 
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
@@ -105,9 +107,9 @@ function formatAgo(value: string) {
   const days = Math.floor(hours / 24);
   return days < 7 ? `${days} ngày trước` : dateFormat.format(time).split(' ').at(-1) ?? '';
 }
-const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
-const dayKeyFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
-const dayTitleFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'long' });
+const dateFormat = viDateTimeShort;
+const dayKeyFormat = vnDayKey;
+const dayTitleFormat = viDateLong;
 function formatDay(value: string) {
   const date = new Date(value);
   if (!Number.isFinite(date.valueOf())) return '';
@@ -117,7 +119,7 @@ function formatDay(value: string) {
   if (key === dayKeyFormat.format(now - 86_400_000)) return 'Hôm qua';
   return dayTitleFormat.format(date);
 }
-let disposed = false, session = 0, requestVersion = 0, timer: number | undefined;
+let disposed = false, session = 0, requestVersion = 0;
 let refreshQueued = false;
 let stopEvents: (() => void) | undefined;
 const isActive = (owner: number) => !disposed && connected.value && session === owner;
@@ -358,20 +360,19 @@ watch(connected, active => {
   }
 }, { flush: 'sync' });
 
+useVisibleRefresh(refreshVisible, {
+  focus: false,
+  intervalMs: refreshInterval,
+  onInterval: () => { tick(); refreshVisible(); },
+});
 onMounted(() => {
   refreshVisible();
   startEvents();
-  timer = window.setInterval(() => { tick(); refreshVisible(); }, refreshInterval);
-  document.addEventListener('visibilitychange', refreshVisible);
-  window.addEventListener('online', refreshVisible);
   if (v2 && !props.expandedPage) window.addEventListener(receiptEvent, requestLiveRefresh);
 });
 onBeforeUnmount(() => {
   disposed = true;
   removeEvents();
-  window.clearInterval(timer);
-  document.removeEventListener('visibilitychange', refreshVisible);
-  window.removeEventListener('online', refreshVisible);
   if (v2 && !props.expandedPage) window.removeEventListener(receiptEvent, requestLiveRefresh);
   close();
 });

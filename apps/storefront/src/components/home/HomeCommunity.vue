@@ -14,6 +14,7 @@ import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matches
 import ProductCard from '../ProductCard.vue';
 import HomeConnectBoard from './HomeConnectBoard.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
+import { useVisibleRefresh } from '../../composables/useVisibleRefresh';
 import { refreshGroup } from '../../stores/groupShopping';
 import { actions, personalCartSession, reloadRemoteCart } from '../../runtime/storefront';
 import { belongsToProduct, canonicalCartUnit } from '../../utils/productPurchase';
@@ -198,7 +199,6 @@ function boardRouteFor(filter: HomeBoardFilter = 'new') {
 }
 
 let observer: IntersectionObserver | undefined;
-let refreshTimer: number | undefined;
 let nearViewport = false;
 let alive = true;
 let boardRequest: AbortController | undefined;
@@ -368,23 +368,16 @@ onMounted(() => {
     }, {rootMargin: '160px 0px'});
     observer.observe(root.value);
   }
-  document.addEventListener('visibilitychange', refreshVisible);
-  window.addEventListener('online', markBoardOnline);
   if(v1 && !isMarket.value) window.addEventListener('offline',markBoardOffline);
-  if (v1) window.addEventListener('focus', refreshVisible);
-  refreshTimer = window.setInterval(refreshVisible, 25_000);
 });
+useVisibleRefresh(refreshVisible, { focus: v1, onOnline: markBoardOnline, intervalMs: 25_000 });
 onBeforeUnmount(() => {
   if (isMarket.value) emit('shown-products', []);
   alive = false;
   refreshQueued = false;
   resetBoard();
   observer?.disconnect();
-  if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
-  document.removeEventListener('visibilitychange', refreshVisible);
-  window.removeEventListener('online', markBoardOnline);
   window.removeEventListener('offline',markBoardOffline);
-  if (v1) window.removeEventListener('focus', refreshVisible);
 });
 </script>
 

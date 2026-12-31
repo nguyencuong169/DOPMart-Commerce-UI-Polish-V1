@@ -16,6 +16,7 @@ import { GROUP_NAME_MAX_LENGTH, groupNameIssue } from '../utils/groupCreationInt
 import '@storefront-group-studio.css';
 import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
+import { viTimeShort } from '../utils/formatDate';
 import { nonCancelledSellerTotal } from '../utils/v1SellerDisplay';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
@@ -47,7 +48,7 @@ const inviteError=ref('');
 const inviteInput=ref<HTMLInputElement>();
 const current=computed(()=>signedIn.value&&activeGroup.value&&!isGroupFinished(activeGroup.value)&&
   (v2||!groupHistory.value.some(g=>g.id===activeGroup.value?.id&&isGroupFinished(g)))?activeGroup.value:null);
-const closingTime=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'});
+const closingTime=viTimeShort;
 const currentNote=computed(()=>{
   const group=current.value;
   if(!group)return '';

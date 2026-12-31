@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import OrderConfirmationBanner from "../components/orders/OrderConfirmationBanner.vue";
 import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
@@ -700,76 +701,29 @@ onUnmounted(() => {
         <RouterLink :to="{name:'orders',query:{order:pendingAttempt.orderId,rebuy:'1'}}" class="purchase-text-link">Kiểm tra yêu cầu</RouterLink>
       </p>
 
-      <section v-if="cancelledResult" class="purchase-panel" aria-label="Kết quả đặt hàng" role="status">
-        <div class="purchase-panel-heading">
-          <div>
-            <DopTaskHeading v-if="!v2" :icon="CircleX" title="Đơn hàng đã hủy" /><h2 v-else>Đơn hàng đã hủy</h2>
-            <p>#{{ cancelledResult.id }}</p>
-          </div>
-        </div>
-        <div class="customer26-detail-line"><span>Không cần thanh toán.</span><strong>{{ formatMoney(0) }}</strong></div>
-      </section>
-      <section
-        v-else-if="justCreated"
-        class="purchase-panel order210-confirmation commerce226-confirmation"
-        :class="{ 'v2-order-success': v2 }"
-        aria-label="Xác nhận đơn hàng"
-      >
-        <div class="commerce226-confirm-icon">
-          <Check v-if="v2" :size="46" :stroke-width="3.5" aria-hidden="true" />
-          <CheckCircle2 v-else :size="32" aria-hidden="true" />
-        </div>
-        <div class="commerce226-confirm-copy">
-          <p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p>
-          <h2>Cảm ơn bạn đã mua sắm!</h2>
-          <p>{{ orderStatusMessage(justCreated.statusKey) }}</p>
-          <p v-if="confirmationPartiallyCancelled" class="customer26-group-order-tag">Đã hủy một phần đơn hàng</p>
-          <p v-if="v2 && deliveryStreet(justCreated)" class="v2-order-success-destination">
-            <Truck :size="16" aria-hidden="true" /> Giao tới {{ deliveryStreet(justCreated) }}
-          </p>
-          <p v-if="justCreated.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ justCreated.groupOrder.name }}</p>
-          <div class="commerce226-confirm-code">
-            <strong :title="v2 ? undefined : justCreated.id">
-              <template v-if="displayOrderCode(justCreated.id) !== justCreated.id"><span aria-hidden="true">#{{ displayOrderCode(justCreated.id) }}</span><span class="commerce27-sr-only">#{{ justCreated.id }}</span></template>
-              <template v-else>#{{ justCreated.id }}</template>
-            </strong
-            >
-            <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn vừa tạo '+justCreated.id"
-              :label="(copiedOrderCode===justCreated.id?'Đã sao chép mã đơn vừa tạo ':copyingOrderCode===justCreated.id?'Đang sao chép mã đơn vừa tạo ':'Sao chép mã đơn vừa tạo ')+justCreated.id"
-              :phase="copiedOrderCode===justCreated.id?'success':copyingOrderCode===justCreated.id?'pending':'idle'"
-              :disabled="!!copyingOrderCode" @click="copyOrder(justCreated.id)" />
-            <button v-else
-              type="button"
-              class="customer216-copy"
-              :aria-label="'Sao chép mã đơn vừa tạo ' + justCreated.id"
-              @click="copyOrder(justCreated.id)"
-            >
-              <Copy :size="16" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-        <div class="commerce226-confirm-total">
-          <span>{{ quantity(justCreated) }} sản phẩm{{ confirmationPartiallyCancelled ? ' lúc đặt' : '' }} · {{ confirmationNeedsRefresh ? 'Số tiền lần cập nhật gần nhất' : confirmationAmountLabel }}</span
-          ><strong>{{ confirmationAmount === undefined ? 'Chưa xác nhận' : formatMoney(confirmationAmount) }}</strong
-          ><span v-if="confirmationCompleted">Đơn đã giao · Không cần thanh toán thêm</span
-          ><span v-else-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
-          ><div v-if="confirmationNeedsRefresh" class="commerce226-confirm-refresh">
-            <p role="status">{{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa xác nhận được trạng thái hoặc số tiền mới nhất.' }}</p>
-            <button v-if="ordersError || orderOffline" type="button" class="purchase-text-link" :disabled="orderOffline || ordersLoading" @click="refreshOrders">Thử lại trạng thái đơn</button>
-          </div>
-          <div v-if="!v2" class="order-confirm-actions">
-            <RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm</RouterLink>
-            <button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
-              Xem chi tiết đơn <ArrowRight :size="16" aria-hidden="true" />
-            </button>
-          </div>
-          <template v-else>
-            <button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
-              Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
-            </button><RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
-          </template>
-        </div>
-      </section>
+      <OrderConfirmationBanner
+        v-if="cancelledResult || justCreated"
+        :v2="v2"
+        :cancelled-result="cancelledResult"
+        :just-created="justCreated"
+        :confirmation-partially-cancelled="confirmationPartiallyCancelled"
+        :confirmation-needs-refresh="confirmationNeedsRefresh"
+        :confirmation-amount-label="confirmationAmountLabel"
+        :confirmation-amount="confirmationAmount"
+        :confirmation-completed="confirmationCompleted"
+        :copied-order-code="copiedOrderCode"
+        :copying-order-code="copyingOrderCode"
+        :orders-loading="ordersLoading"
+        :orders-error="ordersError"
+        :order-offline="orderOffline"
+        :shopping-return="shoppingReturn"
+        :delivery-street="deliveryStreet"
+        :display-order-code="displayOrderCode"
+        :quantity="quantity"
+        @copy-order="copyOrder"
+        @refresh-orders="refreshOrders"
+        @track-created="trackCreated"
+      />
       <p v-if="recoveryNotice" class="commerce214-stale" role="status">
         {{ recoveryNotice }}
         <button type="button" class="purchase-text-link" :disabled="orderOffline || ordersLoading" @click="refreshOrders">

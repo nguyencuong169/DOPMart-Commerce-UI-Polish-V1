@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, watch } from 'vue';
 import type { SellerRequest } from './useSellerConsole';
+import { viDateShort } from '../utils/formatDate';
 
 export const sellerReportPeriods = [
   { id: 'today', label: 'Hôm nay' },
@@ -23,7 +24,7 @@ export function sellerReportUnit(unit: Breakdown) {
 export function useSellerStatistics(request: SellerRequest, enabled: () => boolean, expire?: () => void) {
   const period = ref<Period>('today'), report = ref<Report | null>(null);
   const busy = ref(false), error = ref('');
-  const timeFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' });
+  const timeFmt = viDateShort;
   let revision = 0, requestedPage = 1;
   onScopeDispose(() => { revision++; });
   async function load(page = requestedPage) {

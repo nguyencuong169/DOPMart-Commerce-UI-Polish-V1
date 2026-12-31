@@ -14,6 +14,7 @@ import { copyText } from "../../../clipboard-copy";
 import * as customer from "../services/customer";
 import { auth } from "../stores/auth";
 import { formatMoney } from "../utils/formatMoney";
+import { formatViDateTime } from "../utils/formatDate";
 import EmptyState from "../components/common/EmptyState.vue";
 import { createId } from "../utils/createId";
 import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, type PendingPrepaid } from "../utils/pendingPrepaid";
@@ -170,8 +171,7 @@ async function readHistoryAction(id:string,origin:"retry"|"more"){
 const history = reactive<Record<string, { entries: PrepaidEntry[]; page: number; entryCount: number; busy: boolean; error: boolean }>>(Object.create(null));
 const filterCards = computed(() => (wallet.value?.cards ?? []).filter(card => (card.balance === 0) === showUsed.value));
 const balance = computed(() => (wallet.value?.cards ?? []).reduce((sum, card) => sum + (card.status === "ACTIVE" ? card.balance : 0), 0));
-const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
-const dateText = (value: string) => Number.isNaN(Date.parse(value)) ? "" : dateFormat.format(new Date(value));
+const dateText = formatViDateTime;
 const entryName: Record<PrepaidEntry["kind"], string> = { REVERSAL:"Đảo phát hành", ISSUE: "Kích hoạt thẻ", DEBIT: "Thanh toán", REFUND: "Hoàn số dư" };
 const claimFormLabel = computed(() => connected.value ? "Nhận thẻ vào tài khoản này" : "Lưu mã và đăng nhập");
 const hasClaimIntent = computed(() => route.hash === prepaidClaimAnchor || hasGiftLink.value);

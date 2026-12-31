@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useVisibleRefresh } from '../composables/useVisibleRefresh';
+import { viDateTimeShort } from '../utils/formatDate';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { actions, queueCartRefresh, personalCartStatus } from "../runtime/storefront";
 import {
@@ -81,9 +82,7 @@ const discountLabel = (offer: StageVoucher) => {
   if (offer.kind === "fixed" || (v3 && offer.kind === "shipping")) return "−" + formatMoney(offer.value);
   return "Ưu đãi";
 };
-const voucherDate = new Intl.DateTimeFormat("vi-VN", {
-  dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",
-});
+const voucherDate = viDateTimeShort;
 function formatVoucherDate(value: string) {
   return voucherDate.format(new Date(value));
 }
