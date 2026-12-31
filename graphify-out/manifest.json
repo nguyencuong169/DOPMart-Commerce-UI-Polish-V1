@@ -4566,9 +4566,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-landing-polish.spec.ts": {
-    "mtime": 1798726753.456693,
-    "seen": 1798726791.7414596,
-    "ast_hash": "1a4881affd00767d7f09175963301c72",
+    "mtime": 1798726944.3003325,
+    "seen": 1798726954.5810418,
+    "ast_hash": "8c330fb4074fb06d27c99f26ee264a8d",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
@@ -9114,15 +9114,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-v1-discovery.spec.ts": {
-    "mtime": 1798726753.456693,
-    "seen": 1798726791.7414625,
-    "ast_hash": "179c48ae640cebb2c266b24b43ac1660",
+    "mtime": 1798726944.3003325,
+    "seen": 1798726954.5810452,
+    "ast_hash": "44cf5c6230e0b9e241bb74dace0fd015",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-v1-freshness.spec.ts": {
-    "mtime": 1798726753.456693,
-    "seen": 1798726791.7414644,
-    "ast_hash": "36dada879bcd26e6914ec26bd5dde000",
+    "mtime": 1798726944.3043327,
+    "seen": 1798726954.5810468,
+    "ast_hash": "3df90cbe08510d6ea0a7222148b103b2",
     "semantic_hash": ""
   },
   "apps/storefront/tests/homeMoodRecovery.test.ts": {
