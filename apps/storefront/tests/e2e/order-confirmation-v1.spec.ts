@@ -592,3 +592,22 @@ for(const status of ['pending','confirmed','cancelled']) test('V1 exact receipt 
     await expect(panel.locator('[aria-current="step"]')).toHaveText(status==='pending'?'Chờ xác nhận':'Đã xác nhận');
   }
 });
+
+// The shared markup is extracted, but V2 and V3 keep their own isolated CSS.
+for (const design of ['v2','v3'] as const) for (const width of [390,1440]) {
+  test(`${design} confirmation retains its own success artwork and action layout at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await signed(page);
+    await page.goto(url.replace('ui=v1', 'ui='+design));
+    const banner=receipt(page);
+    await expect(banner).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
+    await expect(banner.locator('.commerce226-confirm-icon')).toHaveCSS('width',width===390?'60px':'86px');
+    await expect(banner.locator('.commerce226-confirm-icon')).toHaveCSS('border-radius','50%');
+    await expect(banner.locator('h2')).toHaveCSS('font-style','italic');
+    await expect(banner.getByRole('button',{name:'Theo dõi đơn'})).toHaveCSS('min-height','52px');
+    await expect(banner.getByRole('link',{name:'Tiếp tục mua sắm'})).toBeVisible();
+    await banner.getByRole('button',{name:'Theo dõi đơn'}).click();
+    await expect(details(page)).toBeVisible();
+  });
+}
