@@ -1,3 +1,4 @@
+import type { ClassifiedCommentOperation } from '../services/classifieds';
 import type { ClassifiedDraft } from './classifiedRules';
 
 /** One unfinished post per browser, readable only by the colleague who wrote it. Photos are files and cannot be kept. */
@@ -53,4 +54,26 @@ export function clearPendingCreate(owner: string, requestId: string): void {
   try {
     if (readPendingCreate(owner)?.requestId === requestId) localStorage.removeItem(PENDING_KEY + owner);
   } catch { /* Retaining the key is safer than allocating another. */ }
+}
+
+/** Keep an unacknowledged comment for the same account/post/tab, not all drafts.
+ * A retry after closing or refreshing uses the exact same operation key. */
+const COMMENT_KEY = 'dop_classified_comment:';
+const commentKey = (owner: string, post: string) => COMMENT_KEY + encodeURIComponent(owner) + ':' + encodeURIComponent(post);
+export function readPendingComment(owner: string, post: string): ClassifiedCommentOperation | undefined {
+  try {
+    if (!owner || !post) return;
+    const value = JSON.parse(sessionStorage.getItem(commentKey(owner, post)) ?? 'null');
+    if (!value || !/^[a-zA-Z0-9_-]{24,64}$/.test(value.requestId) || typeof value.intent !== 'string') return;
+    const intent = JSON.parse(value.intent);
+    if (!Array.isArray(intent) || intent.length !== 3 || typeof intent[0] !== 'string' || !intent[0].trim() ||
+        !(intent[1] === null || typeof intent[1] === 'string') || !Array.isArray(intent[2]) || intent[2].some((ref: unknown) => typeof ref !== 'string')) return;
+    return { intent: value.intent, requestId: value.requestId };
+  } catch { return undefined; }
+}
+export function savePendingComment(owner: string, post: string, value: ClassifiedCommentOperation): void {
+  try { if (owner && post) sessionStorage.setItem(commentKey(owner, post), JSON.stringify(value)); } catch { /* Memory key still protects the open thread. */ }
+}
+export function clearPendingComment(owner: string, post: string, key: string): void {
+  try { if (readPendingComment(owner, post)?.requestId === key) sessionStorage.removeItem(commentKey(owner, post)); } catch { /* Never erase a newer operation. */ }
 }

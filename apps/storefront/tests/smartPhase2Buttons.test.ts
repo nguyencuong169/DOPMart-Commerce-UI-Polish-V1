@@ -19,8 +19,7 @@ describe('Phase 2 Smart Buttons contracts & design-tokens.css compliance', () =>
 
     const cardCss = read('assets/styles/components/product-cards.css');
     expect(cardCss).toContain('--v1-cart-slot-width');
-    expect(cardCss).toContain('smart-cart-reveal');
-    expect(cardCss).toContain('prefers-reduced-motion:reduce');
+    expect(cardCss).toMatch(/@media \(prefers-reduced-motion:no-preference\) \{[\s\S]*?animation:cart-bridge/);
   });
 
   it('VoucherActionButton implements Lưu mã -> Đang lưu… -> Đã lưu -> Sử dụng lifecycle with lockWidth and inline alert', () => {
@@ -54,7 +53,7 @@ describe('Phase 2 Smart Buttons contracts & design-tokens.css compliance', () =>
     expect(src).toContain("mode === 'passkey' ? 'btn-secondary' : 'btn-primary'");
 
     const authCss = read('assets/styles/pages/auth.css');
-    expect(authCss).toContain('min-height: var(--btn-height-lg)');
+    expect(authCss).toContain('min-height: 46px');
     expect(authCss).toContain('border-radius: var(--radius-sm)');
     expect(authCss).toContain('background: var(--cta-primary-bg)');
   });

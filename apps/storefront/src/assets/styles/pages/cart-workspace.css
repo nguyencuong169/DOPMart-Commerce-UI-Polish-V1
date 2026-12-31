@@ -99,15 +99,94 @@ html[data-storefront-design="v1"] .cart-workspace { --cart-workspace-panel-paddi
 
 .group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room,.gs-v1-review) :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
 
-/* The optional group entry follows the actual basket in V1. */
-html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry { margin:0; }
-@media (min-width:1000px) {
-  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry {
-    grid-template-columns:minmax(0,1fr) auto; gap:8px 12px;
+/* V1 cart: one paper workspace for steps, basket, group entry and summary.
+   Discovery shelves stay outside the transaction; notices keep their status colors.
+   Do not clip this surface: the select menus and the fixed mobile rail live inside. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card {
+  min-width:0;
+  background:var(--bg-surface);
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-md);
+  box-shadow:var(--commerce-panel-shadow);
+  margin-block-end:var(--commerce-section-gap);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card :is(.purchase-layout,.purchase-column) {
+  gap:0;
+  align-items:stretch;
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > .purchase-page-header,
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > :is(.cart-empty-panel,.cart-group-entry,.v2-cart-read),
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-column > :is(.cart25-items,.cart-unavailable),
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-layout > :is(.purchase-summary,.cart-group-entry) {
+  margin:0;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  background:transparent;
+  min-width:0;
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > .purchase-page-header {
+  padding:var(--space-3) var(--v1-task-inset);
+  border-block-end:1px solid var(--border-subtle);
+}
+@media(min-width:768px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > .purchase-page-header {
+    border-start-start-radius:calc(var(--radius-md) - 1px);
+    border-start-end-radius:calc(var(--radius-md) - 1px);
   }
-  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-intro { grid-column:1; grid-row:1; }
-  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-controls { grid-column:1/-1;grid-row:2; grid-template-columns:minmax(0,1fr) 130px max-content; max-width:560px; width:100%; }
-  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-links { grid-column:2;grid-row:1; }
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > .cart-group-entry,
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-layout > .cart-group-entry,
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-column > * + .cart-unavailable {
+  border-block-start:1px solid var(--border-subtle);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .cart-unavailable {
+  border-inline-start:3px solid var(--status-warning-text);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-layout > .purchase-summary {
+  border-block-start:1px solid var(--border-subtle);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > :is(.dop-offline-banner,.purchase-note,.commerce214-stale) {
+  margin-inline:var(--v1-task-inset);
+}
+@media(min-width:960px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-layout > .purchase-column {
+    border-inline-end:1px solid var(--border-subtle);
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-layout > .purchase-summary {
+    align-self:start;
+    border-block-start:0;
+  }
+}
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card {
+    border-inline:0;
+    border-block-start:0;
+    border-radius:0;
+    box-shadow:none;
+    margin-block-end:0;
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card > .purchase-page-header {
+    padding-block:var(--space-1) var(--space-2);
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card .purchase-stepped-action .purchase-text-link {
+    min-height:var(--btn-height-md);
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-main-card :is(.cart-group-entry,.purchase-summary,.cart-empty-panel) {
+    padding-inline:var(--v1-task-inset);
+  }
+}
+
+/* Optional team ordering is a full-width secondary utility beneath both
+   shopping and summary columns, never a third floating card. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-layout > .cart-group-entry { grid-column:1/-1; margin:0; }
+@media (min-width:1000px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-layout > .cart-group-entry {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:8px 16px;
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-layout > .cart-group-entry .cart-group-intro { grid-column:1; grid-row:1; }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-layout > .cart-group-entry .cart-group-controls { grid-column:2;grid-row:1; grid-template-columns:minmax(0,1fr) 130px max-content; max-width:none; width:100%; }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-layout > .cart-group-entry .cart-group-links { grid-column:2;grid-row:2; }
 }
 
 /* A purchase must keep one primary action, even when group ordering is available. */

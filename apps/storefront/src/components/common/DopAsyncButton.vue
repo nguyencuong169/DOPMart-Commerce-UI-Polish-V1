@@ -7,6 +7,7 @@ defineOptions({ inheritAttrs: false });
 // Preserve a direct button (and the existing direct-child CSS) unless a live
 // region or a width stack is requested. A functional component forwards slots
 // as real fragment children, unlike a dynamic Fragment symbol.
+const v1 = typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1';
 const PassThrough: FunctionalComponent = (_, { slots }) => slots.default?.();
 const props = withDefaults(defineProps<{
   label: string;
@@ -20,6 +21,13 @@ const props = withDefaults(defineProps<{
   describedBy?: string;
   lockWidth?: boolean;
   phaseLabels?: Partial<Record<AsyncActionPhase, string>>;
+  // List alternative labels when a phase can have several contextual variants.
+  // Mobile copy may reserve its own shorter set; never borrow CSS from another UI.
+  reserveLabels?: readonly (string | null | undefined)[];
+  reserveMobileLabels?: readonly (string | null | undefined)[];
+  mobileIconOnly?: boolean;
+  allowRepeatSuccess?: boolean;
+  iconPosition?: 'start' | 'end';
   live?: boolean;
   liveText?: string;
   spinnerPosition?: 'start' | 'end';
@@ -30,7 +38,7 @@ const button = ref<HTMLButtonElement>();
 defineExpose({ focus: (options?: FocusOptions) => button.value?.focus(options) });
 
 const isBusy = computed(() => ['pending', 'waiting', 'checking', 'redirecting'].includes(props.phase));
-const locked = computed(() => props.disabled || isBusy.value || props.phase === 'success');
+const locked = computed(() => props.disabled || isBusy.value || (props.phase === 'success' && !(v1 && props.allowRepeatSuccess)));
 const spinning = computed(() => ['pending', 'checking', 'redirecting'].includes(props.phase));
 const stateIcon = computed(() => spinning.value ? LoaderCircle : props.phase === 'success' ? Check :
   props.phase === 'waiting' ? KeyRound : props.phase === 'retry' && props.icon !== 'key' ? RotateCw :
@@ -40,15 +48,22 @@ const iconComponent = computed(() => stateIcon.value ?? ({
   trash: Trash2, copy: Copy, refresh: RotateCw, none: null,
 }[props.icon]));
 const customIcon = computed(() => !stateIcon.value && !!slots.icon);
-const iconAtStart = computed(() => spinning.value ? props.spinnerPosition === 'start' : props.icon === 'key' || props.icon === 'cart');
+const iconAtStart = computed(() => v1 && props.iconPosition ? props.iconPosition === 'start' : spinning.value ? props.spinnerPosition === 'start' : props.icon === 'key' || props.icon === 'cart');
 const iconPhases = ['pending', 'waiting', 'checking', 'redirecting', 'success', 'retry', 'recovery', 'error'];
 const hasGhostIcon = computed(() =>
-  props.icon !== 'none' || !!slots.icon || Object.keys(props.phaseLabels ?? {}).some(phase => iconPhases.includes(phase))
+  props.icon !== 'none' || !!slots.icon || (v1 && !!props.reserveLabels?.length) || Object.keys(props.phaseLabels ?? {}).some(phase => iconPhases.includes(phase))
 );
-const reserveWidth = computed(() => props.lockWidth && !props.iconOnly && !!props.phaseLabels);
-const candidates = computed(() => reserveWidth.value
-  ? [...new Set([props.label, props.mobileLabel, ...Object.values(props.phaseLabels ?? {})].filter((label): label is string => !!label))]
-  : []);
+const explicitReserve = computed(() => v1 && !!props.reserveLabels?.length);
+const reserveWidth = computed(() => props.lockWidth && !props.iconOnly && (!!props.phaseLabels || explicitReserve.value));
+const uniqueLabels = (labels: readonly (string | null | undefined)[]) =>
+  [...new Set(labels.filter((label): label is string => !!label))];
+const separateMobile = computed(() => explicitReserve.value && !!props.reserveMobileLabels?.length && !!props.mobileLabel);
+const candidates = computed(() => reserveWidth.value ? uniqueLabels([
+  props.label, ...(separateMobile.value ? [] : [props.mobileLabel]),
+  ...Object.values(props.phaseLabels ?? {}), ...(explicitReserve.value ? props.reserveLabels ?? [] : []),
+]) : []);
+const mobileCandidates = computed(() => separateMobile.value && reserveWidth.value
+  ? uniqueLabels([props.mobileLabel, ...(props.reserveMobileLabels ?? [])]) : []);
 function onClick(event: MouseEvent) {
   if (locked.value) { event.preventDefault(); return; }
   emit('click', event);
@@ -58,12 +73,15 @@ function onClick(event: MouseEvent) {
 <template>
   <component :is="live ? 'span' : PassThrough" :class="live ? 'dop-async-wrap' : undefined">
     <button ref="button" v-bind="$attrs" class="dop-async-button"
-      :class="['dop-action-'+variant, {'dop-action-icon-only': iconOnly}]"
-      :type="type" :disabled="locked" :data-phase="phase" :aria-busy="isBusy || undefined"
+      :class="['dop-action-'+variant, {'dop-action-icon-only': iconOnly, 'dop-action-mobile-icon-only': v1 && mobileIconOnly}]"
+      :type="type" :disabled="locked" :data-phase="phase" :data-width-contract="reserveWidth ? 'reserved' : iconOnly ? 'icon' : undefined" :aria-busy="isBusy || undefined"
       :aria-describedby="describedBy ?? (typeof $attrs['aria-describedby'] === 'string' ? $attrs['aria-describedby'] : undefined)"
       :aria-label="typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : iconOnly ? label : undefined" @click="onClick">
       <component :is="reserveWidth ? 'span' : PassThrough" :class="reserveWidth ? 'dop-action-stack' : undefined">
-        <span v-for="candidate in candidates" :key="candidate" class="dop-action-ghost" :data-label="candidate" aria-hidden="true">
+        <span v-for="candidate in candidates" :key="candidate" class="dop-action-ghost" :class="{ 'dop-action-desktop-ghost': separateMobile }" :data-label="candidate" aria-hidden="true">
+          <span v-if="hasGhostIcon" class="dop-action-ghost-icon" />
+        </span>
+        <span v-for="candidate in mobileCandidates" :key="'mobile:'+candidate" class="dop-action-ghost dop-action-mobile-ghost" :data-label="candidate" aria-hidden="true">
           <span v-if="hasGhostIcon" class="dop-action-ghost-icon" />
         </span>
         <span class="dop-action-copy dop-action-active">

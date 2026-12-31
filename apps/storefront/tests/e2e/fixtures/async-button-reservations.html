@@ -1,0 +1,20 @@
+<!doctype html><html lang="vi" data-storefront-design="v1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>V1 async button reservation matrix</title></head><body><main id="app" class="storefront-layout"></main>
+<script type="module">
+import {createApp,h,ref,nextTick,defineComponent} from 'vue';
+import {X} from '@lucide/vue';
+import DopAsyncButton from '../../../src/components/common/DopAsyncButton.vue';
+import '@storefront-design.css';
+const rows=ref([]);
+window.buttonAudit={
+ async install(input){rows.value=input.map(row=>({...row,label:row.labels[0],mobileLabel:row.mobileLabels?.[0],phase:'idle',hits:0,peerHits:0}));await nextTick();},
+ rows,nextTick
+};
+const AuditRow=defineComponent({props:['row'],setup(props){return ()=>{
+ const row=props.row;
+ return h('div',{'data-audit-row':row.id,style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) 44px',alignItems:'center',gap:'6px',minWidth:0}},[
+  h(DopAsyncButton,{class:row.className,style:{justifySelf:'start',maxWidth:'100%',...(row.mobileIconOnly?{}:{minWidth:'0'})},label:row.label,mobileLabel:row.mobileLabel,phase:row.phase,variant:row.variant,icon:row.icon,reserveLabels:row.labels,reserveMobileLabels:row.mobileLabels,mobileIconOnly:row.mobileIconOnly,allowRepeatSuccess:row.allowRepeatSuccess,disabled:row.disabled,live:true,onClick:()=>row.hits++},row.customIcon?{icon:()=>h(X,{size:18,'aria-hidden':true})}:{}),
+  h('button',{type:'button',class:'btn-secondary',style:{width:'44px',height:'44px'},'aria-label':'Nút bên cạnh',onClick:()=>row.peerHits++},'·')
+ ]);
+}}});
+createApp({render:()=>h('section',{style:{display:'grid',gap:'6px',padding:'12px',maxWidth:'100%',minWidth:0}},rows.value.map(row=>h(AuditRow,{key:row.id,row})))}).mount('#app');
+</script></body></html>

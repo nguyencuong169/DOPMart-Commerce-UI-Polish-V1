@@ -280,115 +280,196 @@ html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awni
   html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .commerce-header .commerce-search .commerce-clear:is(:hover,:focus-visible) {
     color: var(--v1-nav-accent);
   }
+  /* Split dock: four stable navigation destinations and an independent cart.
+     The optional group accessory occupies another row, never another tab. */
   html[data-storefront-design="v1"] .storefront-layout .mobile-bnav {
     --bnav-cols: 4;
-    --bnav-gap: 4px;
-    --bnav-inset: 6px;
-    padding-inline: var(--bnav-inset);
-    gap: var(--bnav-gap);
-    background: var(--v1-nav-accent);
-    border-top: 0;
+    --bnav-inset: 8px;
+    --bnav-gap: 8px;
+    --bnav-cart-size: 56px;
+    --bnav-row-size: 56px;
+    grid-template-columns: repeat(4, minmax(0,1fr)) var(--bnav-gap) var(--bnav-cart-size);
+    grid-template-rows: var(--bnav-row-size);
+    column-gap: 0;
+    row-gap: 6px;
+    padding: 5px var(--bnav-inset) calc(7px + env(safe-area-inset-bottom,0px));
+    height: auto;
+    min-height: 68px;
+    background: transparent;
+    border: 0;
     box-shadow: none;
     backdrop-filter: none;
+    isolation: isolate;
   }
-  html[data-storefront-design="v1"] .storefront-layout .mobile-bnav.mobile-bnav--group-active {
-    --bnav-cols: 5;
-    padding-inline: var(--bnav-inset);
-    gap: var(--bnav-gap);
+  html[data-storefront-design="v1"] .mobile-bnav::before {
+    content: '';
+    position: absolute;
+    inset: auto calc(var(--bnav-inset) + var(--bnav-cart-size) + var(--bnav-gap)) calc(7px + env(safe-area-inset-bottom,0px)) var(--bnav-inset);
+    height: var(--bnav-row-size);
+    border: 1px solid var(--commerce-line);
+    border-radius: var(--radius-pill);
+    background: var(--commerce-paper);
+    box-shadow: var(--commerce-panel-shadow);
+    pointer-events: none;
+    z-index: -1;
+  }
+  html[data-storefront-design="v1"] .storefront-layout .mobile-bnav:has(.bnav-group-accessory) {
+    grid-template-rows: auto var(--bnav-row-size);
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track {
     position: absolute;
-    inset: 4px auto auto var(--bnav-inset);
-    width: calc((100% - 2 * var(--bnav-inset) - (var(--bnav-cols) - 1) * var(--bnav-gap)) / var(--bnav-cols));
-    height: 48px;
+    inset: auto auto calc(7px + env(safe-area-inset-bottom,0px)) var(--bnav-inset);
+    width: calc((100% - 2 * var(--bnav-inset) - var(--bnav-cart-size) - var(--bnav-gap)) / 4);
+    height: var(--bnav-row-size);
     display: grid;
-    place-items: center;
+    place-items: start center;
+    padding-block-start: 5px;
     z-index: 1;
     pointer-events: none;
-    transform: translateX(calc(var(--bnav-index) * (100% + var(--bnav-gap))));
+    transform: translateX(calc(var(--bnav-index) * 100%));
     transition: transform var(--motion-normal) var(--ease-out), opacity var(--motion-base) var(--ease-out);
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track.is-hidden { opacity: 0; }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track > span {
-    width: min(52px, 100%);
-    height: 42px;
-    border-radius: 999px;
-    background: var(--v1-nav-selected-paper);
+    width: min(44px, 100%);
+    height: 28px;
+    border-radius: var(--radius-pill);
+    background: var(--commerce-action-soft);
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item {
-    color: var(--commerce-paper);
+    grid-row: -2;
+    color: var(--commerce-muted);
     background: transparent;
     min-height: 44px;
-    min-width: 44px;
-    padding: 0;
+    min-width: 0;
+    padding: 2px 0;
     border: 0;
     box-shadow: none;
-    border-radius: 999px;
-    transition: color var(--motion-base) var(--ease-out);
+    border-radius: var(--radius-pill);
+    gap: 2px;
+    transition: color var(--motion-base) var(--ease-out), transform var(--motion-fast) var(--ease-out);
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item:is(.active,:hover,:active) {
-    color: var(--commerce-paper);
+    color: var(--commerce-ink);
     background: transparent;
     transform: none;
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item.bnav-item--selected {
-    color: var(--v1-nav-selected-ink);
+    color: var(--v1-nav-accent);
     background: transparent;
   }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item:active { transform: scale(.96); }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-icon-wrap {
     width: 44px;
-    height: 42px;
+    height: 28px;
     color: inherit;
     background: transparent !important;
   }
-  html[data-storefront-design="v1"] .mobile-bnav .bnav-item :is(.bnav-label,.bnav-account-chevron) { display: none; }
-  /* Login/register: use the common dock with readable labels, keeping the
-     approved icon-only navigation elsewhere. The dock footprint is unchanged. */
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item {
-    gap: 1px;
-    border-radius: var(--commerce-control-radius);
-  }
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-icon-wrap {
-    height: 28px;
-  }
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-active-track {
-    height: 28px;
-    /* Match the centered icon/label stack: 48px track, 28px icon, 1px gap, 13.2px label. */
-    inset-block-start: calc(4px + (48px - 28px - 1px - 1.2 * 11px) / 2);
-  }
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-active-track > span {
-    width: 48px;
-    height: 28px;
-  }
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item .bnav-label {
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-label {
     display: block;
-    color: var(--commerce-paper);
-    font-size: 11px;
+    color: inherit;
+    font-size: 10px;
     line-height: 1.2;
+    white-space: nowrap;
   }
-  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item--selected .bnav-label {
-    font-weight: 750;
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-account-chevron { display: none; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--cart {
+    grid-column: 6;
+    width: var(--bnav-cart-size);
+    height: var(--bnav-cart-size);
+    color: var(--commerce-paper);
+    background: var(--v1-nav-accent);
+    border-radius: 50%;
+    box-shadow: var(--commerce-panel-shadow);
   }
-  html[data-storefront-design="v1"] .mobile-bnav .bnav-item:focus-visible {
-    outline: 2px solid var(--commerce-paper);
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--cart:is(.active,:hover,:active,.bnav-item--selected) {
+    color: var(--commerce-paper);
+    background: var(--v1-nav-accent);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--cart .bnav-label { display: none; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--cart.bnav-item--selected { outline: 2px solid var(--v1-nav-accent); outline-offset: 2px; }
+  html[data-storefront-design="v1"] .mobile-bnav :is(.bnav-item,.bnav-group-link,.bnav-group-more,.bnav-group-switch):focus-visible {
+    outline: 2px solid var(--commerce-focus);
     outline-offset: -2px;
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item :is(.bnav-badge,.bnav-account-check) {
-    background: var(--v1-nav-selected-paper);
-    color: var(--v1-nav-accent);
-    border-color: var(--v1-nav-accent);
-  }
-  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-badge { top: 0; right: 0; }
-  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-account-check { right: 1px; bottom: 2px; }
-  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--selected :is(.bnav-badge,.bnav-account-check) {
     background: var(--v1-nav-accent);
     color: var(--commerce-paper);
-    border-color: var(--v1-nav-selected-paper);
+    border-color: var(--commerce-paper);
   }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-badge { top: -1px; right: -1px; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-account-check { right: 1px; bottom: 2px; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--cart .bnav-badge { background: var(--commerce-ink); }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-accessory {
+    grid-column: 1/-1;
+    grid-row: 1;
+    display: flex;
+    align-items: stretch;
+    min-height: 52px;
+    min-width: 0;
+    gap: 4px;
+    color: var(--status-success-text);
+    background: var(--status-success-bg);
+    border: 1px solid var(--status-success-border);
+    border-radius: var(--commerce-panel-radius);
+    box-shadow: var(--commerce-panel-shadow);
+    overflow: hidden;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-link {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+    color: inherit;
+    padding: 6px 10px;
+    text-decoration: none;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-link > svg { flex: none; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-icon { position: relative; display: grid; place-items: center; flex: none; min-width: 27px; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-count { top: -7px; right: -3px; left:auto; background: var(--status-success-text); color: var(--commerce-paper); border:1px solid var(--status-success-bg); }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-switch {
+    min-height:44px;
+    flex: none;
+    padding-inline: 8px;
+    margin-inline-end: 4px;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-inline-start: 1px solid var(--status-success-border);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-copy { display: grid; min-width: 0; flex: 1; gap: 2px; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-copy :is(strong,small) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-copy strong { font-size: var(--text-sm); }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-copy small { display:flex; flex-wrap:wrap; column-gap:4px; font-size:11px; white-space:normal; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-status { flex:none; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-status::before { content:'· '; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-accessory[data-state="paused"] {
+    color: var(--status-warning-text);
+    background: var(--status-warning-bg);
+    border-color: var(--status-warning-border);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-group-more {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    align-self: center;
+    color: inherit;
+    background: transparent;
+    border: 0;
+    border-inline-start: 1px solid var(--status-success-border);
+  }
+  html[data-storefront-design="v1"] .bnav-accessory-enter-active,
+  html[data-storefront-design="v1"] .bnav-accessory-leave-active { transition: opacity var(--motion-normal) var(--ease-out), translate var(--motion-normal) var(--ease-out); }
+  html[data-storefront-design="v1"] :is(.bnav-accessory-enter-from,.bnav-accessory-leave-to) { opacity: 0; translate: 0 12px; }
   /* Native dialog retains keyboard/focus/Escape; dock stays below. */
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) {
     position: fixed;
-    inset: auto 8px calc(64px + env(safe-area-inset-bottom,0px));
+    inset: auto 0 0;
     margin: 0;
     width: auto;
     max-width: none;
@@ -397,128 +478,170 @@ html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awni
     max-block-size: min(680px, calc(100dvh - 80px - env(safe-area-inset-bottom,0px)));
     overflow: auto;
     overscroll-behavior: contain;
-    padding: 8px;
+    padding: 12px 16px max(16px, env(safe-area-inset-bottom,0px));
     border: 1px solid var(--commerce-line);
-    border-radius: var(--commerce-panel-radius);
+    border-radius: var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
     background: var(--commerce-paper);
     color: var(--commerce-ink);
     box-shadow: var(--commerce-panel-shadow);
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu):not([open]) { display: none; }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)[open] {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu):not([open]) { display: none; }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu)[open] {
     display: block;
     animation: v1-nav-sheet-enter var(--motion-normal) var(--ease-out) both;
   }
+  @keyframes v1-nav-scrim-enter { from { opacity: 0; } to { opacity: 1; } }
   @keyframes v1-nav-sheet-enter {
-    from { opacity: 0; translate: 0 8px; }
+    from { opacity: 0; translate: 0 100%; }
     to { opacity: 1; translate: 0 0; }
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)::backdrop {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu)::backdrop {
     background: color-mix(in srgb,var(--commerce-ink) 30%,transparent);
+    animation: v1-nav-scrim-enter var(--motion-normal) var(--ease-out) both;
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav {
+  /* One submenu hierarchy for all V1 dock sheets: the labels are the
+     destination, not another layer of cards. Account retains named groups,
+     but shares the same single-column row treatment and selection state. */
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .account-sheet-head {
+    gap: var(--space-3);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .account-sheet-head h2 {
+    font: var(--font-bold) var(--text-lg)/1.3 var(--font-heading);
+    color: var(--text-primary);
+    margin: 0;
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .account-sheet-head button {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--commerce-neutral);
+    color: var(--text-primary);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav {
     display: grid;
     grid-template-columns: minmax(0,1fr);
-    gap: 4px;
+    gap: 0;
     padding: 0;
     margin: 0;
     overflow: visible;
     mask-image: none;
+    -webkit-mask-image: none;
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > p {
-    margin: 8px 8px 2px;
-    color: var(--commerce-muted);
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) :is(.customer26-nav > p,.account-sheet-context h3) {
+    margin: var(--space-3) var(--space-1) var(--space-1);
+    font: var(--font-bold) var(--text-xs)/1.4 var(--font-body);
+    letter-spacing: .025em;
+    color: var(--text-secondary);
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button) {
     display: grid;
-    grid-template-columns: 22px minmax(0,1fr) 16px;
+    grid-template-columns: 32px minmax(0,1fr) 16px;
     align-items: center;
-    gap: 10px;
-    min-height: 44px;
+    gap: var(--space-3);
+    width: 100%;
+    min-width: 0;
+    min-height: 50px;
     height: auto;
-    padding: 6px 10px;
+    padding: var(--space-2) var(--space-1);
     border: 1px solid transparent;
-    border-radius: var(--commerce-control-radius);
+    border-block-end-color: var(--border-subtle);
+    border-radius: 0;
     background: var(--commerce-paper);
-    color: var(--commerce-ink);
+    color: var(--text-primary);
+    font: var(--font-semibold) var(--text-sm)/1.35 var(--font-body);
     white-space: normal;
-    line-height: 1.35;
+    text-align: start;
     text-decoration: none;
     box-shadow: none;
+    overflow-wrap: anywhere;
+    transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a svg { color: var(--v1-nav-accent); }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a:hover:not([aria-current="page"]) { background: var(--commerce-neutral); }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a[aria-current="page"] {
-    background: var(--v1-nav-accent);
-    color: var(--commerce-paper);
-    border-color: transparent;
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button) > span {
+    min-width: 0;
+    font: inherit;
+    color: inherit;
   }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a[aria-current="page"] svg { color: inherit; }
-  /* Account links are a compact two-column grid; preserve all destinations.
-     Context actions remain a single, separate utility row. */
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav {
-    grid-template-columns: repeat(2,minmax(0,1fr));
-    gap: var(--space-2);
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button) > svg:first-child {
+    box-sizing: border-box;
+    width: 32px;
+    height: 32px;
+    padding: 6px;
+    background: transparent;
+    color: var(--bnav-sheet-icon-ink, var(--commerce-ink));
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > p {
-    grid-column: 1 / -1;
-    margin: var(--space-2) var(--space-1) 0;
-    color: var(--text-secondary);
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button) > svg:last-child:not(:first-child) {
+    display: block;
+    width: 16px;
+    height: 16px;
+    color: var(--bnav-sheet-icon-ink, var(--commerce-ink));
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > a {
-    grid-template-columns: 20px minmax(0,1fr);
-    min-block-size: 48px;
-    gap: var(--space-2);
-    padding: var(--space-2);
-    border-color: var(--border-default);
-    color: var(--text-primary);
-    font-size: var(--text-label);
-    line-height: 1.35;
+  /* Retain the approved B+C icon palette without the newly introduced tiles.
+     All four sheets still have the same 32px visual gutter and row height. */
+  html[data-storefront-design="v1"] :is(dialog#mobile-deals-menu,dialog#mobile-community-menu) {
+    --bnav-sheet-icon-ink: var(--v1-nav-accent);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > a svg {
-    color: var(--text-secondary);
+  html[data-storefront-design="v1"] dialog#mobile-account-menu {
+    --bnav-sheet-icon-ink: var(--text-secondary);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav .customer26-nav-arrow {
-    display: none;
+  @media (hover: hover) and (pointer: fine) {
+    html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button):hover:not([aria-current="page"]):not(:disabled) {
+      background: var(--cta-ghost-hover);
+    }
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > a:hover:not([aria-current="page"]) {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav :is(a,button):active:not([aria-current="page"]):not(:disabled) {
     background: var(--cta-ghost-hover);
-    color: var(--text-primary);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > a[aria-current="page"] {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav a[aria-current="page"] {
     background: var(--selection-bg);
     border-color: var(--selection-border);
+    border-radius: var(--commerce-control-radius);
     color: var(--selection-text);
-    box-shadow: none;
+    font-weight: var(--font-bold);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu > .customer26-nav > a[aria-current="page"] svg {
+  html[data-storefront-design="v1"] dialog#mobile-account-menu .customer26-nav a[aria-current="page"] > svg {
     color: var(--selection-text);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu :is(a,button):focus-visible {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) :is(a,button):focus-visible {
     outline: var(--focus-outline);
     outline-offset: -2px;
   }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav button.is-destructive:not(:disabled) {
+    color: var(--status-danger-text);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav button.is-destructive:not(:disabled) > svg {
+    color: var(--status-danger-text);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav button:disabled {
+    color: var(--cta-disabled-text);
+    cursor: not-allowed;
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) .customer26-nav button:disabled > svg {
+    color: var(--cta-disabled-text);
+  }
+  html[data-storefront-design="v1"] dialog#mobile-group-menu .group-dock-members {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 1px solid var(--border-subtle);
+    margin-inline-start: var(--space-3);
+    gap: 0;
+  }
+  html[data-storefront-design="v1"] dialog#mobile-group-menu .group-dock-action[aria-expanded] > svg:last-child {
+    transition: rotate var(--motion-fast) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] dialog#mobile-group-menu .group-dock-action[aria-expanded="true"] > svg:last-child { rotate: 180deg; }
   html[data-storefront-design="v1"] dialog#mobile-account-menu .account-sheet-context {
-    border-block-end: 1px solid var(--border-subtle); padding-block-end: var(--space-2); margin-block-end: var(--space-2);
+    padding-block-end: var(--space-2);
   }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu .account-sheet-context h3 {
-    font: 700 var(--text-label)/1.4 var(--font-body); color: var(--text-secondary); margin: var(--space-1) var(--space-2);
-  }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu .account-sheet-context button {
-    display: grid; grid-template-columns: 22px minmax(0,1fr) 16px; align-items: center; text-align: start;
-    gap: var(--space-2); min-block-size: var(--btn-height-md); padding: var(--space-2);
-    border: 1px solid transparent; border-radius: var(--commerce-control-radius);
-    background: var(--commerce-paper); color: var(--commerce-ink);
-  }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu .account-sheet-context :is(button,a) svg { color: var(--text-secondary); }
-  html[data-storefront-design="v1"] dialog#mobile-account-menu .account-sheet-context button:hover:not(:disabled) { background: var(--commerce-neutral); }
-  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .account-sheet-head button {
-    background: var(--commerce-neutral);
-    color: var(--commerce-ink);
+  html[data-storefront-design="v1"] dialog#mobile-account-menu .customer26-sidebar-footer {
+    padding-block-start: var(--space-2);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-storefront-design="v1"] :is(.site-header.commerce-header,.mobile-bnav .bnav-item,.bnav-active-track,.saas-links,.commerce-primary-nav > a,.saas-community-button,.commerce-suggestions.v1-awning-popup,dialog#mobile-account-menu,dialog#mobile-deals-menu) {
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu)::backdrop { animation: none; }
+  html[data-storefront-design="v1"] :is(.site-header.commerce-header,.mobile-bnav .bnav-item,.bnav-active-track,.bnav-group-accessory,.mobile-context-sheet .customer26-nav :is(a,button),#mobile-account-menu .customer26-nav :is(a,button),.mobile-context-sheet .group-dock-action[aria-expanded] > svg:last-child,.saas-links,.commerce-primary-nav > a,.saas-community-button,.commerce-suggestions.v1-awning-popup,dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu) {
     animation: none !important;
     transition: none !important;
   }

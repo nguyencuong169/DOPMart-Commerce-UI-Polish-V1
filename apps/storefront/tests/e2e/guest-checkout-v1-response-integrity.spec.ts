@@ -1,3 +1,4 @@
+import {captureButtonSize,expectButtonSize} from './visualFixture';
 import {expect,test,type Page} from '@playwright/test';
 import type {GuestAttempt,GuestLine} from '../../src/utils/guestCheckout';
 import {enter,guestPartner,targets} from './guestCheckoutTargets';
@@ -156,9 +157,10 @@ test('V1 guest quote retry locks its own action and coalesces same-basket online
  let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let retries=0;
  await page.route('**/api/commerce/guest/quote',async route=>{retries++;await gate;await route.fallback();});
  const action=page.locator('.guest-summary button.dop-async-button[data-phase="checking"]');
+ const size=await captureButtonSize(retry);
  try{
   await retry.click();await expect.poll(()=>retries).toBe(1);
-  await expect(action).toHaveText('Đang kiểm tra…');await expect(action).toHaveAttribute('aria-busy','true');
+  await expect(action).toHaveText('Đang kiểm tra…');await expect(action).toHaveAttribute('aria-busy','true');await expectButtonSize(action,size);
   await expect(action).toBeDisabled();await expect(submit(page)).toBeDisabled();
   await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));});
   await action.dispatchEvent('click');
@@ -193,10 +195,11 @@ test('V1 guest form fields surface inline validation and autofocus the invalid f
  expect(s.posts).toHaveLength(0);
 });
 
-for(const width of [390,1440]) test('V1 guest flow preserves selection, payment, processing and receipt '+width,async({page})=>{
- await page.setViewportSize({width,height:width===390?844:900});
+for(const width of [320,390,1440]) test('V1 guest flow preserves selection, payment, processing and receipt '+width,async({page})=>{
+ await page.setViewportSize({width,height:width<768?844:900});
  const state=await fixture(page);
  await enter(page,'v1',targets[0]!.origin);
+ if(width===320)await page.evaluate(()=>document.documentElement.style.fontSize='125%');
  const delivery=page.getByRole('radio',{name:/DOP giao hàng/});
  await delivery.check();
  await expect(delivery).toBeChecked();
@@ -205,6 +208,8 @@ for(const width of [390,1440]) test('V1 guest flow preserves selection, payment,
  await expect(submit(page)).toBeEnabled();
  const total=width<768?page.locator('.guest-v1-rail-amount strong'):page.locator('.guest-grand strong');
  await expect(total).toBeVisible();
+ const ctaSize=await captureButtonSize(submit(page));
+ expect(ctaSize.height).toBeGreaterThanOrEqual(44);
  let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);let requests=0;
  await page.route('**/api/commerce/guest/checkout',async route=>{requests++;await gate;await route.fallback();});
  try{
@@ -212,6 +217,7 @@ for(const width of [390,1440]) test('V1 guest flow preserves selection, payment,
   const waiting=page.getByRole('button',{name:'Đang kiểm tra…',exact:true});
   await expect(waiting).toBeDisabled();
   await expect(waiting).toHaveAttribute('aria-busy','true');
+  expect(await waiting.evaluate(e=>{const copy=e.querySelector<HTMLElement>('.dop-action-copy');return e.getBoundingClientRect().height>=44&&(!copy||copy.scrollWidth<=copy.clientWidth+1)&&document.documentElement.scrollWidth<=innerWidth+1})).toBe(true);
  }finally{release();}
  await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
  expect(state.posts).toHaveLength(1);

@@ -2824,7 +2824,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 }
 /* Stable action slot: animate the reveal, never the width, type or price rail. */
 .storefront-layout { --v1-cart-slot-width:calc(var(--v1-quantity-hit) * 2 + var(--v1-quantity-count)); }
-.smart-cart-control { position:relative; display:flex; align-items:center; justify-content:flex-end; min-inline-size:0; }
+.smart-cart-control { display:flex; align-items:center; justify-content:flex-end; min-inline-size:0; }
 .commerce-product-card .product-bottom:has(> .smart-cart-control) {
   display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto var(--commerce-touch);
   align-items:center; gap:2px 0; min-block-size:0; padding-inline:0;
@@ -2864,85 +2864,68 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
 }
 @container commerce-card (max-width:163px) {
-  .smart-cart-multi .product-bottom:not(.card-wide-price):has(> .smart-cart-control > .cart-add-btn):not(:has(.card-action-state)) {
-    grid-template-columns:minmax(0,1fr) var(--v1-quantity-hit);
-    grid-template-rows:minmax(var(--commerce-touch),auto); gap:0 4px;
-  }
-  .smart-cart-multi .product-bottom:not(.card-wide-price) > .smart-cart-control:has(> .cart-add-btn):not(:has(.card-action-state)) {
-    grid-column:2; grid-row:1;
+  .commerce-product-card .product-bottom > .smart-cart-control > .card-qty-stepper {
+    inline-size:100%;
+    grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
+    --v1-quantity-count:calc(100cqi - 2 * var(--v1-quantity-hit));
   }
 }
 #pdp-view .pdp25-mobile-basket > .smart-cart-control { justify-content:center; inline-size:100%; }
+/* Keep the old cart centre as the + anchor. Only paint moves, never the
+   price column, the button hit targets or the containing grid. */
 @media (prefers-reduced-motion:no-preference) {
-  /* Right-anchored unfurl: right red circle stays planted while capsule, minus & count glide out to the left. */
-  .smart-cart-control[data-morph-dir="expand"] > :is(.card-qty-stepper,.purchase-quantity,.card-unit-summary) {
-    animation:smart-cart-reveal 280ms cubic-bezier(0.22,1,0.36,1) both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper::before {
+    transform-origin:right center;
+    animation:cart-bridge 280ms ease;
   }
-  .smart-cart-control[data-morph-dir="expand"] > :is(.card-qty-stepper,.purchase-quantity) button:first-child {
-    animation:smart-cart-minus-glide 280ms cubic-bezier(0.22,1,0.36,1) both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child::before,
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child > svg:not(.dop-qty-spinner) {
+    animation:cart-unfold 280ms ease;
   }
-  .smart-cart-control[data-morph-dir="expand"] > :is(.card-qty-stepper,.purchase-quantity) output {
-    animation:smart-cart-count-pop 260ms cubic-bezier(0.22,1,0.36,1) 30ms both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper output {
+    animation:cart-count 140ms 155ms ease backwards;
   }
-  .smart-cart-control[data-morph-dir="expand"] > :is(.card-qty-stepper,.purchase-quantity) button:last-child svg {
-    animation:smart-cart-plus-spin 260ms cubic-bezier(0.22,1,0.36,1) both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:last-child > svg:not(.dop-qty-spinner) {
+    animation:cart-plus 220ms ease;
   }
-  /* Right-anchored collapse: ghost capsule retracts rightward into the anchored circular cart button. */
-  .smart-cart-control[data-morph-dir="collapse"]::after {
+  /* Retract only the painted rail. The returning cart remains fully opaque. */
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control[data-smart-cart-mode="add"] {
+    position:relative;
+    isolation:isolate;
+  }
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control[data-smart-cart-mode="add"]::before {
     content:"";
     position:absolute;
-    inset-block:calc((var(--v1-quantity-hit) - var(--v1-quantity-dot)) / 2);
-    inset-inline-end:calc((var(--v1-quantity-hit) - var(--v1-quantity-dot)) / 2);
-    inline-size:calc(min(100%,var(--v1-cart-slot-width)) - (var(--v1-quantity-hit) - var(--v1-quantity-dot)));
-    border-radius:var(--radius-pill);
-    background:var(--bg-subtle);
-    border:1px solid var(--border-default);
     pointer-events:none;
-    z-index:0;
-    animation:smart-cart-retract 240ms cubic-bezier(0.22,1,0.36,1) both;
+    z-index:-1;
+    inset-inline:calc((var(--v1-quantity-hit) - var(--v1-quantity-dot)) / 2) calc(var(--v1-quantity-hit) / 2);
+    height:var(--v1-quantity-track);
+    border:1px solid var(--border-default);
+    border-radius:var(--radius-pill) 0 0 var(--radius-pill);
+    background:var(--bg-subtle);
+    transform-origin:right center;
+    transform:scaleX(0);
+    animation:cart-retract 210ms ease;
   }
-  .smart-cart-control[data-morph-dir="collapse"] > .cart-add-btn {
-    position:relative;
-    z-index:1;
-    animation:smart-cart-btn-settle 240ms cubic-bezier(0.22,1,0.36,1) both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .cart-add-btn > .cart-add-cart-icon {
+    animation:cart-return 230ms var(--ease-out);
   }
-  .smart-cart-control[data-morph-dir="collapse"] > .cart-add-btn svg {
-    animation:smart-cart-icon-pop 240ms cubic-bezier(0.22,1,0.36,1) both;
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-unit-summary {
+    animation:cart-count 180ms var(--ease-out);
   }
 }
-@keyframes smart-cart-reveal {
-  from { clip-path:inset(0 0 0 calc(100% - var(--v1-quantity-hit)) round var(--radius-pill)); }
-  to { clip-path:inset(0 0 0 0 round var(--radius-pill)); }
+@keyframes cart-retract { from { transform:scaleX(1); } }
+@keyframes cart-return {
+  from { rotate:14deg; scale:.76; }
+  65% { rotate:-3deg; scale:1.04; }
 }
-@keyframes smart-cart-minus-glide {
-  from { opacity:0; transform:translateX(26px) scale(.72); }
-  to { opacity:1; transform:translateX(0) scale(1); }
+@keyframes cart-bridge { from { transform:scaleX(0); } }
+@keyframes cart-unfold {
+  from { translate:calc(var(--v1-quantity-hit) + var(--v1-quantity-count)) 0; opacity:0; }
+  35% { opacity:1; }
 }
-@keyframes smart-cart-count-pop {
-  from { opacity:0; transform:translateY(55%) scale(.88); }
-  to { opacity:1; transform:translateY(0) scale(1); }
-}
-@keyframes smart-cart-plus-spin {
-  from { transform:rotate(-90deg) scale(.8); }
-  to { transform:rotate(0deg) scale(1); }
-}
-@keyframes smart-cart-retract {
-  from { opacity:.95; clip-path:inset(0 0 0 0 round var(--radius-pill)); }
-  to { opacity:0; clip-path:inset(0 0 0 calc(100% - var(--v1-quantity-dot)) round var(--radius-pill)); }
-}
-@keyframes smart-cart-btn-settle {
-  from { transform:scale(.92); }
-  to { transform:scale(1); }
-}
-@keyframes smart-cart-icon-pop {
-  from { opacity:.65; transform:scale(.78) rotate(12deg); }
-  to { opacity:1; transform:scale(1) rotate(0deg); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .smart-cart-control > :is(.card-qty-stepper,.purchase-quantity,.card-unit-summary,.cart-add-btn),
-  .smart-cart-control > :is(.card-qty-stepper,.purchase-quantity) :is(button,output,svg),
-  .smart-cart-control::after { animation:none!important; transition:none!important; }
-}
+@keyframes cart-plus { from { rotate:-18deg; scale:.7; } }
+@keyframes cart-count { from { opacity:0; translate:0 3px; } }
 
 .commerce-product-card .cart-add-btn:has(.card-action-state) {
   inline-size:fit-content;

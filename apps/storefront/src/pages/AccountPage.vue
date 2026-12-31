@@ -1088,9 +1088,9 @@ const activeOrderArtwork = computed(() => {
             <RouterLink to="/deals" @click="close"><Ticket :size="19" aria-hidden="true"/><span>Khám phá ưu đãi</span><ChevronRight :size="15" aria-hidden="true"/></RouterLink>
           </template>
           <template v-if="!v2 && isSignedIn" #footer>
-            <button type="button" class="acct-logout" :disabled="busy" :aria-busy="logoutBusy||undefined" @click="logout">
-              <LogOut :size="19" aria-hidden="true"/><span>{{ logoutBusy ? "Đang đăng xuất…" : "Đăng xuất" }}</span>
-            </button>
+            <DopAsyncButton class="acct-logout" variant="ghost" icon="none" icon-position="start" :disabled="busy"
+              :label="logoutBusy ? 'Đang đăng xuất…' : 'Đăng xuất'" :reserve-labels="['Đang đăng xuất…', 'Đăng xuất']"
+              :phase="logoutBusy?'pending':'idle'" @click="logout"><template #icon><LogOut :size="18" aria-hidden="true"/></template></DopAsyncButton>
           </template>
         </CustomerNav>
         <div class="customer26-content" :class="{ 'v1-settings-workspace': settingsWorkspace }">
@@ -1235,7 +1235,7 @@ const activeOrderArtwork = computed(() => {
                 </div>
                 <div v-if="rebuySummaryError || overviewRebuyRetrying" class="acct-reorder-feedback" role="status">
                   <p>{{ overviewRebuyRetrying ? "Đang kiểm tra gợi ý mua lại…" : rebuySummaryError }}</p><DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh"
-                    :phase="overviewRebuyRetrying?'checking':'retry'" :label="overviewRebuyRetrying?'Đang tải…':'Thử lại'" :disabled="ordersLoading || overviewRebuyRetrying" @click="retryOverviewRebuy"/>
+                    :reserve-labels="['Đang tải…', 'Thử lại']" :phase="overviewRebuyRetrying?'checking':'retry'" :label="overviewRebuyRetrying?'Đang tải…':'Thử lại'" :disabled="ordersLoading || overviewRebuyRetrying" @click="retryOverviewRebuy"/>
                 </div>
                 <div v-else-if="repeatCards.length" class="customer26-order-products">
                   <div
@@ -1434,7 +1434,7 @@ const activeOrderArtwork = computed(() => {
               </button>
             </p>
             <p v-if="wishError" class="customer26-error" role="alert">
-              {{ wishError }} <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="ghost" icon="refresh" :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang tải…':'Thử lại'" @click="refreshWishes"/>
+              {{ wishError }} <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang tải…':'Thử lại'" @click="refreshWishes"/>
             </p>
             <p v-else-if="!v2 && wishLoading && !wishes.length" role="status" class="customer26-muted">Đang tải danh sách đã lưu…</p>
             <div
@@ -1575,7 +1575,7 @@ const activeOrderArtwork = computed(() => {
                 >
               </div>
               <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="bulkBusy?'Đang thêm…':forGroup?'Thêm vào giỏ nhóm':'Thêm vào giỏ cá nhân'"
-                :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
+                :reserve-labels="['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ cá nhân']" :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
               <button v-else
                 class="purchase-btn purchase-btn-primary"
                 :disabled="
@@ -1637,8 +1637,8 @@ const activeOrderArtwork = computed(() => {
               @action="loadSavedVouchers"
             />
             <template v-else>
-              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <DopAsyncButton variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.walletLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.walletLoading?'Đang tải…':'Thử lại'" @click="loadSavedVouchers"/></p>
-              <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
+              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <DopAsyncButton variant="ghost" icon="refresh" class="purchase-text-link" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="dealsState.walletLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.walletLoading?'Đang tải…':'Thử lại'" @click="loadSavedVouchers"/></p>
+              <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
               <div v-if="issuerWallet" class="v1-wallet-toolbar">
                 <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
                   <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn purchase-btn-outline"
@@ -1748,7 +1748,7 @@ const activeOrderArtwork = computed(() => {
             </div>
             <div v-if="!v2 && accountMobile" class="v1-profile-summary">
               <div v-if="customer.remote && !customer.profileReady.value" class="purchase-note" role="status">
-                Chưa tải được hồ sơ. <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :phase="profileReadBusy?'checking':'retry'" :label="profileReadBusy?'Đang tải…':'Tải lại'" @click="retryProfileRead"/>
+                Chưa tải được hồ sơ. <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="profileReadBusy?'checking':'retry'" :label="profileReadBusy?'Đang tải…':'Tải lại'" @click="retryProfileRead"/>
               </div>
               <dl v-else><div><dt>Họ và tên</dt><dd>{{ auth.profile.name || "Chưa cập nhật" }}</dd></div>
                   <div><dt>Điện thoại</dt><dd>{{ auth.profile.phone || "Chưa cập nhật" }}</dd></div>
@@ -1823,7 +1823,7 @@ const activeOrderArtwork = computed(() => {
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
                   @pointerdown.prevent
                   :label="profileChecking?'Đang kiểm tra…':busyTask==='profile'?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
-                  :phase="profilePhase" :disabled="busy"/>
+                  :reserve-labels="['Đang kiểm tra…', 'Đang lưu…', 'Kiểm tra lại', 'Đã lưu', 'Lưu thay đổi']" :phase="profilePhase" :disabled="busy"/>
                 <button v-else
                   type="submit"
                   class="purchase-btn purchase-btn-primary"
@@ -1864,7 +1864,7 @@ const activeOrderArtwork = computed(() => {
             <p v-if="addressError || addressRetrying" :class="addressRetrying?'purchase-note':'customer26-error'" :role="addressRetrying?'status':'alert'">
               {{ addressRetrying ? "Đang kiểm tra sổ địa chỉ…" : addressError }}
               <DopAsyncButton v-if="!v2&&customer.remote&&!confirmDelete" class="purchase-text-link" variant="ghost" icon="refresh"
-                :phase="addressRetrying?'checking':'retry'" :disabled="busy || addressLoading" :label="addressRetrying?'Đang tải…':'Thử lại'" @click="retryAddresses"/>
+                :reserve-labels="['Đang tải…', 'Thử lại']" :phase="addressRetrying?'checking':'retry'" :disabled="busy || addressLoading" :label="addressRetrying?'Đang tải…':'Thử lại'" @click="retryAddresses"/>
               <button v-else-if="v2&&customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button>
             </p>
             <div
@@ -2011,7 +2011,7 @@ const activeOrderArtwork = computed(() => {
                 <button v-if="!v2" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeAddress">Hủy</button>
                 <!-- Avoid a blur-inserted inline error moving the submit target mid-pointer. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @pointerdown.prevent
-                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :phase="addressPhase" :disabled="busy"/>
+                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :reserve-labels="['Đang kiểm tra…', 'Đang lưu…', 'Kiểm tra lại', 'Lưu địa chỉ']" :phase="addressPhase" :disabled="busy"/>
                 <button v-else
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"

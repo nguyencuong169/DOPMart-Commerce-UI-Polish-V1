@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contactAction, contactPhone } from '../src/utils/classifiedContact';
-import { dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate } from '../src/utils/classifiedDraftStore';
+import { dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate, readPendingComment, savePendingComment, clearPendingComment } from '../src/utils/classifiedDraftStore';
 import { filtersFromQuery, filtersToQuery } from '../src/utils/classifiedFilters';
 import { holdNewPosts } from '../src/utils/classifiedRefresh';
 
@@ -83,5 +83,20 @@ describe('post draft', () => {
     expect(readDraft('vy@dop.vn')).toBeNull();
     vi.stubGlobal('localStorage', undefined);
     expect(() => saveDraft('vy@dop.vn', draft)).not.toThrow();
+  });
+});
+
+describe('unacknowledged thread comment',()=>{
+  it('isolates exact operation by account and post, and clears only its own acknowledged key',()=>{
+    const values=new Map<string,string>();
+    vi.stubGlobal('sessionStorage',{getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>values.set(k,v),removeItem:(k:string)=>values.delete(k)});
+    const one={requestId:'a'.repeat(36),intent:JSON.stringify(['Xin chào','root',['m1']])};
+    const two={requestId:'b'.repeat(36),intent:JSON.stringify(['Ý khác',null,[]])};
+    savePendingComment('owner','post',one);expect(readPendingComment('owner','post')).toEqual(one);
+    expect(readPendingComment('other','post')).toBeUndefined();expect(readPendingComment('owner','other')).toBeUndefined();
+    savePendingComment('owner','post',two);clearPendingComment('owner','post',one.requestId);
+    expect(readPendingComment('owner','post')).toEqual(two);
+    clearPendingComment('owner','post',two.requestId);expect(readPendingComment('owner','post')).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 });

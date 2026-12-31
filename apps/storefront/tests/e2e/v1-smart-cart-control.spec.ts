@@ -22,9 +22,14 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  expect(a.x+a.width/2).toBeGreaterThan(r.x+r.width/2);expect(a.height).toBeGreaterThanOrEqual(44);
  const disk=await add.evaluate(e=>{const c=getComputedStyle(e);return e.getBoundingClientRect().width-parseFloat(c.paddingInlineStart)-parseFloat(c.paddingInlineEnd)});
  expect(disk).toBeCloseTo(width<=359?34:width<768?36:40,0);
- expect(Math.abs(a.y+a.height/2-p0.y-p0.height/2)).toBeLessThanOrEqual(2);
- expect(p0.x+p0.width).toBeLessThanOrEqual(a.x+1);
  const narrow=await card.evaluate(el=>parseFloat(getComputedStyle(el).width)-parseFloat(getComputedStyle(el).paddingLeft)-parseFloat(getComputedStyle(el).paddingRight)-2<164);
+ if(narrow){
+  // Even the empty multi-unit card reserves the same second-row slot.
+  expect(p0.y+p0.height).toBeLessThanOrEqual(a.y);
+ }else{
+  expect(Math.abs(a.y+a.height/2-p0.y-p0.height/2)).toBeLessThanOrEqual(2);
+  expect(p0.x+p0.width).toBeLessThanOrEqual(a.x+1);
+ }
  await add.click();await expect(picker).toBeVisible();await expect(large.locator('img')).toHaveAttribute('src',/packshot\.webp/);
  const popup=await picker.boundingBox(),row=await large.boundingBox(),image=await large.locator('.card-unit-art').boundingBox(),action=await large.locator('.cart-add-btn').boundingBox();
  expect(popup!.x).toBeGreaterThanOrEqual(0);expect(popup!.x+popup!.width).toBeLessThanOrEqual(width);
@@ -56,7 +61,8 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  await expect.poll(count).toEqual(expect.arrayContaining([expect.objectContaining({unitId:'box',qty:2}),expect.objectContaining({unitId:'pack',qty:1})]));
  if(process.env.SMART_SHOTS)await page.screenshot({path:testInfo.outputPath('picker.png'),animations:'disabled'});
  await page.keyboard.press('Escape');await expect(picker).toHaveCount(0);await expect(summary).toBeFocused();await expect(price).toHaveText('10.500đ');await expect(art).toHaveAttribute('src',/box\.webp/);
- expect(Math.abs((await geometry()).h-first.h)).toBeLessThanOrEqual(narrow?44:1);
+ expect(Math.abs((await geometry()).h-first.h)).toBeLessThanOrEqual(1);
+ expect(Math.abs((await summary.boundingBox())!.y-a.y)).toBeLessThanOrEqual(1);
  if(process.env.SMART_SHOTS)await page.screenshot({path:testInfo.outputPath('mixed.png'),animations:'disabled'});
  await summary.click();await large.locator('.card-qty-btn').first().click();await expect(large.getByRole('button',{name:/Thêm Lốc/})).toBeVisible();await expect(single.locator('output')).toHaveText('2');await page.keyboard.press('Escape');
  await expect(inline.locator('output')).toHaveText('2');await inline.locator('.card-qty-btn').first().click();await inline.locator('.card-qty-btn').first().click();await expect(add).toBeVisible();await expect.poll(count).toEqual([]);expect(Math.abs((await geometry()).h-first.h)).toBeLessThanOrEqual(1);

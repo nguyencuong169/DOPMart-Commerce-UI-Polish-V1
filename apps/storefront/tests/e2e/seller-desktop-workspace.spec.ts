@@ -1,3 +1,4 @@
+import {captureButtonSize,expectButtonSize} from './visualFixture';
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -343,16 +344,19 @@ test('V1 seller import preview/commit keep the exact waiting CTA and block dupli
  const paste=page.locator('#seller-import-paste');
  await paste.fill('Mã hệ thống (để trống khi tạo mới)\tTên sản phẩm\tDanh mục\tĐơn vị\tGiá bán (VND)\tGiá gốc (VND)\tThương hiệu\tMô tả\n\tBánh thử\tĐồ uống\tGói\t12000\t\t\t');
  try{
-  await page.getByRole('button',{name:'Xem trước',exact:true}).click();await expect.poll(()=>previews).toBe(1);
+  const previewButton=page.getByRole('button',{name:'Xem trước',exact:true});const previewSize=await captureButtonSize(previewButton);
+  await previewButton.click();await expect.poll(()=>previews).toBe(1);
   const waiting=page.getByRole('button',{name:'Đang kiểm tra…',exact:true});
   await expect(waiting).toHaveAttribute('aria-busy','true');await expect(waiting).toBeDisabled();
+  await expectButtonSize(waiting,previewSize);
   await waiting.evaluate(el=>(el as HTMLButtonElement).click());expect(previews).toBe(1);
  }finally{releasePreview();}
  const commit=page.getByRole('button',{name:'Xác nhận lưu nháp',exact:true});
  try{
-  await commit.click();await expect.poll(()=>commits).toBe(1);
+  const commitSize=await captureButtonSize(commit);await commit.click();await expect.poll(()=>commits).toBe(1);
   const waiting=page.getByRole('button',{name:'Đang lưu…',exact:true});
   await expect(waiting).toHaveAttribute('aria-busy','true');await expect(waiting).toBeDisabled();
+  await expectButtonSize(waiting,commitSize);
   await waiting.evaluate(el=>(el as HTMLButtonElement).click());expect(commits).toBe(1);
  }finally{releaseCommit();}
  await expect(page.getByText('Đã lưu sản phẩm nháp.',{exact:true})).toBeVisible();

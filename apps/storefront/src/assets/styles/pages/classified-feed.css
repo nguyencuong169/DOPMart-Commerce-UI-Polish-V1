@@ -381,6 +381,18 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
   .cf-bar-row { flex-wrap:wrap; gap:var(--space-1) var(--space-3); }
   .cf-views { inline-size:100%; justify-content:space-between; gap:var(--space-2); }
   .cf-views button { min-block-size:44px; }
+  /* V1 view tabs share the row without pushing the board beyond the viewport
+     at larger text sizes. Labels can wrap; no action or count is hidden. */
+  html[data-storefront-design="v1"] .cf-page .cf-views {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); min-inline-size:0;
+  }
+  html[data-storefront-design="v1"] .cf-page .cf-views button {
+    min-inline-size:0; justify-content:center; flex-wrap:nowrap;
+    gap:var(--space-0-5); white-space:normal; overflow-wrap:anywhere;
+    text-align:center; align-content:center; padding-block:var(--space-1);
+  }
+  html[data-storefront-design="v1"] .cf-page .cf-views button svg { flex:none; }
+
   .cf-bar-actions { inline-size:100%; padding-block-end:8px; gap:var(--space-2); }
   .cf-search { flex:1 1 0; min-block-size:44px; margin-block:0; }
   .cf-search input { min-block-size:40px; }
@@ -490,6 +502,9 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 }
 @media (max-width:379px) {
   .cf-page .cf-actions { gap:0; }
+  /* Labels convey the view without the decorative icons on narrow phones. */
+  html[data-storefront-design="v1"] .cf-page .cf-views button svg { display:none; }
+  html[data-storefront-design="v1"] .cf-page .cf-views button span { flex:none; padding-inline:4px; }
 }
 
 /* ── V1 board, editorial timeline ─────────────────────────────────────────

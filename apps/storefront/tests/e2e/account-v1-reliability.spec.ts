@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {resolve} from 'node:path';
-import {semanticColor} from './visualFixture';
+import {semanticColor,captureButtonSize,expectButtonSize} from './visualFixture';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
 async function openProfileIfMobile(page:Page){if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();}
@@ -663,7 +663,7 @@ test('V1 account mobile task headings retain semantic icon, single-line narrow g
 });
 
 for (const width of [320,390,430]) {
-  test('V1 compact account menu has two columns and preserves every destination '+width,async({page})=>{
+  test('V1 unified account menu has one column and preserves every destination '+width,async({page})=>{
     await page.setViewportSize({width,height:844});
     await fixture(page);
     await page.goto('/account?tab=vouchers&ui=v1');
@@ -679,10 +679,10 @@ for (const width of [320,390,430]) {
     }
     expect(new Set(labels).size).toEqual(labels.length);
     const first=await all[0].boundingBox(),second=await all[1].boundingBox(),third=await all[2].boundingBox(),fourth=await all[3].boundingBox();
-    expect(Math.abs(first!.y-second!.y)).toBeLessThanOrEqual(1);
-    expect(second!.x).toBeGreaterThan(first!.x+first!.width-1);
-    expect(Math.abs(third!.y-fourth!.y)).toBeLessThanOrEqual(1);
-    expect(third!.y).toBeGreaterThanOrEqual(first!.y+first!.height);
+    expect(Math.abs(first!.x-second!.x)).toBeLessThanOrEqual(1);
+    expect(second!.y).toBeGreaterThanOrEqual(first!.y+first!.height-1);
+    expect(Math.abs(third!.x-fourth!.x)).toBeLessThanOrEqual(1);
+    expect(fourth!.y).toBeGreaterThanOrEqual(third!.y+third!.height-1);
     for(const link of all)expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     const current=nav.locator('[aria-current="page"]');
     await semanticColor(current,'background-color','--selection-bg');
@@ -699,6 +699,30 @@ for (const width of [320,390,430]) {
     await expect(menu).toHaveCount(0);
   });
 }
+
+test('V1 long unified account sheet keeps close and focus reachable at 320x568 enlarged text',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await fixture(page);
+  await page.goto('/account?tab=vouchers&ui=v1');
+  await page.addStyleTag({content:'html { font-size: 20px !important; }'});
+  const opener=page.getByRole('button',{name:'Menu tài khoản',exact:true});
+  await opener.click();
+  const menu=page.getByRole('dialog',{name:'Menu tài khoản',exact:true});
+  await expect(menu).toBeVisible();
+  const background=await page.evaluate(()=>scrollY);
+  const nav=menu.getByRole('navigation',{name:'Điều hướng tài khoản'});
+  await nav.getByRole('link',{name:'Gian hàng của tôi',exact:true}).scrollIntoViewIfNeeded();
+  await expect.poll(()=>menu.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  const close=menu.getByRole('button',{name:'Đóng menu tài khoản'});
+  const [dialog,button]=await Promise.all([menu.boundingBox(),close.boundingBox()]);
+  expect(button!.y).toBeGreaterThanOrEqual(dialog!.y-1);
+  expect(button!.y+button!.height).toBeLessThanOrEqual(dialog!.y+dialog!.height+1);
+  expect(await page.evaluate(()=>scrollY)).toBe(background);
+  expect(await menu.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await close.click();
+  await expect(menu).toBeHidden();
+  await expect(opener).toBeFocused();
+});
 
 for(const width of [320,390,768,1024,1280,1366,1600,1920]){
  test('V1 combined settings section and legacy deep links '+width,async({page})=>{
@@ -817,10 +841,11 @@ test('V1 combined desktop saves show waiting only for the task in flight',async(
  await page.goto('/account?tab=profile&ui=v1');
  const save=page.getByRole('button',{name:'Lưu thay đổi',exact:true});
  await page.locator('#account-prof-name').fill('QA pending');
+ const size=await captureButtonSize(save),peer=page.getByRole('button',{name:'Thêm địa chỉ',exact:true}),peerSize=await captureButtonSize(peer);
  await save.click();
- await expect(page.getByRole('button',{name:'Đang lưu…',exact:true})).toHaveCount(1);
- await expect(page.getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeDisabled();
+ const waiting=page.getByRole('button',{name:'Đang lưu…',exact:true});await expect(waiting).toHaveCount(1);await expectButtonSize(waiting,size);
+ await expect(peer).toBeDisabled();await expectButtonSize(peer,peerSize);
  release();
- await expect(page.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
+ const finished=page.getByRole('button',{name:'Đã lưu',exact:true});await expect(finished).toBeDisabled();await expectButtonSize(finished,size);
  expect(state.profileWrites).toHaveLength(1);
 });

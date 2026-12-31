@@ -280,7 +280,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
   <div v-if="loading&&(!v1||!refreshOrigin)" class="seller-controls" role="status">Đang tải gian hàng…</div>
   <div v-else-if="(needsRefresh||refreshOrigin==='seller') && !desktopEditor" class="seller-controls">
     <DopAsyncButton v-if="v1" id="v1-seller-refresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
-      :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')"/>
+      :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')"/>
     <button v-else id="v1-seller-refresh" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
   </div>
 
@@ -363,7 +363,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
                 Bằng việc {{ shop ? 'cập nhật hồ sơ' : 'gửi đăng ký' }}, bạn đồng ý tuân thủ
                 <template v-if="v1">Bảng nội quy gian hàng (xem ở đầu trang)</template><button v-else type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
               </p>
-              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving&&!imageUploadTarget?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :phase="saving&&!imageUploadTarget?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
+              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving&&!imageUploadTarget?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :reserve-labels="['Đang lưu…', 'Đang gửi…', 'Lưu hồ sơ', 'Gửi đăng ký']" :phase="saving&&!imageUploadTarget?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
             </div>
           </fieldset>
         </form>
@@ -404,18 +404,18 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <DopTaskHeading v-if="v1" id="seller-import-heading" level="h3" :icon="FileSpreadsheet" title="Nhập nhanh sản phẩm" /><h3 v-else id="seller-import-heading">Nhập nhanh sản phẩm</h3>
         <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
         <div class="seller-controls">
-          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="exportOrigin==='template'?'Đang tạo tệp…':'Tải mẫu tạo mới'" :phase="exportOrigin==='template'?'pending':'idle'" :disabled="saving||!!exportOrigin" @click="exportImport('template')"/>
+          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="exportOrigin==='template'?'Đang tạo tệp…':'Tải mẫu tạo mới'" :reserve-labels="['Đang tạo tệp…', 'Tải mẫu tạo mới']" :phase="exportOrigin==='template'?'pending':'idle'" :disabled="saving||!!exportOrigin" @click="exportImport('template')"/>
           <button v-else type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="downloadImportTemplate">Tải mẫu tạo mới</button>
           <DopSelect v-if="draftExportParts > 1" class="seller-import-part" label="Phần danh sách" :model-value="draftExportPart"
             :options="Array.from({length:draftExportParts},(_,i)=>({value:i+1,label:'Phần '+(i+1)}))"
             :disabled="saving || importBusy || needsRefresh" size="lg" @change="draftExportPart=Number($event)" />
-          <DopAsyncButton v-if="v1&&draftExportParts" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="exportOrigin==='drafts'?'Đang tạo tệp…':'Tải danh sách cập nhật'" :phase="exportOrigin==='drafts'?'pending':'idle'" :disabled="saving||!!exportOrigin" @click="exportImport('drafts')"/>
+          <DopAsyncButton v-if="v1&&draftExportParts" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="exportOrigin==='drafts'?'Đang tạo tệp…':'Tải danh sách cập nhật'" :reserve-labels="['Đang tạo tệp…', 'Tải danh sách cập nhật']" :phase="exportOrigin==='drafts'?'pending':'idle'" :disabled="saving||!!exportOrigin" @click="exportImport('drafts')"/>
           <button v-else-if="draftExportParts" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="downloadImportDrafts">Tải danh sách cập nhật</button>
           <div v-if="v1" class="seller-file">
             <input ref="importFileInput" type="file" hidden accept=".xlsx" :disabled="importBusy || saving || needsRefresh" @change="selectImportFile">
             <DopAsyncButton class="purchase-btn purchase-btn-outline" variant="outline" icon="none" aria-label="Chọn tệp Excel"
-              :label="importOrigin==='file'?'Đang kiểm tra…':'Chọn tệp Excel'" :phase="importOrigin==='file'?'checking':'idle'" :disabled="importBusy||saving||needsRefresh"
-              @click="importFileInput?.click()"><Upload v-if="!importBusy" :size="16" aria-hidden="true" /></DopAsyncButton>
+              :label="importOrigin==='file'?'Đang kiểm tra…':'Chọn tệp Excel'" :reserve-labels="['Đang kiểm tra…', 'Chọn tệp Excel']" :phase="importOrigin==='file'?'checking':'idle'" :disabled="importBusy||saving||needsRefresh"
+              @click="importFileInput?.click()"><template #icon><Upload :size="18" aria-hidden="true" /></template></DopAsyncButton>
             <small v-if="importFileName" role="status">{{ importFileName }}</small>
           </div>
           <label v-else class="seller-file">Chọn tệp Excel
@@ -427,7 +427,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <label v-else class="seller-wide">Hoặc dán bảng từ Excel (có hàng tiêu đề)<textarea id="seller-import-paste" v-model="importText" maxlength="76800" rows="5" @input="importTextChanged"></textarea></label>
           <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}">
             <button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
-            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" :label="importOrigin==='paste'?'Đang kiểm tra…':'Xem trước'" :phase="importOrigin==='paste'?'checking':'idle'" :disabled="!importText.trim()||importBusy||saving||needsRefresh" @click="selectImportPreview"/>
+            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" :label="importOrigin==='paste'?'Đang kiểm tra…':'Xem trước'" :reserve-labels="['Đang kiểm tra…', 'Xem trước']" :phase="importOrigin==='paste'?'checking':'idle'" :disabled="!importText.trim()||importBusy||saving||needsRefresh" @click="selectImportPreview"/>
             <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importText.trim()" @click="previewImportPaste">Xem trước</button>
             <button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
           </div>
@@ -456,7 +456,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             </li>
           </ul>
           <p v-if="!importPreview.reviewToken" role="status">Sửa các dòng lỗi nếu có, rồi xem trước lại. Bảng không thay đổi sẽ không cần lưu.</p>
-          <DopAsyncButton v-if="v1" type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="runImportCommit" :label="importCommitBusy?'Đang lưu…':'Xác nhận lưu nháp'" :phase="importCommitBusy?'pending':'idle'"/><button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
+          <DopAsyncButton v-if="v1" type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="runImportCommit" :label="importCommitBusy?'Đang lưu…':'Xác nhận lưu nháp'" :reserve-labels="['Đang lưu…', 'Xác nhận lưu nháp']" :phase="importCommitBusy?'pending':'idle'"/><button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
         </template>
       </section>
       <component v-if="editorActive" :is="desktop ? 'dialog' : 'div'" ref="editorSurface"
@@ -519,7 +519,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               </div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
             </div>
-            <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :reserve-labels="['Đang lưu…', 'Lưu sản phẩm']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
         <DopResponsiveFormSheet v-if="v1 && stockProduct" :enabled="!desktop" title-id="v1-seller-stock-heading" :busy="saving||loading" @cancel="requestCloseDraft">
@@ -529,7 +529,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
               <div v-if="error || needsRefresh" class="seller-stock-sheet-error">
                 <p v-if="error" class="seller-error" role="alert">{{error}}</p>
-                <DopAsyncButton v-if="needsRefresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')" />
+                <DopAsyncButton v-if="needsRefresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')" />
               </div>
               <fieldset class="seller-fields" :disabled="loading||saving||needsRefresh">
                 <DopFormField id="seller-stock-delta" label="Số lượng thay đổi" required :error="sellerErrors.stockDelta" error-id="seller-err-stock-delta" hint="Số dương để nhập, số âm để giảm tồn khả dụng." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
@@ -540,7 +540,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             </div>
             <div class="seller-controls seller-primary-actions dop-sheet-actions">
               <button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving||loading" @click="requestCloseDraft">Đóng</button>
-              <DopAsyncButton class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :phase="saving?'pending':'idle'"/>
+              <DopAsyncButton class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :reserve-labels="['Đang cập nhật…', 'Xác nhận cập nhật tồn']" :phase="saving?'pending':'idle'"/>
             </div>
           </form>
         </DopResponsiveFormSheet>
@@ -556,7 +556,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <input v-bind="attrs" v-model.trim="stock.reason" required maxlength="180" @input="delete sellerErrors.stockReason" />
             </DopFormField>
             <label v-else>Lý do <input id="seller-stock-reason" v-model.trim="stock.reason" required maxlength="180" :aria-invalid="sellerErrors.stockReason ? 'true' : undefined" :aria-describedby="sellerErrors.stockReason ? 'seller-err-stock-reason' : undefined" @input="delete sellerErrors.stockReason" /><small v-if="sellerErrors.stockReason" id="seller-err-stock-reason" class="seller-error" role="alert">{{ sellerErrors.stockReason }}</small></label>
-            <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :reserve-labels="['Đang cập nhật…', 'Xác nhận cập nhật tồn']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
       </component>
@@ -639,7 +639,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <input v-bind="attrs" v-model="voucherDraft.endsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" />
           </DopFormField>
           <label v-else>Kết thúc (giờ Việt Nam) <input id="seller-voucher-ends" v-model="voucherDraft.endsAt" type="datetime-local" :aria-invalid="sellerErrors.voucherEndsAt ? 'true' : undefined" :aria-describedby="sellerErrors.voucherEndsAt ? 'seller-err-voucher-ends' : undefined" @input="delete sellerErrors.voucherEndsAt" /><small v-if="sellerErrors.voucherEndsAt" id="seller-err-voucher-ends" class="seller-error" role="alert">{{ sellerErrors.voucherEndsAt }}</small></label>
-          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :reserve-labels="['Đang lưu…', 'Lưu voucher']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <EmptyState v-if="v1 && !data.vouchers?.length && !voucherDraft" compact icon="voucher" message="Quầy chưa có voucher." />
@@ -652,7 +652,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       <header class="seller-heading seller-head-row">
         <div><DopTaskHeading v-if="v1" :icon="ShoppingBag" title="Đơn của quầy" /><h2 v-else>Đơn của quầy</h2><p v-if="queue" role="status">{{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
         <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" variant="outline" icon="refresh" aria-label="Làm mới" title="Làm mới"
-          :label="refreshOrigin==='orders'?'Đang làm mới…':'Làm mới'" :phase="refreshOrigin==='orders'?'checking':'idle'" :disabled="loading||saving" @click="manualRefresh('orders')"/>
+          :label="refreshOrigin==='orders'?'Đang làm mới…':'Làm mới'" :reserve-labels="['Đang làm mới…', 'Làm mới']" mobile-icon-only :phase="refreshOrigin==='orders'?'checking':'idle'" :disabled="loading||saving" @click="manualRefresh('orders')"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" aria-label="Làm mới" title="Làm mới" :disabled="loading || saving" @click="load()"><RefreshCw :size="18" aria-hidden="true" /><span>Làm mới</span></button>
       </header>
       <div class="seller-order-switch" role="group" aria-label="Nhóm đơn hàng">
@@ -670,17 +670,17 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <label><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
             <div class="seller-controls">
               <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action seller-search-submit" type="submit" variant="outline" icon="search" aria-label="Tìm đơn" title="Tìm đơn"
-                :label="historyOrigin==='search'?'Đang tìm…':'Tìm đơn'" :phase="historyBusy&&historyOrigin==='search'?'checking':'idle'" :disabled="historyBusy"/>
+                :label="historyOrigin==='search'?'Đang tìm…':'Tìm đơn'" :reserve-labels="['Đang tìm…', 'Tìm đơn']" mobile-icon-only :phase="historyBusy&&historyOrigin==='search'?'checking':'idle'" :disabled="historyBusy"/>
               <button v-else class="purchase-btn purchase-btn-outline seller-mobile-icon-action" type="submit" aria-label="Tìm đơn" title="Tìm đơn" :disabled="historyBusy"><Search :size="18" aria-hidden="true" /><span>Tìm đơn</span></button>
               <DopAsyncButton v-if="v1&&(historyQuery||historySearch||historyOrigin==='clear')" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" variant="outline" icon="none" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm"
-                :label="historyOrigin==='clear'?'Đang tải…':'Xóa tìm kiếm'" :phase="historyBusy&&historyOrigin==='clear'?'checking':'idle'" :disabled="historyBusy" @click="runHistorySearch(true)"><X v-if="historyOrigin!=='clear'" :size="18" aria-hidden="true"/></DopAsyncButton>
+                :label="historyOrigin==='clear'?'Đang tải…':'Xóa tìm kiếm'" :reserve-labels="['Đang tải…', 'Xóa tìm kiếm']" mobile-icon-only :phase="historyBusy&&historyOrigin==='clear'?'checking':'idle'" :disabled="historyBusy" @click="runHistorySearch(true)"><template #icon><X :size="18" aria-hidden="true"/></template></DopAsyncButton>
               <button class="purchase-btn purchase-btn-outline seller-mobile-icon-action" v-else-if="!v1&&(historyQuery || historySearch)" type="button" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm" :disabled="historyBusy" @click="searchHistory(true)"><X :size="18" aria-hidden="true" /><span>Xóa tìm kiếm</span></button>
             </div>
           </form>
           </div>
           <p v-if="historyBusy" role="status">Đang tải lịch sử…</p>
           <p v-if="historyError||(v1&&historyOrigin==='retry')" :role="historyError?'alert':'status'">{{ historyError }}
-            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="historyOrigin==='retry'?'Đang tải…':'Thử lại'" :phase="historyOrigin==='retry'?'checking':'retry'" @click="runHistoryRead('retry')"/>
+            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="historyOrigin==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="historyOrigin==='retry'?'checking':'retry'" @click="runHistoryRead('retry')"/>
             <button v-else class="purchase-btn purchase-btn-outline" type="button" @click="loadHistory()">Thử lại</button></p>
           <p v-if="history && !historyBusy && !historyError" role="status">{{ history.total }} đơn đã kết thúc</p>
         </template>
@@ -725,10 +725,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         </li>
       </ol>
         <nav v-if="group.kind==='history' && history && historyPages>1" class="seller-controls" aria-label="Phân trang lịch sử đơn">
-          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="historyOrigin==='prev'?'Đang tải…':'Trang trước'" :phase="historyBusy&&historyOrigin==='prev'?'checking':'idle'" :disabled="historyBusy||history.page<=1" @click="runHistoryRead('prev',history.page-1)"/>
+          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="historyOrigin==='prev'?'Đang tải…':'Trang trước'" :reserve-labels="['Đang tải…', 'Trang trước']" :phase="historyBusy&&historyOrigin==='prev'?'checking':'idle'" :disabled="historyBusy||history.page<=1" @click="runHistoryRead('prev',history.page-1)"/>
           <button v-else class="purchase-btn purchase-btn-outline" type="button" :disabled="historyBusy || history.page<=1" @click="loadHistory(history.page-1)">Trang trước</button>
           <span>Trang {{ history.page }} / {{ historyPages }}</span>
-          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="historyOrigin==='next'?'Đang tải…':'Trang sau'" :phase="historyBusy&&historyOrigin==='next'?'checking':'idle'" :disabled="historyBusy||history.page>=historyPages" @click="runHistoryRead('next',history.page+1)"/>
+          <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="historyOrigin==='next'?'Đang tải…':'Trang sau'" :reserve-labels="['Đang tải…', 'Trang sau']" :phase="historyBusy&&historyOrigin==='next'?'checking':'idle'" :disabled="historyBusy||history.page>=historyPages" @click="runHistoryRead('next',history.page+1)"/>
           <button v-else class="purchase-btn purchase-btn-outline" type="button" :disabled="historyBusy || history.page>=historyPages" @click="loadHistory(history.page+1)">Trang sau</button>
         </nav>
       </template>

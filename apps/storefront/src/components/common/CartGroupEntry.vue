@@ -121,7 +121,7 @@ function joinGroup() {
         <button v-if="isV1&&groupHub" ref="inviteToggle" type="button" class="purchase-text-link cart-group-invite-toggle" :aria-expanded="inviteOpen"
           aria-controls="cart-group-invite" @click="toggleInvite"><Link :size="15" aria-hidden="true" /> {{ inviteOpen ? 'Đóng nhập mã' : 'Nhập mã mời' }}</button>
         <DopAsyncButton v-if="isV1" class="purchase-btn cart-group-cta" :class="[groupHub?'purchase-btn-primary':'purchase-btn-outline',{'cart-group-cta--hub':groupHub}]"
-          :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo nhóm…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
+          :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo nhóm…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :reserve-labels="['Đang kiểm tra…', 'Đang tạo nhóm…', 'Kiểm tra nhóm', 'Tạo nhóm']" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
           :variant="groupHub?'primary':'outline'" :disabled="busy||!online" @click="createGroup"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}

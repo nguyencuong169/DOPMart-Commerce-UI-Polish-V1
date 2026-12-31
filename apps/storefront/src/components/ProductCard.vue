@@ -17,7 +17,6 @@ import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
 import { useCartActionScope } from '../composables/useCartActionScope';
-import QuantitySelector from './common/QuantitySelector.vue';
 import SmartCartButton from './common/SmartCartButton.vue';
 import { belongsToProduct, canonicalCartUnit, cartUnitQuantity } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
@@ -32,14 +31,14 @@ import {
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComposition, comboComponents, comboCardArtwork, homeComboPurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed } from '../stores/catalog';
+import { comboComposition, comboComponents, comboCardArtwork, homeComboPurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed, hasCatalogSnapshot } from '../stores/catalog';
 import PackStageCard from '@storefront-pack-card';
 import { arrangeComboCardPacks } from '@storefront-pack-design';
 import ComboArtwork from './common/ComboArtwork.vue';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; priceUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; quiet?: boolean; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; priceUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -117,11 +116,9 @@ watch(unavailable, () => { void nextTick(watchNotice); });
 onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
-const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, writing, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
-const isTransientCartSync = computed(() => !v2 && basketBlockedReason.value === 'Đang cập nhật giỏ hàng');
-const persistentBasketReason = computed(() => isTransientCartSync.value ? '' : basketBlockedReason.value);
-const guardReason = computed(() => (verifiedPurchaseReason ? persistentBasketReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+const guardReason = computed(() => (verifiedPurchaseReason && !writing.value ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
   verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason ? catalogStorePurchaseReason(props.product) : '') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
@@ -177,11 +174,11 @@ const summaryText = computed(() => summaryLabels.value.slice(0,2).map(x=>x.short
 const summaryFull = computed(() => summaryLabels.value.map(x=>x.full).join(' · '));
 const cartMode = computed(() => smartSummary.value ? 'summary' : (!hasUnits.value || smartInline.value) && inCart.value > 0 ? 'stepper' : 'add');
 const cartActions = useCartActionScope();
-const lineKey = computed(() => {
-  const unitId = displayUnit.value?.id;
+function actionKey(unitId?: string) {
   const key = unitId ? `${props.product.id}:${unitId}` : props.product.id;
   return target.value ? `group:${target.value}:${key}` : key;
-});
+}
+const lineKey = computed(() => actionKey(displayUnit.value?.id));
 const cartAction = computed(() => cartActions.getLineState(lineKey.value));
 const smartCartMode = computed(() => cartAction.value.busy && cartAction.value.side === 'add' ? 'add' :
   cartAction.value.busy && (cartAction.value.side === 'inc' || cartAction.value.side === 'dec') && cartMode.value !== 'summary'
@@ -189,12 +186,26 @@ const smartCartMode = computed(() => cartAction.value.busy && cartAction.value.s
 const cardAddName = computed(() => withCardSpec(hasUnits.value ? 'Chọn quy cách cho '+props.product.name :
   'Thêm '+buyName.value+(forGroup.value?' vào giỏ nhóm':' vào giỏ'),displayed.value));
 const cardAddTitle = computed(() => guardReason.value || (soldOut.value ? 'Hết hàng' : atLimit.value ? 'Đã đạt giới hạn' : hasUnits.value ? 'Chọn quy cách' : addLabel.value));
-const cardPendingLock = computed(() => !v2 && isTransientCartSync.value && !cartAction.value.busy);
-const cardDisabled = computed(() => !!((groupBlocked.value && !isTransientCartSync.value) || (guardPending.value && !cartAction.value.busy) || props.loading ||
+const cardDisabled = computed(() => !!(groupBlocked.value || (guardPending.value && !cartAction.value.busy) || props.loading ||
   (!cartAction.value.busy && (adding.value || stepping.value)) ||
   (smartCartMode.value==='add' && !smartMulti.value && (guardReason.value || soldOut.value || (!hasUnits.value && atLimit.value)))));
 const morphCart = ref(false);
-watch(cartMode,()=>{if(!v2)morphCart.value=true;});
+watch(smartCartMode, () => {
+  // Initial cart hydration, tab sync and updates to another SKU stay still.
+  morphCart.value = !v2 && (adding.value || stepping.value);
+});
+// A healthy snapshot being rechecked still owns a stable card presentation.
+// Keep the actual guard (including exact unit/stock) for disabled state and handlers.
+const quietRefreshGuard = computed(() => !v2 && !soldOut.value && !atLimit.value &&
+  !groupTermsUnconfirmed.value && (
+    (props.purchaseGuard?.quiet === true && !!guardReason.value && !props.purchaseGuard.priceUnconfirmed) ||
+    (!props.purchaseGuard && hasCatalogSnapshot.value &&
+      ['Đang cập nhật sản phẩm','Đang cập nhật giá và tồn kho'].includes(guardReason.value) &&
+      !catalogStorePurchaseReason(props.product) && !homeComboPurchaseReason(props.product))
+  ));
+const waitingForBasket = computed(() => !cartAction.value.busy && !props.purchaseGuard?.busy &&
+  (writing.value || guardPending.value || quietRefreshGuard.value) &&
+  (!guardReason.value || quietRefreshGuard.value) && !props.loading && !soldOut.value);
 const units = computed(() => props.product.units ?? []);
 const isCombo = computed(() => props.product.category === 'combo');
 const buyName = computed(() => v2 && isCombo.value && !/^combo\b/i.test(props.product.name)
@@ -226,6 +237,22 @@ const titleLabel = computed(() => {
   return label === props.product.name ? undefined : label;
 });
 const showUnitPicker = ref(false);
+const pickerMorphUnit = ref<string>();
+function pickerAction(u: ProductUnit) { return cartActions.getLineState(actionKey(u.id)); }
+function pickerMode(u: ProductUnit) {
+  const action = pickerAction(u);
+  return action.busy ? action.side === 'add' ? 'add' : 'stepper' : unitInCartQty(u.id)>0 ? 'stepper' : 'add';
+}
+function pickerQuietLock(u: ProductUnit) {
+  // A real stock/offer error remains visible. A routine read or a write
+  // for another exact unit must not repaint this row as unavailable.
+  return !pickerAction(u).busy && groupPlan(props.product,1,u).canAdd &&
+    !props.purchaseGuard?.unitReason?.(u) &&
+    (waitingForBasket.value || (stepping.value && (!guardReason.value || quietRefreshGuard.value)));
+}
+function pickerBlocked(u: ProductUnit) {
+  return !pickerAction(u).busy && (groupBlocked.value || guardPending.value || adding.value || stepping.value || props.loading);
+}
 const unitTriggerEl = ref<HTMLButtonElement | null>(null);
 const unitDialogEl = ref<HTMLElement | null>(null);
 const specTriggerEl = ref<HTMLButtonElement | null>(null);
@@ -416,23 +443,34 @@ async function addWithUnit(u: ProductUnit) {
     adding.value = false;
   }
 }
-async function stepUnit(u: ProductUnit, delta: number, event: MouseEvent) {
+async function stepUnit(u: ProductUnit, delta: number) {
   if (pickerSession !== sessionRevision() || pickerBasketSession !== personalCartSession()) { closeUnitPicker(true); return; }
   if (groupBlocked.value || guardPending.value || adding.value || stepping.value || props.loading) return;
   if (delta > 0 && !unitCanAdd(u)) return;
   const line = cartLines.value.find(i => exactUnit(i) === u.id);
   if (delta < 0 && !line) return;
-  const opener = event.currentTarget as HTMLElement;
-  const row = opener.closest('.card-unit-option');
   stepping.value = true;
+  pickerMorphUnit.value = u.id;
+  const confirmedQty = unitInCartQty(u.id), destination = target.value, productId = props.product.id;
   try {
-    if (delta > 0) await (props.purchaseGuard?.addUnit ? props.purchaseGuard.addUnit(u) : add(props.product.id,1,u.id));
-    else if (props.purchaseGuard?.removeUnit) await props.purchaseGuard.removeUnit(u);
-    else if (line) await step(line,-1);
+    await cartActions.runLineMutation(actionKey(u.id), {
+      side: confirmedQty === 0 ? 'add' : delta > 0 ? 'inc' : 'dec',
+      confirmedQty, nextQty: Math.max(0,confirmedQty+delta),
+      work: async () => {
+        let result: boolean | void;
+        if (delta > 0) result = await (props.purchaseGuard?.addUnit ? props.purchaseGuard.addUnit(u) : add(productId,1,u.id));
+        else if (props.purchaseGuard?.removeUnit) result = await props.purchaseGuard.removeUnit(u);
+        else if (line) result = await step(line,-1);
+        else return false;
+        await nextTick();
+        return result !== false && target.value === destination && props.product.id === productId &&
+          unitInCartQty(u.id) === Math.max(0,confirmedQty+delta);
+      },
+    });
   } finally {
     stepping.value = false;
-    await nextTick();
-    if (alive && showUnitPicker.value && event.detail === 0 && (document.activeElement === document.body || document.activeElement === opener)) row?.querySelector<HTMLElement>('button:enabled')?.focus({preventScroll:true});
+    // SmartCartButton restores the exact originating control for keyboard
+    // users. Do not override it by focusing the first button in this row.
   }
 }
 async function stepQuantity(delta: number, event: MouseEvent) {
@@ -571,8 +609,8 @@ onBeforeUnmount(() => {
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
-        :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
-        :disabled="cardDisabled" :pending-lock="cardPendingLock" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded"
+        :basket-lock="waitingForBasket" :quiet-guard="quietRefreshGuard" :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
+        :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded && smartCartMode !== 'add'"
         :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
         :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
         :unit-badge-count="!smartMulti && hasUnits && inCart > 0 ? inCart : undefined"
@@ -672,11 +710,16 @@ onBeforeUnmount(() => {
       </div>
       <div class="card-unit-list">
         <template v-if="smartMulti">
-          <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
+          <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option" :class="{ 'smart-cart-morph': pickerMorphUnit===u.id }">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
-            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
-            <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
-            <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
+            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u) && !pickerQuietLock(u) && !pickerAction(u).busy" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
+            <SmartCartButton :mode="pickerMode(u)" :product-name="u.name" :quantity="unitInCartQty(u.id)"
+              :quantity-label="'Số lượng '+u.name+' trong giỏ'" :min="0"
+              :add-label="'Thêm '+u.name+' — '+formatMoney(u.price)"
+              :busy="pickerAction(u).busy" :pending-side="pickerAction(u).side" :optimistic-qty="pickerAction(u).optimisticQty"
+              :disabled="pickerBlocked(u) || (pickerMode(u)==='add' && !unitCanAdd(u) && !pickerAction(u).busy)"
+              :increase-disabled="!unitCanAdd(u)" :basket-lock="pickerQuietLock(u)" :quiet-guard="pickerQuietLock(u)"
+              @add="()=>stepUnit(u,1)" @step="delta=>stepUnit(u,delta)" />
           </div>
           <RouterLink v-if="chosenLines.some(x=>!x.unit)" :to="forGroup ? {name:'group-order',params:{code:target}} : '/cart'" class="purchase-text-link">Kiểm tra quy cách cũ trong giỏ</RouterLink>
         </template>

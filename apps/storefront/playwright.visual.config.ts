@@ -31,6 +31,7 @@ export default defineConfig({
         'navigation.spec.ts',
         'card-identity.spec.ts',
         'home-landing-polish.spec.ts',
+        'promo-banner.spec.ts',
         'home-mood.spec.ts',
         'home-visible-card-rows.spec.ts',
         'v1-product-rail-consistency.spec.ts',
@@ -40,7 +41,7 @@ export default defineConfig({
         'v1-home-category-recovery.spec.ts',
         'home-v1-freshness.spec.ts',
         'home-v1-discovery.spec.ts',
-        'v1-smart-cart-control.spec.ts',
+        'v1-smart-cart-control.spec.ts', 'v1-async-button-reservations.spec.ts', 'v1-cart-page-stability.spec.ts', 'v1-cart-surface-stability.spec.ts',
         'pdp-pair-recovery-v1.spec.ts',
         'v1-product-detail-recovery.spec.ts',
         'notification-preferences.spec.ts',
@@ -98,11 +99,15 @@ export default defineConfig({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
-    // Smart controls cover desktop/tablet and both 320/390px. The fixed-mobile
-    // linked-market/detail and cart scenarios run only once.
+    // Only repeat tests using viewportWidths(). The 390 project also covers 320.
+    // Run linked-market/detail, undo and combo recovery once in the default project.
     ...[1440,768,390].map(width => ({
       name: 'smart-components-'+width, testMatch: 'smart-components.spec.ts',
-      ...(width===1440?{}:{grep:/Phase 2 (cart button|voucher button|auth button)/}),
+      ...(width === 1440 ? {} : { grep: [
+        /Phase 2 (cart button|voucher button|auth button)/,
+        /Phase 3 (CartPage SmartCartItemCard|compact CartListContent|combo V1 V3)\b/,
+        /Common async button phase matrix/,
+      ] }),
       use: {viewport:{width,height:900}},
     })),
     // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.

@@ -122,6 +122,7 @@ const loading = ref(true),
   pending = ref(false);
 const detailReading=ref(false),detailUnverified=ref(false),detailSelectionReview=ref("");
 const detailOffline=ref(!v2&&typeof navigator!=="undefined"&&!navigator.onLine);
+const detailRecovering = ref(detailOffline.value);
 if(!v2)catalogOffline.value=detailOffline.value;
 const detailReason=computed(()=>v2?'':detailOffline.value?'Mất kết nối mạng':detailReading.value?'Đang cập nhật giá và tồn kho':detailUnverified.value?'Chưa xác nhận được giá và tồn kho':detailSelectionReview.value?'Quy cách đã thay đổi':'');
 if(!v2)provide('catalog-browse-purchase-reason',computed(()=>detailReason.value||catalogBrowsePurchaseReason.value));
@@ -431,6 +432,12 @@ const nutrition = computed(() =>
 );
 let requestId = 0;
 let confirmedDetailRequest = 0;
+// The last verified SKU stays in place during normal focus/readback. Offline,
+// an unverified SKU or changed packaging retains the full visible warning.
+const quietDetailRefresh = computed(() => !v2 && detailReading.value && !!p.value &&
+  confirmedDetailRequest === requestId && !detailOffline.value && !detailRecovering.value &&
+  !detailUnverified.value && !detailSelectionReview.value);
+
 let refreshRequest = 0;
 let lastRefreshAt = 0;
 function isUsableDetail(product: Product | null | undefined, id: string) {
@@ -459,7 +466,7 @@ function refreshVisibleDetail(event?:Event){
   if(detailReading.value&&confirmedDetailRequest!==requestId&&event?.type!=='online')return;
   detailRefreshQueued=true;drainDetailRefresh();
 }
-function markDetailOffline(){detailOffline.value=true;catalogOffline.value=true;}
+function markDetailOffline(){detailOffline.value=true;detailRecovering.value=true;catalogOffline.value=true;}
 if(!v2)watch(pending,busy=>{if(!busy)drainDetailRefresh();});
 async function refreshVerifiedDetail(){
   const id=productId.value,seq=requestId;
@@ -472,7 +479,7 @@ async function refreshVerifiedDetail(){
     if(seq!==requestId||route.name!=='pdp'||productId.value!==id)return;
     if(!isUsableDetail(next,id)){detailUnverified.value=true;return;}
     const previousUnit=selectedUnit.value;
-    currentProduct.value=next;confirmedDetailRequest=seq;detailUnverified.value=false;loadError.value=false;
+    currentProduct.value=next;confirmedDetailRequest=seq;detailUnverified.value=false;detailRecovering.value=false;loadError.value=false;
     if(next&&previousUnit&&selectedUnit.value?.id!==previousUnit.id)detailSelectionReview.value=previousUnit.name;
     if(next){
       const index=products.findIndex(item=>item.id===next.id);
@@ -955,7 +962,8 @@ void refreshComboContents();
               <span>{{ productSeller(p).storeId && !productSeller(p).selfFulfilled ? 'DOP Mart giao' : productSeller(p).storeId ? 'Gian hàng tự giao' : 'Bán và giao trực tiếp' }}</span>
             </div>
             <StageSellerIdentity v-else-if="v3" :product="p" detail />
-            <div v-if="!v2 && detailReason" class="commerce214-stale pdp-detail-freshness" role="status"
+            <p v-if="!v2" id="pdp-quiet-status" class="sr-only" role="status">{{ quietDetailRefresh ? 'Đang cập nhật giá và tồn kho…' : '' }}</p>
+            <div v-if="!v2 && detailReason && !quietDetailRefresh" class="commerce214-stale pdp-detail-freshness" role="status"
               :data-tone="detailReading&&!detailOffline?'info':'warning'">
               <span>{{ detailOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':detailReading?'Đang cập nhật giá và tồn kho…':detailUnverified?'Chưa xác nhận được giá và tồn kho. Bạn đang xem dữ liệu gần nhất.':'Quy cách “'+detailSelectionReview+'” không còn khả dụng. Kiểm tra và xác nhận quy cách đang hiển thị trước khi mua.' }}</span>
               <button type="button" class="purchase-text-link" :disabled="detailReading||detailOffline" :aria-busy="detailReading||undefined" @click="retryDetail">{{ detailReading?'Đang tải…':detailSelectionReview&&!detailUnverified?'Xác nhận quy cách':'Thử lại' }}</button>
@@ -1126,7 +1134,7 @@ void refreshComboContents();
                   :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
                   :variant="forGroup ? 'primary' : 'outline'" icon="cart"
                   :label="pendingAction === 'add' ? 'Đang thêm…' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
-                  :phase="pendingAction === 'add' ? 'pending' : 'idle'"
+                  :reserve-labels="['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ']" :phase="pendingAction === 'add' ? 'pending' : 'idle'"
                   :disabled="busy || !liveCanAdd" @click="livePurchase()"/>
               </div>
               <RouterLink v-if="forGroup" :to="basketRoute" class="btn-secondary purchase-btn purchase-btn-outline">
@@ -1134,7 +1142,7 @@ void refreshComboContents();
               </RouterLink>
               <DopAsyncButton v-else class="btn-primary purchase-btn purchase-btn-primary"
                 :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
-                :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
+                :reserve-labels="['Đang xử lý…', 'Mua ngay']" :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
                 :disabled="busy || !liveCanBuy"
                 @click="livePurchase(true)"/>
             </div>
@@ -1389,7 +1397,7 @@ void refreshComboContents();
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
               <DopAsyncButton class="btn-secondary purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
-                :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
+                :reserve-labels="['Đang thêm 1/2…', 'Đang thêm 2/2…', 'Mở giỏ', 'Kiểm tra giỏ', 'Thêm cả hai vào giỏ nhóm', 'Thêm cả hai']" :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
                 :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
               <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"
                 >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15" aria-hidden="true"/>

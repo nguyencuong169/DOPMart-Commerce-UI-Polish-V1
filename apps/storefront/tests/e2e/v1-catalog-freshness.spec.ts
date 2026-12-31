@@ -217,7 +217,7 @@ test('C03 group exact retail offer '+scenario+' '+width,async({page})=>{
   return r.fulfill({json:[]});
  });
  await page.goto('/products?ui=v1');const card=page.locator('#catalog-view .commerce-product-card'),add=card.locator('.cart-add-btn');
- await expect(page.locator('.group-browse-wrap[data-shopping-group]')).toBeVisible();
+ await expect(page.locator(':is(.group-browse-wrap,.bnav-group-accessory)[data-shopping-group]')).toBeVisible();
  await expect(add).toBeEnabled();await expect(card.locator('.price-now')).toHaveText('9.000đ');await add.click();await expect.poll(()=>writes).toBe(1);
  if(scenario==='request-race'){await expect(card.locator('.price-now')).toHaveText('19.000đ');expect(qty).toBe(0);await expect(add).toBeEnabled();await add.click();await expect(card.locator('.card-qty-value')).toHaveText('1');expect(writes).toBe(2);}
  else{await expect(card.locator('.card-qty-value')).toHaveText('1');expect(qty).toBe(1);expect(writes).toBe(1);

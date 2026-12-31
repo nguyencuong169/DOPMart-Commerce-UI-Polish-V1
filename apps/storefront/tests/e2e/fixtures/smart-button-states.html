@@ -1,0 +1,15 @@
+<!doctype html><html lang="vi" data-storefront-design="v1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Common button states</title></head><body><div id="app" class="storefront-layout"></div>
+<script type="module">
+import {createApp,h,ref} from 'vue';
+import DopAsyncButton from '../../../src/components/common/DopAsyncButton.vue';
+import '@storefront-design.css';
+const phase=ref('idle'), disabled=ref(false), hits=ref(0), peerHits=ref(0);
+const reserve=!new URLSearchParams(location.search).has('unreserved');
+const labels={idle:'Thực hiện',pending:'Đang thực hiện…',waiting:'Đang xác thực…',checking:'Đang kiểm tra…',success:'Thành công',redirecting:'Đang chuyển trang…',next:'Tiếp tục',retry:'Thử lại',recovery:'Kiểm tra kết quả',error:'Có lỗi'};
+window.fixture={phase,disabled,hits,peerHits};
+const app=createApp({render:()=>h('div',{style:{display:'grid',gap:'12px',padding:'12px',justifyItems:'start'}},[
+ h(DopAsyncButton,{label:labels[phase.value],phase:phase.value,phaseLabels:reserve?labels:undefined,live:true,disabled:disabled.value,icon:'cart',class:'btn-primary',onClick:()=>hits.value++}),
+ h(DopAsyncButton,{label:'Giao dịch khác',phase:'idle',phaseLabels:{idle:'Giao dịch khác',pending:'Đang thực hiện…'},live:true,icon:'cart',class:'btn-primary',onClick:()=>peerHits.value++})
+])});
+app.mount('#app');
+</script></body></html>

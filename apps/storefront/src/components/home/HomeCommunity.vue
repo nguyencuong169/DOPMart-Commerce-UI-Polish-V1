@@ -12,6 +12,7 @@ import { classifiedAgo, classifiedShortName } from '../../utils/classifiedTime';
 import { filtersToQuery } from '../../utils/classifiedFilters';
 import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, homeMarketObservationConflict, selectHomeBoardPreviews, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
 import ProductCard from '../ProductCard.vue';
+import HomeConnectBoard from './HomeConnectBoard.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { refreshGroup } from '../../stores/groupShopping';
 import { actions, personalCartSession, reloadRemoteCart } from '../../runtime/storefront';
@@ -37,7 +38,7 @@ const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
 }, {immediate: true});
-const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, writing, add, step, target } = useBrowseBasket();
 const addingSku = ref<string | null>(null);
 const marketFeedback = ref('');
 // A visible cue complements the existing native horizontal rail. It also
@@ -107,6 +108,15 @@ function marketUnavailable(offer: HomeMarketPreview) {
   if (!marketPlan(offer).canAdd) return marketPlan(offer).reason || 'Đã đủ';
   return '';
 }
+// A routine public-shelf read or our own basket write must keep the
+// existing icon/stepper appearance. This is presentation only: the purchase
+// guard below still blocks every unverified increase.
+function quietMarketGuard(offer: HomeMarketPreview) {
+  if (!v1 || !hasPartnerStoresSnapshot.value || partnerStoresError.value || marketTermsUnconfirmed(offer)) return false;
+  const reason = marketUnavailable(offer);
+  return (reason === 'Chưa xác nhận' && (partnerStoresLoading.value || marketRefreshPending.value)) ||
+    (writing.value && ['Đang cập nhật giỏ hàng','Đang tải giỏ hàng','Giỏ nhóm chưa sẵn sàng'].includes(reason));
+}
 function marketRoute(store: PartnerStorePublic | null) {
   const shop = readStageMarketShop(store?.id);
   return { name:'partner-market', ...(shop ? {query:{shop}} : {}) };
@@ -162,6 +172,17 @@ const boardBusy = ref(false);
 const boardFailed = ref(false);
 const boardLoaded = ref(false);
 const now = ref(Date.now());
+const boardLastRead = ref(0);
+const boardOnline = ref(typeof navigator==='undefined' || navigator.onLine);
+const boardSignal = computed(() => !sessionReady.value ? 'checking' : !connected.value ? 'private' :
+  !boardOnline.value || boardFailed.value || (boardLastRead.value>0 && now.value-boardLastRead.value>60_000) ? 'stale' :
+  boardBusy.value || !boardLoaded.value ? 'checking' : 'ready');
+const boardSignalLabel = computed(() => ({
+  checking: 'Đang cập nhật', private: 'Mạng nội bộ', stale: 'Chưa cập nhật', ready: 'Đã cập nhật',
+}[boardSignal.value]));
+const boardComposeTarget = computed(() => connected.value || !sessionReady.value
+  ? { name:'classifieds', query:{'dang-bai':'1'} }
+  : { name:'login', query:{redirect:'/rao-vat?dang-bai=1'} });
 const boardPosts = computed(() => !connected.value || !sessionReady.value || (!v1 && boardFailed.value)
   ? [] : selectHomeBoardPreviews(boardEntries.value, boardFilter.value, now.value));
 const boardTopics = [
@@ -252,6 +273,7 @@ function resetBoard() {
   boardEntries.value = [];
   boardBusy.value = false;
   boardLoaded.value = false;
+  boardLastRead.value = 0;
   boardFailed.value = false;
 }
 async function refreshBoard() {
@@ -276,6 +298,7 @@ async function refreshBoard() {
       until:p.until, ended:p.ended, expired:p.expired, likeCount:p.likeCount, commentCount:p.commentCount,
     }));
     now.value = Date.now();
+    boardLastRead.value = now.value;
     boardLoaded.value = true;
     boardFailed.value = false;
     scheduleBoardExpiry();
@@ -293,6 +316,19 @@ async function refreshBoard() {
       boardBusy.value = false;
     }
   }
+}
+function markBoardOffline() {
+  if (!v1 || isMarket.value) return;
+  boardOnline.value = false;
+  now.value=Date.now();
+}
+function markBoardOnline() {
+  if(v1 && !isMarket.value) {
+    // Reconnection alone is not confirmation of a cached snapshot.
+    if(!boardOnline.value && boardLoaded.value) boardFailed.value=true;
+    boardOnline.value=true;
+  }
+  refreshVisible();
 }
 function refreshVisible() {
   now.value = Date.now();
@@ -333,7 +369,8 @@ onMounted(() => {
     observer.observe(root.value);
   }
   document.addEventListener('visibilitychange', refreshVisible);
-  window.addEventListener('online', refreshVisible);
+  window.addEventListener('online', markBoardOnline);
+  if(v1 && !isMarket.value) window.addEventListener('offline',markBoardOffline);
   if (v1) window.addEventListener('focus', refreshVisible);
   refreshTimer = window.setInterval(refreshVisible, 25_000);
 });
@@ -345,14 +382,15 @@ onBeforeUnmount(() => {
   observer?.disconnect();
   if (refreshTimer !== undefined) window.clearInterval(refreshTimer);
   document.removeEventListener('visibilitychange', refreshVisible);
-  window.removeEventListener('online', refreshVisible);
+  window.removeEventListener('online', markBoardOnline);
+  window.removeEventListener('offline',markBoardOffline);
   if (v1) window.removeEventListener('focus', refreshVisible);
 });
 </script>
 
 <template>
   <section ref="root" :id="isMarket ? 'home-market-community' : 'home-classifieds-community'"
-    class="section-block home-community" :aria-labelledby="isMarket ? 'community-market-heading' : 'community-board-heading'">
+    class="section-block home-community" :class="{'home-community--v1':v1}" :aria-labelledby="isMarket ? 'community-market-heading' : 'community-board-heading'">
     <div class="container">
       <div v-if="isMarket" class="community-market">
         <header class="community-market-heading">
@@ -370,7 +408,7 @@ onBeforeUnmount(() => {
         <p v-if="v1 && marketConflicts" role="status" class="community-market-feedback">Giá hoặc quy cách trên kệ chưa xác nhận. <button type="button" class="community-retry" :disabled="marketRefreshPending || partnerStoresLoading" @click="retryMarket">Thử lại</button></p>
         <p v-if="marketFeedback" role="status" class="community-market-feedback">{{ marketFeedback }}</p>
         <div v-for="(row,index) in marketRows" :key="row.store?.id || 'market-' + index"
-          class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :class="{'community-panel--mirror':index%2===1,'community-panel--one':row.offers.length===1,'community-panel--two':row.offers.length===2}">
+          class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :data-offer-count="row.offers.length" :class="{'community-panel--mirror':index%2===1,'community-panel--one':!v1 && row.offers.length===1,'community-panel--two':!v1 && row.offers.length===2}">
           <header class="community-stall-intro">
             <div class="community-stall-awning" aria-hidden="true"><span v-for="n in 11" :key="n"></span></div>
             <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ (marketAvailabilityUnconfirmed || row.offers.some(marketTermsUnconfirmed)) && row.offers.length ? (partnerStoresError || (!marketRefreshPending && !partnerStoresLoading) ? 'CHƯA XÁC NHẬN' : 'ĐANG XÁC MINH') : row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
@@ -386,7 +424,7 @@ onBeforeUnmount(() => {
                 :aria-busy="marketRefreshPending || partnerStoresLoading || undefined" @scroll.passive="updateMarketRailEnd(index,$event)">
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
-                  :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
+                  :purchase-guard="{reason:marketUnavailable(offer),quiet:quietMarketGuard(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
                     quantity:marketPlan(offer).inCart, priceUnconfirmed:marketTermsUnconfirmed(offer), availabilityUnconfirmed:marketAvailabilityUnconfirmed || marketTermsUnconfirmed(offer), add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
                   @wish="actions.toggleWish" />
               </div>
@@ -410,11 +448,20 @@ onBeforeUnmount(() => {
               </template>
               <p v-else-if="marketFilter==='deals'">Chưa có món ưu đãi sẵn hàng.</p>
               <p v-else-if="marketFilter==='budget'">Chưa có món dưới hoặc bằng 20.000đ sẵn hàng.</p>
-              <p v-else>Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.</p>
+              <template v-else>
+                <p>Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.</p>
+                <div v-if="v1 && marketReady && !marketAvailabilityUnconfirmed" class="community-open-store">
+                  <p>Bắt đầu gian hàng của bạn, chia sẻ món ngon cùng đồng nghiệp.</p>
+                  <RouterLink :to="{name:'seller'}" class="community-stall-cta community-open-store-cta">Mở gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+                </div>
+              </template>
             </div>
           </div>
         </div>
       </div>
+      <HomeConnectBoard v-else-if="v1" :posts="boardPosts" :signal="boardSignal" :signal-label="boardSignalLabel"
+        :now="now" :filter="boardFilter" :authenticated="sessionReady && connected" :compose-target="boardComposeTarget"
+        @filter="boardFilter=$event" @retry="retryBoard" />
       <div v-else class="community-panel community-panel--board">
         <header class="community-banner">
           <p class="community-eyebrow"><MessageCircle :size="17" aria-hidden="true" /> DOP COMMUNITY · BẢNG TIN</p>
@@ -542,6 +589,8 @@ onBeforeUnmount(() => {
   font: italic 850 clamp(26px, 2.8vw, 40px)/1.12 var(--font-heading);
   letter-spacing: -.035em;
 }
+.home-community--v1 .community-market-heading h2 {font:italic var(--font-bold) var(--text-2xl)/var(--leading-tight) var(--font-heading);}
+.home-community--v1 .community-market-kicker {font-weight:var(--font-semibold);}
 .community-market-heading h2 span { color: var(--commerce-action-hover); }
 .community-panel--market {
   --community-ink: var(--commerce-action-hover);
@@ -641,6 +690,10 @@ onBeforeUnmount(() => {
   text-decoration: none;
   font: 750 var(--commerce-caption-size)/1.3 var(--font-body);
 }
+.home-community--v1 .community-stall-kicker {font-weight:var(--font-semibold);}
+.home-community--v1 .community-stall-intro h3 {font-weight:var(--font-bold);font-size:var(--text-xl);}
+.home-community--v1 .community-stall-description {font-weight:var(--font-regular);}
+.home-community--v1 .community-stall-cta {font-weight:var(--font-semibold);}
 .community-stall-cta:hover { background: var(--commerce-promo-gold); color: var(--commerce-ink); }
 .community-stall-cta:focus-visible { outline: 2px solid var(--stall-ink); outline-offset: 3px; }
 .community-market-feedback {
@@ -843,6 +896,11 @@ onBeforeUnmount(() => {
   color: var(--community-ink);
 }
 .community-status p { margin: 0; color: var(--commerce-muted); font: 500 var(--commerce-caption-size)/1.5 var(--font-body); }
+.community-open-store {display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:var(--space-2);flex-basis:100%;}
+.community-open-store .community-open-store-cta {background:var(--cta-primary-bg);color:var(--cta-primary-text);margin:0;}
+.community-open-store .community-open-store-cta:hover {background:var(--cta-primary-hover);color:var(--cta-primary-text);}
+.home-community--v1 .community-status p {font-weight:var(--font-regular);}
+.home-community--v1 .community-filters button[aria-pressed="true"] {background:var(--selection-bg);border-color:var(--selection-border);color:var(--selection-text);}
 .community-retry { min-block-size: var(--commerce-touch); padding-inline: 12px; color: var(--commerce-action-hover); font-weight: 700; }
 .community-posts, .community-topics { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .community-post, .community-topics a {
@@ -905,8 +963,8 @@ onBeforeUnmount(() => {
 .community-note a:focus-visible, .community-content :is(button,a):focus-visible {
   outline: 2px solid var(--commerce-focus); outline-offset: 2px;
 }
-/* Preserve the five-column catalogue's actual desktop card width. The
-   storefront panel takes the remaining rail, even with just one/two cards. */
+/* Preserve the catalogue's desktop card width. V1 reserves the same
+   three-card rail for every stall; legacy V2/V3 count variants are unchanged. */
 @media (min-width: 1280px) {
   .community-market { container-type: inline-size; }
   .community-panel--market {
@@ -949,7 +1007,8 @@ onBeforeUnmount(() => {
   }
   .community-content.community-stall-content .community-offers { justify-content: flex-start; }
   .community-stall-content .community-offers > .product-card { flex-basis: calc((100% - 10px) / 2); }
-  .community-panel--one .community-content.community-stall-content .community-offers { justify-content: center; }
+  .community-panel--one .community-content.community-stall-content .community-offers,
+  .home-community--v1 .community-panel--market:is([data-offer-count="1"],[data-offer-count="2"]) .community-content.community-stall-content .community-offers { justify-content: center; }
   .community-offers > * { scroll-snap-align: start; }
   .community-swipe-cue {
     display: inline-flex;
@@ -976,6 +1035,9 @@ onBeforeUnmount(() => {
   .community-panel--mirror .community-stall-intro, .community-panel--mirror .community-stall-content { grid-column:auto; grid-row:auto; }
   .community-market { gap: 8px; }
   .community-market-heading h2 { font-size: 28px; }
+  .home-community--v1 .community-market-heading h2 {font-size:var(--text-lg);}
+  .home-community--v1 .community-stall-intro h3 {font-size:var(--text-md);}
+  .community-open-store .community-open-store-cta {grid-column:auto;grid-row:auto;justify-self:center;align-self:center;}
   .community-market-heading .community-filters { min-inline-size: 0; max-inline-size: 100%; }
   .community-stall-intro {
     display: grid;

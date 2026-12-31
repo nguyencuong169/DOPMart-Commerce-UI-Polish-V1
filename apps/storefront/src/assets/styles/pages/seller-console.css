@@ -891,7 +891,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
     display:inline-grid; place-items:center; place-content:center;
     border:0; background:var(--commerce-neutral); box-shadow:none;
   }
-  .seller-page .seller-mobile-icon-action > span:not(.dop-action-copy) { display:none; }
+  .seller-page .seller-mobile-icon-action > span:not(.dop-action-copy,.dop-action-stack) { display:none; }
   .seller-page .seller-mobile-icon-action .dop-action-copy > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .seller-page .seller-mobile-icon-action > svg { display:block; }
 }

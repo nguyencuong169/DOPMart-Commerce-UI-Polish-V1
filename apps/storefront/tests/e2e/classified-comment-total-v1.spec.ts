@@ -1,21 +1,22 @@
 import { expect, test } from '@playwright/test';
+import {captureButtonSize,expectButtonSize} from './visualFixture';
 import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
 
-test('V1 classified owner reviews destructive choices in one modal before writing',async({page})=>{
+for(const width of [320,390])test('V1 classified owner reviews destructive choices in one modal before writing '+width,async({page})=>{
   const now=Date.now();
   const post:Classified={id:'qa-delete',title:'Tin thử của tôi',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
     own:true,created:now,until:now+86400000,ended:false,expired:false,version:3,author:'QA',likeCount:0,commentCount:0,liked:false,
     reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
   let removed=false;const writes:unknown[]=[];
   let release!:()=>void;const pending=new Promise<void>(resolve=>release=resolve);
-  await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.setViewportSize({width,height:844});await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
   await page.route('**/api/**',async route=>{
     const {pathname}=new URL(route.request().url());
     if(pathname.endsWith('/qa-delete/delete')){writes.push(route.request().postDataJSON());await pending;removed=true;return route.fulfill({json:{ok:true}});}
     return route.fulfill({json:pathname.endsWith('/classifieds')?{entries:removed?[]:[post],mine:removed?[]:[post],hiddenCount:0}
       :pathname.endsWith('/profile')?{id:'qa',name:'QA'}:pathname.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
   });
-  await page.goto('/rao-vat?ui=v1');const card=page.locator('#cf-post-'+post.id);await expect(card).toBeVisible();
+  await page.goto('/rao-vat?ui=v1');const card=page.locator('#cf-post-'+post.id);await expect(card).toBeVisible();if(width===320)await page.evaluate(()=>document.documentElement.style.fontSize='125%');
   await card.getByRole('button',{name:'Sửa',exact:true}).click();const form=page.locator('.cf-form');
   const title=form.getByLabel('Tiêu đề');await title.fill('Bản nháp chưa lưu');await form.getByRole('button',{name:'Hủy',exact:true}).click();
   const discard=page.getByRole('dialog',{name:'Bỏ các thay đổi?'});await expect(discard.getByRole('button',{name:'Sửa tiếp'})).toBeFocused();
@@ -26,7 +27,14 @@ test('V1 classified owner reviews destructive choices in one modal before writin
   await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();try{
-    await confirm.getByRole('button',{name:'Xóa bài',exact:true}).click();await expect(confirm.getByRole('button',{name:'Đang xử lý…'})).toBeDisabled();
+    const action=confirm.getByRole('button',{name:'Xóa bài',exact:true}),peer=confirm.getByRole('button',{name:'Giữ lại'}),size=await captureButtonSize(action),peerSize=await captureButtonSize(peer);
+    await action.click();const waiting=confirm.getByRole('button',{name:'Đang xử lý…'});await expect(waiting).toBeDisabled();await expectButtonSize(waiting,size);await expectButtonSize(peer,peerSize);
+    const geometry=await waiting.evaluate(e=>{const copy=e.querySelector<HTMLElement>('.dop-action-copy'),r=e.getBoundingClientRect(),dialog=e.closest('dialog')?.getBoundingClientRect();return {height:r.height,width:r.width,copyWidth:copy?.clientWidth,copyScroll:copy?.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,dialogWidth:dialog?.width,buttonX:r.x,dialogX:dialog?.x,buttonRight:r.right,dialogRight:dialog?.right}});
+    expect(geometry.height,JSON.stringify(geometry)).toBeGreaterThanOrEqual(44);
+    expect(geometry.copyScroll??0,JSON.stringify(geometry)).toBeLessThanOrEqual((geometry.copyWidth??0)+1);
+    expect(geometry.buttonX,JSON.stringify(geometry)).toBeGreaterThanOrEqual(geometry.dialogX??0);
+    expect(geometry.buttonRight,JSON.stringify(geometry)).toBeLessThanOrEqual(geometry.dialogRight??geometry.viewport);
+    expect((geometry.dialogRight??0),JSON.stringify(geometry)).toBeLessThanOrEqual(geometry.viewport+1);
     await page.keyboard.press('Escape');await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toBeVisible();
     expect(writes).toEqual([{version:3}]);
   }finally{release();}
@@ -373,4 +381,41 @@ test('V1 board common search and inline form validation keep controls usable at 
   await expect(form.locator('.dop-field')).toHaveCount(4);
   expect(writes).toBe(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+for (const width of [320,390,639,640]) test('V1 enlarged board tabs stay inside the viewport and remain operable '+width, async ({page}) => {
+  const now=Date.now();
+  const post:Classified={id:'qa-large-type',title:'Tin QA',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:true,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:0,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  await page.setViewportSize({width,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    return r.fulfill({json:path.endsWith('/classifieds')?{entries:[post],mine:[post],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  await expect(page.locator('#cf-post-'+post.id)).toBeVisible();
+  await page.evaluate(async()=>{document.documentElement.style.fontSize='125%';await document.fonts.ready;});
+  const views=page.getByRole('group',{name:'Chế độ xem'});
+  for (const label of ['Xu hướng','Của tôi','Mới nhất']) {
+    const button=views.getByRole('button',{name:new RegExp(label)});
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed','true');
+    expect(await views.evaluate(e=>{
+      const tabs=Array.from(e.querySelectorAll('button')),r=e.getBoundingClientRect();
+      return document.documentElement.scrollWidth<=innerWidth+1 && r.left>=0 && r.right<=innerWidth+1 &&
+        tabs.every(b=>{const x=b.getBoundingClientRect();return x.left>=r.left-1&&x.right<=r.right+1&&x.height>=44&&x.width>=44&&b.scrollWidth<=b.clientWidth+1;});
+    })).toBe(true);
+  }
+  // Categories keep their own horizontal scroller instead of leaking scroll to the page.
+  const categories=page.getByRole('list',{name:'Lọc theo chuyên mục'});
+  const box=await categories.boundingBox();expect(box!.x+box!.width).toBeLessThanOrEqual(width+1);
+  if(await categories.evaluate(e=>e.scrollWidth>e.clientWidth)){
+    await categories.locator('button').last().scrollIntoViewIfNeeded();
+    await expect(categories.locator('button').last()).toBeInViewport();
+  }
+  await expect(page.getByRole('button',{name:'Đăng bài',exact:true})).toBeVisible();
 });

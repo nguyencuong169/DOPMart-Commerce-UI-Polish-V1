@@ -11,7 +11,7 @@ const product = (id: string, name: string, extra: Partial<Product> = {}): Produc
 const products = [
   product('a', 'Snack A'), product('b', 'Snack B'), product('c', 'Snack C'),
   product('sale', 'Snack ưu đãi', { isNew: false, oldPrice: 15000 }),
-  // A combo makes the combo shelf the last block, as on the real page.
+  // A combo verifies the optional shelf remains between Deals and Group Order.
   product('combo:x', 'Combo X', {
     category: 'combo', isNew: false, price: 15000, oldPrice: 20000,
     comboItems: [{ productId: 'a', qty: 2 }, { productId: 'b', qty: 1 }],
@@ -46,6 +46,8 @@ test('V1 DOP Catalog matches the editorial typography but uses a distinct navy a
     style('#categories-bar .section-heading'), style('#new-shelf .section-heading'),
   ]);
   expect(catalogTitle.slice(0,5)).toEqual(newTitle.slice(0,5));
+  expect(catalogTitle[1]).toBe('28px');
+  expect(catalogTitle[2]).toBe('700');
   expect(catalogTitle[5]).not.toBe(newTitle[5]);
   await expect(category.locator('.cat-card')).toHaveCount(7);
   await page.setViewportSize({width:390,height:844});
@@ -348,7 +350,12 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.locator('#categories-bar .cat-card')).toHaveCount(7);
-    await expect(page.locator('#storefront-view > #combo-shelf:last-child')).toBeVisible();
+    await expect(page.locator('#storefront-view > #home-classifieds-community:last-child')).toBeVisible();
+    await expect(page.locator('#combo-shelf')).toBeVisible();
+    const order = await page.locator('#storefront-view > *').evaluateAll(els=>els.map(el=>el.id));
+    expect(order.indexOf('home-voucher-break')).toBeLessThan(order.indexOf('sale-shelf'));
+    expect(order.indexOf('sale-shelf')).toBeLessThan(order.indexOf('combo-shelf'));
+    expect(order.indexOf('combo-shelf')).toBeLessThan(order.indexOf('group-order-banner'));
     const edge = await page.evaluate(() => {
       const footer = getComputedStyle(document.querySelector('footer#about-dop')!);
       const hero = getComputedStyle(document.querySelector('#categories-bar')!, '::before');
@@ -358,7 +365,8 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
         horizontal, vertical: parseFloat(vertical), rightVertical: parseFloat(footer.borderTopRightRadius.split(' ')[1]),
         bottom: footer.borderBottomLeftRadius, heroContent: hero.content, hero: parseFloat(hero.height),
         categoryImage: getComputedStyle(document.querySelector('#categories-bar')!).backgroundImage,
-        combo: getComputedStyle(document.querySelector('#combo-shelf')!).backgroundColor,
+        canvas: getComputedStyle(document.querySelector('#home-classifieds-community')!).backgroundColor,
+        bands: Array.from(document.querySelectorAll('#storefront-view > :is(#categories-bar,#new-shelf,#sale-shelf,#combo-shelf,#group-order-banner,.home-mood,#best-shelf,#home-market-community,#home-classifieds-community,#home-voucher-break)')).map(el=>({id:el.id||el.className,color:getComputedStyle(el).backgroundColor,image:getComputedStyle(el).backgroundImage})),
         tail: getComputedStyle(document.querySelector('#storefront-view')!, '::after').backgroundColor,
       };
     });
@@ -367,9 +375,13 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
     expect(edge.vertical, `footer dome height at ${width}px`).toBeCloseTo(originalDome, 1);
     expect(edge.rightVertical).toBeCloseTo(originalDome, 1);
     expect(edge.heroContent).toBe('none');
-    expect(edge.categoryImage).toContain('linear-gradient');
-    expect(edge.combo).not.toBe('rgba(0, 0, 0, 0)');
-    expect(edge.tail, `color below Combo at ${width}px`).toBe(edge.combo);
+    expect(edge.categoryImage).toBe('none');
+    expect(edge.canvas).not.toBe('rgba(0, 0, 0, 0)');
+    for (const band of edge.bands) {
+      expect(band.color, band.id).toBe(edge.canvas);
+      expect(band.image, band.id).toBe('none');
+    }
+    expect(edge.tail, `color below Connect at ${width}px`).toBe(edge.canvas);
     expect(edge.bottom).toBe('0px');
   }
 });
@@ -384,12 +396,15 @@ test('V1 independent community blocks are honest on an empty market; no private 
   await expect(market.locator('.community-stall-awning span')).toHaveCount(11);
   await expect(market.getByText('Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.')).toBeVisible();
   await expect(market.getByRole('link',{name:'Khám phá gian hàng'})).toHaveAttribute('href', /partner-stores/);
+  await expect(market.getByRole('link',{name:'Mở gian hàng'})).toHaveAttribute('href', /my-store/);
+  await expect(market.getByRole('link',{name:'Mở gian hàng'})).toBeVisible();
   await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
   await expect(market.getByText('Chưa có món ưu đãi sẵn hàng.')).toBeVisible();
+  await expect(market.getByRole('link',{name:'Mở gian hàng'})).toHaveCount(0);
   await board.scrollIntoViewIfNeeded();
-  await expect(board.getByRole('heading',{name:'Rao vặt nội bộ.'})).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(board.getByRole('heading',{name:'Bàn bên đang rao gì?'})).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(board.getByRole('link',{name:'Đăng nhập xem tin'})).toHaveAttribute('href', /login/);
-  await expect(board.getByRole('link',{name:'Mở bảng tin'})).toHaveAttribute('href', /rao-vat/);
+  await expect(board.getByRole('link',{name:'Vào rao vặt'})).toHaveAttribute('href', /rao-vat/);
   await expect(board.locator('.community-all')).toHaveCount(0);
   await expect(board.getByRole('link',{name:'Được quan tâm'})).toHaveAttribute('href', /xem=xu-huong/);
   expect(requests.some(path=>path.startsWith('/api/')&&path.includes('classifieds'))).toBe(false);
@@ -398,6 +413,35 @@ test('V1 independent community blocks are honest on an empty market; no private 
     await page.setViewportSize({width,height:844});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
+  await market.getByRole('button',{name:'Mới nhất'}).click();
+  await market.getByRole('link',{name:'Mở gian hàng'}).click();
+  await expect(page).toHaveURL(/login/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/my-store');
+});
+
+test('V1 Connect prioritizes composing only on a confirmed empty latest feed', async ({page}) => {
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  let failed=false;
+  await page.route('**/api/commerce/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds')&&failed) return route.fulfill({status:503,json:{}});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}
+      :path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');
+  await board.scrollIntoViewIfNeeded();
+  await expect(board.locator('.connect-status')).toHaveAttribute('data-signal','ready');
+  await expect(board.getByRole('link',{name:'Đăng bài',exact:true})).toHaveClass(/connect-main/);
+  await board.getByRole('button',{name:'Được quan tâm'}).click();
+  await expect(board.getByRole('link',{name:'Vào rao vặt'})).toHaveClass(/connect-main/);
+  await board.getByRole('button',{name:'Tin mới'}).click();
+  await expect(board.getByRole('link',{name:'Đăng bài',exact:true})).toHaveClass(/connect-main/);
+  failed=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(board.locator('.connect-status')).toHaveAttribute('data-signal','stale');
+  await expect(board.getByRole('link',{name:'Vào rao vặt'})).toHaveClass(/connect-main/);
 });
 
 test('V1 market preview filters real exact-unit offers; board preview reads only active authorised entries', async ({page}) => {
@@ -440,9 +484,15 @@ test('V1 market preview filters real exact-unit offers; board preview reads only
   await expect(market.locator('.product-title')).toHaveAttribute('aria-description',/thực/);
   await board.scrollIntoViewIfNeeded();
   await expect(board.getByText('Tin mới nhất',{exact:true})).toBeVisible();
+  await expect(board.locator('.connect-status')).toHaveAttribute('data-signal','ready');
+  await expect(board.locator('.connect-post').filter({hasText:'Tin mới nhất'})).toHaveAttribute('data-fresh','true');
+  await expect(board.locator('.connect-post').filter({hasText:'Tin mới nhất'})).toContainText('Vừa đăng');
+  await expect(board.locator('.connect-post').filter({hasText:'Tin mới nhất'})).not.toContainText('Vừa xong');
+  await expect(board.getByRole('link',{name:'Vào rao vặt'})).toHaveClass(/connect-main/);
   await expect(board.getByText('Tin riêng đã ẩn',{exact:true})).toHaveCount(0);
   await expect(board.getByText('Tin đã kết thúc',{exact:true})).toHaveCount(0);
   await board.getByRole('button',{name:'Được quan tâm'}).click();
+  await expect(board.getByRole('button',{name:'Được quan tâm'})).toHaveAttribute('aria-pressed','true');
   await expect(board.locator('.community-post')).toHaveCount(1);
   await expect(board.locator('.community-post')).toHaveAttribute('href', /post=hot/);
   await expect(board.getByRole('link',{name:'Xem thêm'})).toHaveAttribute('href', /xem=xu-huong/);
@@ -485,12 +535,12 @@ test('V1 mirrored linked stalls use the common live exact-unit cart and reject a
   const board=page.locator('#home-classifieds-community');
   const boardColors=await board.evaluate(el=>({
     width:el.getBoundingClientRect().width,root:el.parentElement!.getBoundingClientRect().width,
-    bg:getComputedStyle(el).backgroundColor, inner:getComputedStyle(el.querySelector('.community-panel--board')!).backgroundColor,
-    title:getComputedStyle(el.querySelector('.community-content-head h3')!).color
+    bg:getComputedStyle(el).backgroundColor, inner:getComputedStyle(el.querySelector('.connect-board')!).backgroundColor,
+    title:getComputedStyle(el.querySelector('.connect-intro h2')!).color
   }));
   expect(boardColors.width).toBeCloseTo(boardColors.root,0);
   expect(boardColors.bg).not.toBe('rgba(0, 0, 0, 0)');
-  expect(boardColors.inner).toBe('rgba(0, 0, 0, 0)');
+  expect(boardColors.inner).not.toBe('rgba(0, 0, 0, 0)');
   expect(boardColors.title).toBe('rgb(255, 255, 255)');
 
   await expect(market.locator('.community-stall-awning span')).toHaveCount(22);
@@ -506,10 +556,10 @@ test('V1 mirrored linked stalls use the common live exact-unit cart and reject a
   const qty=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]')
     .filter((x:{productId:string})=>x.productId==='market-one')
     .map((x:{unitId:string;qty:number})=>[x.unitId,x.qty]));
-  expect(await qty()).toEqual([['market-one-single',2]]);
+  await expect.poll(qty).toEqual([['market-one-single',2]]);
   await first.getByRole('button',{name:/Giảm số lượng/}).click();
   await expect(first.locator('.card-qty-value')).toHaveText('1');
-  expect(await qty()).toEqual([['market-one-single',1]]);
+  await expect.poll(qty).toEqual([['market-one-single',1]]);
   changed=true;
   await second.locator('.cart-add-btn').click();
   await expect(market.getByText(/Quầy, món, giá hoặc quy cách vừa thay đổi/)).toBeVisible();
@@ -590,4 +640,461 @@ test('V1 linked stall rails match desktop catalogue cards and a compact, reachab
     return cta.left>=r.left && cta.right<=r.right && cta.bottom<=r.bottom;
   });
   expect(within).toBe(true);
+});
+
+test('V1 DOP Connect follows the reference and uses real routes, fresh signals and responsive touch targets', async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');
+  await board.scrollIntoViewIfNeeded();
+  await expect(board.getByRole('heading',{name:'Bàn bên đang rao gì?'})).toBeVisible();
+  await expect(board.getByRole('link',{name:'Ăn uống',exact:true})).toHaveAttribute('href',/muc=an-uong/);
+  await expect(board.getByRole('link',{name:'Tìm đồ thất lạc',exact:true})).toHaveAttribute('href',/muc=tim-do-that-lac/);
+  await expect(board.locator('.connect-post')).toHaveCount(0);
+  await expect(board.locator('.connect-status')).toHaveAttribute('data-signal','private');
+  await expect(board.getByRole('link',{name:'Đăng bài',exact:true})).toHaveAttribute('href',/redirect=.*rao-vat.*dang-bai/);
+  await expect(board.getByRole('link',{name:/Đường truyền này chờ bạn/})).toHaveAttribute('href',/redirect=.*rao-vat.*dang-bai/);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const geometry=await board.locator('.connect-board').evaluate(root=>{
+      const r=root.getBoundingClientRect();
+      const controls=[...root.querySelectorAll('a,button')].map(el=>el.getBoundingClientRect());
+      const nodes=[...root.querySelectorAll('.connect-node,.connect-hub a')].map(el=>el.getBoundingClientRect());
+      return {fits:controls.every(x=>x.left>=r.left-1&&x.right<=r.right+1&&x.height>=44),
+        overlapped:nodes.some((a,i)=>nodes.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)),nodes:nodes.map(n=>({x:n.x,y:n.y,w:n.width,h:n.height}))};
+    });
+    expect(geometry.fits,'controls at '+width).toBe(true);
+    expect(geometry.overlapped,'network nodes at '+width+' '+JSON.stringify(geometry.nodes)).toBe(false);
+  }
+  await board.getByRole('link',{name:'Đăng bài',exact:true}).click();
+  await expect(page).toHaveURL(/login/);
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/rao-vat?dang-bai=1');
+  let writes=0;
+  await page.route('**/api/customer/login',r=>r.fulfill({json:{token:'fixture-token'}}));
+  await page.route('**/api/commerce/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/classifieds')&&r.request().method()==='POST')writes++;
+    return r.fulfill({json:path.endsWith('/profile')?{id:'fixture-owner',name:'QA',email:'fixture@example.test'}:path.endsWith('/classifieds')?{entries:[],mine:[],hiddenCount:0}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  const form=page.locator('#login-view .v1-login-card');
+  await form.locator('#auth-contact').fill('fixture@example.test');
+  await form.locator('#auth-pass').fill('valid-fixture-password');
+  await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+  await expect(page).toHaveURL(/\/rao-vat(?:\?|$)/);
+  await expect(page.getByRole('heading',{name:'Đăng bài mới'})).toBeVisible();
+  await expect.poll(()=>new URL(page.url()).searchParams.has('dang-bai')).toBe(false);
+  expect(writes).toBe(0);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Đăng bài mới'})).toHaveCount(0);
+});
+
+for (const width of [390,1440]) test('V1 DOP Connect staggered inward network and design hierarchy '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community .connect-board');
+  const network=board.locator('.connect-network');
+  await network.scrollIntoViewIfNeeded();
+  await expect(network.locator('.connect-pulse').first()).toBeAttached();
+  const mobile=width<650;
+  if(mobile) {
+    await expect(board.locator('.connect-description')).toBeHidden();
+    await expect(board.locator('.connect-brand')).toBeHidden();
+    expect((await board.locator('h2').boundingBox())!.height).toBeLessThanOrEqual(1);
+  } else {
+    await expect(board.locator('.connect-description')).toBeVisible();
+    await expect(board.locator('h2')).toHaveCSS('font-weight','700');
+  }
+  const contrast=await board.evaluate(root=>{
+    const ctxt=document.createElement('canvas').getContext('2d')!;
+    const rgb=(color:string)=>{ctxt.clearRect(0,0,1,1);ctxt.fillStyle=color;ctxt.fillRect(0,0,1,1);return Array.from(ctxt.getImageData(0,0,1,1).data);};
+    const relative=(c:number[])=>c.slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    return [...root.querySelectorAll('.connect-actions a,.connect-hub a,.connect-node,.connect-status,.connect-filters a,.connect-invite,.connect-invite strong,.connect-login')].map(el=>{
+      const fg=getComputedStyle(el).color;
+      let bg='';let parent:Element|null=el;
+      while(parent){const candidate=getComputedStyle(parent).backgroundColor;if(rgb(candidate)[3]===255){bg=candidate;break;}parent=parent.parentElement;}
+      const a=relative(rgb(fg)),b=relative(rgb(bg));return {name:el.textContent?.trim(),ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+    });
+  });
+  for(const item of contrast)expect(item.ratio,item.name).toBeGreaterThanOrEqual(4.5);
+  const flow=await network.evaluate(async root=>{
+    const start=performance.now();let max=0,min=3;const ids=new Set<string>();let maxNew=0,previous=new Set<Element>(),sampled=false;
+    let inward=true,progressed=false;let last=new Map<Element,number>();
+    while(performance.now()-start<4200){
+      await new Promise<void>(res=>requestAnimationFrame(()=>res()));
+      const elements=[...root.querySelectorAll('.connect-pulse')];
+      const current=new Set(elements);max=Math.max(max,elements.length);
+      if(performance.now()-start>2000)min=Math.min(min,elements.length);
+      if(sampled)maxNew=Math.max(maxNew,elements.filter(el=>!previous.has(el)).length);
+      sampled=true;
+      for(const el of elements){const id=el.getAttribute('data-flow-id')!;ids.add(id);
+        inward=inward&&/200 200$/.test(el.getAttribute('d')||'');
+        const value=parseFloat(getComputedStyle(el).strokeDashoffset);
+        if(last.has(el)&&last.get(el)!>value)progressed=true;
+        last.set(el,value);
+      }
+      previous=current;
+      last=new Map([...last].filter(([el])=>current.has(el)));
+    }
+    return {max,min,distinct:ids.size,maxNew,inward,progressed};
+  });
+  expect(flow.max).toBeLessThanOrEqual(3);
+  expect(flow.max).toBeGreaterThanOrEqual(2);
+  expect(flow.min).toBeGreaterThanOrEqual(1);
+  expect(flow.distinct).toBeGreaterThanOrEqual(3);
+  expect(flow.maxNew).toBeLessThanOrEqual(1); // staggered starts, never synchronized
+  expect(flow.inward&&flow.progressed).toBe(true);
+  console.log("DOP Connect flow",width,JSON.stringify(flow),"min text contrast",Math.min(...contrast.map(x=>x.ratio)).toFixed(2));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(network.locator('.connect-pulse')).toHaveCount(0);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await expect(network.locator('.connect-pulse').first()).toBeAttached();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await expect(network.locator('.connect-pulse')).toHaveCount(0);
+});
+
+test('V1 stall information width stays independent of 1, 2 or 3 products',async({page})=>{
+  const listings=(shop:string)=>Array.from({length:3},(_,index)=>{
+    const id=shop+'-fixed-'+index;
+    return product(id,'Món '+index,{partnerStoreId:shop,inventory:{quantity:10,availableQuantity:10},
+      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0}],createdAt:'2026-12-24T00:00:00Z'});
+  });
+  const a=listings('fixed-a'),b=listings('fixed-b');
+  let count=1;
+  await page.route('**/api/products',route=>route.fulfill({json:[...products,...a,...b]}));
+  await page.route('**/api/partner-stores',route=>route.fulfill({json:[a,b].map((items,i)=>({
+    id:i?'fixed-b':'fixed-a',name:'Gian hàng '+i,status:'ACTIVE',isOpenNow:true,availability:'open',previewProducts:items.slice(0,count)
+  }))}));
+  const widths=new Map<number,number>();
+  for(count=1;count<=3;count++){
+    await page.goto('/?ui=v1');
+    await page.locator('#home-market-community').scrollIntoViewIfNeeded();
+    const rows=page.locator('#home-market-community .community-panel--market');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.locator('.product-card')).toHaveCount(count*2);
+    for(const width of [390,768,1024,1280,1440,1920]){
+      await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+      const geometry=await rows.evaluateAll(els=>els.map(el=>{
+        const w=el.querySelector('.community-stall-intro')!.getBoundingClientRect().width;
+        const rail=el.querySelector('.community-offers')!.getBoundingClientRect();
+        const cards=[...el.querySelectorAll('.community-offers > .product-card')].map(card=>card.getBoundingClientRect());
+        return {w,centered:cards.length>0&&Math.abs((cards[0]!.left+cards.at(-1)!.right)/2-(rail.left+rail.right)/2)<3};
+      }));
+      expect(geometry[0]!.w).toBeCloseTo(geometry[1]!.w,0);
+      if(count===1)widths.set(width,geometry[0]!.w);
+      else expect(geometry[0]!.w,'fixed width at '+width+' / '+count).toBeCloseTo(widths.get(width)!,0);
+      if(width>=1024||count<=2)expect(geometry.every(x=>x.centered),'centered '+width+'/'+count).toBeTruthy();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    }
+  }
+});
+
+function projectorPost(id:string,title:string,now=Date.now()){
+  return {id,title,type:'Cần bán',author:'Nguyễn QA',created:now-60000,until:now+86400000,ended:false,expired:false,
+    likeCount:3,commentCount:2,body:'Nội dung thật đã xác minh từ API.\nHẹn nhận tại pantry.',contact:'Pantry tầng 3',detail:'150.000đ',
+    own:false,version:1,liked:false,reaction:null,reactions:{heart:3,haha:0,wow:0,sad:0},
+    images:[{id:'one',url:'/uploads/classifieds/qa-photo-one.webp'},{id:'two',url:'/uploads/classifieds/qa-photo-two.webp'}]};
+}
+
+test('Connect desktop projector opens only on demand, verifies detail, restores focus and retains full post route',async({page})=>{
+  let detailReads=0,writes=0;
+  const entry=projectorPost('qa-projector','Bàn phím cơ còn tốt');
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET')writes++;
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:entry});}
+    if(path.endsWith('/classifieds/'+entry.id+'/comments'))return route.fulfill({json:{comments:[],commentCount:0}});
+    if(path.includes('/uploads/classifieds/'))return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#888"/></svg>'});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post');await expect(card).toBeVisible();
+  expect(detailReads).toBe(0);
+  await expect(board).not.toContainText(entry.body);
+  await expect(card).toHaveAttribute('href',/post=qa-projector/);
+  await card.focus();await card.press('Enter');
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  expect(detailReads).toBe(1);
+  expect(new URL(page.url()).pathname).toBe('/');
+  await expect(dialog).toContainText(entry.body.split('\n')[0]!);
+  await expect(dialog).toContainText('150.000đ');
+  await expect(dialog).toContainText('Pantry tầng 3');
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 1 của '+entry.title);
+  await dialog.getByRole('button',{name:'Ảnh sau'}).click();
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 2 của '+entry.title);
+  await expect(dialog.getByRole('button',{name:'Ảnh sau'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Ảnh trước'}).click();
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 1 của '+entry.title);
+  for(const size of [{width:1920,height:1080},{width:1366,height:768},{width:1024,height:650}]){
+    await page.setViewportSize(size);
+    await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    const r=await dialog.boundingBox();expect(r).not.toBeNull();
+    expect(r!.x).toBeGreaterThanOrEqual(0);expect(r!.x+r!.width).toBeLessThanOrEqual(size.width+1);
+    expect(r!.y).toBeGreaterThanOrEqual(0);expect(r!.y+r!.height).toBeLessThanOrEqual(size.height+1);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  }
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).focus();
+  await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('combobox',{name:'Viết bình luận'})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(card).toBeFocused();
+  await card.click();await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  await dialog.getByRole('link',{name:'Xem toàn bộ bài'}).click();
+  await expect(page).toHaveURL(/rao-vat\?post=qa-projector/);
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(0);
+  // On phones the same anchor remains the real full-detail route.
+  await page.setViewportSize({width:390,height:844});await page.goto('/?ui=v1');
+  await board.scrollIntoViewIfNeeded();await expect(card).toBeVisible();await card.click();
+  await expect(page).toHaveURL(/rao-vat\?post=qa-projector/);await expect(dialog).toHaveCount(0);
+});
+
+test('Connect projector recovers from network and denied or ended details without retaining unverified content',async({page,context})=>{
+  const entry=projectorPost('qa-recovery','Tin kiểm tra');
+  let state:'error'|'ready'|'denied'|'ended'|'malformed'='error',reads=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+entry.id)){
+      reads++;
+      if(state==='error')return route.fulfill({status:503,json:{}});
+      if(state==='denied')return route.fulfill({status:404,json:{}});
+      return route.fulfill({json:state==='ended'?{...entry,ended:true}:state==='malformed'?{...entry,id:'other'}:{...entry,images:[]}});
+    }
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await card.click();await expect(dialog.getByRole('heading',{name:'Chưa mở được tin'})).toBeVisible();
+  await expect(dialog).not.toContainText('Nội dung thật');
+  state='ready';await dialog.getByRole('button',{name:'Thử lại'}).click();await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  expect(reads).toBe(2);
+  await context.setOffline(true);await expect(dialog).not.toContainText('Nội dung thật');await expect(dialog.getByRole('heading',{name:'Chưa mở được tin'})).toBeVisible();
+  await context.setOffline(false);await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).click();
+  for(const status of ['denied','ended','malformed'] as const){
+    state=status;await card.click();
+    await expect(dialog.getByRole('heading',{name:status==='malformed'?'Chưa mở được tin':'Tin không còn khả dụng'})).toBeVisible();
+    await expect(dialog).not.toContainText('Nội dung thật');
+    await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  }
+});
+
+test('Connect projector discards a delayed detail after closing or session switch',async({page})=>{
+  const first=projectorPost('qa-old','Tin cũ'),second=projectorPost('qa-next','Tin mới');
+  let release:(()=>void)|undefined;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+first.id)){await new Promise<void>(resolve=>release=resolve);return route.fulfill({json:first}).catch(()=>{});}
+    if(path.endsWith('/classifieds/'+second.id))return route.fulfill({json:{...second,images:[]}});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[first,second],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const dialog=page.getByRole('dialog');
+  await board.locator('.connect-post').filter({hasText:first.title}).click();
+  await expect(dialog.getByRole('heading',{name:'Đang mở tin…'})).toBeVisible();
+  await expect.poll(()=>typeof release).toBe('function');
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  await board.locator('.connect-post').filter({hasText:second.title}).click();
+  await expect(dialog.getByRole('heading',{name:second.title})).toBeVisible();
+  release!();await expect(dialog).not.toContainText(first.title);
+  await page.evaluate(()=>{localStorage.removeItem('dop_customer_access_token');window.dispatchEvent(new StorageEvent('storage',{key:'dop_customer_access_token'}));});
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Connect hologram restores a stable focus target if its opener expires, and closes at mobile breakpoint',async({page})=>{
+  const now=Date.now(),first={...projectorPost('qa-expiry','Tin sắp hết hạn',now),until:now+60000},second=projectorPost('qa-second','Tin còn hạn',now);
+  let release:(()=>void)|undefined;
+  await page.clock.install({time:new Date(now)});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+first.id)){await new Promise<void>(resolve=>release=resolve);return route.fulfill({json:first}).catch(()=>{});}
+    if(path.endsWith('/classifieds/'+second.id))return route.fulfill({json:{...second,images:[]}});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[first,second],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post').filter({hasText:first.title}),dialog=page.getByRole('dialog');
+  await card.focus();await card.press('Enter');
+  await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeFocused();
+  await expect.poll(()=>typeof release).toBe('function');
+  await page.clock.fastForward(61000);
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(board.getByRole('button',{name:'Tin mới'})).toBeFocused();
+  release!();
+  await expect(page.getByText(first.body,{exact:true})).toHaveCount(0);
+  const next=board.locator('.connect-post').filter({hasText:second.title});
+  await next.click();await expect(dialog.getByRole('heading',{name:second.title})).toBeVisible();
+  await page.setViewportSize({width:768,height:900});
+  await expect(dialog).toHaveCount(0);await expect(next).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');
+});
+
+test('Connect thread hover projects horizontally, keeps pointer and keyboard context, and reads real replies on demand',async({page})=>{
+  const entry=projectorPost('qa-hover','Tin trên thread');
+  let detailReads=0,commentReads=0,writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET')writes++;
+    if(path.endsWith('/classifieds/'+entry.id+'/comments')){
+      commentReads++;return route.fulfill({json:{commentCount:2,comments:[
+        {id:'root',author:'An QA',body:'Mình quan tâm món này',created:Date.now()-60000,parentId:null,likeCount:1,liked:false,own:false},
+        {id:'reply',author:'Bình QA',body:'Hẹn pantry nhé',created:Date.now()-30000,parentId:'root',likeCount:0,liked:false,own:false}
+      ]}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:{...entry,images:[]}});}
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await expect(card).toBeVisible();expect(detailReads).toBe(0);expect(commentReads).toBe(0);
+  const filter=board.getByRole('button',{name:'Tin mới'});await filter.focus();
+  // Passing over a post briefly is not consent to load its private thread.
+  await card.hover();await page.waitForTimeout(100);await filter.hover();await page.waitForTimeout(390);
+  expect(detailReads).toBe(0);expect(commentReads).toBe(0);await expect(dialog).toHaveCount(0);
+  await card.hover();await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('aria-modal','false');await expect(filter).toBeFocused();
+  await expect(dialog.getByText('Mình quan tâm món này')).toBeVisible();
+  await expect(dialog.locator('.projector-reply')).toContainText('Hẹn pantry nhé');
+  expect(detailReads).toBe(1);expect(commentReads).toBe(1);
+  // Sample the actual CSS timeline: extend horizontally while remaining a
+  // fine line, then expand upward from its unchanged lower-left origin.
+  const stages=await dialog.locator('.projector-glass').evaluate(el=>{
+    const node=el as HTMLElement, name=getComputedStyle(node).animationName;
+    node.style.animationName='none';void node.offsetHeight;node.style.animationName=name;void node.offsetHeight;
+    const animation=node.getAnimations().find(a=>a instanceof CSSAnimation&&a.animationName===name);
+    if(!animation)throw new Error('Missing projection animation: '+name+' / '+node.getAnimations().length);
+    animation.pause();animation.currentTime=180;const line=el.getBoundingClientRect().toJSON();
+    animation.currentTime=500;const sheet=el.getBoundingClientRect().toJSON();
+    animation.finish();const final=el.getBoundingClientRect().toJSON();
+    return {line,sheet,final};
+  });
+  expect(stages.line.width).toBeGreaterThan(stages.final.width*.55);
+  expect(stages.line.height).toBeLessThan(stages.final.height*.03);
+  expect(stages.sheet.height).toBeGreaterThan(stages.final.height*.65);
+  expect(stages.sheet.left).toBeCloseTo(stages.line.left,0);
+  expect(stages.sheet.bottom).toBeCloseTo(stages.line.bottom,0);
+  const rail=await dialog.locator('.projector-rail').evaluate(el=>{
+    const node=el as HTMLElement,name=getComputedStyle(node).animationName;
+    node.style.animationName='none';void node.offsetHeight;node.style.animationName=name;void node.offsetHeight;
+    const a=node.getAnimations().find(a=>a instanceof CSSAnimation&&a.animationName===name);
+    if(!a)throw new Error('Missing horizontal rail animation');
+    a.pause();a.currentTime=180;const during=Number(getComputedStyle(node).opacity);
+    a.finish();const final=Number(getComputedStyle(node).opacity);
+    return {during,final};
+  });
+  expect(rail.during).toBeGreaterThan(.9);expect(rail.final).toBe(0);
+  const geometry=await dialog.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,overflow:el.scrollWidth-el.clientWidth}));
+  const trigger=await card.boundingBox();expect(geometry.right).toBeLessThan(trigger!.x);expect(geometry.left).toBeGreaterThanOrEqual(0);expect(geometry.overflow).toBeLessThanOrEqual(1);
+  // Mouse can cross the gap to the preview and it remains available.
+  await dialog.hover();await page.waitForTimeout(650);await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Ghim cửa sổ chi tiết'}).click();await expect(dialog).toHaveAttribute('aria-modal','true');
+  await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeFocused();expect(detailReads).toBe(1);expect(commentReads).toBe(1);
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(card).toBeFocused();
+  await page.mouse.move(20,100);await card.hover();
+  await expect(dialog.getByRole('button',{name:'Viết bình luận'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Viết bình luận'}).click();
+  await expect(dialog.getByRole('combobox',{name:'Viết bình luận'})).toBeFocused();
+  await dialog.getByRole('link',{name:'Xem toàn bộ bài'}).click();await expect(page).toHaveURL(/rao-vat\?post=qa-hover/);
+  expect(writes).toBe(0);
+  await page.setViewportSize({width:390,height:844});await page.goto('/?ui=v1');await board.scrollIntoViewIfNeeded();await card.hover();await page.waitForTimeout(500);await expect(dialog).toHaveCount(0);
+});
+
+test('Connect compact pinned thread keeps one scroller and real idempotent writes in the existing API',async({page})=>{
+  const entry={...projectorPost('qa-thread-write','Tin có nội dung dài cần xem thêm'),body:'Nội dung giữ nguyên. '.repeat(70),images:[],likeCount:0,commentCount:1,reactions:{heart:0,haha:0,wow:0,sad:0}};
+  type CommentFixture={id:string;author:string;body:string;created:number;parentId:string|null;likeCount:number;liked:boolean;own:boolean};
+  const list:CommentFixture[]=[{id:'parent',author:'An QA',body:'Mình quan tâm',created:Date.now()-10000,parentId:null,likeCount:0,liked:false,own:false}];
+  const keys:string[]=[],reactionWrites:unknown[]=[],likeWrites:unknown[]=[];
+  let reaction:'heart'|null=null,loseReaction=true,loseComment=true,detailReads=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname,method=route.request().method();
+    const current=()=>({...entry,liked:!!reaction,reaction,likeCount:reaction?1:0,reactions:{heart:reaction?1:0,haha:0,wow:0,sad:0},commentCount:list.length});
+    if(path.endsWith('/classifieds/'+entry.id+'/like')&&method==='POST'){
+      const data=route.request().postDataJSON();reactionWrites.push(data);reaction=data.desiredReaction;
+      if(loseReaction){loseReaction=false;return route.abort('failed');}
+      return route.fulfill({json:current()});
+    }
+    if(path.endsWith('/comments/parent/like')&&method==='POST'){
+      const data=route.request().postDataJSON();likeWrites.push(data);list[0]!.liked=data.desiredLiked;list[0]!.likeCount=data.desiredLiked?1:0;
+      return route.fulfill({json:{liked:list[0]!.liked,likeCount:list[0]!.likeCount}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id+'/comments')){
+      if(method==='GET')return route.fulfill({json:{comments:list,commentCount:list.length}});
+      const data=route.request().postDataJSON();keys.push(data.requestId);
+      const row={id:'created-'+data.requestId,author:'QA',body:data.body,created:Date.now(),parentId:data.parentId??null,likeCount:0,liked:false,own:true};
+      if(!list.some(c=>c.id===row.id))list.push(row);
+      if(loseComment){loseComment=false;return route.abort('failed');}
+      return route.fulfill({json:{...list.find(c=>c.id===row.id),commentCount:list.length}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:current()});}
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[current()],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1024,height:768});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await card.hover();await expect(dialog.getByRole('button',{name:'Viết bình luận'})).toBeVisible();
+  for(const width of [1024,1366]){
+    await page.setViewportSize({width,height:768});
+    const r=await dialog.boundingBox(),header=await page.locator('.site-header').boundingBox();
+    expect(r!.y).toBeGreaterThanOrEqual(header!.y+header!.height+15);
+    expect(r!.width).toBeLessThanOrEqual(width===1024?480:540);
+    const footer=await dialog.locator('.projector-footer').boundingBox();
+    expect(footer!.y+footer!.height).toBeLessThanOrEqual(r!.y+r!.height+1);
+  }
+  expect(reactionWrites).toHaveLength(0);expect(keys).toHaveLength(0);
+  await dialog.getByRole('button',{name:'Viết bình luận'}).click();
+  const input=dialog.getByRole('combobox',{name:'Viết bình luận'});
+  await expect(input).toBeFocused();
+  const scroll=dialog.getByRole('region',{name:'Nội dung và bình luận'});
+  await expect(scroll).toBeVisible();await expect(dialog.getByRole('button',{name:'Xem thêm'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Xem thêm'}).click();
+  const before=await dialog.locator('.projector-header').boundingBox();
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  expect(await dialog.locator('.projector-header').boundingBox()).toEqual(before);
+  await expect(input).toBeInViewport();await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeInViewport();
+  expect(await dialog.locator('.projector-thread-list').evaluate(el=>getComputedStyle(el).overflowY)).toBe('visible');
+  await dialog.getByRole('button',{name:'Trả lời'}).first().click();await expect(dialog.getByText('Trả lời An QA')).toBeVisible();
+  await input.fill('Mình sẽ liên hệ.');
+  await dialog.getByRole('button',{name:'Gửi bình luận'}).click();
+  await expect(dialog.getByRole('status').filter({hasText:'Chưa xác nhận được lần gửi'})).toBeVisible();
+  expect(keys).toHaveLength(1);expect(list).toHaveLength(2);
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  // Refreshing and reopening recovers the same pending draft and key.
+  await page.reload();await board.scrollIntoViewIfNeeded();await card.click();await expect(input).toHaveValue('Mình sẽ liên hệ.');
+  await dialog.getByRole('button',{name:'Gửi lại'}).click();
+  await expect(dialog.getByRole('status').filter({hasText:'Đã gửi bình luận'})).toBeVisible();
+  expect(keys).toEqual([keys[0],keys[0]]);expect(list).toHaveLength(2);
+  await expect(dialog.getByText('Mình sẽ liên hệ.',{exact:true})).toHaveCount(1);
+  await dialog.getByRole('button',{name:'Thả tim'}).click();
+  await expect(dialog.getByRole('button',{name:'1 cảm xúc'})).toHaveAttribute('aria-pressed','true');
+  expect(reactionWrites).toEqual([{reaction:'heart',desiredReaction:'heart'}]);expect(detailReads).toBeGreaterThan(1);
+  await dialog.getByRole('button',{name:'Thích bình luận'}).first().click();
+  await expect(dialog.getByRole('button',{name:'Bỏ thích bình luận'})).toHaveAttribute('aria-pressed','true');
+  expect(likeWrites).toEqual([{desiredLiked:true}]);
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).focus();
+  await page.keyboard.press('Shift+Tab');await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');await expect(card).toBeFocused();
 });

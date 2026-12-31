@@ -1944,7 +1944,7 @@
   overflow-wrap:anywhere;
 }
 #catalog-view.v1-catalog-unified .catalog-title-prefix { color:inherit; }
-#catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group .catalog-result-meta { display:block; margin:var(--space-1) 0 0; font-size:var(--text-xs); color:var(--text-muted); }
+#catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group .catalog-result-meta { display:block; margin:var(--space-1) 0 0; font-size:var(--text-xs); color:var(--text-muted); min-inline-size:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .v1-catalog-tools,.v1-catalog-categories,.v1-catalog-controls { display:flex; align-items:center; }
 .v1-catalog-tools { flex:none; gap:var(--space-3); }
 .v1-catalog-controls { flex:none; gap:var(--space-1); padding-inline-start:var(--space-3); border-inline-start:1px solid var(--border-subtle); }

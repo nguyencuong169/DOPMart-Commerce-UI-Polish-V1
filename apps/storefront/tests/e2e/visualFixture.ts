@@ -60,15 +60,21 @@ export async function expectFullBleedCheckoutRail(page:Page, container:Locator, 
   const outer=await page.locator('.storefront-content').evaluate(el=>{
     const cs=getComputedStyle(el),r=el.getBoundingClientRect();
     return {width:el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
-      x:r.x+parseFloat(cs.borderLeftWidth)+parseFloat(cs.paddingLeft)};
+      x:r.x+parseFloat(cs.borderLeftWidth)+parseFloat(cs.paddingLeft),
+      cap:cs.getPropertyValue('--container-max-width').trim()};
   });
   const rail=await container.evaluate(el=>{
     const cs=getComputedStyle(el),r=el.getBoundingClientRect();
     return {width:r.width,x:r.x,left:parseFloat(cs.paddingLeft),right:parseFloat(cs.paddingRight)};
   });
   const b=(await workspace.boundingBox())!;
-  expect(Math.abs(rail.width-outer.width)).toBeLessThanOrEqual(2);
-  expect(Math.abs(rail.x-outer.x)).toBeLessThanOrEqual(2);
+  // Full bleed is relative to the design-system shell, which remains
+  // centred and capped even on ultrawide desktop monitors.
+  expect(outer.cap).toMatch(/^\d+(?:\.\d+)?px$/);
+  const expectedWidth=Math.min(outer.width,parseFloat(outer.cap));
+  const expectedX=outer.x+(outer.width-expectedWidth)/2;
+  expect(Math.abs(rail.width-expectedWidth)).toBeLessThanOrEqual(2);
+  expect(Math.abs(rail.x-expectedX)).toBeLessThanOrEqual(2);
   expect(Math.abs(b.x-rail.x-rail.left)).toBeLessThanOrEqual(2);
   expect(Math.abs(b.width-(rail.width-rail.left-rail.right))).toBeLessThanOrEqual(2);
 }
@@ -106,4 +112,18 @@ export async function expectVerticalRowGap(artwork:Locator,minGap:number){
     expect(bounds[i].height).toBeCloseTo(64,0);
     expect(bounds[i].top-bounds[i-1].bottom).toBeGreaterThanOrEqual(minGap-1);
   }
+}
+
+// An asynchronous CTA can change text/icon and enabled status, but its
+// reserved box must not change size. Scroll position is intentionally ignored.
+export async function captureButtonSize(button:Locator){
+ await expect(button).toBeVisible();
+ await button.page().evaluate(()=>document.fonts.ready);
+ const box=await button.boundingBox();expect(box).not.toBeNull();
+ return {width:box!.width,height:box!.height};
+}
+export async function expectButtonSize(button:Locator,before:{width:number;height:number}){
+ const box=await button.boundingBox();expect(box).not.toBeNull();
+ expect(Math.abs(box!.width-before.width)).toBeLessThanOrEqual(1);
+ expect(Math.abs(box!.height-before.height)).toBeLessThanOrEqual(1);
 }

@@ -1,6 +1,9 @@
 import { parsePrepaidCode } from '../../../prepaid-commerce';
 export type { PrepaidCard, PrepaidEntry, PrepaidPlan, PrepaidPurchase, PrepaidWallet } from '../../../prepaid-commerce';
 
+// Shared V1 denominations keep their approved colours in every Gift surface.
+export const v1GiftDenomination = (face:number) => ({100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'} as Record<number,string>)[face] ?? 'neutral';
+
 export const prepaidRoute = "/prepaid";
 export const prepaidClaimAnchor = "#nhan-the";
 

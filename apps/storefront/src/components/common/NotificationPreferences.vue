@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
     <div v-else-if="failedLoad" class="preference-feedback preference-feedback--error" role="status">
       <span>Chưa tải được tùy chọn nhận tin.</span>
       <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
-        :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :disabled="saving" @click="load"/>
+        :reserve-labels="['Đang tải…', 'Thử lại']" :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :disabled="saving" @click="load"/>
       <button v-else type="button" class="purchase-btn purchase-btn-outline" @click="load">Thử lại</button>
     </div>
 
@@ -248,7 +248,7 @@ onBeforeUnmount(() => {
     <div v-if="failedChange || retryingChange" class="preference-feedback preference-feedback--error" :data-tone="v1?'recovery':undefined" role="status">
       <span>Chưa xác nhận được thay đổi.</span>
       <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
-        :label="retryingChange?'Đang kiểm tra…':'Thử lưu lại'" :phase="retryingChange?'checking':'retry'"
+        :label="retryingChange?'Đang kiểm tra…':'Thử lưu lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lưu lại']" :phase="retryingChange?'checking':'retry'"
         :disabled="loading||saving" @click="failedChange && save(failedChange,true)" />
       <button v-else-if="failedChange" type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>
     </div>

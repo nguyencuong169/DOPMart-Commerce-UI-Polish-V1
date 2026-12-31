@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Locator } from '@playwright/test';
-import { mockSnackArtwork } from './visualFixture';
+import { mockSnackArtwork, expectCheckoutContentMeasure, expectFullBleedCheckoutRail } from './visualFixture';
 import type { Product } from '../../src/types';
 
 const product: Product = {
@@ -205,12 +205,19 @@ const mobileMainSurfaces: [string, string, string?][] = [
   ['/group-order/missing', '.gs-v1-load-failure'],
   ['/prepaid', '.prepaid-hero'],
 ];
+// Split by user task so one slow route cannot consume a whole-screen audit's
+// timeout and mask measurements on the remaining pages.
+const mainSurfaceGroups = [
+  {name:'shopping',routes:mobileMainSurfaces.slice(0,8)},
+  {name:'account',routes:mobileMainSurfaces.slice(8,16)},
+  {name:'community',routes:mobileMainSurfaces.slice(16)},
+];
 for (const width of [320,390,430]) {
-  test('V1 all main surfaces align with the mobile shell '+width, async ({page}) => {
+  for (const group of mainSurfaceGroups) test('V1 all main surfaces align with the mobile shell '+width+' '+group.name, async ({page}) => {
     test.setTimeout(120_000);
     await page.setViewportSize({width,height:844});
     await fixture(page);
-    for (const [path,...selectors] of mobileMainSurfaces) {
+    for (const [path,...selectors] of group.routes) {
       await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
       // A detail loading skeleton may have the same class as the resolved
       // product. Wait for the real product heading before measuring its rail.
@@ -245,7 +252,14 @@ for (const width of [320,390,430]) {
         expect(row!.x-outer!.x).toBeGreaterThanOrEqual(8);
         expect(outer!.x+outer!.width-row!.x-row!.width).toBeGreaterThanOrEqual(8);
       }
+      if(width===320){
+        await page.evaluate(async()=>{document.documentElement.style.fontSize='125%';await document.fonts.ready;});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' enlarged text document width').toBe(true);
+      }
     }
+  });
+  test('V1 mobile inner gutters remain usable '+width,async({page})=>{
+    await page.setViewportSize({width,height:844});await fixture(page);
     await page.goto('/account?tab=notifications&ui=v1');
     const layout=page.locator('.customer26-layout');
     expect(await layout.evaluate(e=>parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThanOrEqual(12);
@@ -404,9 +418,17 @@ for (const width of [320,390,430]) {
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
     const price=(await addCard.locator('.price-now').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
-    expect(Math.abs(price.y+price.height/2-add.y-add.height/2)).toBeLessThanOrEqual(2);
-    expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
-    if(!narrow)expect(Math.abs(price.y+price.height/2-priceCenter)).toBeLessThanOrEqual(2);
+    if(narrow){
+      // Both controls reserve the same second row. Moving the idle button
+      // up beside the price would shift the rail on the very first click.
+      expect(price.y+price.height).toBeLessThanOrEqual(add.y);
+      expect(Math.abs(add.y-qty!.y)).toBeLessThanOrEqual(1);
+      expect(add.height).toBeCloseTo(qty!.height,0);
+    }else{
+      expect(Math.abs(price.y+price.height/2-add.y-add.height/2)).toBeLessThanOrEqual(2);
+      expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
+      expect(Math.abs(price.y+price.height/2-priceCenter)).toBeLessThanOrEqual(2);
+    }
     const addRail=(await addCard.locator('.product-bottom').boundingBox())!;
     expect(Math.abs(addRail.x+addRail.width-add.x-add.width)).toBeLessThanOrEqual(2);
     const plus=(await rail.locator('.card-qty-btn--plus').boundingBox())!;
@@ -486,34 +508,77 @@ for (const width of [320,390,430]) {
 }
 
 for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
-  test('V1 cart and checkout keep both cards on the same content edges '+width, async ({page}) => {
+  test('V1 cart and checkout keep unified workspaces on the same content edges '+width, async ({page}) => {
     await page.setViewportSize({width, height:900});
     await fixture(page);
     for (const [path, selector] of [['/cart', '.cart25-items'], ['/checkout', '#checkout-order-form']]) {
       await page.goto(path+'?ui=v1');
       const layout = page.locator('.purchase-layout');
       const start = page.locator(selector), end = page.locator('.purchase-summary');
-      for (const card of [start, end]) {
+      const checkout=path==='/checkout';
+      for (const [index,card] of [start,end].entries()) {
         await expect(card).toBeVisible();
-        await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
-        await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
-        await expect(card).toHaveCSS('border-top-left-radius', '16px');
+        if(checkout && width>=768){
+          await expectCheckoutContentMeasure(card,index===0?560:640);
+          expect(await card.evaluate(e=>parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThanOrEqual(16);
+        }else{
+          await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
+          await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
+        }
+        // Both transaction workspaces now have square interior panels.
+        await expect(card).toHaveCSS('border-top-left-radius','0px');
+        if(!checkout)await expect(card).toHaveCSS('box-shadow','none');
+      }
+      if(checkout)await expectFullBleedCheckoutRail(page,page.locator('#checkout-view > .container'),layout);
+      else {
+        const main=page.locator('#cart-view .cart-main-card');
+        await expect(main).toBeVisible();
+        await expect(main).toHaveCSS('border-top-left-radius',width<768?'0px':'16px');
+        await expect(main.locator('.purchase-page-header')).toHaveCSS('box-shadow','none');
+        const group=main.locator('#cart-group-order');
+        await expect(group).toBeVisible();
+        await expect(group).toHaveCSS('border-top-width','1px');
+        await expect(group).toHaveCSS('box-shadow','none');
+        const frame=(await main.boundingBox())!;
+        const steps=(await main.locator('.purchase-page-header').boundingBox())!;
+        const body=(await layout.boundingBox())!;
+        expect(Math.abs(steps.y+steps.height-body.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(frame.x-body.x)).toBeLessThanOrEqual(1);
+        const groupBox=(await group.boundingBox())!;
+        const summaryBox=(await end.boundingBox())!;
+        expect(Math.abs(groupBox.x-body.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(groupBox.width-body.width)).toBeLessThanOrEqual(1);
+        expect(groupBox.y).toBeGreaterThanOrEqual(summaryBox.y+summaryBox.height-1);
+        if(width<768){expect(frame.x).toBeCloseTo(0,0);expect(frame.width).toBeCloseTo(width,0);}
+        await expect(page.getByRole('button',{name:/^Thanh toán/})).toHaveCount(1);
       }
       const a = await inside(page, start), b = await inside(page, end), frame = await inside(page, layout);
       expect(Math.abs(a.x - frame.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(b.x + b.width - frame.x - frame.width)).toBeLessThanOrEqual(1);
+      if(path==='/checkout' && width<768){
+        for(const box of [a,b,frame]){
+          expect(Math.abs(box.x)).toBeLessThanOrEqual(.5);
+          expect(Math.abs(box.width-width)).toBeLessThanOrEqual(.5);
+        }
+      }
       if (width < 960) {
         expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
         expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
-      } else {
-        expect(b.x).toBeGreaterThan(a.x + a.width);
+      } else if(checkout){
+        expect(Math.abs(b.x-a.x-a.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(a.width-b.width)).toBeLessThanOrEqual(1);
+        await expect(start).toHaveCSS('border-inline-end-width','1px');
+      }else {
+        expect(Math.abs(b.x-a.x-a.width)).toBeLessThanOrEqual(1);
+        await expect(layout.locator('.purchase-column')).toHaveCSS('border-inline-end-width','1px');
+        await expect(end).toHaveCSS('position','sticky');
       }
     }
   });
 }
 
 for (const width of [320,390,430]) {
-  test('V1 F dock opens contextual menus immediately and slides to selection '+width, async ({page}) => {
+  test('V1 B+C dock opens contextual menus immediately and slides to selection '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     await fixture(page);
     await page.goto('/products?ui=v1');
@@ -524,7 +589,8 @@ for (const width of [320,390,430]) {
     const account=dock.locator('button[aria-label="Menu tài khoản"]');
     await expect(dock.getByRole('link',{name:'Sản phẩm',exact:true})).toBeVisible();
     for(const item of await dock.locator('.bnav-item').all()){
-      await expect(item.locator('.bnav-label')).toBeHidden();
+      if (await item.evaluate(el=>el.classList.contains('bnav-item--cart'))) await expect(item.locator('.bnav-label')).toBeHidden();
+      else await expect(item.locator('.bnav-label')).toBeVisible();
       const rect=await inside(page,item);
       expect(rect.width).toBeGreaterThanOrEqual(44);
       expect(rect.height).toBeGreaterThanOrEqual(44);
@@ -540,7 +606,7 @@ for (const width of [320,390,430]) {
     await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await deals.boundingBox())!.x-(await deals.boundingBox())!.width/2)).toBeLessThan(2);
     expect((await track.boundingBox())!.x).toBeGreaterThan(initial!.x);
     const sheet=await inside(page,dealDialog);
-    expect(sheet.y+sheet.height).toBeLessThanOrEqual((await dock.boundingBox())!.y+1);
+    expect(sheet.y+sheet.height).toBeCloseTo(844,0);
     await page.keyboard.press('Escape');
     await expect(dealDialog).toBeHidden();
     await expect(deals).toBeFocused();
@@ -568,6 +634,62 @@ for (const width of [320,390,430]) {
     await expect(page.locator('#mobile-account-menu')).toHaveCount(1);
   });
 }
+
+for (const width of [320,390,430]) test('V1 B+C community sheet and separate cart keep stable tab positions '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  await fixture(page);
+  await page.goto('/products?ui=v1');
+  const dock=page.locator('.mobile-bnav');
+  const tabs=dock.locator('.bnav-item');
+  await expect(tabs).toHaveCount(5);
+  const community=dock.getByRole('button',{name:'Menu cộng đồng',exact:true});
+  const cart=dock.getByRole('link',{name:/^Giỏ hàng,/});
+  const track=dock.locator('.bnav-active-track');
+  const before=await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})));
+  expect((await cart.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  expect(await cart.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.getBoundingClientRect().height))).toBeLessThan(1);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const motion = await community.evaluate(el => new Promise<{x:number,y:number}[]>(resolve=>{
+    const track=document.querySelector('.bnav-active-track')!;
+    const sheet=document.querySelector('#mobile-community-menu')!;
+    const samples:{x:number,y:number}[]=[];
+    (el as HTMLElement).focus(); (el as HTMLElement).click();
+    let t0=performance.now();
+    const frame=()=>{samples.push({x:track.getBoundingClientRect().x,y:sheet.getBoundingClientRect().y});if(performance.now()-t0<420)requestAnimationFrame(frame);else resolve(samples);};
+    requestAnimationFrame(frame);
+  }));
+  expect(motion.length).toBeGreaterThan(3);
+  expect(new Set(motion.map(f=>Math.round(f.x))).size).toBeGreaterThan(2);
+  expect(new Set(motion.map(f=>Math.round(f.y))).size).toBeGreaterThan(2);
+  const sheet=page.getByRole('dialog',{name:'Cộng đồng',exact:true});
+  await expect(sheet).toBeVisible();
+  await expect(community).toHaveAttribute('aria-expanded','true');
+  await expect(community).toHaveClass(/bnav-item--selected/);
+  await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await community.boundingBox())!.x-(await community.boundingBox())!.width/2)).toBeLessThan(2);
+  await expect(sheet.getByRole('link',{name:/Gian hàng liên kết/})).toHaveAttribute('href','/partner-stores');
+  await expect(sheet.getByRole('link',{name:/Rao vặt/})).toHaveAttribute('href','/rao-vat');
+  await expect(sheet.getByRole('link',{name:/Đặt hàng nhóm/})).toHaveAttribute('href','/group-orders');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(community).toBeFocused();
+  expect(await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})))).toEqual(before);
+  await community.click();
+  await sheet.getByRole('link',{name:/Rao vặt/}).click();
+  await expect(page).toHaveURL(/\/rao-vat/);
+  await expect(sheet).toBeHidden();
+  await expect(community).toHaveAttribute('aria-current','page');
+  await community.click();
+  await sheet.getByRole('link',{name:/Đặt hàng nhóm/}).click();
+  await expect(page).toHaveURL(/\/group-orders/);
+  await expect(sheet).toBeHidden();
+  await expect(community).toHaveAttribute('aria-current','page');
+  expect(await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})))).toEqual(before);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(track).toHaveCSS('transition-duration','0s');
+  await community.click(); await expect(sheet).toBeVisible();
+  await page.setViewportSize({width:1024,height:844});
+  await expect(sheet).toBeHidden();
+});
 
 test('V1 F off-route voucher destination receives focus and a single current menu item',async({page})=>{
   await page.setViewportSize({width:390,height:844});
@@ -615,4 +737,52 @@ test('V1 F account menu selects only the current subsection',async({page})=>{
   const menu=page.getByRole('dialog',{name:'Menu tài khoản'});
   await expect(menu.locator('a[aria-current="page"]')).toHaveCount(1);
   await expect(menu.getByRole('link',{name:'Mã ưu đãi',exact:true})).toHaveAttribute('aria-current','page');
+});
+
+// Desktop companion of the mobile screen sweep. Inspect the mounted real
+// async controls, not only the standalone component fixture.
+for(const width of [320,390,1440])test('V1 all main surfaces keep async button labels inside their bounds '+width,async({page})=>{
+ test.setTimeout(180000);
+ await page.setViewportSize({width,height:width<768?844:900});
+ await fixture(page);
+ const surfaces=[...mobileMainSurfaces];
+ for(const [path,...selectors] of surfaces){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  if(path.startsWith('/product?'))await expect(page.getByRole('heading',{name:product.name,exact:true})).toBeVisible();
+  for(const selector of selectors)await expect(page.locator(selector!).first(),path+' '+selector).toBeVisible({timeout:15000});
+  await page.evaluate(()=>document.fonts.ready);
+  const result=await page.evaluate(()=>{
+   const buttons=[...document.querySelectorAll<HTMLButtonElement>('.dop-async-button')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+   return {overflow:document.documentElement.scrollWidth>innerWidth+1,
+    buttons:buttons.length,clipped:buttons.filter(e=>{
+      const copy=e.querySelector<HTMLElement>('.dop-action-copy');
+      return copy && !(innerWidth<768&&e.classList.contains('dop-action-mobile-icon-only')) && copy.scrollWidth>copy.clientWidth+1;
+    }).map(e=>e.textContent)};
+  });
+  expect(result.overflow,path).toBe(false);
+  expect(result.clipped,path).toEqual([]);
+ }
+});
+
+for (const width of [320,390,767]) test('V1 mobile checkout voucher gives the field more room than its stable action '+width, async ({page})=>{
+  await page.setViewportSize({width,height:844});await fixture(page);
+  await page.goto('/checkout?ui=v1');
+  const input=page.locator('#checkout-voucher');
+  await expect(input).toBeVisible();
+  const action=input.locator('..').locator('button.dop-async-button');
+  await expect(action).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  for(const scale of ['100%','125%']){
+    await page.evaluate(value=>{document.documentElement.style.fontSize=value;},scale);
+    expect(await input.evaluate(e=>{
+      const input=e as HTMLInputElement, button=e.parentElement!.querySelector('button')!;
+      const field=input.getBoundingClientRect(),control=button.getBoundingClientRect(),style=getComputedStyle(input);
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      ctx.font=style.font;
+      const inner=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      return field.width>control.width && field.right<=control.left+1 && control.right<=innerWidth+1 &&
+        field.height>=44 && control.height>=44 && Math.abs(field.height-control.height)<=1 && ctx.measureText(input.placeholder).width<=inner+1 &&
+        document.documentElement.scrollWidth<=innerWidth+1;
+    }),scale).toBe(true);
+  }
 });

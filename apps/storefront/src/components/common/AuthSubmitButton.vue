@@ -30,7 +30,7 @@ const label = computed(() => props.labelOverride ?? (props.state === 'created' ?
 <template>
   <DopAsyncButton ref="button" v-bind="$attrs" :class="v1 ? (mode === 'passkey' ? 'btn-secondary' : 'btn-primary') : undefined"
     :label="label" :phase="phase" :phase-labels="candidateLabels"
-    lock-width :live="v1" :variant="mode === 'passkey' ? 'outline' : 'primary'"
+    :lock-width="v1" :live="v1" :variant="mode === 'passkey' ? 'outline' : 'primary'"
     :icon="!v1 ? 'none' : mode === 'passkey' ? 'key' : 'arrow'" :type="mode === 'passkey' ? 'button' : 'submit'"
     :disabled="disabled" :described-by="describedBy" @click="emit('click', $event)" />
 </template>

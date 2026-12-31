@@ -327,6 +327,63 @@ for(const owner of [true,false])test('V1 mobile contextual group actions and exa
   }
 });
 
+for(const width of [320,390,430])test('V1 four bottom submenus share hierarchy and semantic states '+width,async({page})=>{
+  await page.setViewportSize({width,height:width===320?640:844});
+  await roomFixture(page,true,false);
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  await expect(page.getByRole('button',{name:'Menu đặt hàng nhóm',exact:true})).toBeVisible();
+  const cases=[
+    ['Menu ưu đãi','Ưu đãi','Tất cả ưu đãi'],
+    ['Menu cộng đồng','Cộng đồng','Gian hàng liên kết'],
+    ['Menu tài khoản','Menu tài khoản','Đơn hàng'],
+    ['Menu đặt hàng nhóm','Đặt hàng nhóm','Mời thành viên'],
+  ] as const;
+  const measurements=[];
+  for(const [trigger,title,label] of cases){
+    const opener=page.getByRole('button',{name:trigger,exact:true});
+    await opener.click();
+    const sheet=page.getByRole('dialog',{name:title,exact:true});
+    await expect(sheet).toBeVisible();
+    const row=sheet.getByRole(title==='Đặt hàng nhóm'?'button':'link',{name:label,exact:true});
+    await expect(row).toBeVisible();
+    const stats=await row.evaluate(el=>{
+      const css=getComputedStyle(el),icon=el.querySelector('svg')!,h=el.closest('dialog')!.querySelector('h2')!,head=getComputedStyle(h);
+      const dialog=el.closest('dialog')!,box=el.getBoundingClientRect(),ib=icon.getBoundingClientRect(),d=dialog.getBoundingClientRect();
+      const iconCss=getComputedStyle(icon);
+      const resolveColor=(token:string)=>{const probe=document.createElement('span');probe.style.transition='none';probe.style.color=token;el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return value;};
+      const ink=resolveColor('var(--text-primary)');
+      const iconInk=resolveColor(dialog.id==='mobile-deals-menu'||dialog.id==='mobile-community-menu'?'var(--v1-nav-accent)':dialog.id==='mobile-account-menu'?'var(--text-secondary)':'var(--commerce-ink)');
+      return {font:css.fontSize,weight:css.fontWeight,family:css.fontFamily,color:css.color,ink,headerFont:head.fontSize,headerWeight:head.fontWeight,headerFamily:head.fontFamily,
+        height:box.height,icon:ib.width,iconHeight:ib.height,iconBg:iconCss.backgroundColor,iconColor:iconCss.color,iconInk,rowBg:css.backgroundColor,
+        width:box.width,dialogWidth:d.width,overflow:dialog.scrollWidth>dialog.clientWidth+1};
+    });
+    expect(stats.height).toBeGreaterThanOrEqual(44);
+    expect(stats.icon).toBe(32);
+    expect(stats.iconHeight).toBe(32);
+    expect(stats.iconBg).toBe('rgba(0, 0, 0, 0)');
+    expect(stats.iconColor,title).toBe(stats.iconInk);
+    expect(stats.color).toBe(stats.ink);
+    expect(stats.overflow).toBe(false);
+    expect(stats.dialogWidth).toBeCloseTo(width,0);
+    measurements.push(stats);
+    if(title==='Đặt hàng nhóm'){
+      const destructive=sheet.getByRole('button',{name:'Hủy nhóm',exact:true});
+      await expect(destructive).toBeVisible();
+      const colors=await destructive.evaluate(el=>{let probe=document.createElement('span');probe.style.color='var(--status-danger-text)';el.append(probe);let expected=getComputedStyle(probe).color;probe.remove();const icon=getComputedStyle(el.querySelector('svg')!);return {expected,actual:getComputedStyle(el).color,icon:icon.color,background:icon.backgroundColor};});
+      expect(colors.actual).toBe(colors.expected);
+      expect(colors.icon).toBe(colors.expected);
+      expect(colors.background).toBe('rgba(0, 0, 0, 0)');
+    }
+    await page.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+  const [reference,...rest]=measurements;
+  for(const actual of rest)for(const key of ['font','weight','family','headerFont','headerWeight','headerFamily','height','icon','iconBg','rowBg'] as const){
+    expect(actual[key],key).toEqual(reference![key]);
+  }
+});
+
 test('V1 offline room locks already-open ready dialog and never submits on reconnect',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const state=await roomFixture(page,true,false);

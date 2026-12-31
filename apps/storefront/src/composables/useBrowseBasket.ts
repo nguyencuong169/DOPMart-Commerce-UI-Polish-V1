@@ -36,6 +36,12 @@ export function useBrowseBasket() {
   };
   const groupConflict = (product:Product) => verifiedBrowse() && shoppingForGroup.value ? groupPurchaseState(product,homeGroupPurchaseBasket.value.rowsById.get(product.id)??[]).conflict : '';
   const blockedReason = computed(() => shoppingForGroup.value ? (!canShopForGroup.value || groupBusy.value ? 'Giỏ nhóm chưa sẵn sàng' : '') : personalReason.value);
+  // A write includes its verification read. Keep the lock, without turning
+  // every product in the catalogue into an unavailable item during that read.
+  const writing = computed(() => __STOREFRONT_DESIGN__==='v1' && (shoppingForGroup.value
+    ? groupBusy.value && canShopForGroup.value
+    : verifiedBrowse() && connected.value && busy.value && sessionReady.value &&
+      (personalCartStatus.value === 'ready' || personalCartStatus.value === 'loading')));
   const blocked = computed(() => !!blockedReason.value);
   const route = computed(() => shoppingForGroup.value
     ? { name: 'group-order', params: { code: shoppingGroupCode.value } }
@@ -99,5 +105,5 @@ export function useBrowseBasket() {
     if(catalogAtClick&&(!catalogBrowse()||!opts)||shoppingGroupCode.value!==target)return false;
     return actions.changeCart(line.id, delta,opts);
   }
-  return { lines, groupPlan, groupConflict, blocked, blockedReason, route, add, step, forGroup: shoppingForGroup, target: shoppingGroupCode };
+  return { lines, groupPlan, groupConflict, blocked, blockedReason, writing, route, add, step, forGroup: shoppingForGroup, target: shoppingGroupCode };
 }

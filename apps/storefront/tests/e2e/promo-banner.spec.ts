@@ -7,7 +7,8 @@ const base = (id: string, name: string, extra: Partial<Product> = {}): Product =
   inventory: { quantity: 20 }, imagePath: null, ...extra,
 });
 const combo = (id: string, price: number, oldPrice: number, quantity = 10) =>
-  base(`combo:${id}`, `Combo ${id}`, { category: 'combo', isNew: false, price, oldPrice, inventory: { quantity } });
+  base(`combo:${id}`, `Combo ${id}`, { category: 'combo', isNew: false, price, oldPrice, inventory: { quantity },
+    comboItems: [{productId:id+'-part-a',qty:1},{productId:id+'-part-b',qty:1}] });
 
 const products = [
   base('a', 'Snack A'), base('b', 'Snack B'),
@@ -16,6 +17,11 @@ const products = [
   combo('deadline', 118700, 139600),   // 14.97%: the card badge shows -14%, so the banner must too
   combo('het-hang', 10000, 20000, 0),  // 50%, sold out: must not drive the headline
 ];
+// Return the same real components and definitions from both endpoints. The V1
+// purchase guard deliberately will not advertise savings for an unconfirmed combo.
+const comboProducts = products.filter(p=>p.category==='combo');
+const comboParts = comboProducts.flatMap(p=>p.comboItems!.map((item,i)=>base(item.productId,'Thành phần '+p.name+' '+(i+1),{price:p.oldPrice!/2,isNew:false,homeShelf:null})));
+const comboDefinitions = comboProducts.map(p=>({id:p.id.slice(6),name:p.name,comboPrice:p.price,isActive:true,status:'active',items:p.comboItems}));
 // The API returns rows in database order. The easiest code is deliberately not first.
 const promotions = [
   { code: 'YEAREND15', kind: 'percent', value: 15, minimum: 200000 },
@@ -25,10 +31,11 @@ const promotions = [
 ];
 
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/products', route => route.fulfill({ json: products }));
+  await page.route('**/api/products', route => route.fulfill({ json: [...products,...comboParts] }));
   await page.route('**/api/categories', route => route.fulfill({ json: [{ id: 'snacks', name: 'Snack' }, { id: 'combo', name: 'Combo' }] }));
-  await page.route('**/api/combos', route => route.fulfill({ json: [] }));
+  await page.route('**/api/combos', route => route.fulfill({ json: comboDefinitions }));
   await page.route('**/api/promotions', route => route.fulfill({ json: promotions }));
+  await page.route('**/api/commerce/prepaid/plans', route => route.fulfill({json:[]}));
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
@@ -55,9 +62,9 @@ test('combo header and deals voucher state concrete savings and how the code sta
     await expect(voucher.getByRole('heading', { name: 'Ưu đãi món nguyên giá' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
     await expect(voucher).toContainText('Giảm 10% cho món lẻ nguyên giá từ 50.000đ.');
-    await expect(voucher).toContainText('Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.');
+    await expect(voucher).toContainText('Mỗi đơn 1 mã DOP, không giảm trên combo hoặc món đã giảm.');
     await expect(voucher.locator('.deals-voucher-ticket')).toContainText('DOP10');
-    await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals#deals-vouchers');
+    await expect(voucher.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveAttribute('href', '/deals#deals-vouchers');
 
     // The old standalone banner is gone, and retired slogans must not come back.
     await expect(page.locator('#promo-banners')).toHaveCount(0);
@@ -86,8 +93,10 @@ test('empty vouchers use a truthful compact strip; a network error is not empty'
   const band = page.locator('#home-voucher-break');
   await expect(band).toHaveAttribute('data-voucher-status', 'empty');
   await expect(band.getByRole('heading', { name: 'Chưa có mã ưu đãi đang áp dụng' })).toBeVisible();
+  await expect(band.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveCount(1);
   await expect(band.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveAttribute('href', '/deals#deals-vouchers');
-  expect((await band.boundingBox())!.height).toBeLessThan(120);
+  expect((await band.locator('.reward-foil').boundingBox())!.height).toBeLessThan(280);
+  await expect(band.getByRole('link',{name:'Xem DOP Gift'})).toHaveAttribute('href','/prepaid');
   await page.route('**/api/promotions', route => route.fulfill({ status: 503, json: {} }));
   await page.reload();
   await expect(band).toHaveAttribute('data-voucher-status', 'error');
@@ -182,4 +191,94 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
     if (width === 1920 || width === 390) await card.screenshot({path: testInfo.outputPath('deals-premium-' + width + '.png')});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
+});
+
+const giftPlans=[
+  {id:'plan200',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true},
+  {id:'plan300',name:'Thẻ 300.000đ',faceValue:300000,price:280000,active:true},
+  {id:'plan500',name:'Thẻ 500.000đ',faceValue:500000,price:470000,active:true},
+  {id:'plan1000',name:'Thẻ 1.000.000đ',faceValue:1000000,price:950000,active:true},
+  {id:'inactive',name:'Thẻ cũ',faceValue:700000,price:100000,active:false},
+];
+test('Home Reward fan shows real selectable Gift plans and exact buy link at four widths',async({page})=>{
+  let state:'ready'|'inactive'|'error'='ready';
+  await page.route('**/api/commerce/prepaid/plans',r=>state==='error'?r.fulfill({status:503,json:{}}):r.fulfill({json:state==='inactive'?giftPlans.map(p=>({...p,active:false})):giftPlans}));
+  await page.goto('/?ui=v1');
+  const band=page.locator('#home-voucher-break'),gift=band.locator('.reward-gift');
+  await expect(gift).toHaveAttribute('data-gift-status','ready');
+  await expect(gift.locator('.reward-gift-card')).toHaveCount(4);
+  await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 280.000đ');
+  await expect(band.locator('.reward-kicker')).toHaveText(['DOP Voucher','DOP Gift']);
+  await expect(gift.getByRole('link',{name:'Mua DOP Gift 300K'})).toHaveAttribute('href','/prepaid?plan=plan300');
+  for(const width of [320,390,768,1024,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+    await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 500/}).click();
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 470.000đ');
+    await expect(gift.getByRole('link',{name:'Mua DOP Gift 500K'})).toHaveAttribute('href','/prepaid?plan=plan500');
+    await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 1.000.000/}).click();
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 950.000đ');
+    await expect(gift.locator('.reward-gift-footer')).not.toContainText('950.000đ');
+    const selected=await gift.evaluate(el=>{
+      const box=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
+      const card=box('.reward-gift-card[data-selected=true]');
+      const price=box('.reward-gift-card[data-selected=true] .reward-card-price');
+      const stage=el.closest('.reward-stage')!.getBoundingClientRect();
+      const band=el.closest('#home-voucher-break')!.getBoundingClientRect();
+      const options=box('.reward-plan-options'),title=box('.reward-gift-title');
+      return {cardTop:card.top,stageTop:stage.top,bandTop:band.top,priceInside:price.top>=card.top&&price.bottom<=card.bottom,
+        beforeOptions:card.bottom<=options.top+1, beforeTitle:card.bottom<=title.top+1};
+    });
+    expect(selected.priceInside&&selected.beforeOptions,'Gift fits '+width).toBeTruthy();
+    if(width>=1001){
+      expect(selected.cardTop,'Gift stands above stage '+width).toBeLessThan(selected.stageTop);
+      expect(selected.cardTop,'Gift does not cover prior block '+width).toBeGreaterThanOrEqual(selected.bandTop);
+      expect(selected.beforeTitle).toBeTruthy();
+    }
+    const bounds=await band.evaluate(root=>{
+      const r=root.getBoundingClientRect();
+      const controls=[...root.querySelectorAll('button,a')].filter(el=>el.getBoundingClientRect().height>0).map(el=>el.getBoundingClientRect());
+      return {fits:controls.every(x=>x.left>=r.left-2&&x.right<=r.right+2&&x.height>=44),page:document.documentElement.scrollWidth<=innerWidth};
+    });
+    expect(bounds.fits&&bounds.page,'reward controls at '+width).toBe(true);
+  }
+  await gift.getByRole('link',{name:'Mua DOP Gift 1M'}).click();
+  await expect(page).toHaveURL(/\/prepaid\?plan=plan1000/);
+  await expect(page.locator('input[name="prepaid-plan"][value="plan1000"]')).toBeChecked();
+  await page.goto('/?ui=v1');
+  await expect(gift).toHaveAttribute('data-gift-status','ready');
+  state='inactive';await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(gift).toHaveAttribute('data-gift-status','empty');
+  await expect(gift).not.toContainText('950.000đ');
+  await expect(gift.locator('.reward-gift-card')).toHaveCount(0);
+  await expect(gift.getByRole('link',{name:'Xem DOP Gift'})).toHaveAttribute('href','/prepaid');
+  state='error';await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(gift).toHaveAttribute('data-gift-status','error');
+  await expect(gift).not.toContainText('950.000đ');
+});
+
+for(const lostResponse of [false,true]) test('Home Reward voucher saves via shared wallet without fake guest save; lost response '+lostResponse,async({page})=>{
+  let writes=0,saved=false;
+  await page.route('**/api/commerce/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/saved-vouchers/DOP10')&&r.request().method()==='PUT'){writes++;saved=true;return lostResponse?r.fulfill({status:503,json:{}}):r.fulfill({json:{ok:true}});}
+    if(path.endsWith('/saved-vouchers'))return r.fulfill({json:saved?[{promotionCode:'DOP10'}]:[]});
+    if(path.endsWith('/voucher-catalog'))return r.fulfill({json:{offers:[{...promotions[3],status:'available',endsAt:null,saved}]}});
+    if(path.endsWith('/profile'))return r.fulfill({json:{id:'reward-qa',name:'QA',email:'qa@example.test'}});
+    if(path.endsWith('/notifications'))return r.fulfill({json:{items:[],unreadCount:0}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:giftPlans});
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/?ui=v1');
+  const band=page.locator('#home-voucher-break');
+  await band.getByRole('button',{name:'Lưu mã DOP10'}).click();
+  await expect(page).toHaveURL(/login/);expect(writes).toBe(0);
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','reward-fixture'));
+  await page.goto('/?ui=v1');
+  await band.getByRole('button',{name:'Lưu mã DOP10'}).click();
+  await expect.poll(()=>writes).toBe(1);
+  await expect(band.getByRole('button',{name:'Sử dụng DOP10'})).toBeVisible();
+  await page.reload();
+  await expect(band.getByRole('button',{name:'Sử dụng DOP10'})).toBeVisible();
+  expect(writes).toBe(1);
 });

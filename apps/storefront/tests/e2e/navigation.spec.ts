@@ -498,10 +498,10 @@ test('V1 voucher banner keeps purchase policy and a content-sized mobile CTA', a
   for(const width of [320,390,768]){
     await page.setViewportSize({width,height:844});
     await page.goto('/');
-    const band=page.locator('#home-voucher-break'), cta=band.getByRole('link',{name:'Xem mã giảm giá'});
+    const band=page.locator('#home-voucher-break'), cta=band.getByRole('link',{name:'Kho mã ưu đãi'});
     await expect(cta).toHaveAttribute('href','/deals#deals-vouchers');
-    await expect(band).toContainText('Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.');
-    const bounds=(await cta.boundingBox())!, inner=(await band.locator('.deals-voucher-inner').boundingBox())!;
+    await expect(band).toContainText('Mỗi đơn 1 mã DOP, không giảm trên combo hoặc món đã giảm.');
+    const bounds=(await cta.boundingBox())!, inner=(await band.locator('.reward-stage').boundingBox())!;
     expect(bounds.height).toBeGreaterThanOrEqual(44);
     expect(bounds.width).toBeGreaterThanOrEqual(44);
     expect(bounds.width).toBeLessThan(inner.width*.8);

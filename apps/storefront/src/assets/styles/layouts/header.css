@@ -1545,11 +1545,16 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 
 .v1-search-result-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* Keep the entire stepper berth even before the first add. The result
+     copy and other rows never reflow when the cart icon becomes a stepper. */
+  grid-template-columns: minmax(0, 1fr) calc(var(--v1-quantity-hit) * 2 + var(--v1-quantity-count));
   align-items: center;
   min-height: 76px;
   padding: 4px;
   border-bottom: 1px solid var(--commerce-line);
+}
+.v1-search-result-row > :is(.v1-search-quantity,.v1-search-quick-add) {
+  justify-self: end;
 }
 .commerce-suggestions.v1-awning-popup .v1-search-result-main {
   padding: 2px 6px 2px 2px;
