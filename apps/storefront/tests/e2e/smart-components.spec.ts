@@ -3,33 +3,35 @@ import { mockVisualApi } from './visualFixture';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 
-const sku = { id:'smart-phase2', name:'Nước QA', category:'drinks', brand:'DOP', unit:'Lon', price:12000, oldPrice:15000, active:true,
+const sku = { id:'smart-phase2', name:'Nước QA', category:'drinks', brand:'DOP', unit:'Lon', price:12000, oldPrice:15000, active:true, isNew:true, homeShelf:'new',
   inventory:{quantity:20,availableQuantity:20}, units:[{id:'smart-can',productId:'smart-phase2',name:'Lon',multiplier:1,price:12000,oldPrice:15000,isDefault:true}] };
 const profile = {id:'smart-qa',name:'QA',email:'qa@example.test'};
 const code='SMART5';
 const outstanding=new Set<()=>void>();
 function deferred(){let finish!:()=>void;const promise=new Promise<void>(r=>finish=r);const resolve=()=>{outstanding.delete(resolve);finish();};outstanding.add(resolve);return {promise,resolve};}
 
-async function setup(page:Page, signedIn=true, partner=false,initialQty=0){
+async function setup(page:Page, signedIn=true, partner=false,initialQty=0,neighbours=false){
   await mockVisualApi(page);
   const store={id:'smart-store',name:'Gian QA',status:'ACTIVE',themeTone:'orange',isOpenNow:true,availability:'open',activeProductCount:1,availableProductCount:1,inStockProductCount:1,voucherEligible:true};
   const product=partner?{...sku,partnerStoreId:store.id,partnerStore:store}:sku;
+  const extras=neighbours ? ['sibling','idle'].map(id=>({...sku,id,name:id,units:sku.units.map(unit=>({...unit,id,productId:id}))})) : [];
   let qty=initialQty,saved=false;
-  const state={writes:[] as number[], cartGate:null as ReturnType<typeof deferred>|null, saveGate:null as ReturnType<typeof deferred>|null, readGate:null as ReturnType<typeof deferred>|null, loginGate:null as ReturnType<typeof deferred>|null};
+  const state={writes:[] as number[], dropNext:false, cartGate:null as ReturnType<typeof deferred>|null, saveGate:null as ReturnType<typeof deferred>|null, readGate:null as ReturnType<typeof deferred>|null, loginGate:null as ReturnType<typeof deferred>|null};
   if(signedIn)await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','smart-phase2-fixture'));
   await page.route('**/api/**',async r=>{
     const p=new URL(r.request().url()).pathname, method=r.request().method();
     let json:unknown=[];
-    if(p==='/api/products')json=[product];
+    if(p==='/api/products')json=[product,...extras];
     if(p==='/api/products/'+sku.id)json=product;
     if(p==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
     if(p==='/api/partner-stores')json=partner?[{...store,previewProducts:[product]}]:[];
     if(p==='/api/commerce/profile')json=profile;
     if(p==='/api/commerce/cart')json=qty?[{productId:sku.id,unitId:'smart-can',quantity:qty,unitName:'Lon',unitPrice:12000,availableUnitStock:20,product}]:[];
+    if(p==='/api/commerce/cart' && extras.length && Array.isArray(json))json.push({productId:'sibling',unitId:'sibling',quantity:3,unitName:'Lon',unitPrice:12000,availableUnitStock:20,product:extras[0]});
     if(p==='/api/commerce/cart/'+sku.id&&method==='PUT'){
       const body=r.request().postDataJSON() as {quantity:number;unitId:string;expectedQuantity?:number};
       state.writes.push(body.quantity);expect(body.unitId).toBe('smart-can');expect(body.expectedQuantity).toBe(qty);
-      const gate=state.cartGate;if(gate)await gate.promise;qty=body.quantity;json={ok:true};
+      const gate=state.cartGate;if(gate)await gate.promise;qty=body.quantity;if(state.dropNext){state.dropNext=false;return r.abort('failed');}json={ok:true};
     }
     if(p==='/api/promotions')json=[{code,kind:'fixed',value:5000,minimum:10000}];
     if(p==='/api/commerce/saved-vouchers'){const gate=state.readGate;if(gate)await gate.promise;json=saved?[{promotionCode:code}]:[];}
@@ -61,11 +63,92 @@ for(const motion of ['reduce','no-preference'] as const){
    const add=control.locator('.cart-add-btn'),plus=control.locator('.card-qty-btn--plus'),minus=control.locator('.card-qty-btn').first();
    f.cartGate=deferred();await add.focus();await add.press('Enter');await expect.poll(()=>f.writes.length).toBe(1);await expect(add).toHaveAttribute('aria-busy','true');await stablePrice(price,box);f.cartGate.resolve();
    await expect(plus).toBeFocused();await stablePrice(price,box);
+   const reveal=await control.locator('.card-qty-stepper').evaluate(el=>getComputedStyle(el,'::before').animationName);
+   expect(reveal).toBe(motion==='reduce'?'none':'cart-bridge');
    f.cartGate=deferred();await plus.press('Enter');await expect.poll(()=>f.writes.length).toBe(2);await expect(plus).toHaveAttribute('aria-busy','true');await expect(minus).not.toHaveAttribute('aria-busy','true');await expect(plus.locator('.dop-qty-spinner')).toHaveCount(1);await expect(control.locator('output')).toHaveText('2');await stablePrice(price,box);f.cartGate.resolve();
    await expect(plus).toBeEnabled();await minus.focus();
    f.cartGate=deferred();await minus.press('Enter');await expect.poll(()=>f.writes.length).toBe(3);await expect(minus).toHaveAttribute('aria-busy','true');await expect(plus).not.toHaveAttribute('aria-busy','true');await expect(minus.locator('.dop-qty-spinner')).toHaveCount(1);f.cartGate.resolve();
    await expect(minus).toBeFocused();f.cartGate=deferred();await minus.press('Enter');await expect.poll(()=>f.writes.length).toBe(4);f.cartGate.resolve();await expect(add).toBeFocused();await stablePrice(price,box);
    expect(f.writes).toEqual([1,2,1,0]);expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  });
+ });
+ test('Phase 2 cart button rolls digits without disturbing nearby controls '+motion,async({browser,page,baseURL})=>{
+  for(const width of viewportWidths(page))await withPage(browser,baseURL,width,motion,async p=>{
+   const f=await setup(p,true,false,9,true);
+   await p.goto('/products?ui=v1');
+   const cards=p.locator('#catalog-results .commerce-product-card');
+   const target=cards.filter({hasText:sku.name}).locator('.smart-cart-control');
+   const sibling=cards.filter({hasText:'sibling'}).locator('.card-qty-btn--plus');
+   const idle=cards.filter({hasText:'idle'}).locator('.cart-add-btn');
+   const plus=target.locator('.card-qty-btn--plus'),minus=target.locator('button').first();
+   await expect(plus).toBeEnabled({timeout:20000});
+   await expect(sibling).toBeEnabled();
+   await expect(idle).toBeEnabled();
+   await p.evaluate(()=>document.fonts.ready);
+   await plus.focus();
+   await p.mouse.move(0,0);
+   const snapshot=()=>cards.evaluateAll(list=>list.flatMap(card=>
+    Array.from(card.querySelectorAll('.smart-cart-control button,.price-col'),el=>{
+     const {x,y,width,height}=el.getBoundingClientRect(),css=getComputedStyle(el);
+     return [x+scrollX,y+scrollY,width,height,css.opacity,css.backgroundColor,el.textContent];
+    })));
+   let initial=await snapshot(), unchanged=0;
+   await expect.poll(async()=>{const next=await snapshot();unchanged=JSON.stringify(next)===JSON.stringify(initial)?unchanged+1:0;initial=next;return unchanged;},{intervals:[150],timeout:10000}).toBeGreaterThanOrEqual(3);
+   for(const [button,value,direction] of [[plus,10,'up'],[minus,9,'down']] as const){
+    f.cartGate=deferred();
+    await button.press('Enter');
+    await expect(target.locator('output')).toHaveText(String(value));
+    await expect(target.locator('.qty-roll')).toHaveAttribute('data-direction',direction);
+    await expect(sibling).toBeDisabled();
+    await expect(idle).toBeDisabled();
+    expect(await target.locator('.qty-current').evaluate(el=>getComputedStyle(el).animationName)).toBe(motion==='reduce'?'none':'qty-in');
+    expect(await snapshot()).toEqual(initial);
+    f.cartGate.resolve();
+    await expect(button).toBeEnabled();
+    await expect(sibling).toBeEnabled();
+    await expect(idle).toBeEnabled();
+    expect(await snapshot()).toEqual(initial);
+   }
+   expect(f.writes).toEqual([10,9]);
+  });
+ });
+ test('Phase 2 cart button does not flash neighbours on Home or Catalog after lost add response '+motion,async({browser,page,baseURL})=>{
+  test.setTimeout(120000);
+  for(const width of viewportWidths(page))for(const home of [true,false])await withPage(browser,baseURL,width,motion,async p=>{
+   const f=await setup(p,true,false,0,true);
+   await p.goto(home?'/?ui=v1':'/products?ui=v1');
+   const cards=p.locator((home?'#new-shelf':'#catalog-results')+' .commerce-product-card');
+   const own=cards.filter({hasText:sku.name}), other=cards.filter({hasText:/sibling|idle/});
+   const add=own.locator('.cart-add-btn'), plus=own.locator('.card-qty-btn--plus');
+   await expect(add).toBeEnabled({timeout:20000});
+   await expect(other).toHaveCount(2);
+   await expect(other.locator('button.card-qty-btn--plus')).toBeEnabled();
+   await expect(other.locator('.cart-add-btn')).toBeEnabled();
+   await add.scrollIntoViewIfNeeded();
+   await p.evaluate(()=>document.fonts.ready);
+   const snapshot=()=>other.evaluateAll(list=>list.flatMap(card=>Array.from(card.querySelectorAll('.smart-cart-control button,.price-col'),el=>{
+     const {x,y,width,height}=el.getBoundingClientRect(),css=getComputedStyle(el);
+     const shelf=card.closest('.product-grid') ?? card.parentElement!;
+     const origin=shelf.getBoundingClientRect();
+     return [Math.round((x-origin.x+shelf.scrollLeft)*100)/100,Math.round((y-origin.y+shelf.scrollTop)*100)/100,width,height,css.opacity,css.backgroundColor,el.textContent];
+   })));
+   // Scroll can reveal the Home shelf with its own entrance transition.
+   // Wait for an unchanged baseline before measuring cart-induced movement.
+   let stable=await snapshot(), unchanged=0;
+   await expect.poll(async()=>{const next=await snapshot();unchanged=JSON.stringify(next)===JSON.stringify(stable)?unchanged+1:0;stable=next;return unchanged;},{intervals:[150],timeout:10000}).toBeGreaterThanOrEqual(3);
+   f.cartGate=deferred();f.dropNext=true;
+   await add.click();
+   await expect.poll(()=>f.writes.length).toBe(1);
+   await expect(other.locator('button.card-qty-btn--plus')).toBeDisabled();
+   await expect(other.locator('.cart-add-btn')).toBeDisabled();
+   expect(await snapshot()).toEqual(stable);
+   f.cartGate.resolve();
+   await expect(plus).toBeEnabled();
+   await expect(own.locator('output')).toHaveText('1');
+   await expect(other.locator('button.card-qty-btn--plus')).toBeEnabled();
+   await expect(other.locator('.cart-add-btn')).toBeEnabled();
+   expect(await snapshot()).toEqual(stable);
+   expect(f.writes).toEqual([1]);
   });
  });
  test('Phase 2 voucher button reserves width through save, success, next and check '+motion,async({browser,page,baseURL})=>{

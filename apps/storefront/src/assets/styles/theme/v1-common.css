@@ -409,7 +409,7 @@
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) {
   display:inline-grid;
-  grid-template-columns:var(--v1-quantity-hit) minmax(var(--v1-quantity-count),max-content) var(--v1-quantity-hit);
+  grid-template-columns:var(--v1-quantity-hit) var(--v1-quantity-count) var(--v1-quantity-hit);
   align-items:center;
   width:fit-content;
   min-width:0;
@@ -428,11 +428,12 @@
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper)::before {
   content:"";
   position:absolute;
-  inset-inline:max(0px,calc((var(--v1-quantity-hit) - var(--v1-quantity-dot))/2 - 2px));
+  /* Only bridge the centres. The two disks own the outer silhouette. */
+  inset-inline:calc(var(--v1-quantity-hit) / 2);
   inset-block:calc((var(--v1-quantity-hit) - var(--v1-quantity-track))/2);
   z-index:-1;
-  border:1px solid color-mix(in srgb,var(--commerce-control-line) 85%,var(--commerce-paper));
-  border-radius:9999px;
+  border-block:1px solid color-mix(in srgb,var(--commerce-control-line) 85%,var(--commerce-paper));
+  border-radius:0;
   background:var(--commerce-neutral);
   pointer-events:none;
 }
@@ -453,7 +454,7 @@
   cursor:pointer;
   transition:transform 160ms ease, color 160ms ease;
 }
-.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:not(:disabled):active { transform:scale(.93); }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:not(:disabled):active { transform:none; }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button::before {
   content:"";
   position:absolute;
@@ -475,31 +476,83 @@
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child::before {
   background:var(--cta-primary-bg);
 }
-.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:first-child:not(:disabled):is(:hover,:active)::before {
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:first-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock]):is(:hover,:active)::before {
   background:var(--cta-secondary-hover);
 }
-.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child:not(:disabled):is(:hover,:active)::before {
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock]):is(:hover,:active)::before {
   background:var(--cta-primary-hover);
-  box-shadow:inset 0 0 0 2px var(--commerce-paper);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:disabled { opacity:.45; cursor:not-allowed; }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper)[data-pending-side] button:disabled { opacity:1; cursor:progress; }
-.storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner { animation:dop-action-spin 800ms linear infinite; }
+.commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner,
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner {
+  position:absolute;
+  opacity:0;
+  animation:dop-action-spin 800ms linear infinite, qty-pending 80ms 220ms forwards;
+}
+.commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner + svg,
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner + svg {
+  opacity:0;
+  transition:opacity 80ms 180ms, scale 120ms var(--ease-out);
+}
+@keyframes qty-pending { from { opacity:0; } to { opacity:1; } }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:focus-visible { outline-offset:-3px; }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {
   display:grid;
   place-items:center;
-  min-width:var(--v1-quantity-count);
-  padding-inline:2px;
+  grid-template-columns:100%;
+  min-width:0;
+  padding-inline:0;
   font-size:var(--text-label);
   font-weight:750;
   font-variant-numeric:tabular-nums;
   color:var(--commerce-ink);
-  transition:opacity var(--motion-base) var(--ease-out);
 }
-.storefront-layout :is(.purchase-quantity,.card-qty-stepper) output[data-optimistic="true"] { opacity:.72; }
+.qty-roll {
+  display:grid;
+  place-items:center;
+  position:relative;
+  height:1.5em;
+  line-height:1.5;
+  min-width:max(100%, 3ch);
+  overflow:hidden;
+  perspective:5em;
+  pointer-events:none;
+}
+.qty-previous { display:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .qty-roll[data-direction] { --roll-offset:82%; --roll-turn:-65deg; }
+  .qty-roll[data-direction="down"] { --roll-offset:-82%; --roll-turn:65deg; }
+  .qty-roll[data-direction] .qty-current { animation:qty-in 240ms ease; }
+  .qty-previous {
+    display:grid;
+    place-items:center;
+    position:absolute;
+    inset:0;
+    opacity:0;
+    animation:qty-out 240ms ease;
+  }
+  .qty-previous::before { content:attr(data-value); }
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button > svg:only-child {
+    transition:scale 120ms var(--ease-out), opacity 80ms;
+  }
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:active:not(:disabled) > svg { scale:.84; }
+}
+@keyframes qty-in {
+  from { transform:translateY(var(--roll-offset)) rotateX(var(--roll-turn)); opacity:0; }
+  to { transform:translateY(0) rotateX(0); opacity:1; }
+}
+@keyframes qty-out {
+  from { transform:translateY(0) rotateX(0); opacity:1; }
+  to { transform:translateY(calc(-1 * var(--roll-offset))) rotateX(calc(-1 * var(--roll-turn))); opacity:0; }
+}
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:is([aria-busy="true"],[data-pending-lock="true"]):disabled { opacity:1; }
 @media (prefers-reduced-motion: reduce) {
+  .commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner,
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner { opacity:1; }
+  .commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner,
+  .commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner + svg,
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner + svg,
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner,
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {
     animation:none !important;
@@ -508,6 +561,7 @@
 }
 
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)) {
+  position:relative;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -529,7 +583,7 @@
   background:var(--cta-primary-hover);
   background-clip:content-box;
   color:var(--cta-primary-text);
-  box-shadow:0 0 0 1px var(--cta-primary-hover);
+  box-shadow:none;
 }
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)):disabled {
   background:var(--cta-disabled-bg);
@@ -547,6 +601,13 @@
   background-clip:content-box;
   color:var(--status-success-text);
 }
+/* A sibling write still locks activation, but must not flash the whole grid. */
+.commerce-product-card .smart-cart-control[data-basket-lock] > :is(.cart-add-btn,.card-unit-summary):disabled {
+  background-color:var(--cta-primary-bg);
+  color:var(--cta-primary-text);
+  opacity:1;
+  cursor:progress;
+}
 .storefront-layout .card-qty-stepper::before {
   border-color:var(--border-default);
   background:var(--bg-subtle);
@@ -563,12 +624,11 @@
 .storefront-layout .card-qty-stepper button:last-child::before {
   background:var(--cta-primary-bg);
 }
-.storefront-layout .card-qty-stepper button:first-child:not(:disabled):is(:hover,:active)::before {
+.storefront-layout .card-qty-stepper button:first-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock]):is(:hover,:active)::before {
   background:var(--cta-secondary-hover);
 }
-.storefront-layout .card-qty-stepper button:last-child:not(:disabled):is(:hover,:active)::before {
+.storefront-layout .card-qty-stepper button:last-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock]):is(:hover,:active)::before {
   background:var(--cta-primary-hover);
-  box-shadow:inset 0 0 0 2px var(--bg-surface);
 }
 .storefront-layout .card-qty-stepper output {
   font-size:var(--text-sm);

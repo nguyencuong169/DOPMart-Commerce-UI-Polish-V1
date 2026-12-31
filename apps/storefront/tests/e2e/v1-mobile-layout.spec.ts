@@ -404,9 +404,17 @@ for (const width of [320,390,430]) {
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
     const price=(await addCard.locator('.price-now').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
-    expect(Math.abs(price.y+price.height/2-add.y-add.height/2)).toBeLessThanOrEqual(2);
-    expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
-    if(!narrow)expect(Math.abs(price.y+price.height/2-priceCenter)).toBeLessThanOrEqual(2);
+    if(narrow){
+      // Both controls reserve the same second row. Moving the idle button
+      // up beside the price would shift the rail on the very first click.
+      expect(price.y+price.height).toBeLessThanOrEqual(add.y);
+      expect(Math.abs(add.y-qty!.y)).toBeLessThanOrEqual(1);
+      expect(add.height).toBeCloseTo(qty!.height,0);
+    }else{
+      expect(Math.abs(price.y+price.height/2-add.y-add.height/2)).toBeLessThanOrEqual(2);
+      expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
+      expect(Math.abs(price.y+price.height/2-priceCenter)).toBeLessThanOrEqual(2);
+    }
     const addRail=(await addCard.locator('.product-bottom').boundingBox())!;
     expect(Math.abs(addRail.x+addRail.width-add.x-add.width)).toBeLessThanOrEqual(2);
     const plus=(await rail.locator('.card-qty-btn--plus').boundingBox())!;
