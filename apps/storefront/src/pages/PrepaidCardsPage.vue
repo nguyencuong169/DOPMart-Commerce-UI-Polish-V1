@@ -17,7 +17,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import { createId } from "../utils/createId";
 import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, type PendingPrepaid } from "../utils/pendingPrepaid";
 import {
-  parsePrepaidGiftFragment, prepaidClaimAnchor, prepaidGiftPath, prepaidRoute,
+  parsePrepaidGiftFragment, prepaidClaimAnchor, prepaidGiftPath, prepaidRoute, v1GiftDenomination as v1Denomination,
   type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
 } from "../utils/prepaidCards";
 
@@ -129,7 +129,6 @@ const displayedRequest = computed(() => newPurchase.value ? undefined : recentPu
 const initialPurchaseInFlight = computed(() => v1 && purchaseBusy.value && !purchaseChecking.value &&
   !!pendingPurchase.value && pendingPurchase.value.planId === currentPlan.value?.id);
 const v1Editor = computed(() => v1 && (!pendingPurchase.value || initialPurchaseInFlight.value) && !displayedRequest.value && !(connected.value && (walletError.value || !customer.profileReady.value || !verifiedOwner.value || (loadingWallet.value && !wallet.value))) && !loadingPlans.value && !planError.value && plans.value.length > 0);
-const v1Denomination = (face: number) => ({100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'} as Record<number,string>)[face] ?? 'neutral';
 const purchaseLabel = computed(() => purchaseBusy.value ? 'Đang ghi nhận…' : !connected.value ? 'Đăng nhập để mua thẻ' : currentPlan.value ? 'Tạo yêu cầu mua · ' + formatMoney(currentPlan.value.price) : 'Tạo yêu cầu mua');
 
 const requestHistory = computed(() => (wallet.value?.purchases ?? []).filter(row => v1 || row.id !== displayedRequest.value?.id));

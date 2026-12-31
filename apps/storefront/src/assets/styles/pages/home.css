@@ -880,7 +880,7 @@
 }
 
 .storefront-layout #hero-section .campaign-banner {
-  min-height: clamp(420px, calc(100svh - 305px), 580px);
+  min-height: clamp(320px, calc(100svh - 420px), 440px);
 }
 
 @media (max-width: 767px) {
@@ -987,8 +987,8 @@
   min-height: 0;
 }
 
-/* Original V1 full-width backgrounds share their edge colors; the new blocks
-   stay on the same rail when optional shelves are missing. */
+/* V1 Wireframe V2: Unified warm-oat --bg-canvas across all lower bands
+   (eliminates 6 clashing background strips; GroupOrderBanner stays the sole mid-page highlight). */
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #home-voucher-break, .home-mood, .home-community, .commerce-shelf, .commerce28-home-recent, .commerce214-home-state):not(#hero-section) {
   box-sizing: border-box;
   width: 100%;
@@ -998,45 +998,53 @@
   padding-inline: calc(max(0px, (100% - var(--container-full)) / 2) + var(--commerce-page-gutter));
   padding-block: var(--home-space);
   border-top: 0;
+  background: var(--bg-canvas);
 }
 
 #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
   position: relative;
-  padding-top: clamp(16px, 1.5vw, 22px);
-  background: linear-gradient(var(--home-waterfall-edge), var(--home-waterfall-gold));
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-2);
+  background: var(--bg-canvas);
 }
 
-#storefront-view.commerce-home > #new-shelf {
-  background: linear-gradient(var(--home-waterfall-gold), var(--home-ground) 35%);
-}
-
-#storefront-view.commerce-home > #group-order-banner {
-  background: var(--home-ground);
-}
-
-/* The voucher uses the same page rail; its own inner spacing defines its height. */
 #storefront-view.commerce-home > #home-voucher-break:not(#hero-section) {
-  padding-block: 0;
+  padding-block: var(--home-space);
 }
 
-/* #sale-shelf and #combo-shelf paint their own bands in home-deals.css. */
-
-#storefront-view.commerce-home > #featured-shelf {
-  background: linear-gradient(transparent, var(--home-mint));
+/* Step 4: Consistent 5 / 4 / 3 / 2 product shelf grid rhythm across V1 Home */
+#storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
+  gap: var(--space-4);
+}
+@media (min-width: 1280px) {
+  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
+    --commerce-product-columns: 5;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (min-width: 960px) and (max-width: 1279px) {
+  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
+    --commerce-product-columns: 4;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+@media (min-width: 768px) and (max-width: 959px) {
+  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
+    --commerce-product-columns: 3;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+@media (max-width: 767px) {
+  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
+    --commerce-product-columns: 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
 }
 
-#storefront-view.commerce-home > :is(#personal-shelf, .commerce28-home-recent, #home-market-community) {
-  background: var(--home-ground);
-}
-
-/* The office board is a full-bleed navy stage, not a colored banner inside white. */
-#storefront-view.commerce-home > #home-classifieds-community {
-  --home-board-stage: color-mix(in srgb,var(--commerce-status-info) 66%,var(--commerce-ink));
-  background: var(--home-board-stage);
-  padding-block: calc(var(--home-space) + 8px);
-}
-
-#storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #home-voucher-break, .home-mood, .home-community, .commerce-shelf) > .container {
+#storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .home-mood, .home-community, .commerce-shelf, #home-voucher-break.home-reward) > .container {
   box-sizing: border-box;
   width: 100%;
   max-width: none;
@@ -1069,7 +1077,7 @@
     padding-top: 10px;
   }
   /* Remove outer "box-in-box" frames on mobile so products sit directly on the warm DOP Mart stage */
-  #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, #home-voucher-break, .home-mood, .home-community, .commerce-shelf) > .container {
+  #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .home-mood, .home-community, .commerce-shelf, #home-voucher-break.home-reward) > .container {
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -1084,15 +1092,15 @@
     font-size: clamp(16px, 5.1vw, 21px);
     white-space: nowrap;
   }
-  #storefront-view.commerce-home #categories-bar .catalog-quick-links { gap: 1px; }
+  #storefront-view.commerce-home #categories-bar .catalog-quick-links { gap: var(--space-1); }
   #storefront-view.commerce-home #categories-bar .catalog-quick-links a {
-    font-size: 11px;
+    font-size: var(--text-xs);
     padding-inline: 2px;
     gap: 1px;
   }
-  #storefront-view.commerce-home #categories-bar .catalog-quick-links svg { width: 11px; }
+  #storefront-view.commerce-home #categories-bar .catalog-quick-links svg { width: 12px; }
   #storefront-view.commerce-home #categories-bar .commerce218-section-action {
-    font-size: 11px;
+    font-size: var(--text-xs);
     padding-inline: 0;
     gap: 2px;
   }
@@ -1107,8 +1115,8 @@
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head h2.section-heading {
     font-size: var(--commerce-section-size);
-    font-weight: 800;
-    letter-spacing: -0.025em;
+    font-weight: var(--font-bold);
+    letter-spacing: var(--tracking-tight);
     margin: 0;
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head .inline-link {
@@ -1137,7 +1145,7 @@
   #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .cat-art.cat-art--image {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
     border-radius: 0;
   }
   #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .category-tile-copy {
@@ -1161,6 +1169,16 @@
 }
 
 
+@media (min-width: 768px) {
+  #storefront-view.commerce-home #categories-bar .section-head.commerce218-section-head {
+    margin-block-end: var(--home-heading-gap);
+  }
+  #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .cat-art.cat-art--image {
+    aspect-ratio: 16 / 9;
+    max-block-size: 120px;
+  }
+}
+
 /* The original stage layers (pack, ribbon, ingredients, condensation) scale
    together on a wider rail. Keep a catalog cue visible on short viewports. */
 .storefront-layout #hero-section .campaign-art {
@@ -1176,12 +1194,12 @@
     padding-inline-end: max(var(--commerce-page-gutter), calc((100% - 1500px) / 2 + var(--commerce-page-gutter)));
     grid-template-columns: minmax(0, 40fr) minmax(0, 60fr);
   }
-  .storefront-layout #hero-section .campaign-copy { max-width: 540px; }
+  .storefront-layout #hero-section .campaign-copy { max-width: 540px; gap: var(--space-4); }
   .storefront-layout #hero-section .campaign-art {
     width: 100%;
-    max-width: min(100%, clamp(380px, calc((100svh - 325px) * 1.39), 760px));
+    max-width: min(100%, max(min(39vw, 585px), clamp(360px, calc((100svh - 470px) * 1.18), 610px)));
     margin-inline: 0;
-    justify-self: end;
+    justify-self: center;
   }
 }
 /* Brand tape is the widest two-word headline. Size it to the measured copy
@@ -1241,7 +1259,7 @@
   #storefront-view.commerce-home #hero-section .campaign-cta-mobile-label { display: inline; }
   #storefront-view.commerce-home #hero-section .campaign-signature { padding: 0; margin: 0; background: none; }
   #storefront-view.commerce-home #hero-section .campaign-philosophy { font-size: 11px; }
-  .storefront-layout #hero-section .campaign-art { aspect-ratio: 1.36; }
+  .storefront-layout #hero-section .campaign-art { max-width: 97%; aspect-ratio: 1.46; }
 }
 @media (max-width: 340px) {
   #storefront-view.commerce-home #hero-section .campaign-title {
@@ -1446,12 +1464,9 @@
   }
 }
 
-#storefront-view.commerce-home:has(> :is(#personal-shelf, .commerce28-home-recent):last-child) { --v1-home-tail: var(--home-ground); }
-#storefront-view.commerce-home:has(> #best-shelf:last-child) { --v1-home-tail: var(--home-ground); }
-#storefront-view.commerce-home:has(> #home-market-community:last-child) { --v1-home-tail: var(--home-community-ground); }
-#storefront-view.commerce-home:has(> #home-classifieds-community:last-child) { --v1-home-tail: color-mix(in srgb,var(--commerce-status-info) 66%,var(--commerce-ink)); }
-#storefront-view.commerce-home:has(> #combo-shelf:last-child) { --v1-home-tail: var(--cta-primary-bg); }
-#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--home-deals-end); }
+#storefront-view.commerce-home:has(> :is(#personal-shelf, .commerce28-home-recent, #best-shelf, #home-market-community, #home-classifieds-community, #combo-shelf, #sale-shelf):last-child) {
+  --v1-home-tail: var(--bg-canvas);
+}
 
 .storefront-layout:not([data-stage-page]):has(> .storefront-content > #storefront-view.commerce-home) > .site-footer.commerce-footer {
   position: relative;

@@ -72,31 +72,19 @@ test('stock is mentioned only when it is low', async ({ page }) => {
   await expect(shelf.getByText('Sắp hết · còn 3')).toHaveCount(1);
 });
 
-test('group banner follows the first shelf; deals carry the voucher and precede combo', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  await expect(page.locator('#group-order-banner')).toHaveCount(1);
-  await expect(page.locator('#promo-banners')).toHaveCount(0);
-  await expect(page.locator('#home-voucher-break')).toHaveCount(1);
-  const ids = await page.locator('#storefront-view > *').evaluateAll(els => els.map(el => el.id).filter(Boolean));
-  const at = (id: string) => ids.indexOf(id);
-  const shelves = ids.filter(value => value.endsWith('-shelf'));
-
-  // Group ordering follows the first shelf and precedes every other shelf.
-  expect(at('group-order-banner')).toBeGreaterThan(at('new-shelf'));
-  for (const id of shelves.filter(value => value !== 'new-shelf')) {
-    expect(at(id)).toBeGreaterThan(at('group-order-banner'));
-  }
-  // The two community experiences are separated by the merchandising shelves.
-  expect(at('home-market-community')).toBeGreaterThan(at('group-order-banner'));
-  expect(at('home-classifieds-community')).toBeGreaterThan(at('home-market-community'));
-  if (at('sale-shelf') >= 0) expect(at('sale-shelf')).toBeGreaterThan(at('home-market-community'));
-  if (at('best-shelf') >= 0) expect(at('home-classifieds-community')).toBeLessThan(at('best-shelf'));
-  // The voucher stays alongside Deals; Combo closes the homepage in a red band.
-  if (at('combo-shelf') >= 0 && at('sale-shelf') >= 0) {
-    expect(at('home-voucher-break')).toBe(at('sale-shelf') + 1);
-    expect(at('home-classifieds-community')).toBe(at('home-voucher-break') + 1);
-    expect(at('combo-shelf')).toBe(ids.length - 1);
+test('V1 preserves the reviewed homepage shelf order around the two replacement blocks', async ({ page }) => {
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?ui=v1');
+    await expect(page.locator('#group-order-banner')).toHaveCount(1);
+    await expect(page.locator('#promo-banners')).toHaveCount(0);
+    await expect(page.locator('#home-voucher-break')).toHaveCount(1);
+    await expect(page.locator('#home-classifieds-community .connect-board')).toHaveCount(1);
+    await expect(page.locator('#sale-shelf')).toBeVisible();
+    const ids = await page.locator('#storefront-view > *').evaluateAll(els => els.map(el => el.id || (el.classList.contains('home-mood') ? 'home-mood' : '')).filter(Boolean));
+    const desired = ['hero-section','categories-bar','new-shelf','home-voucher-break','sale-shelf','combo-shelf','group-order-banner','home-mood','best-shelf','personal-shelf','home-market-community','home-classifieds-community'];
+    expect(ids.filter(id => desired.includes(id))).toEqual(desired.filter(id => ids.includes(id)));
+    for (const id of ['categories-bar','home-voucher-break','sale-shelf','group-order-banner','home-mood','home-market-community','home-classifieds-community']) expect(ids, id).toContain(id);
   }
 });
 

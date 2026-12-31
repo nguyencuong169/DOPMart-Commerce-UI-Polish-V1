@@ -3,6 +3,7 @@ import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { ArrowRight, TicketPercent } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
+import HomeRewardsStage from './HomeRewardsStage.vue';
 import { request } from '../../services/customer';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickHeadlineOffer, validPromotionSnapshot, currentlyAdvertisablePromotions, type Promotion, type TimedPromotion } from '../../utils/promoSpotlight';
@@ -100,8 +101,9 @@ onBeforeUnmount(()=>{
 });
 </script>
 <template>
-  <section id="home-voucher-break" class="deals-voucher" :class="{'deals-voucher--compact': compact}" :data-voucher-status="status" aria-labelledby="deals-voucher-heading" :aria-busy="busy || undefined">
-    <div class="container deals-voucher-inner">
+  <section id="home-voucher-break" class="deals-voucher" :class="{'deals-voucher--compact': compact,'home-reward':v1}" :data-voucher-status="status" aria-labelledby="deals-voucher-heading" :aria-busy="busy || undefined">
+    <HomeRewardsStage v-if="v1" :offer="offer" :status="status" :status-heading="statusHeading" :busy="busy" @retry="refreshOffers"/>
+    <div v-else class="container deals-voucher-inner">
       <div class="deals-voucher-ticket">
         <template v-if="offer">
           <strong>−{{ offer.value }}%</strong>

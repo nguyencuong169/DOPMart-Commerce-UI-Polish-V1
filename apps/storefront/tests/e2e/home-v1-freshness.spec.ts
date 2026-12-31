@@ -147,7 +147,7 @@ test('HOME-01 narrow viewport keeps extreme price, long labels and retry control
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-test('HOME-01 first-load Mood slot stays before shelves while the catalog is delayed',async({page})=>{
+test('HOME-01 first-load Mood slot stays below Group Order while the catalog is delayed',async({page})=>{
   let release!:()=>void;
   const pending=new Promise<void>(resolve=>{release=resolve});
   await page.setViewportSize({width:390,height:844});
@@ -165,7 +165,8 @@ test('HOME-01 first-load Mood slot stays before shelves while the catalog is del
     await expect(page.locator('#categories-bar .catalog-quick-links a[href="#home-mood"]')).toBeVisible();
     await expect(page.locator('#new-shelf')).toBeAttached();
     const order=await page.locator('.commerce-home').evaluate(el=>Array.from(el.children).map(c=>c.id));
-    expect(order.indexOf('home-mood')).toBeLessThan(order.indexOf('new-shelf'));
+    expect(order.indexOf('new-shelf')).toBeLessThan(order.indexOf('group-order-banner'));
+    expect(order.indexOf('group-order-banner')).toBeLessThan(order.indexOf('home-mood'));
   }finally{release();}
   await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -675,7 +676,9 @@ for (const width of [320,390,430,1440]) {
     const banner=page.locator('#group-order-banner'),name=banner.locator('#home-group-name');
     await name.fill('Team QA');
     await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
-    const retry=banner.getByRole('button',{name:'Kiểm tra nhóm',exact:true});
+    // Smart button uses the compact recovery label; assert the real semantic state as well.
+    const retry=banner.getByRole('button',{name:'Kiểm tra',exact:true});
+    await expect(retry).toHaveAttribute('data-phase','recovery');
     await expect(retry).toBeVisible();await expect(name).toBeDisabled();expect(posts).toHaveLength(1);
     await page.reload();await expect(retry).toBeVisible();await expect(name).toHaveValue('Team QA');expect(posts).toHaveLength(1);
     await retry.click();await expect(page).toHaveURL(/group-order\/same-room/);
@@ -1405,4 +1408,35 @@ test((screen==='home'?'H21 whole group ':'C02 Catalog whole group ')+scenario+' 
  await add.click();await expect(card.locator('.card-qty-value')).toHaveText('1');
  expect(own).toBe(1);if(scenario==='post-change'){await expect(card.locator('.product-title')).toHaveAttribute('aria-label',/Snack C H21/);await expect(page.locator('#toast').getByText('Chưa xác nhận được lần cập nhật giỏ nhóm. Kiểm tra giỏ trước khi tiếp tục.',{exact:true})).toBeVisible();}if(scenario==='lost-response')await page.waitForTimeout(600);expect(writes).toBe(scenario==='offer-race'?2:1);
  expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+2 && document.documentElement.scrollWidth<=innerWidth+2)).toBe(true);
+});
+
+test('V1 DOP Connect signal is snapshot recency, not author presence; offline and aging stop fresh indicators',async({page})=>{
+  await page.clock.install();
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const now=Date.now(),post=boardFixture(now,'fresh-signal',now+86400000);
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  let hold=false, release:(()=>void)|undefined;
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds')&&hold)await new Promise<void>(resolve=>release=resolve);
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[post],mine:[],hiddenCount:0}:path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post');
+  await expect(card).toHaveAttribute('data-fresh','true');
+  await expect(board.locator('.connect-pulse').first()).toBeAttached();
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(board.locator('.connect-status')).toHaveAttribute('data-signal','stale');
+  await expect(card).toHaveAttribute('data-fresh','false');
+  await expect(board.locator('.connect-pulse')).toHaveCount(0);
+  hold=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect.poll(()=>typeof release).toBe('function');
+  await expect(card).toHaveAttribute('data-fresh','false');
+  await expect(board.locator('.connect-pulse')).toHaveCount(0);
+  hold=false;release!();
+  await expect(card).toHaveAttribute('data-fresh','true');
+  await page.clock.fastForward(301000);
+  await expect(card).toHaveAttribute('data-fresh','false');
+  await expect(card.getByText('Vừa đăng',{exact:true})).toHaveCount(0);
 });

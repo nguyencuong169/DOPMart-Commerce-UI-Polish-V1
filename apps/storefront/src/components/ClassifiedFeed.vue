@@ -365,6 +365,7 @@ onMounted(() => {
   if (connected.value) start();
   window.addEventListener('dop:classified-notification-open', reopenLinked);
   void openLinked();
+  consumeComposeIntent();
 });
 onUnmounted(() => {
   clearShots();
@@ -629,6 +630,19 @@ function openForm(post?: Classified) {
   formOpen.value = true;
   showForm();
 }
+/** An explicit Home invitation opens the existing composer after authentication.
+ * Consume the intent so refresh/back does not reopen a dismissed form. */
+function consumeComposeIntent() {
+  if (!v1Board || !mounted || !sessionReady.value || !connected.value ||
+      route.name !== 'classifieds' || route.query['dang-bai'] !== '1' || route.query.post) return;
+  if (!formOpen.value) openForm();
+  if (!formOpen.value) return;
+  const next = { ...route.query };
+  delete next['dang-bai'];
+  void router.replace({ name: 'classifieds', query: next, hash: route.hash });
+}
+watch([connected, sessionReady, () => route.query['dang-bai']], consumeComposeIntent, { flush: 'post' });
+
 function closeForm() {
   discarding.value = false;
   restoredAt.value = '';
