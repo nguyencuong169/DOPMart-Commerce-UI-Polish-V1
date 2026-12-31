@@ -5,6 +5,28 @@ const root='apps/storefront/src/';
 
 const v2Root = root + 'assets/styles-v2/';
 const v3Root = root + 'assets/styles-v3/';
+const v1UnifiedTokens = root + 'assets/styles/design-tokens.css';
+// Approved V1 consolidation: these exact legacy sheets are removed, not copied.
+const v1LegacyTokens = ['tokens/design-tokens.css','overrides/commerce-v27.css','overrides/commerce-v218.css',
+  'overrides/commerce-v228.css','overrides/commerce-v235.css'].map(path=>root+'assets/styles/'+path);
+
+// A one-time move may retain only the exact existing token name and value.
+// Consume individually so a second declaration or a new raw color still fails.
+function removeMigratedV1Declarations(sources, after) {
+  const declaration = /^([ \t]*)(--[\w-]+)\s*:\s*([^;{}]+);/gm;
+  const normalize = value => value.toLowerCase().replace(/\s+/g,'');
+  const inherited = new Map();
+  for (const source of sources) {
+    const clean = source.replace(/\/\*[\s\S]*?\*\//g,'');
+    for (const match of clean.matchAll(declaration)) inherited.set(match[2],normalize(match[3]));
+  }
+  return after.replace(declaration,(line,indent,name,value)=>{
+    if(!colors(value).length || inherited.get(name)!==normalize(value))return line;
+    inherited.delete(name);
+    return indent+name+': var(--relocated-v1-token);';
+  });
+}
+
 const stageTokens = new Map([['--v2-stage-navy', '#13306b'], ['--v2-stage-night', '#0f2e66'], ['--v2-stage-yellow', '#f2b81a'], ['--v2-stage-sun', '#ffd21f'], ['--v2-stage-orange', '#f26a1b'], ['--v2-stage-purple', '#6b2e8f'], ['--v2-stage-ice', '#cfe6ff'], ['--v2-stage-cloud', '#dce9ff'], ['--v2-stage-sky', '#c9dbfa'], ['--v2-stage-cream', '#fff6e6'], ['--v2-stage-cream-dark', '#ffe7b0'], ['--v2-stage-coral', '#ffb38a'], ['--v2-stage-rose', '#ffb3cf'], ['--v2-stage-blush', '#fff0ec'], ['--v2-stage-green', '#1f7a3a'], ['--v2-stage-forest', '#145a2a'], ['--v2-stage-red-bull-gold', '#de9804'], ['--v2-stage-sprite-green', '#016605'], ['--v2-stage-mint', '#eaf7ef'], ['--v2-stage-mint-deep', '#cdebd8'], ['--v2-stage-olive', '#9bbe6a'], ['--v2-stage-wine', '#6e1520'], ['--v2-stage-dop-red', '#a8222d'], ['--v2-stage-deals', '#9e1b27'], ['--v2-stage-beam', '#c9343f'], ['--v2-stage-deep-red', '#a20d25'], ['--v2-stage-cocoa', '#2a1f1a'], ['--v2-stage-pepper', '#2a1205'], ['--v2-stage-gold', '#ffc531'], ['--v2-stage-primary', '#c8102e'], ['--v2-stage-deals-paper', '#fff1c9'], ['--v2-stage-green-paper', '#dcf1e3'], ['--v2-stage-news-paper', '#d3e2fd'], ['--v2-stage-community', '#c2364f'], ['--v2-stage-community-shadow', '#b02d45'], ['--v2-stage-community-paper', '#ffe4e0'], ['--v2-stage-line', '#d9cbbe'], ['--v2-stage-group-light', '#25884a'], ['--v2-stage-combo-outline', '#b5dcc3'], ['--v2-stage-sweet-ink', '#173d1e'], ['--v2-stage-shelf-paper', '#ffe9dc'], ['--v2-stage-shelf-word', '#dc560a'], ['--v2-stage-shelf-sun', '#ffc531'], ['--v2-stage-shelf-leaf', '#1c7a45'], ['--v2-stage-shelf-milk', '#fff4e8'], ['--v2-stage-shelf-line', '#e8b89a']]);
 const packStageTokens = new Map([
   ['--v2-stage-pack-can-gold-top', '#ffc234'],
@@ -99,17 +121,27 @@ function main(){
   assert.deepEqual(additions('','a{color:rgb(\n1,2,3)}'),['rgb(1,2,3)']);
   assert.deepEqual(colors(removeApprovedStageDeclarations(root+'assets/styles/tokens/design-tokens.css','--v1-hero-brand-light:#ff922e;')),[]);
   assert.deepEqual(colors(removeApprovedStageDeclarations(root+'assets/styles/tokens/design-tokens.css','--v1-hero-brand-light:#ff922f;')),['#ff922f']);
-  console.log('Color guard self-tests passed (8).');return;
+  const old=['--brand:#abc; --unused:#fff;','--brand:#def;'];
+  assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#def;')),[]);
+  assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#abc;')),['#abc']);
+  assert.deepEqual(colors(removeMigratedV1Declarations(old,'--other:#def;')),['#def']);
+  assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#def;\n--brand:#def;')),['#def']);
+  assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#def;\na{color:#def}')),['#def']);
+  console.log('Color guard self-tests passed (13).');return;
  }
  const [base,head='HEAD']=process.argv.slice(2);if(!base)throw new Error('Usage: lint:colors -- <base> <head>');
  const paths=git('diff','--no-renames','--name-only','--diff-filter=AM','-z',base,head,'--',root).split('\0').filter(p=>/\.(css|scss|vue|ts|tsx|js|jsx|html|svg)$/.test(p));
  const oldPaths=new Set(git('ls-tree','-r','--name-only','-z',base,'--',root).split('\0'));
+ const deletedPaths=new Set(git('diff','--no-renames','--name-only','--diff-filter=D','-z',base,head,'--',root).split('\0'));
+ const isV1Consolidation=v1LegacyTokens.every(path=>oldPaths.has(path)&&deletedPaths.has(path));
  const failures=[];
  for(const p of paths){
    const inherited=copiedSheet(p);
    const source=oldPaths.has(p)?p:inherited&&oldPaths.has(inherited)?inherited:undefined;
    const before=source?removeApprovedStageDeclarations(source,git('show',base+':'+source)):'';
-   const after=removeApprovedStageDeclarations(p,git('show',head+':'+p));
+   let after=removeApprovedStageDeclarations(p,git('show',head+':'+p));
+   if(p===v1UnifiedTokens && isV1Consolidation)
+     after=removeMigratedV1Declarations(v1LegacyTokens.map(path=>git('show',base+':'+path)),after);
    for(const color of additions(before,after))failures.push(p+' — '+color);
  }
  if(failures.length){console.error('New raw Storefront colors detected:\n'+failures.join('\n'));process.exitCode=1;}else console.log('Storefront color token check passed ('+paths.length+' changed files).');
