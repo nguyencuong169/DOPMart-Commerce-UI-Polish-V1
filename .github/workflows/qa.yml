@@ -79,14 +79,16 @@ jobs:
       - run: npm ci
       - run: npm run db:generate
       - run: npm run build -w @dopmart/api
-      - name: Prepare V1 Passkey browser regression
+      - name: Prepare V1 browser regressions (Passkey and commerce)
         if: matrix.locale == 'C'
         run: |
           npx playwright install --with-deps --only-shell chromium
           (cd apps/storefront && ../../node_modules/.bin/vite build)
+          npm run build -w @dopmart/admin -- --logLevel warn
       - run: bash scripts/commerce-integration.sh
         env:
           DOP_PASSKEY_QA: ${{ matrix.locale == 'C' && '1' || '0' }}
+          DOP_V1_JOURNEY_QA: ${{ matrix.locale == 'C' && '1' || '0' }}
 
   production-sync-fixture:
     # This suite creates and destroys its own loopback cluster and never uses a deployment DB.
