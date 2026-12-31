@@ -278,7 +278,8 @@ for(const width of [390,1440])test('H5-01 canonical aliases cannot exceed curren
   await expect(card.locator('.card-qty-btn--plus')).toBeEnabled();
   await card.locator('.card-qty-btn--plus').click();
   await expect(card.locator('.card-qty-stepper')).toContainText('2');
-  expect((await readHomeGuest(page)).reduce((sum:number,row:{qty:number})=>sum+row.qty*4,0)).toBe(8);
+  // The stepper is optimistic; wait for the exact committed guest basket, not just its rendered digit.
+  await expect.poll(async()=> (await readHomeGuest(page)).reduce((sum:number,row:{qty:number})=>sum+row.qty*4,0)).toBe(8);
 });
 
 test('H5-02 variant picker uses the current multiplier (including after stock changes)',async({page})=>{
