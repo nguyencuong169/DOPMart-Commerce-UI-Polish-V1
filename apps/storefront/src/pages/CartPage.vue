@@ -571,6 +571,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               :removing="removing?.id === item.id"
               :stock-review="quantityNeedsReview(item.id, item.stock)"
               :increase-disabled="!v2 && !!cartPositiveReason"
+              :quiet-increase-lock="quietCartOfferRead"
               :increase-title="!v2 ? cartPositiveReason || undefined : undefined"
               :shared-stock-note="!v2 && quantityLimit(item) < item.stock && rawQty(item.id) >= quantityLimit(item) ? 'Dùng chung tồn kho với quy cách trong giỏ.' : null"
               :error="cartScope.getLineState(item.id).error"

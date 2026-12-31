@@ -581,3 +581,22 @@ for (const [route, shelf] of [['/', '#new-shelf'], ['/products', '#catalog-resul
   } finally {outstanding.forEach(resolve=>resolve());await context.close();}
  });
 }
+
+test('Phase 3 last decrement removes the signed-in line once and supports undo',async({page})=>{
+ const f=await setup(page,true,false,1);
+ await page.goto('/cart?ui=v1');
+ const row=page.locator('.cart25-row');
+ const minus=row.getByRole('button',{name:/^Giảm về 0/});
+ await expect(minus).toBeEnabled();
+ f.cartGate=deferred();
+ try {
+  await minus.dblclick();
+  await expect(row).toHaveAttribute('data-state','removing');
+  await expect(row.locator('.cart25-trash')).toBeDisabled();
+  expect(f.writes).toEqual([0]);
+ } finally { f.cartGate.resolve(); }
+ await expect(row).toHaveCount(0);
+ await page.getByRole('button',{name:'Hoàn tác',exact:true}).click();
+ await expect(row.locator('output')).toHaveText('1');
+ expect(f.writes).toEqual([0,1]);
+});

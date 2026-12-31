@@ -271,3 +271,50 @@ test('V1 guest cart real offline disables checkout and increments, but permits r
  await context.setOffline(false);
  await expect(pay(page)).toBeEnabled();await expect(plus).toBeEnabled();
 });
+
+for (const width of [320,390,768,1440]) test('V1 cart stock hint and last decrement undo '+width, async ({page,context},testInfo)=>{
+  await page.setViewportSize({width,height:900});
+  await mockCart(context,2);
+  await seedGuest(page,[{...guestLine(single,1,2),checked:false}]);
+  await page.goto('/cart?ui=v1');
+  const row=page.locator('.cart25-row');
+  const group=row.getByRole('group',{name:'Số lượng '+product.name});
+  const plus=group.getByRole('button',{name:/^Tăng/});
+  const minus=group.getByRole('button',{name:/^Giảm/});
+  const hint=row.locator('.cart25-quantity-hint');
+  await expect(plus).toBeEnabled();
+  await expect(hint).toHaveText('Còn 2 trong kho');
+  await page.evaluate(()=>document.fonts.ready);
+  const before=await group.boundingBox();
+  await plus.click();
+  await expect(group.locator('output')).toHaveText('2');
+  await expect(plus).toBeDisabled();
+  await expect(hint).toBeVisible();
+  await expect(group).toHaveAccessibleDescription('Kho chỉ còn 2');
+  await expect(plus).toHaveCSS('opacity','1');
+  await expect(plus).toHaveAttribute('title','Kho chỉ còn 2');
+  const after=await group.boundingBox();
+  expect(Math.abs(after!.y-before!.y)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(process.env.SMART_SHOTS)await row.screenshot({path:testInfo.outputPath('limit-'+width+'.png'),animations:'disabled'});
+  await minus.click();
+  await expect(plus).toBeEnabled();
+  await expect(hint).toHaveText('Còn 2 trong kho');
+  await expect(minus).toHaveAccessibleName(/Giảm về 0 và xóa/);
+  await minus.press('Enter');
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button',{name:'Hoàn tác',exact:true}).click();
+  await expect(group.locator('output')).toHaveText('1');
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  expect(await page.evaluate(k=>JSON.parse(localStorage.getItem(k) || '[]'),basketKey))
+    .toMatchObject([{unitId:single.id,qty:1,checked:false}]);
+});
+
+test('V1 cart distinguishes the 99 per-line cap from physical stock',async({page,context})=>{
+  await mockCart(context,150);
+  await seedGuest(page,[guestLine(single,99,150)]);
+  await page.goto('/cart?ui=v1');
+  const row=page.locator('.cart25-row');
+  await expect(row.getByRole('button',{name:/^Tăng/})).toBeDisabled();
+  await expect(row.locator('.cart25-quantity-hint')).toHaveText('Tối đa 99');
+});

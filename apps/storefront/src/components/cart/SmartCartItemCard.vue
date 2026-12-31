@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useId } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { Trash2 } from '@lucide/vue';
 import type { Product } from '../../types';
@@ -41,6 +41,7 @@ const props = withDefaults(defineProps<{
   sharedStockNote?: string | null;
   error?: string;
   increaseDisabled?: boolean;
+  quietIncreaseLock?: boolean;
   increaseTitle?: string;
   v2?: boolean;
   v3?: boolean;
@@ -87,6 +88,19 @@ const unitBadgeLabel = computed(() =>
 );
 
 const effectiveQty = computed(() => props.item.optimisticQty ?? props.item.qty);
+// Only an explicitly removable personal line can reach zero. Use the same
+// removal event as the trash action so undo keeps the exact unit and check state.
+const canRemoveLast = computed(() => !props.v2 && props.removable);
+const hintId = useId();
+const atLimit = computed(() => props.item.qty >= props.item.maxLimit);
+const quantityHint = computed(() => {
+  if (props.v2 || props.stockReview || !props.editable) return '';
+  if (props.increaseDisabled && !props.quietIncreaseLock) return props.increaseTitle || '';
+  if (props.sharedStockNote) return props.sharedStockNote;
+  const limit = props.item.maxLimit;
+  if (limit >= 99 || !props.item.product.inventory) return 'Tối đa ' + limit;
+  return atLimit.value ? 'Kho chỉ còn ' + limit : 'Còn ' + limit + ' trong kho';
+});
 </script>
 
 <template>
@@ -223,7 +237,7 @@ const effectiveQty = computed(() => props.item.optimisticQty ?? props.item.qty);
         <span v-if="unitBadgeLabel" class="cart25-item-unit-badge">{{ unitBadgeLabel }}</span>
         <small v-if="v2 && selectable && !item.checked" class="v2-cart-unselected">Không tính vào đơn</small>
         <small
-          v-if="item.product.inventory && (!v2 || stockReview)"
+          v-if="item.product.inventory && stockReview"
           class="cart25-stock"
           :class="{ 'cart25-stock--review': !v2 && stockReview }"
         >
@@ -255,13 +269,17 @@ const effectiveQty = computed(() => props.item.optimisticQty ?? props.item.qty);
         :model-value="item.qty"
         :display-value="item.optimisticQty"
         :pending-side="stepperSide"
+        :min="canRemoveLast ? 0 : 1"
         :max="item.maxLimit"
-          :increase-disabled="increaseDisabled"
-          :increase-title="increaseTitle"
+        :decrease-label="canRemoveLast && item.qty === 1 ? 'Giảm về 0 và xóa ' + item.name + ' khỏi giỏ' : undefined"
+        :increase-disabled="increaseDisabled"
+        :quiet-increase-lock="quietIncreaseLock"
+        :increase-title="increaseTitle || (atLimit && quantityHint ? quantityHint : undefined)"
+        :aria-describedby="quantityHint ? hintId : undefined"
         :disabled="busy || removing"
         :tabindex="v2 ? undefined : -1"
         :label="'Số lượng ' + item.name"
-        @update:model-value="emit('changeQty', $event)"
+        @update:model-value="$event === 0 && canRemoveLast ? emit('remove') : emit('changeQty', $event)"
         @step="(d, e) => emit('step', d, e)"
       />
       <button
@@ -273,7 +291,13 @@ const effectiveQty = computed(() => props.item.optimisticQty ?? props.item.qty);
       >
         {{ v2 ? 'Cập nhật số lượng' : 'Giảm còn ' + item.stock }}
       </button>
-      <small v-else-if="sharedStockNote" class="cart25-shared-stock-note">{{ sharedStockNote }}</small>
+      <small
+        v-else-if="quantityHint"
+        :id="hintId"
+        class="cart25-quantity-hint"
+        :class="{ 'is-limit': atLimit && (!increaseDisabled || quietIncreaseLock) }"
+        role="status"
+      >{{ quantityHint }}</small>
       <p v-if="error" class="smart-cart-row-error" role="alert">{{ error }}</p>
     </div>
     <strong class="cart25-line-total">

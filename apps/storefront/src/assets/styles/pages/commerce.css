@@ -854,10 +854,27 @@
 #cart-view .cart25-product-copy .cart25-stock--review {
   color: var(--commerce-action);
 }
-#cart-view .cart25-shared-stock-note {
+/* An opaque disabled disk hides the centre bridge even on tinted rows. */
+#cart-view .cart25-quantity .purchase-quantity:not([data-pending-side]) button:disabled:not([data-pending-lock]) {
+  opacity: 1;
+  color: var(--cta-disabled-text);
+}
+#cart-view .cart25-quantity .purchase-quantity:not([data-pending-side]) button:disabled:not([data-pending-lock])::before {
+  background-color: var(--cta-disabled-bg);
+}
+#cart-view .cart25-quantity-hint {
   display: block;
-  margin-top: 4px;
-  color: var(--commerce-muted);
+  inline-size: calc(2 * var(--v1-quantity-hit) + var(--v1-quantity-count));
+  margin-top: var(--space-0-5);
+  text-align: center;
+  font-size: var(--text-xs);
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+#cart-view .cart25-quantity-hint.is-limit {
+  color: var(--v1-error-ink);
+  font-weight: var(--font-semibold);
 }
 #cart-view .cart25-quantity .purchase-quantity:focus-visible {
   outline: 2px solid var(--commerce-focus);
