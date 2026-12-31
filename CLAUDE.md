@@ -1,0 +1,33 @@
+<!-- Synced with AGENTS.md — Keep AGENTS.md, CLAUDE.md, and GEMINI.md identical. -->
+# Repository development instructions
+
+For every task affecting DOP Mart Admin (including UI, logic, API, database and shared code), MUST read and follow [the mandatory Admin engineering contract](.ui-craft/brief.md) before making changes. Inspect the relevant templates in `apps/admin/design-system` and existing common components. Reuse the logout confirmation pattern, semantic button variants and shared controls. Do not introduce native browser confirmation dialogs or independent design systems.
+
+Follow the acceptance gate in the contract. Report actual verification and blockers; do not claim tests that were not run. Document approved exceptions and update the contract when shared patterns change. Preserve unrelated Storefront behavior.
+
+## Storefront color and interaction contract
+For every Storefront change, read the Storefront section of [.ui-craft/brief.md](.ui-craft/brief.md). Reuse existing semantic color tokens for every interaction state. Run `npm run lint:colors -- <base> <head>` before handoff. Do not introduce raw color literals or bypass the CI guard. Preserve campaign artwork.
+
+## Vue 3 + Pure CSS & UI Redesign Rules (Bắt buộc)
+1. **Strict Pure CSS:** Mọi style trong DOP Mart phải được viết bằng **Pure CSS** trong `<style scoped>` của component hoặc hệ thống Design Tokens (`:root` variables tại `apps/storefront/src/assets/styles/design-tokens.css` và các stylesheet V1 tương ứng). **Tuyệt đối cấm** sử dụng Tailwind CSS classes hoặc inline style bừa bãi.
+2. **21st MCP Translation Rule:** Khi sử dụng **21st MCP** (`https://21st.dev`) để tham khảo ý tưởng bố cục, micro-interaction hoặc lấy SVG logo/minh họa, **bắt buộc** phải chuyển đổi hoàn toàn mã nguồn React/Tailwind sang **Vue 3 `<script setup lang="ts">` + Pure CSS** dùng Design Tokens của dự án trước khi lưu file.
+3. **Safety Gate:** Mọi thay đổi sau khi refactor hoặc redesign bắt buộc phải vượt qua kiểm tra TypeScript (`npx vue-tsc --noEmit` trong `apps/storefront` và `npm run lint:colors` khi chỉnh màu) và **bảo toàn 100%** toàn bộ `props`, `emits`, API calls, store bindings, route params và logic nghiệp vụ hiện có.
+
+## Mandatory development ports and host policy
+Keep the established development ports and trusted office LAN access:
+- API (`apps/api`): port `3000`, dev host `0.0.0.0`.
+- Frontend (`apps/storefront`): port `5173`, dev host `0.0.0.0`.
+- Admin (`apps/admin`): port `5174`, dev host `0.0.0.0`.
+- V43 (`prototypes/storefront-v43`): port `5175`, dev host `0.0.0.0`.
+
+IP-based LAN access stays available by default; use `DOP_DEV_LAN=0` for loopback-only sessions. Custom DNS names use the exact `DOP_DEV_ALLOWED_HOSTS` allowlist, not wildcard hosts. Production API binds loopback by default behind the reverse proxy; never expose development servers to the public internet. Preserve the explicit browser-safe shared-module allowlist; do not expose the monorepo/API sources to Vite.
+
+## Graphify knowledge graph (bắt buộc)
+
+Trước khi bắt đầu bất kỳ tác vụ ảnh hưởng đến code, mọi session AI mới phải gọi `/graphify query "<câu hỏi liên quan>"` trên `graphify-out/graph.json` đã tồn tại và đọc `GRAPH_REPORT.md` để nắm kiến trúc, thay vì đọc lại toàn bộ `src/`. Graph lưu tại `graphify-out/` (graph.json, GRAPH_REPORT.md, graph.html).
+
+Khi có thay đổi code, cấu hình, dependencies hoặc xóa/thêm file, phải gọi lại `/graphify` (hoặc `/graphify --update`) để rebuild/cập nhật `graph.json` và `GRAPH_REPORT.md` trước khi kết thúc session, đảm bảo tài liệu mô tả luôn đồng bộ với code thực tế.
+
+## Ponytail (lazy senior dev mode)
+
+Applies Ponytail rules from `.clinerules/ponytail.md`: prefer the smallest complete change, skip unrequested features, reuse existing code, and end replies with what was skipped and any user-facing risk.
