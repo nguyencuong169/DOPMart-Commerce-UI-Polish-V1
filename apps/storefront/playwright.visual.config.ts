@@ -23,6 +23,7 @@ export default defineConfig({
         'market-v1-reliability.spec.ts',
         'seller-v1-recovery.spec.ts',
         'deals-v1-reliability.spec.ts',
+        'v1-deals-sections.spec.ts',
         'classified-comment-total-v1.spec.ts',
         'classified-notification-target.spec.ts',
         'v1-dropdown-system.spec.ts',

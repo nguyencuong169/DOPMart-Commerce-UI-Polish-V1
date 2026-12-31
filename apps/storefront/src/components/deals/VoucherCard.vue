@@ -29,7 +29,7 @@ const forGroup = computed(() => props.forGroup ?? shoppingForGroup.value);
   <article class="voucher-ticket" :class="v.tone" :data-voucher-issuer="v.issuerKind ?? 'dop'">
     <div class="v1-voucher-value">
       <span>{{ v.benefitLabel }}</span>
-      <strong>{{ v.benefit }}</strong>
+      <strong :style="v1 ? {'--voucher-benefit-chars': Math.max(1, v.benefit?.length ?? 1)} : undefined">{{ v.benefit }}</strong>
     </div>
     <div class="v1-voucher-summary">
       <small v-if="v.issuer" class="voucher-code voucher-issuer-name">
