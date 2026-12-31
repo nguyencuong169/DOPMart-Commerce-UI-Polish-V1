@@ -1,9 +1,34 @@
 import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
 const MANIFEST_PATH = join(ROOT, 'graphify-out', 'manifest.json');
+
+const md5 = content => createHash('md5').update(content).digest('hex');
+function matchesSourceHash(content, expected) {
+  if (md5(content) === expected) return true;
+  // Git's core.autocrlf may change only checkout line endings across platforms.
+  // Never normalize binary or invalid UTF-8 data, or ignore other text changes.
+  const text = content.toString('utf8');
+  if (content.includes(0) || !Buffer.from(text,'utf8').equals(content)) return false;
+  const lf = text.replace(/\r\n/g, '\n');
+  return md5(lf) === expected || md5(lf.replace(/\n/g, '\r\n')) === expected;
+}
+
+function selfTest() {
+  const lf=Buffer.from('a\nb\n');
+  const crlf=Buffer.from('a\r\nb\r\n');
+  assert(matchesSourceHash(lf, md5(lf)));
+  assert(matchesSourceHash(crlf, md5(lf)));
+  assert(matchesSourceHash(lf, md5(crlf)));
+  assert(!matchesSourceHash(Buffer.from('a\r\nc\r\n'), md5(lf)));
+  assert(!matchesSourceHash(Buffer.from([0,13,10]), md5(Buffer.from([0,10]))));
+  assert(!matchesSourceHash(Buffer.from([0xff,13,10]), md5(Buffer.from([0xff,10]))));
+  console.log('Graphify checksum self-tests passed (6).');
+}
+
 
 function main() {
   if (!existsSync(MANIFEST_PATH)) {
@@ -32,8 +57,7 @@ function main() {
     }
 
     // Git tạo mtime mới khi checkout. Đối chiếu nội dung theo định dạng ast_hash của Graphify.
-    const hash = createHash('md5').update(readFileSync(fullPath)).digest('hex');
-    if (hash !== info.ast_hash) {
+    if (!matchesSourceHash(readFileSync(fullPath), info.ast_hash)) {
       outdated.push(filePath);
     }
   }
@@ -70,4 +94,5 @@ function main() {
   process.exit(failed ? 1 : 0);
 }
 
-main();
+if (process.argv.includes('--self-test')) selfTest();
+else main();
