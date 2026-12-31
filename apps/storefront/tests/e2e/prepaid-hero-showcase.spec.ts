@@ -196,3 +196,44 @@ test('V1 showroom joins header, stage and benefits; KOL meets selector rail and 
   await page.emulateMedia({reducedMotion:'reduce'});await expect.poll(()=>float.evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
   await flip.click();await expect(active).toHaveAttribute('data-flipped','true');
 });
+
+test('V1 Gift full-bleed workspace fills the route and its benefits never overlap the stage or purchase content',async({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:[]}));
+  await page.goto('/prepaid?ui=v1&plan=plan200000');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-v1-showroom','true');
+  const geometry=()=>page.evaluate(()=>{
+    const r=(s:string)=>document.querySelector(s)!.getBoundingClientRect().toJSON();
+    const shell=document.querySelector('.prepaid-shell')!;
+    return {route:r('#prepaid-view'),shell:r('.prepaid-shell'),shellBottomPadding:parseFloat(getComputedStyle(shell).paddingBottom),
+      heading:r('.prepaid-hero'),frame:r('.prepaid-v1-task-frame'),workspace:r('.prepaid-workspace'),shop:r('.prepaid-shop'),form:r('.prepaid-v1-form'),
+      stage:r('.prepaid-v1-showcase'),purchase:r('.prepaid-v1-lower'),benefits:r('.prepaid-v1-benefits'),
+      rail:r('.prepaid-v1-hero-controls'),cta:r('.prepaid-v1-summary'),footer:r('.site-footer'),overflow:document.documentElement.scrollWidth-innerWidth};
+  });
+  for(const [width,height] of [[2560,1500],[1920,1200],[1440,900],[1024,768],[960,900],[768,1024],[767,900],[430,932],[390,844],[320,640]]){
+    await page.setViewportSize({width,height});
+    await expect.poll(async()=>Math.abs((await geometry()).frame.bottom+(await geometry()).shellBottomPadding-(await geometry()).shell.bottom)).toBeLessThanOrEqual(2);
+    const g=await geometry(),at=width+'×'+height;
+    expect(Math.abs(g.route.bottom-g.shell.bottom),at+' route fill').toBeLessThanOrEqual(2);
+    expect(Math.abs(g.frame.top-g.heading.bottom),at+' connected header').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.shop.width-g.workspace.width),at+' full workspace width').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.form.left-g.shop.left),at+' no inner gutter').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.form.right-g.shop.right),at+' no inner gutter').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.benefits.left-g.form.left),at+' benefit strip left').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.benefits.right-g.form.right),at+' benefit strip right').toBeLessThanOrEqual(1);
+    expect(Math.abs(g.benefits.bottom-g.form.bottom),at+' final grid row').toBeLessThanOrEqual(1);
+    expect(g.benefits.top,at+' no stacking over stage').toBeGreaterThanOrEqual(g.stage.bottom-1);
+    expect(g.benefits.top,at+' no stacking over form').toBeGreaterThanOrEqual(g.purchase.bottom-1);
+    expect(g.overflow,at+' no horizontal scroll').toBeLessThanOrEqual(1);
+    if(width>960){
+      expect(Math.abs(g.stage.bottom-g.purchase.bottom),at+' equal height columns').toBeLessThanOrEqual(1);
+      expect(Math.abs(g.stage.right-g.purchase.left),at+' shared divider').toBeLessThanOrEqual(1);
+    }
+    if(width<768){
+      // The normal-flow benefits remain reachable above the fixed purchase rail.
+      await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+      const scrolled=await geometry();
+      expect(scrolled.benefits.bottom,at+' last benefit above CTA').toBeLessThanOrEqual(scrolled.cta.top+1);
+    }
+  }
+});
