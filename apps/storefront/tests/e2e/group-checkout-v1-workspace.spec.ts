@@ -392,7 +392,9 @@ test('V1 desktop group review exposes more rows and explains the remaining scrol
   await expect(list).toHaveAttribute('aria-describedby','gs-review-scroll-hint');
   await expect(list).toHaveAttribute('tabindex','0');
   const metrics=await list.evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight}));
-  expect(metrics.height).toBeGreaterThanOrEqual(320);
+  expect(metrics.height).toBeGreaterThan(198);
+  const cta=(await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).boundingBox())!;
+  expect(cta.y+cta.height).toBeLessThanOrEqual(768);
   expect(metrics.scroll).toBeGreaterThan(metrics.height);
   await list.focus();
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight;});

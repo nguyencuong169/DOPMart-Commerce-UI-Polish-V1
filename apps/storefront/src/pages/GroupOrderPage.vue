@@ -848,20 +848,33 @@ async function checkout(){
 }
 const reviewListEl = ref<HTMLElement | null>(null);
 const reviewListScrollable = ref(false);
+const reviewRosterTop = ref<number|null>(null);
 let reviewListObserver: ResizeObserver | undefined;
 function measureReviewList() {
   const el = reviewListEl.value;
-  reviewListScrollable.value = Boolean(el && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1);
+  if(!v1Review.value || !el || !el.clientHeight){
+    reviewRosterTop.value=null;reviewListScrollable.value=false;return;
+  }
+  const roster=el.closest('.gs-roster');
+  // The flex workspace reserves room for its actual totals and action rail.
+  // Measure only the top edge; CSS can shrink the list in the same frame
+  // when a reviewed quote or error adds content beneath it.
+  reviewRosterTop.value=roster&&window.innerWidth>=901&&window.innerHeight<900
+    ? Math.max(0,Math.ceil(roster.getBoundingClientRect().top)):null;
+  reviewListScrollable.value=el.scrollHeight>el.clientHeight+1;
 }
-watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity], () => {
+watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity, quote], () => {
   reviewListObserver?.disconnect();
   if (v1Review.value && reviewListEl.value && typeof ResizeObserver !== 'undefined') {
     reviewListObserver = new ResizeObserver(measureReviewList);
     reviewListObserver.observe(reviewListEl.value);
+    const roster=reviewListEl.value.closest('.gs-roster');if(roster)reviewListObserver.observe(roster);
     for (const member of reviewListEl.value.children) reviewListObserver.observe(member);
   }
   measureReviewList();
 },{flush:'post'});
+onMounted(()=>window.addEventListener('resize',measureReviewList));
+onUnmounted(()=>window.removeEventListener('resize',measureReviewList));
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 const groupOffline=ref(typeof navigator!=="undefined"&&navigator.onLine === false);
 function markGroupOffline(){groupOffline.value=true;}
@@ -1304,7 +1317,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           </section>
         </div>
         <span v-if="groupStage&&!group.isOwner" class="sr-only" role="status">{{stage==='order'?'Đơn nhóm đã được đặt.':''}}</span>
-        <section v-if="!finished||roomWorkspace" class="gs-roster" data-testid="group-cart-panel" :aria-label="v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'">
+        <section v-if="!finished||roomWorkspace" class="gs-roster" :style="v1Review&&reviewRosterTop!==null?{'--gs-review-top':reviewRosterTop+'px'}:undefined" data-testid="group-cart-panel" :aria-label="v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'">
           <DopCheckoutDisclosure v-if="v1Review" title="Đơn hàng nhóm" :summary="group.members.length+' thành viên · '+groupQuantity+' món'" :icon="UsersRound" controls="group-cart-items" :expanded="groupProductsOpen" @toggle="groupProductsOpen=!groupProductsOpen"/>
           <div class="gs-roster-heading" :class="{'dop-checkout-desktop-heading':v1Review}">
             <h2 v-if="roomWorkspace">Thành viên <span>· {{readyCount}}/{{group.members.length}} đã chốt</span></h2>

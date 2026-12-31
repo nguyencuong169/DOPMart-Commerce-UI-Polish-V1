@@ -863,7 +863,21 @@ html[data-storefront-design="v1"] .group-studio .gs-steps [data-complete="true"]
   .gs-v1-review .gs-checkout-wide { grid-column:1/-1; }
   .group-studio.gs-v1-review .gs-roster .gs-member { padding-top:8px; gap:6px; }
   .group-studio.gs-v1-review .gs-roster .gs-member + .gs-member { margin-top:8px; }
-  .gs-v1-review .gs-v1-review-items { max-height:clamp(220px,calc(100dvh - 370px),460px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; padding-inline-end:4px; }
+  .gs-v1-review .gs-v1-review-items { max-height:clamp(125px,calc(100dvh - 570px),420px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; padding-inline-end:4px; }
+}
+/* Let the summary's real remaining contents determine the list's maximum
+   size. On short desktops the validation and final CTA must stay in view. */
+@media (min-width:901px) and (max-height:899px) {
+  .group-studio.gs-v1-review .gs-roster {
+    display:flex;
+    flex-direction:column;
+    max-block-size:max(260px,calc(100dvh - var(--gs-review-top,280px) - 8px));
+  }
+  .group-studio.gs-v1-review .gs-roster > :not(.gs-v1-review-items) { flex:none; }
+  .gs-v1-review .gs-v1-review-items { flex:0 1 auto; min-block-size:125px; max-block-size:460px; }
+}
+@media (min-width:901px) and (min-height:900px) {
+  .gs-v1-review .gs-v1-review-items { max-height:clamp(125px,calc(100dvh - 505px),460px); }
 }
 @media (min-width:1200px) {
   .group-studio.gs-v1-review .gs-roster .gs-line { grid-template-columns:var(--v1-transaction-thumb) minmax(0,1fr) minmax(104px,auto) minmax(78px,auto); }
