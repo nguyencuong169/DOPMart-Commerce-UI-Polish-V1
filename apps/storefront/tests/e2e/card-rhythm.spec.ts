@@ -37,8 +37,14 @@ test('unit picker still opens, selects and returns to the card', async ({page})=
   await expect(dialog).toHaveCount(0);
   await card.getByRole('button',{name:/Chọn quy cách/}).click();
   await dialog.getByRole('button',{name:/Lốc 4 lon/}).click();
+  // The approved V1 smart-unit picker stays open after a confirmed add so
+  // the exact unit can be adjusted again without reopening the sheet.
+  await expect(dialog).toBeVisible();
+  const quantity=dialog.getByRole('group',{name:/Số lượng Lốc 4 lon trong giỏ/});
+  await expect(quantity.locator('.card-qty-value')).toHaveText('1');
+  await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(card.locator('.cart-unit-badge-count')).toHaveText('1');
+  await expect(card.getByRole('button',{name:/Trong giỏ: 1 Lốc 4 lon/})).toBeVisible();
 });
 
 test('Combo cards keep a visible frame across home and the dedicated catalog', async ({page}) => {

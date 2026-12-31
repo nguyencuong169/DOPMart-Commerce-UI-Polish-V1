@@ -30,6 +30,7 @@ export default defineConfig({
         'masthead-polish.spec.ts',
         'navigation.spec.ts',
         'card-identity.spec.ts',
+        'card-rhythm.spec.ts',
         'home-landing-polish.spec.ts',
         'promo-banner.spec.ts',
         'home-mood.spec.ts',

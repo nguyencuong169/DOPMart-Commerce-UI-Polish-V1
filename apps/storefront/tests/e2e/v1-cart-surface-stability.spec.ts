@@ -34,7 +34,7 @@ for (const width of [320,390,1440]) for (const surface of ['search','deals','pdp
  const rows=page.locator(scope);let target=surface==='pdp'||surface==='cart'||surface==='auth-cart'||surface==='home-market'?rows.first():rows.filter({hasText:p.name}).first()
  let button=surface==='pdp'?target.getByRole('button',{name:'Thêm vào giỏ',exact:true}):(surface==='cart'||surface==='auth-cart')?target.locator('.card-qty-btn--plus, .purchase-quantity button:last-child'):target.locator(surface==='search'?'.v1-search-quick-add':'.cart-add-btn')
  await expect(button).toBeEnabled({timeout:15000});
- const liveSelector=surface==='pdp'?'#pdp-quiet-status':surface==='cart'||surface==='auth-cart'?'#cart-offer-quiet-status':null;
+ const liveSelector=surface==='deals'?'#deals-offer-quiet-status':surface==='pdp'?'#pdp-quiet-status':surface==='cart'||surface==='auth-cart'?'#cart-offer-quiet-status':null;
  if(liveSelector){
   const live=page.locator(liveSelector);await expect(live).toHaveAttribute('role','status');
   await live.evaluate(el=>{(window as any).__quietLive=el});

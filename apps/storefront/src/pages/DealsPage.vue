@@ -45,6 +45,17 @@ const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 if (!v2) { dealsOffline.value=!navigator.onLine; provide("deals-browse-purchase-reason",dealsBrowsePurchaseReason); }
+// A healthy recheck (including a quick-add preflight) locks the existing
+// Smart Cart controls without inserting a banner above their current row.
+// Retain the visible recovery notice when a failed/offline read is retried.
+const dealsProductRecovery=ref(!v2 && (dealsOffline.value || !!error.value));
+const quietDealsProductRead=computed(()=>!v2 && hasCatalogSnapshot.value &&
+  loading.value && !dealsOffline.value && !error.value && !dealsProductRecovery.value);
+if(!v2){
+  watch(error, value=>{if(value)dealsProductRecovery.value=true;},{flush:'sync'});
+  watch(loading, value=>{if(!value&&!error.value&&!dealsOffline.value)dealsProductRecovery.value=false;},{flush:'sync'});
+}
+
 if (!v2 && dealsState.category === 'combo') dealsState.category = 'all';
 const DealSpotlight = __STOREFRONT_DESIGN__ === "v3" ? defineAsyncComponent(() => import("../design-v3/DealSpotlight.vue")) : null;
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
@@ -214,10 +225,11 @@ async function readVouchers(silent = false) {
 function retryProducts(){
   if(!dealsOffline.value&&!loading.value)void refreshProducts();
 }
-function markDealsOffline(){dealsOffline.value=true;voucherReconnectQueued=false;}
+function markDealsOffline(){dealsOffline.value=true;dealsProductRecovery.value=true;voucherReconnectQueued=false;}
 function refreshDeals() {
   if (document.visibilityState !== 'visible') return;
   const reconnected=dealsOffline.value&&navigator.onLine;
+  if(reconnected||error.value)dealsProductRecovery.value=true;
   dealsOffline.value=!navigator.onLine;
   pruneExpiredVouchers();
   if(dealsOffline.value)return;
@@ -513,7 +525,8 @@ function pick(id: string) {
         </div>
         <DealsFilter v-else-if="v2" v-model="dealsState.category" />
 
-        <p v-if="!v2 && (dealsOffline || (hasCatalogSnapshot && (error || loading)))" class="commerce214-stale" role="status">
+        <p v-if="!v2" id="deals-offer-quiet-status" class="sr-only" role="status">{{ quietDealsProductRead ? 'Đang cập nhật giá và tồn kho…' : '' }}</p>
+        <p v-if="!v2 && (dealsOffline || (hasCatalogSnapshot && (error || loading))) && !quietDealsProductRead" class="commerce214-stale" role="status">
           {{ dealsOffline ? 'Mất kết nối. Bạn đang xem dữ liệu gần nhất.' : loading ? 'Đang cập nhật giá và tồn kho…' : 'Chưa cập nhật được sản phẩm mới.' }}
           <DopAsyncButton variant="ghost" class="purchase-text-link" icon="refresh" lock-width
             :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"

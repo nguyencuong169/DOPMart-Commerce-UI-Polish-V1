@@ -108,7 +108,18 @@ for(const width of [390,1366])test('V1 Deals stale purchase guard '+width,async(
  const cart=await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
 
  expect(enabled).toBe(false);expect(cart).toEqual([]);
- f.failProducts(false);await page.locator('#deals-hot-shelf').getByRole('button',{name:'Thử lại',exact:true}).click();await expect(add).toBeEnabled();
+ f.failProducts(false);
+ let release!:()=>void;
+ const hold=new Promise<void>(resolve=>release=resolve);
+ const retryHandler=async(route:import('@playwright/test').Route)=>{await hold;await route.fulfill({json:[deal]});};
+ await page.route('**/api/products',retryHandler);
+ try{
+   await page.locator('#deals-hot-shelf').getByRole('button',{name:'Thử lại',exact:true}).click();
+   await expect(page.locator('#deals-hot-shelf .commerce214-stale')).toContainText('Đang cập nhật giá và tồn kho');
+   await expect(page.locator('#deals-hot-shelf .commerce214-stale').getByRole('button')).toBeDisabled();
+   await expect(add).toBeDisabled();
+ }finally{release();await page.unroute('**/api/products',retryHandler);}
+ await expect(add).toBeEnabled();
  // A price change between rendering and clicking must not add the stale offer.
  f.setProducts([{...deal,price:12000}]);await add.click();
  await expect(card.locator('.price-now')).toHaveText('12.000đ');

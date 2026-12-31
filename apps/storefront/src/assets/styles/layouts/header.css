@@ -1559,6 +1559,18 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .commerce-suggestions.v1-awning-popup .v1-search-result-main {
   padding: 2px 6px 2px 2px;
 }
+/* At the narrowest phone widths preserve the two 44px stepper targets,
+   but return the artwork and redundant inset space to readable product copy. */
+@media (max-width: 359px) {
+  .commerce-suggestions.v1-awning-popup button.v1-search-result-main {
+    padding: 2px;
+    gap: var(--space-1);
+    line-height: 1.25;
+  }
+  .v1-search-result-row { padding-block: 2px; }
+  .v1-search-result-row .v1-search-thumb { width: 40px; height: 40px; }
+  .v1-search-info .v1-search-meta { column-gap: var(--space-1); }
+}
 .v1-search-info {
   display: grid;
   min-width: 0;
