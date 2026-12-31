@@ -608,6 +608,6 @@ for (const design of ['v2','v3'] as const) for (const width of [390,1440]) {
     await expect(banner.getByRole('button',{name:'Theo dõi đơn'})).toHaveCSS('min-height','52px');
     await expect(banner.getByRole('link',{name:'Tiếp tục mua sắm'})).toBeVisible();
     await banner.getByRole('button',{name:'Theo dõi đơn'}).click();
-    await expect(details(page)).toBeVisible();
+    await expect(page.locator('#order-detail-'+id)).toBeVisible();
   });
 }
