@@ -82,7 +82,7 @@
   gap: var(--space-1);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+  transition: background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 .inline-link:hover {
@@ -424,7 +424,7 @@
   padding: 6px 10px;
   margin-right: -10px;
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+  transition: background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
 }
 
 #storefront-view.commerce-home .inline-link:hover {
@@ -613,7 +613,7 @@
 
 #categories-bar.commerce-categories .cat-label {
   line-height: 1.35;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 #storefront-view.commerce-home .shelf-description {
@@ -757,7 +757,7 @@
 
 @media (max-width: 767px) {
   #categories-bar.commerce-categories .cat-label {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 }
 
@@ -779,10 +779,10 @@
 }
 
 .customer26-section-heading p {
-  font-size: 13px;
+  font-size: var(--text-label);
   color: var(--text-secondary);
-  line-height: 1.5;
-  margin-top: 4px;
+  line-height: var(--leading-normal);
+  margin-top: var(--space-1);
 }
 
 .customer26-section-heading .purchase-text-link {
@@ -1230,15 +1230,15 @@
     gap: 5px;
     padding: 8px 10px;
     margin-bottom: 1px;
-    font-size: 12px;
-    line-height: 1.2;
+    font-size: var(--text-xs);
+    line-height: var(--leading-tight);
     white-space: nowrap;
   }
   #storefront-view.commerce-home #hero-section .campaign-cta svg { width: 16px; height: 16px; flex: none; }
   #storefront-view.commerce-home #hero-section .campaign-cta-desktop-label { display: none; }
   #storefront-view.commerce-home #hero-section .campaign-cta-mobile-label { display: inline; }
   #storefront-view.commerce-home #hero-section .campaign-signature { padding: 0; margin: 0; background: none; }
-  #storefront-view.commerce-home #hero-section .campaign-philosophy { font-size: 11px; }
+  #storefront-view.commerce-home #hero-section .campaign-philosophy { font-size: var(--text-kicker); }
   .storefront-layout #hero-section .campaign-art { max-width: 97%; aspect-ratio: 1.46; }
 }
 @media (max-width: 340px) {
@@ -1255,7 +1255,7 @@
   .storefront-layout #hero-section .campaign-copy { gap: 5px; }
   /* Keep the actual Catalog heading and shortcuts on short phones too. */
   #storefront-view.commerce-home #categories-bar .dop-carousel-track > .cat-card.shared-category-tile { flex-basis: 80px; }
-  #storefront-view.commerce-home #categories-bar .cat-label { font-size: 12px; }
+  #storefront-view.commerce-home #categories-bar .cat-label { font-size: var(--text-xs); }
 }
 
 /* V1 chapter rail: same hero, a flat baseline, three selectable states on

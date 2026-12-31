@@ -1,32 +1,28 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref, watch } from "vue";
+import { computed, nextTick, provide, ref } from "vue";
+import { RouterLink } from "vue-router";
+import { ArrowRight, LoaderCircle } from "@lucide/vue";
 import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import { useScrollReveal } from "../composables/useScrollReveal";
-import { useVisibleRefresh } from "../composables/useVisibleRefresh";
+import { useHomeShelves } from "../composables/useHomeShelves";
+import { useHomeRefresh } from "../composables/useHomeRefresh";
 import {
-  products,
-  loadProducts,
-  refreshProducts,
-  categories,
-  categoriesError,
-  loadCategories,
-  loadCombos,
-  combosError,
   combosLoading,
-  homeComboPurchaseReason,
-  homeComboCartRevision,
   loading,
   error,
   initialLoading,
   hasCatalogSnapshot,
 } from "../stores/catalog";
-import { discovery, clearViewed } from "../stores/discovery";
-import { commerce } from "../stores/commerce";
-import { recommendations, resolveRecent } from "../utils/recommendations";
-import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
-import { actions, personalCartStatus, queueCartRefresh, retryPersonalCart } from "../runtime/storefront";
+import { clearViewed } from "../stores/discovery";
+import { actions, personalCartStatus, retryPersonalCart } from "../runtime/storefront";
 import { connected, busy as customerBusy } from "../services/customer";
-import { shoppingForGroup, homeGroupCatalogConflicts, homeGroupPurchaseBasket, homeGroupObservations, groupFresh, groupCartLines, canShopForGroup, shoppingGroupCode, refreshGroup } from "../stores/groupShopping";
+import {
+  shoppingForGroup,
+  homeGroupPurchaseBasket,
+  groupFresh,
+  shoppingGroupCode,
+} from "../stores/groupShopping";
+import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
@@ -37,201 +33,75 @@ import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
-import { RouterLink } from "vue-router";
-import { ArrowRight, LoaderCircle } from "@lucide/vue";
-import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
-import { homeUnitDisplay, smallestHomeUnit } from "../utils/homeSaleUnit";
-import { stockLimit } from "../utils/guestCart";
-import { groupHomePurchasePlan } from "../utils/productPurchase";
-import { discountPercent } from "../utils/discountPercent";
-import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
-const HOME_SHELF_LIMIT = 6;
-const HOME_COMBO_LIMIT = 5;
-const HOME_DEALS_LIMIT = 6;
+
 const homeRoot = ref<HTMLElement | null>(null);
 const v1Home = __STOREFRONT_DESIGN__ === "v1";
+
 // Keep the storefront-wide card contract unchanged outside this page.
-if(v1Home) provide("home-catalog-purchase-reason",computed(()=>error.value ? "Chưa cập nhật được sản phẩm" : loading.value ? "Đang cập nhật sản phẩm" : ""));
+if (v1Home) {
+  provide(
+    "home-catalog-purchase-reason",
+    computed(() =>
+      error.value
+        ? "Chưa cập nhật được sản phẩm"
+        : loading.value
+          ? "Đang cập nhật sản phẩm"
+          : "",
+    ),
+  );
+}
+
 useScrollReveal(homeRoot);
 useHomeVisibleCardRows(homeRoot);
-const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
-const hasCatalogItems = computed(() => products.length > 0);
-const retrying = ref<"products" | "both" | null>(null);
-const bothUnavailable = computed(() =>
-  !hasCatalogItems.value && !categories.length && Boolean(error.value && categoriesError.value),
-);
-// Keep the Mood slot below group ordering while V1 catalog data loads.
-const moodPending = computed(() => v1Home && !hasCatalogSnapshot.value && !error.value && !retrying.value);
-const showEmptyCatalog = computed(
-  () => (!v1Home || hasCatalogSnapshot.value) && !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
-);
-// The earlier blocks report real currently displayed products. Personal
-// suggestions depend on them, never the other way around (avoids a changing
-// recommendation list making group/market rotate indefinitely).
+
+// Earlier blocks report currently displayed products; personal suggestions depend on them.
 const moodShownIds = ref<string[]>([]);
 const groupShownIds = ref<string[]>([]);
 const marketShownIds = ref<readonly string[]>([]);
-const personalized = computed(
+
+const {
+  recent,
+  hasCatalogItems,
+  groupExcludeIds,
+  shelves,
+  comboShelf,
+  newShelf,
+  saleShelf,
+  secondaryShelves,
+  comboReviewReason,
+  catalogHeadlineUnverified,
+  comboSaving,
+  comboHeadlineUnverified,
+  dealSaving,
+} = useHomeShelves({ v1Home, moodShownIds, groupShownIds, marketShownIds });
+
+const { retrying, bothUnavailable, retryComboSnapshot, retryHome } = useHomeRefresh({
+  v1Home,
+  homeRoot,
+  hasCatalogItems,
+});
+
+// Keep the Mood slot below group ordering while V1 catalog data loads.
+const moodPending = computed(
+  () => v1Home && !hasCatalogSnapshot.value && !error.value && !retrying.value,
+);
+const showEmptyCatalog = computed(
   () =>
-    discovery.viewed.length > 0 ||
-    commerce.wishlist.length > 0 ||
-    commerce.cart.length > 0,
+    (!v1Home || hasCatalogSnapshot.value) &&
+    !loading.value &&
+    !initialLoading.value &&
+    !error.value &&
+    !hasCatalogItems.value,
 );
-// Managed combo offers and ordinary SKUs use the same catalog API.
-const comboItems = computed(() =>
-  products.filter((p) => p.category === "combo"),
-);
-function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPrice">) {
-  return product.oldPrice != null && product.oldPrice > product.price;
-}
-const editorialShelves = computed(() => {
-  // Only remove duplicate IDs from products actually offered in the linked-market rail.
-  const shownInMarket = v1Home ? new Set(marketShownIds.value) : null;
-  const ordinary = products.filter((p) => p.category !== "combo" && !shownInMarket?.has(p.id));
-  const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)))
-    .sort((a, b) => deepestDiscountFirst(homeUnitDisplay(a), homeUnitDisplay(b)));
-  const dealIds = new Set(deals.map(p=>p.id));
-  const fresh = ordinary.filter((p) => p.homeShelf === "new" ||
-    (p.homeShelf === undefined && p.isNew)).filter((p) => !dealIds.has(p.id)).sort(newestFirst);
-  const best = ordinary.filter((p) => p.homeShelf === "best" && !dealIds.has(p.id))
-    .sort((a,b)=>(a.bestSellerRank ?? Infinity)-(b.bestSellerRank ?? Infinity));
-  return [
-    { id: "new", mode: "new", title: "DOP New", items: fresh },
-    { id: "sale", mode: "sale", title: "DOP Deals", items: deals },
-    { id: "combo", mode: "combo", title: "DOP Combo", items: comboItems.value },
-    { id: "best", mode: "best", title: "DOP Best Seller", items: best },
-  ].map((shelf) => {
-    const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : shelf.id === "sale" ? HOME_DEALS_LIMIT : HOME_SHELF_LIMIT;
-    const items = shelf.items.slice(0, limit);
-    // The API fills unused bestseller slots; the real salesRank is distinct
-    // from the synthetic shelf rank. Label a mixed/default shelf as suggestions.
-    const presentation = shelf.id === "best" ? bestShelfPresentation(items) : undefined;
-    return { ...shelf, limit, items, ...(presentation ?? {}) };
-  });
-});
-// Group suggestions are independently ranked from editorial + contextual
-// previews; personal suggestions can then exclude the actual result.
-const groupExcludeIds = computed(() => [...new Set([
-  ...editorialShelves.value.flatMap(shelf => shelf.items.map(item => item.id)),
-  ...moodShownIds.value, ...marketShownIds.value,
-])]);
-// Recommendations add something different rather than repeat the shelves above.
-const shelves = computed(() => {
-  if (!personalized.value) return editorialShelves.value;
-  const items = recommendations(products.filter((p) => p.category !== "combo"), {
-    mode: "personal",
-    viewed: discovery.viewed,
-    wishlist: commerce.wishlist,
-    cart: commerce.cart,
-    exclude: [...new Set([...groupExcludeIds.value, ...groupShownIds.value])],
-    limit: HOME_SHELF_LIMIT,
-  });
-  return items.length
-    ? [...editorialShelves.value, { id: "personal", mode: "all", title: "Gợi ý cho bạn", items, limit: HOME_SHELF_LIMIT }]
-    : editorialShelves.value;
-});
-const comboShelf = computed(() => shelves.value.find(shelf => shelf.id === "combo"));
-const newShelf = computed(() => shelves.value.find(shelf => shelf.id === "new"));
-const saleShelf = computed(() => shelves.value.find(shelf => shelf.id === "sale"));
-const secondaryShelves = computed(() => shelves.value.filter(shelf => !["new", "sale", "combo"].includes(shelf.id)));
-const comboReviewReason=computed(()=>!v1Home || combosLoading.value ? '' :
-  combosError.value ? 'Chưa cập nhật được thành phần combo' :
-  comboShelf.value?.items.map(homeComboPurchaseReason).find(Boolean) || '');
-function retryComboSnapshot() {
-  if(combosLoading.value)return;
-  const task = Promise.all([refreshProducts(),loadCombos(true)]);
-  if (v1Home && !refreshTask) trackHomeRefresh(task);
-}
-// Same rounding as the card badge, and sold-out combos never drive the headline.
-const catalogHeadlineUnverified = computed(() => v1Home && (loading.value || !!error.value || !hasCatalogSnapshot.value));
-const groupOfferCanAdd=(p:(typeof products)[number])=>!v1Home||!shoppingForGroup.value||
-  (canShopForGroup.value&&groupHomePurchasePlan(p,groupCartLines.value,homeGroupObservations.value,1,smallestHomeUnit(p),homeGroupPurchaseBasket.value).canAdd);
-const comboSaving = computed(() => catalogHeadlineUnverified.value ? 0 : maxComboSaving(comboDealsOf(
-  v1Home ? (comboShelf.value?.items ?? []).filter(p => !homeComboPurchaseReason(p) && stockLimit(p) > 0 && groupOfferCanAdd(p)) : products,
-)));
-const comboHeadlineUnverified = computed(() => v1Home && (catalogHeadlineUnverified.value ||
-  (comboShelf.value?.items.length ?? 0) > 0 && !comboShelf.value?.items.some(p => !homeComboPurchaseReason(p))));
-const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
-const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.filter(p => !v1Home || (p.partnerStore?.isOpenNow !== false && stockLimit(p, smallestHomeUnit(p)?.multiplier ?? 1) > 0 && groupOfferCanAdd(p))).map(p => {
-  const { price, oldPrice } = homeUnitDisplay(p);
-  return discountPercent(price, oldPrice);
-})));
-function loadHome() {
-  const task = Promise.all([loadProducts(), loadCategories(), loadCombos()]);
-  if (v1Home) trackHomeRefresh(task);
-}
-let refreshTask: Promise<unknown> | undefined;
-let alive = true;
-let refreshQueued = false;
-let refreshScheduled = false;
-let groupReconcileQueued=false;
-function trackHomeRefresh(task: Promise<unknown>) {
-  refreshTask = task.finally(() => { refreshTask = undefined; drainHomeRefresh(); });
-}
-function drainHomeRefresh() {
-  if (!alive || document.hidden || refreshTask || retrying.value || !refreshQueued || refreshScheduled) return;
-  // Same-turn focus/online/visibility bursts are one request. An invalidation
-  // arriving after that request starts must get one trailing authoritative read.
-  refreshScheduled = true;
-  queueMicrotask(() => {
-    refreshScheduled = false;
-    if (!alive || document.hidden || refreshTask || retrying.value || !refreshQueued) return;
-    refreshQueued = false;
-    const code=groupReconcileQueued ? shoppingGroupCode.value : '';
-    groupReconcileQueued=false;
-    trackHomeRefresh(Promise.all([refreshProducts(), loadCategories(true), loadCombos(true), ...(code?[refreshGroup(code)]:[])]));
-  });
-}
-function refreshVisibleHome() {
-  if(!v1Home || !alive || document.hidden) return;
-  if(personalCartStatus.value!=='loading')queueCartRefresh();
-  refreshQueued = true;
-  drainHomeRefresh();
-}
-// A cart SSE can already know a new combo price while Home still holds the
-// old definition. Lock purchases via homeComboPurchaseReason until the
-// independent snapshots agree. Queue a single read (also on a hidden tab's
-// next visibility event), without refreshing the cart again.
-if(v1Home) watch(homeComboCartRevision,()=>{
-  refreshQueued=true;
-  drainHomeRefresh();
-});
-// A changed observed group/catalog conflict triggers one coalesced read. An
-// unchanged conflict remains a safe lock, not a refresh loop.
-if(v1Home)watch(homeGroupCatalogConflicts, conflict=>{
-  if(!conflict)return;
-  groupReconcileQueued=true;
-  refreshQueued=true;
-  drainHomeRefresh();
-},{immediate:true});
-useVisibleRefresh(refreshVisibleHome, { enabled: v1Home, intervalMs: 25_000 });
-onMounted(() => { loadHome(); });
-onBeforeUnmount(() => { alive = false; });
-async function retryHome() {
-  if (retrying.value || loading.value) return;
-  retrying.value = bothUnavailable.value ? "both" : "products";
-  try {
-    // A successful empty list can still be cached when the user requests a reload.
-    await Promise.all([refreshProducts(), retrying.value === "both" && loadCategories(true)]);
-  } finally {
-    retrying.value = null;
-    drainHomeRefresh();
-  }
-  await nextTick();
-  if (document.activeElement !== document.body) return;
-  const target = homeRoot.value?.querySelector<HTMLElement>(
-    ".commerce214-home-state button, #categories-bar .commerce27-state button, .commerce-shelf a[href]",
-  );
-  target?.focus();
-}
-const historyNotice = ref('');
+
+const historyNotice = ref("");
 async function clearHomeViewed() {
   clearViewed();
-  historyNotice.value = 'Đã xóa lịch sử xem.';
+  historyNotice.value = "Đã xóa lịch sử xem.";
   await nextTick();
   // The section containing the active clear button disappears. Give keyboard
   // focus a stable destination on this screen, never the document body.
-  if (document.activeElement === document.body) homeRoot.value?.focus({preventScroll:true});
+  if (document.activeElement === document.body) homeRoot.value?.focus({ preventScroll: true });
 }
 </script>
 <template>
@@ -659,7 +529,7 @@ async function clearHomeViewed() {
 
 <style scoped>
 :deep([data-reveal]) {
-  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+  transition: opacity var(--motion-normal) var(--ease-out), transform var(--motion-normal) var(--ease-out);
 }
 :deep([data-reveal][data-reveal-state="hidden"]) {
   opacity: 0;

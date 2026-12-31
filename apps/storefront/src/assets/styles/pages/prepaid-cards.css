@@ -862,3 +862,52 @@
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-request-art .prepaid-v1-compact-ticket>b {font-size:var(--commerce-title-size,1.25rem)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-gift-mark .prepaid-v1-compact-ticket {inline-size:7.25rem}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-legacy-price {position:absolute;bottom:2px;left:2px;right:2px;z-index:6;background:var(--hero-deep);color:var(--hero-on);font-size:.66rem;line-height:1.15;white-space:nowrap}
+
+/* Step 2 Hallmark Layout & Visual Hierarchy Polish (V1 Warm Oat & Spiced Paprika) */
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+  overflow: clip;
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  gap: var(--space-4);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-option {
+  border-color: var(--border-default);
+  background: var(--bg-surface);
+  transition:
+    border-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    transform var(--motion-fast) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-option:hover:not(:has(input:checked)) {
+    border-color: var(--border-strong-field);
+    background: var(--bg-subtle);
+    transform: translateY(-1px);
+  }
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-benefits {
+  background: var(--bg-subtle);
+  border-block-start-color: var(--border-subtle);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-wallet-column .v1-gift-hairline-empty {
+  margin-block-start: var(--space-1);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-wallet > .v1-gift-hairline-empty {
+  max-inline-size: 38rem;
+  inline-size: 100%;
+  justify-self: center;
+  margin-block: var(--space-2);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-wallet > .v1-gift-hairline-empty .prepaid-wallet-login {
+  justify-self: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-option {
+    transition: none;
+    transform: none;
+  }
+}

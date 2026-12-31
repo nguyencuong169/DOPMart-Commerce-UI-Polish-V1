@@ -2437,7 +2437,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 .commerce-product-card .cart-add-btn,
 :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn,
 .commerce-product-card .wish-btn {
-  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  transition: transform var(--motion-fast) var(--ease-out), background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out), border-color var(--motion-base) var(--ease-out);
 }
 
 .commerce-product-card :is(.cart-add-btn, .card-qty-btn, .wish-btn):not(:disabled):active {
@@ -2446,7 +2446,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 
 @media (hover: hover) {
   .product-card.commerce-product-card {
-    transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out), transform 180ms var(--ease-out);
+    transition: border-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out);
   }
   .product-card.commerce-product-card:hover {
     border-color: color-mix(in srgb, var(--commerce-action) 34%, var(--commerce-line));
@@ -2455,6 +2455,21 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
   .product-card.commerce-product-card:hover .product-media img.product-img {
     transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-card.commerce-product-card,
+  .commerce-product-card .cart-add-btn,
+  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn,
+  .commerce-product-card .wish-btn,
+  .commerce-product-card .product-media img.product-img {
+    transition: none;
+  }
+  .product-card.commerce-product-card:hover,
+  .product-card.commerce-product-card:hover .product-media img.product-img,
+  .commerce-product-card :is(.cart-add-btn, .card-qty-btn, .wish-btn):not(:disabled):active {
+    transform: none;
   }
 }
 
@@ -2895,17 +2910,17 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 @media (prefers-reduced-motion:no-preference) {
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper::before {
     transform-origin:right center;
-    animation:cart-bridge 280ms ease;
+    animation:cart-bridge 260ms var(--ease-out);
   }
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child::before,
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child > svg:not(.dop-qty-spinner) {
-    animation:cart-unfold 280ms ease;
+    animation:cart-unfold 260ms var(--ease-out);
   }
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper output {
-    animation:cart-count 140ms 155ms ease backwards;
+    animation:cart-count var(--motion-base) 140ms var(--ease-out) backwards;
   }
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:last-child > svg:not(.dop-qty-spinner) {
-    animation:cart-plus 220ms ease;
+    animation:cart-plus var(--motion-normal) var(--ease-out);
   }
   /* Retract only the painted rail. The returning cart remains fully opaque. */
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control[data-smart-cart-mode="add"] {
@@ -2924,13 +2939,13 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     background:var(--bg-subtle);
     transform-origin:right center;
     transform:scaleX(0);
-    animation:cart-retract 210ms ease;
+    animation:cart-retract var(--motion-normal) var(--ease-out);
   }
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .cart-add-btn > .cart-add-cart-icon {
     animation:cart-return 230ms var(--ease-out);
   }
   :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-unit-summary {
-    animation:cart-count 180ms var(--ease-out);
+    animation:cart-count var(--motion-base) var(--ease-out);
   }
 }
 @keyframes cart-retract { from { transform:scaleX(1); } }

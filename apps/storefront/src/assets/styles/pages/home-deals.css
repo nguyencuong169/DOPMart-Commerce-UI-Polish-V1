@@ -42,6 +42,17 @@
 #storefront-view.commerce-home .home-band-link {
   flex-shrink: 0;
   min-height: var(--btn-height-md);
+  transition: background-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out);
+}
+
+#storefront-view.commerce-home .home-band-link svg {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  #storefront-view.commerce-home .home-band-link:hover svg {
+    transform: translateX(3px);
+  }
 }
 
 #storefront-view.commerce-home .home-band-link:focus-visible {
@@ -135,11 +146,16 @@
   padding-inline: var(--space-5);
   background: var(--cta-primary-bg);
   color: var(--cta-primary-text);
+  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 #home-voucher-break:not(.home-reward) .deals-voucher-action:is(:hover, :active) {
   background: var(--cta-primary-hover);
   color: var(--cta-primary-text);
+}
+
+#home-voucher-break:not(.home-reward) .deals-voucher-action:active {
+  transform: scale(0.98);
 }
 
 #home-voucher-break:not(.home-reward) .deals-voucher-action:focus-visible {
@@ -373,5 +389,17 @@
 @media (max-width:767px) {
   .storefront-layout #storefront-view.commerce-home #combo-shelf[data-single-combo] .commerce-combo-grid {
     grid-template-columns:minmax(0,320px); grid-auto-flow:row; justify-content:center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #storefront-view.commerce-home .home-band-link,
+  #storefront-view.commerce-home .home-band-link svg,
+  #home-voucher-break:not(.home-reward) .deals-voucher-action {
+    transition: none;
+  }
+  #storefront-view.commerce-home .home-band-link:hover svg,
+  #home-voucher-break:not(.home-reward) .deals-voucher-action:active {
+    transform: none;
   }
 }

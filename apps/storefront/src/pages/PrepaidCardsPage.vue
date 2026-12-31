@@ -17,6 +17,7 @@ import { auth } from "../stores/auth";
 import { formatMoney } from "../utils/formatMoney";
 import { formatViDateTime } from "../utils/formatDate";
 import EmptyState from "../components/common/EmptyState.vue";
+const V1GiftEmptyHairline = __STOREFRONT_DESIGN__ === 'v1' ? defineAsyncComponent(() => import('../components/prepaid/V1GiftEmptyHairline.vue')) : undefined;
 import { createId } from "../utils/createId";
 import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, type PendingPrepaid } from "../utils/pendingPrepaid";
 import {
@@ -1031,8 +1032,17 @@ function shareLink(code: string) {
         </header>
         <p v-if="v1 && manageNotice" class="prepaid-notice" role="status">{{ manageNotice }}</p>
         <p v-if="v1 && claimNotice" class="prepaid-notice" role="status">{{ claimNotice }}</p>
-        <p v-if="v1 && !connected" class="prepaid-muted">Đăng nhập để xem số dư thẻ và yêu cầu mua.</p>
-        <RouterLink v-if="v1 && !connected" class="purchase-btn purchase-btn-primary prepaid-wallet-login" :to="authPath('/account/prepaid', 'prepaid-wallet')">Đăng nhập</RouterLink>
+        <component
+          v-if="v1 && !connected && V1GiftEmptyHairline"
+          :is="V1GiftEmptyHairline"
+          variant="signed-out"
+          title="Đăng nhập để mở ví thẻ DOP Gift"
+          description="Theo dõi số dư khả dụng, lịch sử trừ tiền và các yêu cầu mua thẻ của bạn."
+        >
+          <template #action>
+            <RouterLink class="purchase-btn purchase-btn-primary prepaid-wallet-login" :to="authPath('/account/prepaid', 'prepaid-wallet')">Đăng nhập</RouterLink>
+          </template>
+        </component>
         <p v-if="loadingWallet && !wallet" role="status">Đang tải thẻ…</p>
         <p v-if="walletError" class="prepaid-error" role="alert">{{ walletError }}</p>
         <p v-if="targetError" class="prepaid-error" role="alert">{{ targetError }}</p>
@@ -1044,7 +1054,15 @@ function shareLink(code: string) {
             <button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
             <button type="button" :aria-pressed="showUsed" @click="showUsed = true">Đã dùng hết</button>
           </div>
-          <EmptyState v-if="v1 && !filterCards.length" compact icon="voucher" :message="showUsed ? 'Chưa có thẻ đã dùng hết.' : 'Bạn chưa có thẻ đang dùng.'" />
+          <component
+            v-if="v1 && !filterCards.length && V1GiftEmptyHairline"
+            :is="V1GiftEmptyHairline"
+            variant="cards"
+            :title="showUsed ? 'Chưa có thẻ đã dùng hết' : 'Chưa có thẻ quà tặng đang dùng'"
+            :description="showUsed ? 'Các thẻ sau khi dùng hết số dư sẽ hiển thị tại đây để bạn tiện tra cứu.' : 'Chọn một mệnh giá DOP Gift để dùng dần tại quầy hoặc gửi tặng đồng nghiệp.'"
+            :action-label="showUsed ? undefined : 'Chọn mệnh giá DOP Gift'"
+            @action="setTask('buy')"
+          />
           <p v-else-if="!filterCards.length" class="prepaid-muted">{{ showUsed ? "Chưa có thẻ đã dùng hết." : "Bạn chưa có thẻ đang dùng." }}</p>
           <ul v-else class="prepaid-records">
             <li v-for="card in filterCards" :id="'prepaid-card-' + card.id" :key="card.id" :data-denomination="v1 ? v1Denomination(card.faceValue) : undefined" :data-status="v1 ? card.status : undefined" tabindex="-1">
