@@ -691,7 +691,8 @@ for (const design of ['v2','v3'] as const) for (const width of [390,1440]) {
   await page.goto('/account?tab=vouchers&ui='+design);
   await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
   const panel=page.locator('.account-vouchers-panel');
-  await expect(panel.getByRole('heading',{name:'Kho mã ưu đãi'})).toHaveCSS('font-style','italic');
+  await expect(panel.getByRole('heading',{name:'Kho mã ưu đãi'})).toBeVisible();
+  await expect(panel.locator('.customer26-section-heading')).toHaveCSS('column-gap','16px');
   const row=panel.locator('.customer212-voucher').filter({hasText:code}).first();
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS('border-top-style','dashed');
