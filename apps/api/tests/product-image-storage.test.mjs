@@ -59,12 +59,18 @@ test('rejects symlink targets and external URLs without touching outside files',
   const root = await mkdtemp(join(tmpdir(), 'dop-product-images-symlink-'));
   const previous = process.env.PRODUCT_IMAGES_ROOT;
   process.env.PRODUCT_IMAGES_ROOT = root;
-  const outside = join(root, '..', 'dop-product-image-outside-' + Date.now() + '.webp');
+  const outsideDir = await mkdtemp(join(tmpdir(), 'dop-product-image-outside-'));
+  const outside = join(outsideDir, 'link.webp');
   try {
     const storage = new ProductImageStorage();
     await writeFile(outside, Buffer.from('outside-safe'));
-    await mkdir(join(root, 'folder'), { recursive: true });
-    await symlink(outside, join(root, 'folder', 'link.webp'));
+    // Windows file symlinks require a privilege not needed for directory junctions.
+    // Both fixtures resolve the requested raster outside the storage root.
+    if (process.platform === 'win32') await symlink(outsideDir, join(root, 'folder'), 'junction');
+    else {
+      await mkdir(join(root, 'folder'), { recursive: true });
+      await symlink(outside, join(root, 'folder', 'link.webp'));
+    }
     assert.equal(await storage.exists('uploads/products/folder/link.webp'), false);
     await storage.remove('uploads/products/folder/link.webp');
     assert.deepEqual(await readFile(outside), Buffer.from('outside-safe'));
@@ -75,7 +81,7 @@ test('rejects symlink targets and external URLs without touching outside files',
     if (previous === undefined) delete process.env.PRODUCT_IMAGES_ROOT;
     else process.env.PRODUCT_IMAGES_ROOT = previous;
     await rm(root, { recursive: true, force: true });
-    await rm(outside, { force: true });
+    await rm(outsideDir, { recursive: true, force: true });
   }
 });
 
@@ -106,7 +112,7 @@ test('legacy configuration separates new media from the bundled files and preser
     await assert.rejects(nested.save('new-product',png),/outside bundled artwork/);
     await assert.rejects(stat(join(bundled,'custom')),{code:'ENOENT'});
     const alias=join(sandbox,'alias');
-    await symlink(bundled,alias,'dir');
+    await symlink(bundled,alias,process.platform==='win32'?'junction':'dir');
     const linked=new ProductImageStorage(alias,bundled);
     await assert.rejects(linked.save('new-product',png),/outside bundled artwork/);
     await linked.remove(legacyPath);

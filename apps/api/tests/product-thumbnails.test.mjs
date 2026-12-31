@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,mkdir,writeFile,readFile,rename,unlink,readdir,symlink,rm,utimes} from 'node:fs/promises';
-import {join} from 'node:path';
+import {mkdtemp,mkdir,writeFile,readFile,rename,unlink,readdir,symlink,rm,utimes,realpath,rmdir} from 'node:fs/promises';
+import {join,basename,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import sharp from 'sharp';
 import {findProductThumbnail,generateProductThumbnails,productThumbnailWidth,removeProductThumbnails} from '../src/product-thumbnails.ts';
@@ -34,10 +34,12 @@ test('as-built 320/640 thumbnails preserve transparent extent, aspect and source
  for(const width of [320,640]){
   const derivative=await findProductThumbnail([runtime,bundle],relative,width);
   assert.ok(derivative);
-  const metadata=await sharp(derivative).metadata();
+  // Buffer input avoids libvips holding the generated file open on Windows.
+  const derivativeBytes=await readFile(derivative);
+  const metadata=await sharp(derivativeBytes).metadata();
   assert.equal(metadata.width,width);assert.equal(metadata.height,width*1.25);assert.equal(metadata.hasAlpha,true);
-  assert.ok((await readFile(derivative)).length<bytes.length);
-  const pixel=await sharp(derivative).extract({left:0,top:0,width:1,height:1}).raw().toBuffer();
+  assert.ok(derivativeBytes.length<bytes.length);
+  const pixel=await sharp(derivativeBytes).extract({left:0,top:0,width:1,height:1}).raw().toBuffer();
   assert.equal(pixel[3],0);
  }
  assert.deepEqual(await readFile(path),bytes);
@@ -61,14 +63,21 @@ test('same-path generation mismatch or runtime shadow falls back to the exact cu
  const updated=await findProductThumbnail([bundle],relative,640);assert.ok(updated);assert.notEqual(updated,original);
  assert.notDeepEqual(await readFile(updated),await readFile(original));
  await removeProductThumbnails(bundle,relative,true);assert.equal(await findProductThumbnail([bundle],relative,640),updated);
- assert.ok(!(await readdir(join(bundle,'.thumbnails'))).includes(original.split('/').pop()));
+ assert.ok(!(await readdir(join(bundle,'.thumbnails'))).includes(basename(original)));
  // Runtime path must win over bundled asset even when its derivative is absent.
  await writeFile(join(runtime,relative),first);
  assert.equal(await findProductThumbnail([runtime,bundle],relative,640),null);
- await generateProductThumbnails(runtime,relative);assert.ok((await findProductThumbnail([runtime,bundle],relative,640)).startsWith(runtime));
+ await generateProductThumbnails(runtime,relative);
+ const runtimeDerivative=await findProductThumbnail([runtime,bundle],relative,640);
+ assert.ok(runtimeDerivative);
+ assert.equal(dirname(runtimeDerivative),join(await realpath(runtime),'.thumbnails'));
  await unlink(join(runtime,relative));assert.equal(await findProductThumbnail([runtime,bundle],relative,640),updated);
  // An unsafe source must never be used to locate a derivative.
- await symlink(join(bundle,relative),join(runtime,relative));assert.equal(await findProductThumbnail([runtime,bundle],relative,640),null);
+ if(process.platform==='win32'){
+  await rmdir(join(runtime,'sku-1'));
+  await symlink(join(bundle,'sku-1'),join(runtime,'sku-1'),'junction');
+ }else await symlink(join(bundle,relative),join(runtime,relative));
+ assert.equal(await findProductThumbnail([runtime,bundle],relative,640),null);
 });
 test('mutable SKU covers never generate or select a derivative, even with same format replacement',async t=>{
  const {bundle,runtime,create}=await fixture(t),relative='sku-1/cover.webp',path=join(runtime,relative);

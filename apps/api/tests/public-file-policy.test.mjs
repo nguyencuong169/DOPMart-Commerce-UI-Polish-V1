@@ -13,8 +13,12 @@ test('uploads allow raster files in the dedicated real root, never other files o
  try{
   const root=join(tmp,'products');await mkdir(root);await mkdir(join(root,'sku'));
   await writeFile(join(root,'sku','sample.webp'),'fixture');await writeFile(join(root,'secret.txt'),'no');await writeFile(join(tmp,'outside.webp'),'no');
-  await symlink(join(tmp,'outside.webp'),join(root,'linked.webp'));
+  let linked='linked.webp';
+  if(process.platform==='win32'){
+   const outsideDir=join(tmp,'outside');await mkdir(outsideDir);await writeFile(join(outsideDir,'linked.webp'),'no');
+   await symlink(outsideDir,join(root,'linked'),'junction');linked='linked/linked.webp';
+  }else await symlink(join(tmp,'outside.webp'),join(root,linked));
   assert.ok(await publicRasterFile(root,'sku/sample.webp'));
-  for(const path of ['secret.txt','../outside.webp','%2e%2e/outside.webp','linked.webp','sku/missing.webp','sku//sample.webp'])assert.equal(await publicRasterFile(root,path),false,path);
+  for(const path of ['secret.txt','../outside.webp','%2e%2e/outside.webp',linked,'sku/missing.webp','sku//sample.webp'])assert.equal(await publicRasterFile(root,path),false,path);
  }finally{await rm(tmp,{recursive:true,force:true});}
 });
