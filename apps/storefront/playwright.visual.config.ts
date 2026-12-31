@@ -98,6 +98,8 @@ export default defineConfig({
     },
     ...[1440,390,320].map(width => ({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
+      // The extracted-component style checks own their desktop/mobile widths.
+      ...(width === 1440 ? {} : { grepInvert: /extracted wallet retains/ }),
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
     // Only repeat tests using viewportWidths(). The 390 project also covers 320.
