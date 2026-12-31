@@ -7,9 +7,10 @@ import VoucherActionButton from '../deals/VoucherActionButton.vue';
 import { useVoucherCardAction } from '../../composables/useVoucherCardAction';
 import { dealsState, voucherIssue } from '../../stores/deals';
 import { shoppingForGroup } from '../../stores/groupShopping';
-import { connected, request } from '../../services/customer';
+import { usePrepaidCatalogue } from '../../composables/usePrepaidCatalogue';
+import { connected } from '../../services/customer';
 import { formatMoney } from '../../utils/formatMoney';
-import { v1GiftDenomination, type PrepaidPlan } from '../../utils/prepaidCards';
+import { featuredV1GiftPlans, v1GiftDenomination, type PrepaidPlan } from '../../utils/prepaidCards';
 import type { Promotion } from '../../utils/promoSpotlight';
 
 const props=defineProps<{offer?:Promotion;status:'loading'|'available'|'empty'|'error';statusHeading:string;busy:boolean}>();
@@ -41,64 +42,42 @@ function cardStyle(plan:PrepaidPlan,index:number) {
   const offset=index-(fanPlans.value.length-1)/2;
   return {'--fan-x':offset*25+'%','--fan-y':Math.abs(offset)*9+'px','--fan-tilt':offset*7+'deg','--fan-order':plan.id===choice.value?10:index+1};
 }
-let alive=true, giftQueued=false, giftRequest:AbortController|undefined;
-let refreshTimer:ReturnType<typeof setInterval>|undefined;
+let alive=true, giftReading=false, offlineGeneration=0;
+const catalogue=usePrepaidCatalogue(()=>void refreshPlans());
 const stage=ref<HTMLElement|null>(null), visible=ref(false);
 let observer:IntersectionObserver|undefined;
-function readPlans(rows:unknown):PrepaidPlan[] {
-  if(!Array.isArray(rows))throw Error('Invalid Gift catalogue');
-  const ids=new Set<string>();
-  for(const p of rows) {
-    if(!p||typeof p.id!=='string'||!p.id.trim()||ids.has(p.id)||typeof p.name!=='string'||typeof p.active!=='boolean'||
-       !Number.isSafeInteger(p.faceValue)||p.faceValue<=0||!Number.isSafeInteger(p.price)||p.price<=0||p.price>p.faceValue)
-       throw Error('Invalid Gift plan');
-    ids.add(p.id);
-  }
-  return rows.filter(p=>p.active).sort((a,b)=>a.faceValue-b.faceValue||a.id.localeCompare(b.id));
-}
 async function refreshPlans() {
-  if(!alive||document.hidden)return;
-  giftQueued=true;
-  if(giftRequest)return;
-  giftQueued=false;
-  const controller=new AbortController();giftRequest=controller;
-  giftStatus.value='loading';
+  if(!alive||document.hidden||giftReading)return;
+  giftReading=true;
+  const generation=offlineGeneration;
+  if(!plans.value.length)giftStatus.value='loading';
   try {
-    const rows=await request<PrepaidPlan[]>('/commerce/prepaid/plans','GET',undefined,controller.signal);
-    if(!alive||controller.signal.aborted||giftQueued)return;
-    const active=readPlans(rows);
+    const active=featuredV1GiftPlans(await catalogue.read());
+    if(!alive||generation!==offlineGeneration)return;
     plans.value=active;
     if(!active.some(p=>p.id===choice.value))choice.value=active.find(p=>p.faceValue===300000)?.id??active[0]?.id??'';
     giftStatus.value=active.length?'ready':'empty';
   }catch{
-    if(alive&&!controller.signal.aborted){plans.value=[];giftStatus.value='error';}
+    if(alive&&generation===offlineGeneration){plans.value=[];giftStatus.value='error';}
   }finally{
-    giftRequest=undefined;
-    if(giftQueued&&alive)void refreshPlans();
+    giftReading=false;
+    if(alive&&generation!==offlineGeneration&&navigator.onLine)void refreshPlans();
   }
 }
-function onVisible(){
-  if(!document.hidden)void refreshPlans();
-}
 function onOffline(){
-  giftQueued=false;giftRequest?.abort();plans.value=[];giftStatus.value='error';
+  offlineGeneration++;plans.value=[];giftStatus.value='error';
 }
 onMounted(()=>{
   void refreshPlans();
-  window.addEventListener('focus',onVisible);
-  window.addEventListener('online',onVisible);
   window.addEventListener('offline',onOffline);
-  document.addEventListener('visibilitychange',onVisible);
-  refreshTimer=setInterval(onVisible,25000);
   if(stage.value&&typeof IntersectionObserver!=='undefined'){
     observer=new IntersectionObserver(entries=>{visible.value=entries.some(e=>e.isIntersecting);});
     observer.observe(stage.value);
   }else visible.value=true;
 });
 onBeforeUnmount(()=>{
-  alive=false;giftQueued=false;giftRequest?.abort();clearInterval(refreshTimer);observer?.disconnect();
-  window.removeEventListener('focus',onVisible);window.removeEventListener('online',onVisible);window.removeEventListener('offline',onOffline);
-  document.removeEventListener('visibilitychange',onVisible);
+  alive=false;observer?.disconnect();
+  window.removeEventListener('offline',onOffline);
 });
 </script>
 
@@ -160,8 +139,8 @@ onBeforeUnmount(()=>{
         </div>
         <div v-if="plans.length" class="reward-plan-options" :style="{'--plan-columns':Math.min(plans.length,5)}" role="group" aria-label="Chọn mệnh giá DOP Gift">
           <button v-for="plan in plans" :key="plan.id" type="button" :aria-pressed="choice===plan.id"
-            :aria-label="'Mệnh giá '+formatMoney(plan.faceValue)+ ' · '+plan.name" :disabled="giftStatus!=='ready'"
-            @click="choose(plan.id)">{{denomination(plan.faceValue)}}</button>
+            :aria-label="'Mệnh giá '+formatMoney(plan.faceValue)+ ' · '+plan.name+(plans.filter(p=>p.faceValue===plan.faceValue).length>1?' · Giá bán '+formatMoney(plan.price):'')" :disabled="giftStatus!=='ready'"
+            @click="choose(plan.id)">{{denomination(plan.faceValue)}}<small v-if="plans.filter(p=>p.faceValue===plan.faceValue).length>1" class="reward-legacy-price">{{formatMoney(plan.price)}}</small></button>
         </div>
         <div class="reward-gift-footer">
           <div v-if="confirmedPlan" class="reward-gift-price" aria-live="polite">
@@ -242,6 +221,7 @@ onBeforeUnmount(()=>{
 .reward-gift-placeholder span {display:flex;align-items:center;gap:var(--space-3);color:var(--text-on-brand);border:1px dashed var(--reward-gold);padding:var(--space-6);border-radius:var(--radius-md);background:color-mix(in srgb,var(--reward-red) 82%,var(--bg-surface));font-weight:var(--font-bold);}
 .reward-plan-options {grid-area:options;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr));gap:var(--space-2);}
 .reward-plan-options button {min-height:var(--btn-height-md);border:1px solid color-mix(in srgb,var(--reward-red) 35%,var(--bg-surface));border-radius:var(--radius-pill);background:transparent;color:var(--text-on-brand);font:var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-heading);cursor:pointer;overflow-wrap:anywhere;}
+.reward-legacy-price {display:block;font-size:var(--text-xs);line-height:1.2;}
 .reward-plan-options button[aria-pressed=true] {background:var(--reward-gold);color:var(--reward-ink);border-color:var(--reward-gold);}
 .reward-plan-options button:disabled,.reward-gift-card:disabled {cursor:default;opacity:.75;}
 .reward-gift-footer {grid-area:footer;display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap;}

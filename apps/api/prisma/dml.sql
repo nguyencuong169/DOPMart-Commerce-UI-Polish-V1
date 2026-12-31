@@ -861,8 +861,8 @@ FROM (VALUES
   ('demo-prepaid-100','Thẻ trả trước 100.000đ',100000,100000),
   ('demo-prepaid-200','Thẻ trả trước 200.000đ',200000,190000),
   ('demo-prepaid-300','Thẻ trả trước 300.000đ',300000,280000),
-  ('demo-prepaid-500','Thẻ trả trước 500.000đ',500000,500000),
-  ('demo-prepaid-1000','Thẻ trả trước 1.000.000đ',1000000,1000000)
+  ('demo-prepaid-500-v2','Thẻ trả trước 500.000đ',500000,470000),
+  ('demo-prepaid-1000-v2','Thẻ trả trước 1.000.000đ',1000000,950000)
 ) AS seed(id,name,face,price)
 WHERE NOT EXISTS (SELECT 1 FROM "PrepaidPlan" p WHERE p."faceValue"=seed.face)
 ON CONFLICT ("id") DO NOTHING;

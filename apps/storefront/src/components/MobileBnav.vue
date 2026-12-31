@@ -109,14 +109,14 @@ const items = computed<NavigationItem[]>(() => {
   }
 
   navigation.push(
-    { to: "/deals", label: "Ưu đãi", icon: Gift, names: ["deals"] },
+    { to: "/deals", label: "Ưu đãi", icon: Gift, names: isV1&&route.query.view!=='wallet'&&!route.query.card&&!route.query.purchase?["deals","prepaid"]:["deals"] },
     {
       to: "/account",
       label: "Tài khoản",
       icon: UserRound,
       names:
         __STOREFRONT_DESIGN__ === "v1"
-          ? ["account", "orders", "seller", "prepaid", "login", "register"]
+          ? ["account", "orders", "seller", "prepaid-wallet", "login", "register", ...(route.query.view==='wallet'||route.query.card||route.query.purchase?["prepaid"]:[])]
           : ["account", "orders", "login", "register"],
     },
   );
@@ -365,7 +365,7 @@ function handleItemClick(item: NavigationItem) {
       </div>
     </dialog>
     <CustomerNav v-if="isV1 && mobileViewport && accountMenuAvailable && !accountWorkspace"
-      :current="route.name === 'prepaid' ? 'prepaid' : ''" />
+      :current="route.name === 'prepaid-wallet' || (route.name==='prepaid' && (route.query.view==='wallet'||route.query.card||route.query.purchase)) ? 'prepaid' : ''" />
   </nav>
 </template>
 

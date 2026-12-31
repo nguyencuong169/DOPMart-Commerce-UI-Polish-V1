@@ -1,8 +1,27 @@
+import type { PrepaidPlan } from '../../../prepaid-commerce';
 import { parsePrepaidCode } from '../../../prepaid-commerce';
 export type { PrepaidCard, PrepaidEntry, PrepaidPlan, PrepaidPurchase, PrepaidWallet } from '../../../prepaid-commerce';
 
 // Shared V1 denominations keep their approved colours in every Gift surface.
 export const v1GiftDenomination = (face:number) => ({100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'} as Record<number,string>)[face] ?? 'neutral';
+
+export const v1GiftHeroName=(face:number)=>({100000:'Hulk',200000:'Captain America',300000:'Iron Man',500000:'Wolverine',1000000:'Black Panther'} as Record<number,string>)[face];
+
+export const featuredV1GiftPlans=(plans:PrepaidPlan[],exactId="")=>plans.filter(p=>p.active&&(p.faceValue!==100000||p.id===exactId)).sort((a,b)=>a.faceValue-b.faceValue||a.id.localeCompare(b.id));
+
+export function readPrepaidPlans(rows: unknown): PrepaidPlan[] {
+  if (!Array.isArray(rows)) throw Error('Invalid Gift catalogue');
+  const ids = new Set<string>();
+  for (const p of rows) {
+    if (!p || typeof p.id !== 'string' || !p.id.trim() || ids.has(p.id) ||
+      typeof p.name !== 'string' || !p.name.trim() || typeof p.active !== 'boolean' ||
+      !Number.isSafeInteger(p.faceValue) || p.faceValue <= 0 ||
+      !Number.isSafeInteger(p.price) || p.price <= 0 || p.price > p.faceValue)
+      throw Error('Invalid Gift plan');
+    ids.add(p.id);
+  }
+  return rows.filter(p => p.active);
+}
 
 export const prepaidRoute = "/prepaid";
 export const prepaidClaimAnchor = "#nhan-the";

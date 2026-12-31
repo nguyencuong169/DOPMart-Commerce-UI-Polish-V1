@@ -27,6 +27,7 @@ export default defineConfig({
         'classified-notification-target.spec.ts',
         'v1-dropdown-system.spec.ts',
         'prepaid-v1-layout.spec.ts',
+        'prepaid-hero-showcase.spec.ts',
         'masthead-polish.spec.ts',
         'navigation.spec.ts',
         'card-identity.spec.ts',

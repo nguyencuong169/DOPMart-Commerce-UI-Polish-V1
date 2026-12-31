@@ -35,7 +35,8 @@ const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const showNotifications=computed(()=>connected.value && import.meta.env.BASE_URL !== '/live/');
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
-const accountActive=computed(()=>route.name==='login'||route.name==='register'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders'||route.name==='seller'||route.name==='prepaid');
+const giftWalletRoute=computed(()=>route.name==='prepaid-wallet'||(route.name==='prepaid'&&(route.query.view==='wallet'||typeof route.query.card==='string'||typeof route.query.purchase==='string')));
+const accountActive=computed(()=>route.name==='login'||route.name==='register'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders'||route.name==='seller'||giftWalletRoute.value||(__STOREFRONT_DESIGN__!=='v1'&&route.name==='prepaid'));
 const cartActive=computed(()=>(route.name==='cart'&&route.hash!==groupCartEntryHash)||route.name==='checkout');
 const personalCartLabel=computed(()=>groupMenuVisible.value?'Giỏ cá nhân':'Giỏ hàng');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
@@ -139,7 +140,7 @@ const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
 const commerceLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
-  { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
+  { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals'||(v1&&route.name==='prepaid'&&!giftWalletRoute.value) },
   { label: 'Đặt nhóm', to: __STOREFRONT_DESIGN__ !== 'v1' ? groupStageEntry : groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
 ];
 const primaryLinks = hasSaasHeader ? commerceLinks.slice(0, 3) : [
@@ -159,7 +160,7 @@ const signedInLinks = [
   { label: 'Đơn hàng của tôi', to: '/orders', icon: Package, active: () => route.name === 'orders' },
   { label: 'Yêu thích', to: '/account?tab=wishlist', icon: Heart, count: true, active: () => wishlistActive.value },
   ...(__STOREFRONT_DESIGN__ !== 'v2' ? [
-    { label: 'Thẻ trả trước', to: '/prepaid', icon: Gift, active: () => route.name === 'prepaid' },
+    { label: 'Thẻ trả trước', to: v1?'/account/prepaid':'/prepaid', icon: Gift, active: () => v1?giftWalletRoute.value:route.name==='prepaid' },
     { label: 'Gian hàng của tôi', to: '/my-store', icon: Store, active: () => route.name === 'seller' },
   ] : []),
 ];

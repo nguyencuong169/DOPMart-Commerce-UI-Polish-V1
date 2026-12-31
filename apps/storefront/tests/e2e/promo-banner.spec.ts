@@ -213,6 +213,7 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
 });
 
 const giftPlans=[
+  {id:'plan100',name:'Thẻ 100.000đ',faceValue:100000,price:100000,active:true},
   {id:'plan200',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true},
   {id:'plan300',name:'Thẻ 300.000đ',faceValue:300000,price:280000,active:true},
   {id:'plan500',name:'Thẻ 500.000đ',faceValue:500000,price:470000,active:true},
@@ -226,6 +227,7 @@ test('Home Reward fan shows real selectable Gift plans and exact buy link at fou
   const band=page.locator('#home-voucher-break'),gift=band.locator('.reward-gift');
   await expect(gift).toHaveAttribute('data-gift-status','ready');
   await expect(gift.locator('.reward-gift-card')).toHaveCount(4);
+  await expect(gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 100\.000/})).toHaveCount(0);
   await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 280.000đ');
   await expect(band.locator('.reward-kicker')).toHaveText(['DOP Voucher','DOP Gift']);
   await expect(gift.getByRole('link',{name:'Mua DOP Gift 300K'})).toHaveAttribute('href','/prepaid?plan=plan300');
@@ -263,7 +265,7 @@ test('Home Reward fan shows real selectable Gift plans and exact buy link at fou
   }
   await gift.getByRole('link',{name:'Mua DOP Gift 1M'}).click();
   await expect(page).toHaveURL(/\/prepaid\?plan=plan1000/);
-  await expect(page.locator('input[name="prepaid-plan"][value="plan1000"]')).toBeChecked();
+  await expect(page.locator('.prepaid-v1-hero-chips button[data-denomination=amethyst]')).toHaveAttribute('aria-pressed','true');
   await page.goto('/?ui=v1');
   await expect(gift).toHaveAttribute('data-gift-status','ready');
   state='inactive';await page.evaluate(()=>window.dispatchEvent(new Event('online')));

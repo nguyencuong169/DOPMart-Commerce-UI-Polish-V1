@@ -64,7 +64,7 @@ const personalLinks = [
   { to: '/account?tab=wishlist', label: v1 ? 'Yêu thích' : 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
   { to: '/orders', label: v1 ? 'Đơn hàng' : 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
   ...(__STOREFRONT_DESIGN__ !== 'v2' ? [
-    { to: '/prepaid', label: 'Thẻ trả trước', icon: Gift, badge: () => 0, active: () => route.name === 'prepaid' },
+    { to: v1?'/account/prepaid':'/prepaid', label: 'Thẻ trả trước', icon: Gift, badge: () => 0, active: () => route.name === (v1?'prepaid-wallet':'prepaid') },
     { to: '/my-store', label: 'Gian hàng của tôi', icon: Store, badge: () => 0, active: () => route.name === 'seller' },
   ] : []),
 ];

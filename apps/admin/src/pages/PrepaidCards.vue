@@ -80,6 +80,9 @@ const modalError = ref('');
 const rebuildPending = ref(false);
 const reconciling = ref(false);
 const editing = reactive({ name: '', faceValue: '', price: '', paymentReference: '', verified: false });
+const replacePlanIds=ref<string[]>([]);
+const competingPlans=computed(()=> (snapshot.value?.plans??[]).filter(p=>p.active&&p.faceValue===Number(editing.faceValue)));
+watch(()=>competingPlans.value.map(p=>p.id).sort().join(','),()=>{replacePlanIds.value=[];});
 const nameField = ref<HTMLInputElement|null>(null);
 const faceField = ref<HTMLInputElement|null>(null);
 const priceField = ref<HTMLInputElement|null>(null);
@@ -176,7 +179,7 @@ async function reload(nextPage = page.value) {
 
 function openModal(value: Modal) {
   if (!writable.value || modal.value || detail.value) return;
-  editing.name = ''; editing.faceValue = ''; editing.price = '';
+  editing.name = ''; editing.faceValue = ''; editing.price = ''; replacePlanIds.value=[];
   editing.paymentReference = ''; editing.verified = false;
   modalError.value = ''; rebuildPending.value = false;
   reason.value=''; modal.value = value;
@@ -239,7 +242,11 @@ async function handleConfirm() {
     if (!Number.isInteger(price) || price < 1 || price > faceValue) {
       return validation('Nhập giá bán nguyên dương không vượt mệnh giá.', priceField.value);
     }
-    requestPath = '/prepaid/plans'; payload = { name, faceValue, price }; success = 'Đã tạo gói thẻ.';
+    const currentIds=competingPlans.value.map(p=>p.id).sort();
+    if(currentIds.length&&JSON.stringify(currentIds)!==JSON.stringify([...replacePlanIds.value].sort())){
+      modalError.value='Xác nhận thay thế các gói cùng mệnh giá trước khi tạo.';return;
+    }
+    requestPath = '/prepaid/plans'; payload = { name, faceValue, price, replacePlanIds:currentIds }; success = 'Đã tạo gói thẻ.';
   } else if (action.kind === 'toggle') {
     requestPath = endpoint('plans', action.row.id); method = 'PATCH'; payload = { active: !action.row.active };
     success = action.row.active ? 'Đã dừng bán gói thẻ.' : 'Đã mở bán gói thẻ.';
@@ -464,6 +471,11 @@ onBeforeUnmount(() => {
           <input id="prepaid-plan-face" ref="faceField" v-model="editing.faceValue" class="pos-input" type="number" min="1" step="1" :disabled="busy" />
           <label for="prepaid-plan-price">Giá bán (đ)</label>
           <input id="prepaid-plan-price" ref="priceField" v-model="editing.price" class="pos-input" type="number" min="1" step="1" :disabled="busy" />
+          <div v-if="competingPlans.length" class="prepaid-payment-summary">
+            <p>Mệnh giá này đang có gói mở bán:</p>
+            <ul><li v-for="p in competingPlans" :key="p.id">{{p.name}} · {{money(p.price)}}</li></ul>
+            <label><input type="checkbox" :checked="replacePlanIds.length===competingPlans.length" :disabled="busy" @change="replacePlanIds=($event.target as HTMLInputElement).checked?competingPlans.map(p=>p.id):[]"/> Dừng các gói trên và mở bán gói mới. Không thay đổi thẻ và yêu cầu đã mua.</label>
+          </div>
         </template>
         <template v-else-if="modal?.kind === 'payment'">
           <section class="prepaid-payment-summary" aria-label="Thông tin yêu cầu">

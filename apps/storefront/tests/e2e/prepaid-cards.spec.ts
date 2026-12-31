@@ -26,13 +26,8 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
     }, { initialToken: signedIn });
 
     const selectPlan = async (page:Page, name:RegExp) => {
-      if(design==='v1' && (page.viewportSize()?.width ?? 1440)<=768){
-        await page.getByRole('button',{name:/Đổi mệnh giá/}).click();
-        const dialog=page.getByRole('dialog',{name:'Chọn mệnh giá'});
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole('button',{name}).click();
-        await expect(dialog).not.toBeVisible();
-      }else await page.getByRole('radio',{name}).check();
+      if(design==='v1')await page.locator('.prepaid-v1-hero-chips').getByRole('button',{name}).click();
+      else await page.getByRole('radio',{name}).check();
     };
     test('five denominations retain their visual identity and reflect the selection without moving fulfillment', async ({page}) => {
       await setup(page, false);
@@ -49,24 +44,28 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await route.fulfill({headers:fixtureHeaders,json:path.endsWith('/prepaid/plans')?five:[]});
       });
       await enter(page,'/prepaid');
-      await expect(page.locator('.prepaid-ticket')).toHaveCount(5);
       if(design==='v3'){
+        await expect(page.locator('.prepaid-ticket')).toHaveCount(5);
         await expect(page.locator('.prepaid-v1-ticket-face')).toHaveCount(0);
         return;
       }
-      const colors = {100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'};
-      for(const plan of five)await expect(page.locator('.prepaid-ticket').filter({has:page.locator('input[value="'+plan.id+'"]')})).toHaveAttribute('data-denomination',colors[plan.faceValue as keyof typeof colors]);
+      const colors = {200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'};
+      const chips=page.locator('.prepaid-v1-hero-chips button');
+      await expect(chips).toHaveCount(4);
+      await expect(chips.filter({hasText:'100K'})).toHaveCount(0);
+      for(const color of Object.values(colors))await expect(chips.and(page.locator('[data-denomination="'+color+'"]'))).toHaveCount(1);
       await page.emulateMedia({reducedMotion:'no-preference'});
-      await expect.poll(()=>page.locator('.prepaid-v1-ticket-face').first().evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('prepaid-v1-mirror');
-      const gradients=await page.locator('.prepaid-v1-ticket-face').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundImage));
-      expect(new Set(gradients).size).toBe(5);
+      await expect.poll(()=>page.locator('.prepaid-v1-hero-ticket[data-current=true] .prepaid-v1-hero-front').evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('prepaid-cinematic-shine');
+      await expect.poll(()=>page.locator('.prepaid-v1-hero-ticket[data-current=true] .prepaid-v1-hero-front').evaluate(el=>getComputedStyle(el,'::after').animationDuration)).toBe('12.4s');
+      const gradients=await page.locator('.prepaid-v1-hero-front').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundImage));
+      expect(new Set(gradients).size).toBe(4);
       for(const width of [320,390,768,1440]){
         await page.setViewportSize({width,height:920});
         await selectPlan(page,/Thẻ 300.000đ/);
         await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
         const summary=page.getByRole('complementary',{name:'Tóm tắt thẻ đã chọn'});
         await expect(summary.locator('.prepaid-v1-summary-total b')).toHaveText('280.000đ');
-        await expect(page.locator('.prepaid-ticket[data-current=true] .prepaid-v1-saving')).toContainText('20.000đ');
+        await expect(summary.locator('.prepaid-v1-summary-saving')).toContainText('20.000đ');
         await selectPlan(page,/Thẻ 1.000.000đ/);
         await expect(summary.locator('.prepaid-v1-summary-total b')).toHaveText('1.000.000đ');
         await expect(summary.getByText('Tiết kiệm',{exact:true})).toHaveCount(0);
@@ -75,10 +74,10 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await expect(page.getByRole('heading',{name:'Bạn được tặng thẻ?'})).toBeVisible();
         await page.getByRole('button',{name:'Mua thẻ',exact:true}).click();
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-        expect(await page.locator('.prepaid-v1-face-value').evaluateAll(els=>els.every(el=>!el.getClientRects().length||el.scrollWidth<=el.clientWidth+1))).toBe(true);
+        expect(await page.locator('.prepaid-v1-hero-amount').evaluateAll(els=>els.every(el=>!el.getClientRects().length||el.scrollWidth<=el.clientWidth+1))).toBe(true);
       }
       await page.emulateMedia({reducedMotion:'reduce'});
-      await expect.poll(()=>page.locator('.prepaid-v1-ticket-face').first().evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
+      await expect.poll(()=>page.locator('.prepaid-v1-hero-ticket[data-current=true] .prepaid-v1-hero-front').evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
       expect(writes).toBe(0);
     });
 
@@ -105,18 +104,15 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
         await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('190.000đ');
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-        await expect(page.locator('.prepaid-ticket:visible')).toHaveCount(width<=768?1:5);
-        if(width<=768) {
-          const trigger=page.getByRole('button',{name:/Đổi mệnh giá/});
-          await trigger.click();
-          const dialog=page.getByRole('dialog',{name:'Chọn mệnh giá'});
-          await expect(dialog.getByRole('button',{name:/Thẻ 200.000đ/})).toHaveAttribute('aria-pressed','true');
-          const visible=await dialog.locator('.prepaid-v1-sheet-choice').evaluateAll(rows=>rows.every(row=>row.getBoundingClientRect().height>=44));
-          expect(visible).toBe(true);
-          if(width===390)await page.screenshot({path:testInfo.outputPath('V1-390-picker.png')});
-          await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
-          await expect(trigger).toBeFocused();
-        }
+        await expect(page.locator('.prepaid-v1-hero-chips button')).toHaveCount(4);
+        const active=page.locator('.prepaid-v1-hero-ticket[data-current=true]');
+        await expect(active).toHaveAttribute('data-denomination','sapphire');
+        await page.getByRole('button',{name:'Lật thẻ · Cách sử dụng'}).click();
+        await expect(active).toHaveAttribute('data-flipped','true');
+        await expect(active.locator('.prepaid-v1-hero-real')).toContainText('200.000đ');
+        if(width===390)await page.screenshot({path:testInfo.outputPath('V1-390-card-back.png')});
+        await page.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
+        await expect(active).toHaveAttribute('data-flipped','false');
         if(width===390 || width===1440 || (width===320&&height===740)){
           await page.evaluate(()=>window.scrollTo(0,0));
           await page.screenshot({path:testInfo.outputPath('V1-'+width+'-buy.png')});
@@ -216,12 +212,9 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.getByRole('radio', { name: 'Gửi tặng' }).check();
       if(design==='v1')await page.getByRole('button',{name:/Chỉ định email/}).click();
       await page.getByLabel(/Email tài khoản nhận/).fill('recipient@example.test');
-      if(design==='v1' && (page.viewportSize()?.width ?? 1440)<=768){
-        await page.getByRole('button',{name:/Đổi mệnh giá/}).click();
-        await expect(page.getByRole('dialog')).toBeVisible();
-        await page.keyboard.press('Escape');
-        await expect(page.getByRole('dialog')).not.toBeVisible();
-        await expect(page.getByRole('button',{name:/Đổi mệnh giá/})).toBeFocused();
+      if(design==='v1'){
+        await page.getByRole('button',{name:'Lật thẻ · Cách sử dụng'}).click();
+        await page.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
         await expect(page.getByLabel(/Email tài khoản nhận/)).toHaveValue('recipient@example.test');
         expect(requestCount).toBe(0);
       }
@@ -421,6 +414,11 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await expandCheckoutPanel(page,'checkout-payment-panel');await expandCheckoutPanel(page,'checkout-voucher-panel');
       const option = page.getByRole(design==='v1'?'radio':'checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
       const optOut=()=>design==='v1'?page.getByRole('radio',{name:'COD và voucher'}).check():option.uncheck();
+      if(design==='v1'){
+        await expect(option).toBeChecked();
+        await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+        await optOut();
+      }
       await expect(option).not.toBeChecked();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('54.000đ');
       await expect(page.getByText('Tự động áp dụng DOP10')).toBeVisible();

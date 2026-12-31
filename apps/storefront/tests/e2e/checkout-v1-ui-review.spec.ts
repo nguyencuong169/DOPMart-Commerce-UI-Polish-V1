@@ -19,7 +19,7 @@ async function setup(page: Page, change: 'price'|'voucher'|'gift'|'token' = 'pri
     const applied = body.usePrepaid ? total : 0;
     return {subtotal,total,shippingFee:0,discount,merchandiseDiscount:discount,shippingDiscount:0,
       appliedVoucherCode:code ?? null,amountDue:total-applied,
-      prepaid:{balance:100000,eligible:total,applied,remaining:100000-applied},
+      prepaid:{balance:change==='gift'?100000:0,eligible:change==='gift'?total:0,applied,remaining:(change==='gift'?100000:0)-applied},
       reviewToken:change === 'token' && calls.length >= 2 ? 'renewed' : [subtotal,applied,code ?? 'none'].join('-')};
   };
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token','checkout-ui-fixture'));
@@ -139,7 +139,9 @@ for (const design of ['v1','v3']) test(design+' reviews a changed Gift debit eve
   await page.locator('#chk-phone').fill(addresses[0].phone);
   await page.locator('#chk-street').fill(addresses[0].address);
   await expandCheckoutPanel(page,'checkout-payment-panel');
-  await page.getByRole(design==='v1'?'radio':'checkbox',{name:'Dùng số dư Thẻ DOP Mart'}).check();
+  const gift=page.getByRole(design==='v1'?'radio':'checkbox',{name:'Dùng số dư Thẻ DOP Mart'});
+  if(design==='v1')await expect(gift).toBeChecked();
+  else await gift.check();
   const review = page.getByRole('button',{name:'Kiểm tra đơn hàng',exact:true});
   if (design==='v3') await review.click();
   await confirm(page).click();
@@ -169,7 +171,7 @@ test('updated quote hides stale line prices and retains item quantities', async 
   state.subtotal = 60000;
   await page.goto('/checkout?ui=v1');
   const summary = page.getByRole('complementary',{name:'Đơn hàng của bạn'});
-  await expect(summary.locator('.purchase-rail-amount')).toContainText('60.000đ');
+  await expect(page.locator('.purchase-rail-amount')).toContainText('60.000đ');
   await expect(summary.getByRole('status').filter({hasText:'Giá sản phẩm vừa thay đổi'})).toBeVisible();
   const item = summary.locator('.checkout25-order-item');
   await expect(item).toContainText('× 2');
@@ -303,4 +305,23 @@ test('V1 checkout rejects a quote missing the review token until retried',async(
   s.malformedQuote=false;
   await page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true}).click();
   await expect(confirm(page)).toBeEnabled();expect(s.calls).toHaveLength(0);
+});
+
+test('V1 Gift default respects a manual voucher and an explicit COD choice across reload',async({page})=>{
+  await setup(page,'gift');
+  await page.addInitScript(()=>{
+    const key='dopmart.checkout.vouchers.v1.ui-checkout';
+    if(!sessionStorage.getItem(key))sessionStorage.setItem(key,JSON.stringify({mode:'manual',code:'DOP10',gift:false}));
+  });
+  await page.goto('/checkout');
+  await expandCheckoutPanel(page,'checkout-payment-panel');
+  const cod=page.getByRole('radio',{name:'COD và voucher',exact:true});
+  const gift=page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'});
+  await expect(cod).toBeChecked();
+  await expect(gift).not.toBeChecked();
+  await expandCheckoutPanel(page,'checkout-voucher-panel');
+  await expect(page.locator('#checkout-voucher')).toHaveValue('DOP10');
+  await page.reload();
+  await expandCheckoutPanel(page,'checkout-payment-panel');
+  await expect(cod).toBeChecked();await expect(gift).not.toBeChecked();
 });

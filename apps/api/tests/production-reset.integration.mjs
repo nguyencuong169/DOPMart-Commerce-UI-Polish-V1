@@ -148,6 +148,9 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
         WHERE i.quantity=(SELECT sum(delta) FROM "StockMovement" WHERE "productId"=p.id)) AS balanced`);
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
+    assert.deepEqual(await sql(active,'SELECT "faceValue",price FROM "PrepaidPlan" WHERE active ORDER BY "faceValue"'),[
+      {faceValue:100000,price:100000},{faceValue:200000,price:190000},{faceValue:300000,price:280000},{faceValue:500000,price:470000},{faceValue:1000000,price:950000}
+    ]);
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
     assert.match(cli(['prisma/db-smoke-check.ts']), /all 49 models are queryable/);
   };

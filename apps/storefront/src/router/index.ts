@@ -129,6 +129,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   ...((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') ? [{
     name: 'prepaid', path: '/prepaid', component: () => import('../pages/PrepaidCardsPage.vue'),
   }] : []),
+  ...(__STOREFRONT_DESIGN__ === 'v1' ? [{name:'prepaid-wallet',path:'/account/prepaid',component:()=>import('../pages/PrepaidCardsPage.vue')}] : []),
   { name: 'combos', path: '/combos', redirect: to => ({
     name: 'catalog', query: { ...to.query, category: 'combo' },
   }) },
@@ -154,7 +155,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
 ] });
 
 export function customerOnlyRoute(name: unknown) {
-  return ['account','orders','group-order','seller'].includes(String(name))
+  return ['account','orders','group-order','seller','prepaid-wallet'].includes(String(name))
     || (__STOREFRONT_DESIGN__ === 'v2' && name==='checkout')
     || (!groupStage && name==='group-orders');
 }
@@ -220,6 +221,7 @@ export function resolveRouteTitle(to: Pick<RouteLocationNormalizedLoaded, 'name'
     orders: 'Đơn hàng của tôi',
     register: 'Đăng ký',
     prepaid: 'Thẻ trả trước',
+    'prepaid-wallet': 'Quản lý thẻ trả trước',
     'partner-market': 'Gian hàng liên kết',
     'stage-community': 'Gian hàng liên kết',
     seller: 'Gian hàng của tôi',

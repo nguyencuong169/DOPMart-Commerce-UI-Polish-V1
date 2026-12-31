@@ -65,6 +65,18 @@
   --v1-gift-ruby-light: var(--commerce-action);
   --v1-gift-sapphire-deep: #204880;
   --v1-gift-sapphire-light: #3568a7;
+  /* Hero Collection 3.1 artwork palette; independent of shared commerce CTA. */
+  --v1-hero-jade-deep: color-mix(in srgb,var(--commerce-success) 45%,var(--v1-logo-ink));
+  --v1-hero-jade-light: color-mix(in srgb,var(--commerce-success) 77%,var(--v1-gift-jade-light));
+  --v1-hero-sapphire-deep: color-mix(in srgb,var(--v1-gift-sapphire-deep) 42%,var(--v1-logo-ink));
+  --v1-hero-sapphire-light: color-mix(in srgb,var(--v1-gift-sapphire-light) 90%,var(--v1-logo-ink));
+  --v1-hero-ruby-deep: color-mix(in srgb,var(--commerce-action) 50%,var(--v1-logo-ink));
+  --v1-hero-ruby-light: var(--commerce-action);
+  --v1-hero-gold-deep: color-mix(in srgb,var(--v1-gift-gold-deep) 70%,var(--v1-hero-brand-accent));
+  --v1-hero-gold-light: var(--v1-hero-brand-accent);
+  --v1-hero-amethyst-deep: color-mix(in srgb,var(--v1-gift-amethyst-deep) 27%,var(--v1-logo-ink));
+  --v1-hero-amethyst-light: color-mix(in srgb,var(--v1-gift-amethyst-deep) 85%,var(--v1-gift-amethyst-light));
+
   --v1-hero-brand-accent: #ffdc49;
   --v1-hero-brand-light: #ff922e;
   --v1-hero-brand-muted: #fff5e8;

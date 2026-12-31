@@ -114,6 +114,7 @@ watch(summaryBody, (element, _, cleanup) => {
 const sellerCommerce = !v2 || v3;
 const supportsPrepaid = __STOREFRONT_DESIGN__ !== "v2";
 const usePrepaid = ref(supportsPrepaid && checkoutDraft.usePrepaid === true);
+let defaultGiftConsidered=false;
 const prepaidOffer = ref<customer.PrepaidQuote>();
 const showGiftChoice = computed(() => supportsPrepaid &&
   (usePrepaid.value || Boolean(prepaidOffer.value && prepaidOffer.value.balance > 0 && (serverQuote.value?.giftPossible ?? prepaidOffer.value.eligible > 0))));
@@ -560,6 +561,15 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       quoteBusy.value = false;
       quoteIntent.value = null;
       activeQuoteKey = "";
+      if(!v2&&!defaultGiftConsidered&&serverQuote.value&&prepaidOffer.value&&customer.checkoutOwner.value){
+        // Only a fresh authoritative quote may choose the initial tender.
+        defaultGiftConsidered=true;
+        if(checkoutDraft.usePrepaid===undefined&&voucherMode.value==='auto'&&!voucherDirty.value&&
+          !Object.keys(sellerVoucherInput.value).length&&!Object.keys(appliedSellerVouchers.value).length&&
+          !checkoutDraft.attempt&&!reviewSnapshot.value&&!quoteFailure.value&&
+          prepaidOffer.value.balance>0&&(serverQuote.value.giftPossible??prepaidOffer.value.eligible>0))
+          selectPrepaid(true);
+      }
     }
   }
 }
@@ -616,6 +626,7 @@ function changePrepaid(event: Event) {
 // profile reconciliation, then obtain a fresh quote; never restore totals.
 if(!v2)watch(customer.checkoutOwner,(owner,previous)=>{
   if(!owner||previous)return;
+  defaultGiftConsidered=false;
   usePrepaid.value=checkoutDraft.usePrepaid===true;
   reflectingQuote=true;
   voucherMode.value=usePrepaid.value?'none':checkoutDraft.voucherMode??'auto';
@@ -1167,6 +1178,7 @@ async function submit() {
             </div>
             <DopCheckoutPanelBody id="checkout-payment-panel" :enabled="!v2" :expanded="paymentPanelOpen">
             <p v-if="!v2&&showGiftChoice" class="purchase-note dop-checkout-mobile-note">Chỉ dùng Gift hoặc voucher, không cộng dồn.</p>
+            <p v-if="!v2&&usePrepaid" class="purchase-note">Gift chỉ dùng cho món DOP Mart đủ điều kiện. Thẻ mua ưu đãi chỉ dùng món lẻ nguyên giá; phần thiếu trả COD.</p>
             <div v-if="!v2" class="checkout-v1-tenders" :data-choice="showGiftChoice" :role="showGiftChoice?'radiogroup':undefined" :aria-label="showGiftChoice?'Chọn cách thanh toán':undefined">
               <template v-if="showGiftChoice">
                 <label class="checkout-v1-tender" :data-selected="!usePrepaid">

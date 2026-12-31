@@ -5,12 +5,18 @@ import { Copy, Link2 } from '@lucide/vue';
 import { copyText } from '../../../../clipboard-copy';
 
 const props = defineProps<{ id: string; code: string; link: string; expiresAt?: string; busy?: boolean }>();
-const expired = computed(() => Number.isFinite(Date.parse(props.expiresAt ?? '')) && Date.parse(props.expiresAt ?? '') <= Date.now());
+const clock=ref(Date.now());
+let expiryTimer:ReturnType<typeof setInterval>|undefined;
+watch(()=>props.expiresAt,()=>{
+  clearInterval(expiryTimer);clock.value=Date.now();
+  if(props.expiresAt)expiryTimer=setInterval(()=>{clock.value=Date.now();},1000);
+},{immediate:true});
+const expired = computed(() => Number.isFinite(Date.parse(props.expiresAt ?? '')) && Date.parse(props.expiresAt ?? '') <= clock.value);
 const copying = ref(false);
 const v1 = __STOREFRONT_DESIGN__ === "v1";
 const copyingKind=ref<"code"|"link"|null>(null),successKind=ref<"code"|"link"|null>(null);
 let resetTimer:ReturnType<typeof setTimeout>|undefined;
-onBeforeUnmount(()=>clearTimeout(resetTimer));
+onBeforeUnmount(()=>{clearTimeout(resetTimer);clearInterval(expiryTimer);});
 const notice = ref('');
 const codeField = ref<HTMLInputElement>();
 const linkField = ref<HTMLInputElement>();

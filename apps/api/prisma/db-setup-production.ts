@@ -298,7 +298,7 @@ async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: L
         throw new Error('Tài khoản quản trị production không khớp cấu hình seed.');
     }
     const { rows: seededPlans } = await db.query('SELECT "faceValue", price, active FROM "PrepaidPlan" ORDER BY "faceValue"');
-    const expectedPlans = [[100000,100000],[200000,190000],[300000,280000],[500000,500000],[1000000,1000000]];
+    const expectedPlans = [[100000,100000],[200000,190000],[300000,280000],[500000,470000],[1000000,950000]];
     if (seededPlans.length !== expectedPlans.length ||
         seededPlans.some((p,i) => !p.active || p.faceValue !== expectedPlans[i][0] || p.price !== expectedPlans[i][1]))
       throw new Error('Production seed phải có đủ 5 gói thẻ trả trước đang mở bán.');
@@ -548,9 +548,10 @@ const planPrices = new Map([
   [100000, 100000],
   [200000, 190000],
   [300000, 280000],
-  [500000, 500000],
-  [1000000, 1000000],
+  [500000, 470000],
+  [1000000, 950000],
 ]);
+const prepaidSeedId=(face:number)=>'prod-prepaid-'+face/1000+([500000,1000000].includes(face)?'-v2':'');
 const admins = PRODUCTION_ACCOUNTS.filter((a) => a.kind === 'Admin');
 type StaffRow = {
   id: string;
@@ -823,7 +824,7 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   const enable: string[] = [];
   const create: number[] = [];
   for (const face of planPrices.keys()) {
-    const id = 'prod-prepaid-' + face / 1000;
+    const id = prepaidSeedId(face);
     const seed = plans.find((p) => p.id === id);
     if (seed && seed.faceValue !== face) throw new Error('ID gói thẻ sai mệnh giá: ' + id);
     const same = plans.filter((p) => p.faceValue === face);
@@ -931,7 +932,7 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
       (face) =>
         !after.plans.some(
           (p) =>
-            p.id === 'prod-prepaid-' + face / 1000 &&
+            p.id === prepaidSeedId(face) &&
             p.active &&
             p.faceValue === face &&
             p.price === planPrices.get(face),

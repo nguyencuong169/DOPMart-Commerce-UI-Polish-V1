@@ -5,15 +5,15 @@ const code='gift-123.'+'X'.repeat(43);
 const requestRow=(key:string)=>({...plan,id:'qa-purchase',planId:plan.id,mode:'self',status:'PENDING',claimed:false,requestKey:key,createdAt:new Date().toISOString()});
 const card={id:'qa-card',purchaseId:'gift-123',name:plan.name,faceValue:200000,balance:200000,status:'ACTIVE',createdAt:new Date().toISOString()};
 const buy=(p:Page)=>p.locator('.prepaid-v1-form button[type=submit]');
-async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;lostClaim?:boolean;lostCancel?:boolean;dropBuy?:boolean;failProfile?:boolean;failWalletAfterBuy?:boolean;priorPurchase?:boolean;holdBuy?:Promise<void>}={}) {
- let failWallet=!!opts.failWallet, failProfile=!!opts.failProfile, purchases:ReturnType<typeof requestRow>[]=[], cards:typeof card[]=[], writes:string[]=[], claims=0, cancels=0;
+async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;lostClaim?:boolean;lostCancel?:boolean;dropBuy?:boolean;failProfile?:boolean;failWalletAfterBuy?:boolean;priorPurchase?:boolean;holdBuy?:Promise<void>;previewStatus?:number}={}) {
+ let previewStatus=opts.previewStatus??200, currentPlans=[plan], failWallet=!!opts.failWallet, failProfile=!!opts.failProfile, purchases:ReturnType<typeof requestRow>[]=[], cards:typeof card[]=[], writes:string[]=[], claims=0, cancels=0;
  if(opts.lostCancel)purchases=[requestRow('existing')];
  if(opts.priorPurchase)purchases=[{...requestRow('prior-key'),id:'prior-purchase'}];
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-token'));
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname,method=route.request().method();
   if(path==='/api/commerce/profile')return failProfile?route.fulfill({status:503,json:{}}):route.fulfill({json:{id:'qa-owner',name:'QA',email:'qa@example.test'}});
-  if(path==='/api/commerce/prepaid/plans')return route.fulfill({json:[plan]});
+  if(path==='/api/commerce/prepaid/plans')return route.fulfill({json:currentPlans});
   if(path==='/api/commerce/prepaid')return failWallet?route.fulfill({status:503,json:{}}):route.fulfill({json:{purchases,cards,entries:[]}});
   if(path==='/api/commerce/prepaid/purchases'&&method==='POST'){
    const key=route.request().postDataJSON().key;writes.push(key);
@@ -26,13 +26,13 @@ async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;los
   if(path==='/api/commerce/prepaid/claim'){
    claims++;cards=[card];if(opts.lostClaim)return route.abort('failed');return route.fulfill({json:card});
   }
-  if(path==='/api/commerce/prepaid/claim-preview')return route.fulfill({json:{faceValue:200000}});
+  if(path==='/api/commerce/prepaid/claim-preview')return route.fulfill({status:previewStatus,json:previewStatus===200?{faceValue:200000}:{}});
   if(path==='/api/commerce/prepaid/purchases/qa-purchase/cancel'){
    cancels++;purchases=purchases.map(row=>({...row,status:'CANCELLED'}));if(opts.lostCancel)return route.abort('failed');return route.fulfill({json:{ok:true}});
   }
   return route.fulfill({json:[]});
  });
- return {writes,claims:()=>claims,cancels:()=>cancels,recoverWallet:()=>failWallet=false,recoverProfile:()=>failProfile=false};
+ return {setBalance:(balance:number)=>{cards=cards.map(c=>({...c,balance}));},setPlans:(rows:typeof currentPlans)=>currentPlans=rows,setPreviewStatus:(status:number)=>previewStatus=status,writes,claims:()=>claims,cancels:()=>cancels,recoverWallet:()=>failWallet=false,recoverProfile:()=>failProfile=false};
 }
 test('V1 initial wallet failure never permits a duplicate purchase while prior requests are unknown',async({page})=>{
  const f=await fixture(page,{failWallet:true});await page.goto('/prepaid?ui=v1');
@@ -156,4 +156,53 @@ test('V1 designated gift email is a common invalid field and cannot create a pur
  await expect(input).not.toHaveAttribute('aria-invalid','true');
  await buy(page).click();
  await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
+});
+
+test('V1 invalid signed link has no claim action and can retry a different code',async({page})=>{
+ const f=await fixture(page,{previewStatus:404});
+ await page.goto('/prepaid#claim='+code);
+ await expect(page.getByRole('alert').filter({hasText:'Thẻ không còn nhận được'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'})).toHaveCount(0);
+ expect(f.claims()).toBe(0);
+ await page.getByRole('button',{name:'Dùng mã khác'}).click();
+ await expect(page.locator('#prepaid-claim-code')).toBeVisible();
+});
+test('V1 transient gift preview does not discard signed credential and allows retry',async({page})=>{
+ const f=await fixture(page,{previewStatus:503});await page.goto('/prepaid#claim='+code);
+ const issue=page.getByRole('alert').filter({hasText:'Chưa kiểm tra được thẻ'});
+ await expect(issue).toBeVisible();expect(f.claims()).toBe(0);
+ f.setPreviewStatus(200);await issue.getByRole('button',{name:'Thử lại'}).click();
+ await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'})).toBeEnabled();
+});
+test('V1 buy rereads exact current plan before any request; no silent substitution',async({page})=>{
+ const f=await fixture(page);await page.goto('/prepaid');
+ await expect(buy(page)).toBeEnabled();
+ f.setPlans([{...plan,id:'replacement',price:185000}]);
+ await buy(page).click();
+ await expect(page.getByText('Gói thẻ đã chọn không còn mở bán.',{exact:false})).toBeVisible();
+ expect(f.writes).toHaveLength(0);
+ await expect(buy(page)).toBeDisabled();
+});
+
+test('V1 visible catalogue poll retires the selected version without replacing it',async({page})=>{
+ const f=await fixture(page);
+ await page.clock.install();
+ await page.goto('/prepaid');
+ await expect(buy(page)).toBeEnabled();
+ f.setPlans([{...plan,id:'new-version',price:185000}]);
+ await page.clock.fastForward(26_000);
+ await expect(page.getByText('Gói thẻ đã chọn không còn mở bán.',{exact:false})).toBeVisible();
+ await expect(buy(page)).toBeDisabled();
+ expect(f.writes).toHaveLength(0);
+});
+
+test('V1 subsequent wallet debit replaces the old claim success notice',async({page})=>{
+ const f=await fixture(page);await page.goto('/prepaid#claim='+code);
+ await page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true}).click();
+ await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toBeVisible();
+ await expect(page.locator('#prepaid-card-qa-card')).toBeVisible();
+ f.setBalance(175000);
+ await page.getByRole('button',{name:'Làm mới',exact:true}).click();
+ await expect(page.locator('#prepaid-card-qa-card .prepaid-v1-owned-balance')).toHaveText('175.000đ');
+ await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toHaveCount(0);
 });

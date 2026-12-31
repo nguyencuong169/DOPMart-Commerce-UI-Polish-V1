@@ -114,6 +114,26 @@ try {
   assert.equal((await ok(null,prefix+'/plans')).some(p=>p.id===testPlan.id),false);
   await status(404,buyer.token,prefix+'/purchases','POST',{planId:testPlan.id,mode:'self',key:randomUUID()});
 
+  {
+  // Versioned offers: old purchases retain the original immutable terms.
+  const versionBuyer=await customer();
+  const old=await ok(admin,adminPrefix+'/plans','POST',{name:'QA phiên bản cũ',faceValue:123000,price:115000});
+  const oldPurchase=await ok(versionBuyer.token,prefix+'/purchases','POST',{planId:old.id,mode:'self',key:randomUUID()});
+  await status(409,admin,adminPrefix+'/plans','POST',{name:'QA trùng',faceValue:123000,price:110000});
+  await status(409,admin,adminPrefix+'/plans','POST',{name:'QA stale',faceValue:123000,price:110000,replacePlanIds:[testPlan.id]});
+  const replacement=await ok(admin,adminPrefix+'/plans','POST',{name:'QA phiên bản mới',faceValue:123000,price:110000,replacePlanIds:[old.id]});
+  assert.deepEqual((await ok(null,prefix+'/plans')).filter(p=>p.faceValue===123000).map(p=>p.id),[replacement.id]);
+  await status(409,admin,adminPrefix+'/plans/'+old.id,'PATCH',{active:true});
+  await status(404,versionBuyer.token,prefix+'/purchases','POST',{planId:old.id,mode:'self',key:randomUUID()});
+  const historical=(await ok(versionBuyer.token,prefix)).purchases.find(p=>p.id===oldPurchase.id);
+  assert.equal(historical.price,115000);assert.equal(historical.faceValue,123000);
+  const race=await Promise.allSettled([1,2].map(n=>ok(admin,adminPrefix+'/plans','POST',{name:'QA race '+n,faceValue:124000,price:120000})));
+  assert.equal(race.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal((await ok(null,prefix+'/plans')).filter(p=>p.faceValue===124000).length,1);
+  await ok(versionBuyer.token,prefix+'/purchases/'+oldPurchase.id+'/cancel','POST',{});
+  console.log('PASS exclusive denomination, exact replacement snapshot, concurrent create and historical terms');
+  }
+
   const initialSummary=(await ok(admin,adminPrefix)).summary;
   const body={planId:plan.id,mode:'self',key:randomUUID()};
   await status(400,buyer.token,prefix+'/purchases','POST',{...body,price:1});

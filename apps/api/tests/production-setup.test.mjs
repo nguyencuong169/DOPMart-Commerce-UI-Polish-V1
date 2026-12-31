@@ -175,3 +175,15 @@ test('group allocation uses one shared additive DDL definition for bootstrap and
   assert.match(source, /await db\.query\(additiveColumnSql\(ddl\)\)/);
   assert.match(source, /allocationColumn\?\.data_type !== 'jsonb' \|\| allocationColumn\?\.is_nullable !== 'YES'/);
 });
+
+test('Gift seed declares the approved five prices without overwriting existing plans', () => {
+  const expectPrices=[[100000,100000],[200000,190000],[300000,280000],[500000,470000],[1000000,950000]];
+  for(const [file,prefix] of [['dml.production.sql','prod'],['dml.sql','demo']]){
+    const content=readFileSync(join(api,'prisma',file),'utf8');
+    const matches=[...content.matchAll(new RegExp("'"+prefix+"-prepaid-[^']+','[^']+',(\\d+),(\\d+)","g"))];
+    assert.deepEqual(matches.map(m=>[Number(m[1]),Number(m[2])]),expectPrices);
+    assert.ok(content.includes("'"+prefix+"-prepaid-500-v2'"));
+    assert.ok(content.includes("'"+prefix+"-prepaid-1000-v2'"));
+    assert.match(content,/WHERE NOT EXISTS \(SELECT 1 FROM "PrepaidPlan" p WHERE p\."faceValue"=seed\.face\)/);
+  }
+});

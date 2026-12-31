@@ -60,7 +60,7 @@ function persistVoucherSelection(){
     const code=mode==='manual'?safeCode(checkoutDraft.voucher):'';
     const sellers=gift?undefined:safeSellerCodes(checkoutDraft.sellerVouchers);
     if(!mode&&!code&&!sellers&&!gift){sessionStorage.removeItem(voucherPrefix+voucherOwner);return;}
-    sessionStorage.setItem(voucherPrefix+voucherOwner,JSON.stringify({mode,code,sellers,gift}));
+    sessionStorage.setItem(voucherPrefix+voucherOwner,JSON.stringify({mode,code,sellers,gift:checkoutDraft.usePrepaid}));
   }catch{/* If storage is not available, normal in-memory navigation still works. */}
 }
 // Called only after a stable customer ID is obtained from /commerce/profile.
@@ -80,7 +80,7 @@ export function restoreVoucherSelection(owner:string){
     const mode=value.mode==='manual'&&code?'manual':value.mode==='none'?'none':'auto';
     checkoutDraft.voucherMode=gift?'none':mode;
     checkoutDraft.voucher=!gift&&mode==='manual'?code:null;
-    checkoutDraft.usePrepaid=gift;
+    checkoutDraft.usePrepaid=typeof value.gift==='boolean'?value.gift:undefined;
     checkoutDraft.sellerVouchers=gift?undefined:safeSellerCodes(value.sellers);
   }catch{/* Malformed or denied storage cannot create a quote. */}
 }

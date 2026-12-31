@@ -66,3 +66,13 @@ it('group voucher selections are scoped by owner and room, malformed data cannot
   expect(readGroupVoucherSelection('other','room-a')).toEqual({mode:'auto',code:'',sellers:undefined});
   clearGroupVoucherSelection();expect(readGroupVoucherSelection('other','room-a')).toBeNull();
 });
+
+it('distinguishes untouched tender from explicit COD on per-tab restore',async()=>{
+  const memory=new Map<string,string>();
+  vi.stubGlobal('sessionStorage',{getItem:(k:string)=>memory.get(k),setItem:(k:string,v:string)=>memory.set(k,v),removeItem:(k:string)=>memory.delete(k)});
+  const prefix='dopmart.checkout.vouchers.v1.';
+  memory.set(prefix+'unselected',JSON.stringify({mode:'auto',code:''}));
+  memory.set(prefix+'explicit-cod',JSON.stringify({mode:'auto',code:'',gift:false}));
+  restoreVoucherSelection('unselected');expect(checkoutDraft.usePrepaid).toBeUndefined();
+  restoreVoucherSelection('explicit-cod');expect(checkoutDraft.usePrepaid).toBe(false);
+});

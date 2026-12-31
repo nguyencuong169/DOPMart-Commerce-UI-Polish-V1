@@ -454,17 +454,28 @@ export class PrepaidCardAdminController {
 
   @Post('plans')
   createPlan(@Req() req:AuditActor,@Body() body:unknown) {
-    const fields=record(body,['name','faceValue','price']);
+    const fields=record(body,['name','faceValue','price','replacePlanIds']);
     const name=typeof fields.name==='string' ? fields.name.trim() : '';
     if (!name || name.length>120 || /[\u0000-\u001f\u007f]/.test(name)) throw invalid('Tên gói thẻ không hợp lệ.');
     const faceValue=money(fields.faceValue,'Mệnh giá'), price=money(fields.price,'Giá bán');
     if (price>faceValue) throw invalid('Giá bán không được lớn hơn mệnh giá.');
+    const replacePlanIds=fields.replacePlanIds===undefined?[]:fields.replacePlanIds;
+    if(!Array.isArray(replacePlanIds)||replacePlanIds.length>100||new Set(replacePlanIds).size!==replacePlanIds.length)
+      throw invalid('Danh sách gói thay thế không hợp lệ.');
+    const expected=replacePlanIds.map(id=>identifier(id,'Mã gói thay thế')).sort();
     return this.db.$transaction(async tx=>{
+      const active=await tx.prepaidPlan.findMany({where:{faceValue,active:true},select:{id:true},orderBy:{id:'asc'}});
+      if(JSON.stringify(active.map(p=>p.id).sort())!==JSON.stringify(expected))
+        throw new ConflictException('Mệnh giá đã có gói đang bán hoặc danh sách đã thay đổi. Tải lại và xác nhận thay thế.');
+      if(expected.length){
+        await tx.prepaidPlan.updateMany({where:{id:{in:expected},active:true},data:{active:false}});
+        for(const id of expected)await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_PLAN_ACTIVE:'+id+':false'}});
+      }
       const plan=await tx.prepaidPlan.create({data:{name,faceValue,price},select:planSelect});
       await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_PLAN_CREATE:'+plan.id}});
       await publishDashboardChanges(tx,'prepaid');
       return plan;
-    });
+    },{isolationLevel:'Serializable'}).catch(error=>{if(dbCode(error)==='P2034')throw new ConflictException('Gói vừa thay đổi. Tải lại và kiểm tra.');throw error;});
   }
 
   @Patch('plans/:id')
@@ -472,6 +483,10 @@ export class PrepaidCardAdminController {
     const id=identifier(rawId,'Mã gói'), {active}=record(body,['active']);
     if (typeof active!=='boolean') throw invalid('Trạng thái gói thẻ không hợp lệ.');
     return this.db.$transaction(async tx=>{
+      const previous=await tx.prepaidPlan.findUnique({where:{id},select:planSelect});
+      if(!previous)throw new NotFoundException('Không tìm thấy gói thẻ.');
+      if(active&&!previous.active&&await tx.prepaidPlan.findFirst({where:{faceValue:previous.faceValue,active:true,id:{not:id}}}))
+        throw new ConflictException('Mệnh giá đã có gói đang bán. Hãy dừng gói đó trước khi mở lại.');
       const changed=await tx.prepaidPlan.updateMany({where:{id,active:!active},data:{active}});
       const plan=await tx.prepaidPlan.findUnique({where:{id},select:planSelect});
       if (!plan) throw new NotFoundException('Không tìm thấy gói thẻ.');
@@ -480,7 +495,7 @@ export class PrepaidCardAdminController {
         await publishDashboardChanges(tx,'prepaid');
       }
       return plan;
-    });
+    },{isolationLevel:'Serializable'}).catch(error=>{if(dbCode(error)==='P2034')throw new ConflictException('Gói vừa thay đổi. Tải lại và kiểm tra.');throw error;});
   }
 
   @Post('purchases/:id/confirm')
