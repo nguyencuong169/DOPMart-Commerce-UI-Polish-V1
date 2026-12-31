@@ -1312,7 +1312,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
             <span v-else class="sr-only" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
             <div v-if="!groupStage&&isOpen&&group.isMember" class="gs-foot-total gs-roster-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(groupTotal)}}</strong></div>
           </div>
-          <button v-if="!roomWorkspace&&reviewing&&!wide&&!v1Review" class="gs-button" :aria-expanded="showCart" aria-controls="group-cart-items" @click="showCart=!showCart">{{showCart?'Ẩn chi tiết':'Xem '+groupQuantity+' món'}}</button>
+          <button type="button" v-if="!roomWorkspace&&reviewing&&!wide&&!v1Review" class="gs-button" :aria-expanded="showCart" aria-controls="group-cart-items" @click="showCart=!showCart">{{showCart?'Ẩn chi tiết':'Xem '+groupQuantity+' món'}}</button>
           <div v-if="!v1Review" class="gs-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0">
             <span :style="{width:readyProgress+'%'}"></span>
           </div>

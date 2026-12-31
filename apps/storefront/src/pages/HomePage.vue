@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import { useScrollReveal } from "../composables/useScrollReveal";
+import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import {
   products,
   loadProducts,
@@ -157,7 +158,6 @@ function loadHome() {
   const task = Promise.all([loadProducts(), loadCategories(), loadCombos()]);
   if (v1Home) trackHomeRefresh(task);
 }
-let refreshTimer: ReturnType<typeof setInterval> | undefined;
 let refreshTask: Promise<unknown> | undefined;
 let alive = true;
 let refreshQueued = false;
@@ -202,21 +202,9 @@ if(v1Home)watch(homeGroupCatalogConflicts, conflict=>{
   refreshQueued=true;
   drainHomeRefresh();
 },{immediate:true});
-onMounted(()=>{
-  loadHome();
-  if(!v1Home)return;
-  window.addEventListener("focus",refreshVisibleHome);
-  window.addEventListener("online",refreshVisibleHome);
-  document.addEventListener("visibilitychange",refreshVisibleHome);
-  refreshTimer=setInterval(refreshVisibleHome,25_000);
-});
-onBeforeUnmount(()=>{
-  alive=false;
-  if(refreshTimer!==undefined)clearInterval(refreshTimer);
-  window.removeEventListener("focus",refreshVisibleHome);
-  window.removeEventListener("online",refreshVisibleHome);
-  document.removeEventListener("visibilitychange",refreshVisibleHome);
-});
+useVisibleRefresh(refreshVisibleHome, { enabled: v1Home, intervalMs: 25_000 });
+onMounted(() => { loadHome(); });
+onBeforeUnmount(() => { alive = false; });
 async function retryHome() {
   if (retrying.value || loading.value) return;
   retrying.value = bothUnavailable.value ? "both" : "products";

@@ -4,12 +4,7 @@
 @import "./base/global.css";
 @import "./base/storefront-fonts.css";
 
-/* 2. Design Tokens & Palette Overrides */
-@import "./tokens/design-tokens.css";
-@import "./overrides/commerce-v27.css";
-@import "./overrides/commerce-v218.css";
-@import "./overrides/commerce-v228.css";
-@import "./overrides/commerce-v235.css";
+/* 2. Design Tokens (Single Source of Truth) */
 @import "./design-tokens.css";
 
 /* 3. Layouts */

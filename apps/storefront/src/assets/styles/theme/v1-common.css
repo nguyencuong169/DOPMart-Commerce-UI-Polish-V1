@@ -5,26 +5,7 @@
    shared .vue files so V2/V3 builds remain 100% isolated).
    ========================================================================= */
 
-:root {
-  --v1-surface: var(--bg-surface);
-  --v1-surface-warm: var(--bg-subtle);
-  --v1-surface-tinted: var(--cta-secondary-hover);
-  --v1-border: var(--border-subtle);
-  --v1-border-strong: var(--cta-secondary-border);
-  --v1-brand: var(--cta-primary-bg);
-  --v1-brand-hover: var(--cta-primary-hover);
-  --v1-brand-deep: var(--cta-primary-hover);
-  --v1-brand-soft: var(--cta-secondary-hover);
-  --v1-gold: var(--badge-promo-bg);
-  --v1-ink: var(--text-primary);
-  --v1-muted: var(--text-muted);
-  /* Error text/icon on a light tinted surface; keep --error for field borders. */
-  --v1-error-ink: var(--status-danger-text);
-  --v1-radius-panel: var(--radius-md);
-  --v1-radius-control: var(--radius-sm);
-  --v1-shadow-panel: 0 2px 10px color-mix(in srgb, var(--cta-primary-hover) 5%, transparent);
-  --v1-shadow-control: 0 2px 0 color-mix(in srgb, var(--cta-primary-hover) 14%, transparent);
-}
+/* Variables merged into ../design-tokens.css */
 
 /* -------------------------------------------------------------------------
    1. SHARED PANELS & CARDS (.purchase-panel)

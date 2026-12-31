@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { actions } from "../runtime/storefront";
 import {
@@ -202,24 +203,15 @@ function refreshDeals() {
   }
   if (customer.connected.value && !dealsState.walletLoading && !dealsState.walletBusy) void loadSavedVouchers();
 }
+useVisibleRefresh(refreshDeals, { enabled: !v2 });
 onMounted(() => {
   mounted = true;
   void loadVouchers();
-  if (!v2) {
-    document.addEventListener('visibilitychange', refreshDeals);
-    window.addEventListener('focus', refreshDeals);
-    window.addEventListener('online', refreshDeals);
-  }
 });
 onUnmounted(() => {
   mounted = false;
   voucherLoadSequence++;
   clearTimeout(expiryTimer);
-  if (!v2) {
-    document.removeEventListener('visibilitychange', refreshDeals);
-    window.removeEventListener('focus', refreshDeals);
-    window.removeEventListener('online', refreshDeals);
-  }
 });
 if (v2) {
   watch(customer.connected, () => {
@@ -292,7 +284,7 @@ function pick(id: string) {
 </script>
 
 <template>
-  <section role="main"
+  <main
     aria-label="Ưu đãi và khuyến mãi DOP Mart"
     class="deals-view active"
     :class="{ 'v1-deals-refresh': !v2, 'v2-deals-view': v2, 'v3-deals-refresh': v3, 'v3-deals-studio': v3, 'v3-deals-no-spotlight': v3 && !spotlight, 'v3-deals-vouchers-expanded': v3 && showAllVouchers }"
@@ -626,7 +618,7 @@ function pick(id: string) {
           role="status"
         >
           Chưa cập nhật được sản phẩm mới.
-          <button class="purchase-text-link" @click="loadProducts">
+          <button type="button" class="purchase-text-link" @click="loadProducts">
             Thử lại
           </button>
         </p>
@@ -646,7 +638,7 @@ function pick(id: string) {
       </div>
     </section>
 
-  </section>
+  </main>
 </template>
 
 <style scoped>

@@ -143,3 +143,42 @@ body {
   }
 }
 
+/* Subtle neutral scrollbar across viewport, drawers, and carousels (keeps accent budget clean) */
+html,
+body,
+.storefront-layout,
+.storefront-layout * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--commerce-control-line) transparent;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.storefront-layout::-webkit-scrollbar,
+.storefront-layout *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track,
+.storefront-layout::-webkit-scrollbar-track,
+.storefront-layout *::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 9999px;
+}
+
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb,
+.storefront-layout::-webkit-scrollbar-thumb,
+.storefront-layout *::-webkit-scrollbar-thumb {
+  background: var(--commerce-control-line);
+  border-radius: 9999px;
+}
+
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover,
+.storefront-layout::-webkit-scrollbar-thumb:hover,
+.storefront-layout *::-webkit-scrollbar-thumb:hover {
+  background: var(--commerce-field-line);
+}

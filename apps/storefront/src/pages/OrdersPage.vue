@@ -854,7 +854,7 @@ onUnmounted(() => {
               <DopAsyncButton v-if="remote && !v2" class="purchase-text-link order-refresh-action" variant="ghost" icon="refresh"
                 :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :reserve-labels="['Đang tải…', 'Làm mới trạng thái']" mobile-icon-only :phase="manualOrderRead?'checking':'idle'"
                 :disabled="ordersLoading || orderOffline" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
-              <button
+              <button type="button"
                 v-else-if="remote"
                 class="purchase-text-link order-refresh-action"
                 :disabled="ordersLoading"
@@ -947,7 +947,7 @@ onUnmounted(() => {
           <template v-else>
             <p v-if="catalogError" class="purchase-note">
               Chưa tải được danh mục.
-              <button class="purchase-text-link" :disabled="!v2 && (orderOffline || catalogLoading)" @click="loadProducts">
+              <button type="button" class="purchase-text-link" :disabled="!v2 && (orderOffline || catalogLoading)" @click="loadProducts">
                 Tải lại sản phẩm
               </button>
             </p>
@@ -1410,7 +1410,7 @@ onUnmounted(() => {
               class="customer26-pagination"
               aria-label="Phân trang đơn hàng"
             >
-              <button
+              <button type="button"
                 class="purchase-btn purchase-btn-outline"
                 :disabled="page === 1"
                 aria-label="Trang trước"
@@ -1418,7 +1418,7 @@ onUnmounted(() => {
               >
                 <ChevronLeft :size="18" aria-hidden="true" /></button
               ><span>Trang {{ page }} / {{ pages }}</span
-              ><button
+              ><button type="button"
                 class="purchase-btn purchase-btn-outline"
                 :disabled="page === pages"
                 aria-label="Trang sau"

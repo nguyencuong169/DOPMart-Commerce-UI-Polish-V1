@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent, provide } from "vue";
 import { SlidersHorizontal, X, Check, ChevronDown, ArrowDownUp, RotateCcw, LayoutGrid, List } from "@lucide/vue";
@@ -256,16 +257,14 @@ if(!v2){
       storeConflicts.add(conflict);refreshQueued=true;drainRefresh();
     },{immediate:true});
   watch(homeGroupCatalogConflicts,conflict=>{if(conflict){groupReconcileQueued=true;refreshQueued=true;drainRefresh();}},{immediate:true});
+  useVisibleRefresh(refreshVisible, { intervalMs: 25_000 });
   onMounted(()=>{
-    window.addEventListener('focus',refreshVisible);window.addEventListener('online',refreshVisible);window.addEventListener('offline',markOffline);
-    document.addEventListener('visibilitychange',refreshVisible);
-    refreshTimer=setInterval(refreshVisible,25_000);
+    window.addEventListener('offline',markOffline);
     if(connected.value&&personalCartStatus.value!=='loading')queueCartRefresh();
   });
   onBeforeUnmount(()=>{
-    alive=false;clearInterval(refreshTimer);
-    window.removeEventListener('focus',refreshVisible);window.removeEventListener('online',refreshVisible);window.removeEventListener('offline',markOffline);
-    document.removeEventListener('visibilitychange',refreshVisible);
+    alive=false;
+    window.removeEventListener('offline',markOffline);
   });
 }
 let pendingFilters:CatalogFilters|undefined;
@@ -479,7 +478,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
 }
 </script>
 <template>
-  <section role="main"
+  <main
     id="catalog-view"
     class="catalog-view active"
     :class="{ 'v1-catalog-unified': !v2, 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
@@ -770,7 +769,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                   >{{ start }}–{{ end }} / {{ filtered.length }}</span
                 >
                 <div class="catalog-page-controls">
-                  <button
+                  <button type="button"
                     class="catalog-page-btn catalog-page-arrow"
                     :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang trước"
@@ -779,9 +778,9 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                   >
                     ‹</button
                   ><template v-for="n in pages" :key="n">
-                    <button v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:displayPage===n, 'btn-ghost': !v2 && displayPage!==n}" :aria-current="displayPage===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
+                    <button type="button" v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:displayPage===n, 'btn-ghost': !v2 && displayPage!==n}" :aria-current="displayPage===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
                     <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
-                  </template><button
+                  </template><button type="button"
                     class="catalog-page-btn catalog-page-arrow"
                     :class="{ 'btn-ghost': !v2 }"
                     aria-label="Trang sau"
@@ -796,5 +795,5 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
         </div>
       </div>
     </div>
-  </section>
+  </main>
 </template>

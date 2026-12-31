@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import { normalizeOrderStatus } from "../utils/customerOrders";
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
@@ -140,18 +141,15 @@ watch(loading,value=>{
   if(!value&&refreshQueued){refreshQueued=false;refreshVisible();}
 });
 
+useVisibleRefresh(refreshVisible, { enabled: !v2, online: false });
 onMounted(()=>{
   void loadGroups();
   if(!v2){
     stopCommerce=customer.subscribeCustomerCommerce(kind=>{if(kind==='customer-orders'||kind==='customer-resync')refreshVisible();});
-    window.addEventListener('focus',refreshVisible);
-    document.addEventListener('visibilitychange',refreshVisible);
   }
 });
 onUnmounted(()=>{
   loadSequence++;refreshQueued=false;stopCommerce?.();
-  window.removeEventListener('focus',refreshVisible);
-  document.removeEventListener('visibilitychange',refreshVisible);
 });
 watch(online,connected=>{
   if(!connected){loadSequence++;loading.value=false;}

@@ -1,8 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 
-const styles=['../src/assets/styles/tokens/design-tokens.css','../src/assets/styles/overrides/commerce-v27.css','../src/assets/styles/overrides/commerce-v218.css','../src/assets/styles/overrides/commerce-v228.css','../src/assets/styles/overrides/commerce-v235.css']
-  .map(path=>readFileSync(new URL(path,import.meta.url),'utf8')).join('\n');
+const styles=readFileSync(new URL('../src/assets/styles/design-tokens.css',import.meta.url),'utf8');
 const tokens=new Map([...styles.matchAll(/(--[\w-]+)\s*:\s*(#[\da-f]{3,6}|var\(--[\w-]+\))\s*;/gi)].map(m=>[m[1],m[2]]));
 function tokenColor(name:string):string {
   const value=tokens.get(name);

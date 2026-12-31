@@ -1106,7 +1106,7 @@ const activeOrderArtwork = computed(() => {
                 <p>Góc riêng của bạn</p>
                 <h1>{{ isSignedIn && auth.profile.name.trim() ? `Chào ${auth.profile.name.trim()}, hôm nay ăn gì?` : "Chào mừng đến DOP Mart!" }}</h1>
               </div>
-              <button v-if="isSignedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout">
+              <button type="button" v-if="isSignedIn" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="logout">
                 <LogOut :size="17" aria-hidden="true" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}
               </button>
               <RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17" aria-hidden="true" /> Đăng nhập</RouterLink>
@@ -1309,7 +1309,7 @@ const activeOrderArtwork = computed(() => {
               </p>
               <p v-else-if="ordersError" class="customer26-error">
                 {{ ordersError }}
-                <button class="purchase-text-link" @click="loadOrders()">
+                <button type="button" class="purchase-text-link" @click="loadOrders()">
                   Thử lại
                 </button>
               </p>
@@ -1406,14 +1406,14 @@ const activeOrderArtwork = computed(() => {
                 </DopSelect>
               </div>
               <div v-if="v2" class="customer212-actions">
-                <button
+                <button type="button"
                   v-if="customer.remote"
                   class="purchase-btn purchase-btn-outline"
                   :disabled="wishLoading"
                   @click="refreshWishes"
                 >
                   <RefreshCw :size="16" /> Làm mới</button
-                ><button
+                ><button type="button"
                   v-if="wishes.length"
                   class="purchase-btn purchase-btn-outline"
                   :disabled="bulkBusy"
@@ -1429,7 +1429,7 @@ const activeOrderArtwork = computed(() => {
               role="status"
             >
               Chưa cập nhật được tồn kho.
-              <button class="purchase-text-link" @click="loadProducts">
+              <button type="button" class="purchase-text-link" @click="loadProducts">
                 Thử lại
               </button>
             </p>
@@ -1442,7 +1442,7 @@ const activeOrderArtwork = computed(() => {
               class="customer26-filters"
               aria-label="Lọc món yêu thích"
             >
-              <button
+              <button type="button"
                 v-for="[key, label] in wishFilters"
                 :key="key"
                 :aria-pressed="wishFilter === key"
@@ -1576,7 +1576,7 @@ const activeOrderArtwork = computed(() => {
               </div>
               <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="bulkBusy?'Đang thêm…':forGroup?'Thêm vào giỏ nhóm':'Thêm vào giỏ cá nhân'"
                 :reserve-labels="['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ cá nhân']" :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
-              <button v-else
+              <button type="button" v-else
                 class="purchase-btn purchase-btn-primary"
                 :disabled="
                   bulkBusy ||
@@ -1708,7 +1708,7 @@ const activeOrderArtwork = computed(() => {
                     @click="row.partner?choosePartnerOffer(row.partner):chooseVoucher(row.code)"
                   >
                     Chọn mã</button
-                  ><button
+                  ><button type="button"
                     v-if="row.saved" class="purchase-text-link"
                     :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :disabled="dealsState.walletBusy"
@@ -1848,7 +1848,7 @@ const activeOrderArtwork = computed(() => {
                 <h2 v-else id="acct-addresses-heading" tabindex="-1">Địa chỉ nhận hàng</h2>
                 <p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
               </div>
-              <button
+              <button type="button"
                 v-if="!showAddressForm && (auth.addresses.length || (!v2 && !addressLoading && !addressRetrying && !addressError))"
                 class="purchase-btn purchase-btn-primary" :class="{ 'v1-address-add': !v2 }"
                 :aria-label="!v2 ? 'Thêm địa chỉ' : undefined"
@@ -1865,7 +1865,7 @@ const activeOrderArtwork = computed(() => {
               {{ addressRetrying ? "Đang kiểm tra sổ địa chỉ…" : addressError }}
               <DopAsyncButton v-if="!v2&&customer.remote&&!confirmDelete" class="purchase-text-link" variant="ghost" icon="refresh"
                 :reserve-labels="['Đang tải…', 'Thử lại']" :phase="addressRetrying?'checking':'retry'" :disabled="busy || addressLoading" :label="addressRetrying?'Đang tải…':'Thử lại'" @click="retryAddresses"/>
-              <button v-else-if="v2&&customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button>
+              <button type="button" v-else-if="v2&&customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button>
             </p>
             <div
               v-for="a in auth.addresses"
@@ -1880,13 +1880,13 @@ const activeOrderArtwork = computed(() => {
                 <p v-if="addressContact(a)">{{ addressContact(a) }}</p>
                 <p>{{ a.detail }}</p>
                 <div class="customer26-address-actions">
-                  <button
+                  <button type="button"
                     class="purchase-text-link" :class="{ 'v1-address-edit': !v2 }"
                     :disabled="busy || (!v2 && showAddressForm)"
                     @click="openAddress(a)"
                   >
                     Chỉnh sửa</button
-                  ><button
+                  ><button type="button"
                     class="purchase-text-link" :class="{ 'v1-address-delete': !v2 }"
                     :disabled="busy || (!v2 && showAddressForm)"
                     @click="confirmAddressRemoval(a)"
@@ -1898,14 +1898,14 @@ const activeOrderArtwork = computed(() => {
                    :confirm-label="addressDeleteUncertain?'Kiểm tra lại':'Xác nhận'" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
                 <div v-else-if="v2 && confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span
-                  ><button
+                  ><button type="button"
                     class="purchase-btn purchase-btn-danger"
                     :disabled="busy"
                     :aria-busy="!v2&&removingAddress===a.id||undefined"
                     @click="removeAddress(a.id)"
                   >
                     {{!v2&&removingAddress===a.id?'Đang xóa…':'Xác nhận'}}</button
-                  ><button
+                  ><button type="button"
                     class="purchase-btn purchase-btn-outline"
                     :disabled="!v2&&busy"
                     @click="confirmDelete = ''"
@@ -2012,7 +2012,7 @@ const activeOrderArtwork = computed(() => {
                 <!-- Avoid a blur-inserted inline error moving the submit target mid-pointer. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @pointerdown.prevent
                   :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :reserve-labels="['Đang kiểm tra…', 'Đang lưu…', 'Kiểm tra lại', 'Lưu địa chỉ']" :phase="addressPhase" :disabled="busy"/>
-                <button v-else
+                <button type="submit" v-else
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"
                 >

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import DopSearchField from "./common/DopSearchField.vue";
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
@@ -22,7 +23,6 @@ import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBas
 
 defineProps<{ stage?: boolean }>();
 let active = false;
-let refreshTimer: number | undefined;
 function refreshVisibleMarket() {
   if (!document.hidden) {void loadPartnerStores();if(__STOREFRONT_DESIGN__==='v1')void loadPartnerVouchers();}
 }
@@ -45,20 +45,17 @@ function resumeVisibleMarket() {
   });
   void loadPartnerVouchers(true);
 }
+useVisibleRefresh(resumeVisibleMarket, {
+  focus: __STOREFRONT_DESIGN__ === 'v1',
+  intervalMs: 25_000,
+  onInterval: refreshVisibleMarket,
+});
 onMounted(() => {
   active = true;
   resumeVisibleMarket();
-  document.addEventListener('visibilitychange', resumeVisibleMarket);
-  window.addEventListener('online', resumeVisibleMarket);
-  if (__STOREFRONT_DESIGN__ === 'v1') window.addEventListener('focus', resumeVisibleMarket);
-  refreshTimer = window.setInterval(refreshVisibleMarket, 25_000);
 });
 onUnmounted(() => {
   active = false;
-  window.clearInterval(refreshTimer);
-  document.removeEventListener('visibilitychange', resumeVisibleMarket);
-  window.removeEventListener('online', resumeVisibleMarket);
-  window.removeEventListener('focus', resumeVisibleMarket);
 });
 const boothFilter = ref<'all' | 'open' | 'closed'>('all');
 const shopQuery = ref('');

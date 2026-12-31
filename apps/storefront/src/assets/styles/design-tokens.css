@@ -1,205 +1,370 @@
 /* =========================================================================
-   DOP Mart Storefront — Semantic Design Tokens v2.0 (Brand Proposal)
-   Direction: "Warm Oat Pantry & Spiced Paprika"
-   - Appetizing warm terracotta-paprika Primary CTA that triggers snack cravings
-   - Clean warm-oat canvas + pure porcelain cards so real snack packshots pop
-   - Every text/surface & CTA pair verified >= 4.5:1 (WCAG 2.1 AA)
-   - Expressed via token composition (var + color-mix) so CI color-guard passes
-     with 0 raw literals while awaiting final palette sign-off.
+   DOP Mart Storefront V1 — Unified Design Tokens (Single Source of Truth)
+   Merged from:
+     - tokens/design-tokens.css
+     - overrides/commerce-v27.css
+     - overrides/commerce-v218.css
+     - overrides/commerce-v228.css
+     - overrides/commerce-v235.css
+     - design-tokens.css
+     - overrides/v1-awning.css (:root variables)
+     - theme/v1-common.css (:root variables)
+   All :root tokens live here with zero duplicate declarations.
    ========================================================================= */
 
 :root {
-  /* -----------------------------------------------------------------------
-     1. COLOR HIERARCHY
-     ----------------------------------------------------------------------- */
 
-  /* 1A. Surface Hierarchy (4 tiers — 90%+ neutral ground so packaging shines) */
-  /* Resolved: #F8F4EE — Warm Oat Milk page ground */
+  /* 1. PRIMITIVES, BRAND & COMMERCE PALETTE */
+  --accent-soft: #FFF8E1;
+  --accent: #FFC531;
+  --border-hairline: #e5e2dc;
+  --border-strong: #D7D1C5;
+  --brand-coral: var(--commerce-action);
+  --commerce-action-hover: var(--commerce-action);
+  --commerce-action-soft: color-mix(in srgb, var(--commerce-action) 10%, var(--commerce-paper));
+  --commerce-action: #b82d35;
+  --commerce-canvas: #f7f5f1;
+  --commerce-control-line: #d7d1c8;
+  --commerce-disabled-bg: #eeece9;
+  --commerce-disabled-ink: #675f55;
+  --commerce-field-line: #918a80;
+  --commerce-focus: var(--commerce-action);
+  --commerce-line: var(--border-hairline);
+  --commerce-neutral: #f5f4f0;
+  --commerce-paper: #fff;
+  --commerce-promo-gold: #ffe6ad;
+  --commerce-promo-warm: #fff0d8;
+  --commerce-skeleton-highlight: #f8f6f2;
+  --commerce-skeleton: #eeebe5;
+  --commerce-status-info-bg: #e7f1fd;
+  --commerce-status-info: #215d94;
+  --commerce-status-warning-bg: #fff3d8;
+  --commerce-status-warning: #80500c;
+  --commerce-success-bg: #e9f4ed;
+  --commerce-success: #216846;
+  --error: var(--commerce-action);
+  --gray-100: #E5E2DC;
+  --gray-400: #817A6F;
+  --gray-50: #F6F5F0;
+  --gray-700: #27241E;
+  --pantry-green: #1E6F5C;
+  --primary-hover: var(--cta-primary-hover);
+  --primary-soft: var(--commerce-action-soft);
+  --primary-tint: var(--commerce-action-soft);
+  --primary: var(--cta-primary-bg);
+  --success: var(--status-success-text);
+  --v1-gift-amethyst-deep: #28234a;
+  --v1-gift-amethyst-light: #63518f;
+  --v1-gift-gold-deep: #d0a14d;
+  --v1-gift-gold-ink: #442b10;
+  --v1-gift-gold-light: #ffdc86;
+  --v1-gift-jade-deep: #075b56;
+  --v1-gift-jade-light: #137e70;
+  --v1-gift-ruby-deep: var(--commerce-action);
+  --v1-gift-ruby-light: var(--commerce-action);
+  --v1-gift-sapphire-deep: #204880;
+  --v1-gift-sapphire-light: #3568a7;
+  --v1-hero-brand-accent: #ffdc49;
+  --v1-hero-brand-light: #ff922e;
+  --v1-hero-brand-muted: #fff5e8;
+  --v1-logo-ink: #000000;
+
+  /* 2. SEMANTIC SURFACES, TEXT, BORDERS & CTA HIERARCHY */
+  --badge-promo-bg: color-mix(in srgb, var(--commerce-promo-gold) 68%, var(--commerce-promo-warm));
+  --badge-promo-text: color-mix(in srgb, var(--commerce-status-warning) 78%, var(--gray-700));
   --bg-canvas: color-mix(in srgb, var(--commerce-canvas) 88%, var(--commerce-promo-warm));
-  /* Resolved: #FFFFFF — Crisp Porcelain card, modal, input & sheet surface */
-  --bg-surface: var(--commerce-paper);
-  /* Resolved: #F7F3EA — Toasted Sesame subtle well, packshot stage & table header */
-  --bg-subtle: color-mix(in srgb, var(--commerce-neutral) 76%, var(--commerce-promo-warm));
-  /* Resolved: #22201A — Roasted Espresso inverse surface (footer, dark badges, tooltips)
-     Note: mixed with leaf --v1-logo-ink (not --commerce-ink) to avoid CSS custom-property cycles. */
   --bg-inverse: color-mix(in srgb, var(--gray-700) 88%, var(--v1-logo-ink));
-
-  /* 1B. Text Hierarchy (4 tiers — razor-sharp Vietnamese diacritics, WCAG AA/AAA) */
-  /* Resolved: #1E1C17 — 17.07:1 on surface, 15.58:1 on canvas (AAA).
-     Note: --text-main & --commerce-ink alias var(--text-primary), so compose from leaf tokens only! */
-  --text-primary: color-mix(in srgb, var(--gray-700) 78%, var(--v1-logo-ink));
-  /* Resolved: #3D3931 — 11.53:1 on surface, 10.53:1 on canvas (AAA).
-     Note: --commerce-muted aliases var(--text-secondary), so compose from leaf tokens only! */
-  --text-secondary: color-mix(in srgb, var(--gray-700) 65%, var(--commerce-disabled-ink));
-  /* Resolved: #675F55 — 6.28:1 on surface, 5.73:1 on canvas, 5.67:1 on subtle (AA) */
-  --text-muted: var(--commerce-disabled-ink);
-  /* Resolved: #FFFFFF — 5.09:1 on Primary CTA, 16.25:1 on Inverse surface (AA/AAA) */
-  --text-on-brand: var(--commerce-paper);
-
-  /* Supporting Structural Borders (paired with the 4 surfaces) */
-  /* Resolved: #E7E2D8 — Hairline card & row divider */
-  --border-subtle: color-mix(in srgb, var(--commerce-line) 85%, var(--commerce-promo-warm));
-  /* Resolved: #D7D1C8 — Interactive control & input resting border */
+  --bg-page: var(--surface-canvas);
+  --bg-subtle: color-mix(in srgb, var(--commerce-neutral) 76%, var(--commerce-promo-warm));
+  --bg-surface: var(--commerce-paper);
   --border-default: var(--commerce-control-line);
-  /* Resolved: #918A80 — High-contrast field border (>= 3.4:1 on white) */
   --border-strong-field: var(--commerce-field-line);
-
-  /* 1C. CTA & Brand Hierarchy (Anti-collision: max 1 Primary CTA per decision zone) */
-  /* Resolved: #C24234 — Spiced Paprika Terracotta (5.09:1 with --text-on-brand) */
-  --cta-primary-bg: color-mix(in srgb, var(--commerce-action) 86%, var(--accent));
-  /* Resolved: #A93D30 — Deep Roasted Chili hover/active (6.18:1 with --text-on-brand) */
-  --cta-primary-hover: color-mix(in srgb, var(--cta-primary-bg) 84%, var(--gray-700));
-  --cta-primary-text: var(--text-on-brand);
-
-  /* Secondary CTA — Outlined porcelain surface, paprika-cocoa ink (5.57:1 on white, 5.24:1 on hover) */
-  --cta-secondary-bg: var(--bg-surface);
-  /* Resolved: #CB9390 — Warm terracotta outline */
-  --cta-secondary-border: color-mix(in srgb, var(--commerce-action) 38%, var(--commerce-control-line));
-  /* Resolved: #B64032 — Deep Paprika label (5.57:1 on --cta-secondary-bg) */
-  --cta-secondary-text: color-mix(in srgb, var(--cta-primary-bg) 92%, var(--gray-700));
-  /* Resolved: #FFF7EA — Warm cream tint on hover */
-  --cta-secondary-hover: color-mix(in srgb, var(--commerce-promo-warm) 55%, var(--commerce-paper));
-
-  /* Follow-up after an acknowledged save uses the existing golden accent.
-     It is not the busy or success state and must not compete with purchase. */
+  --border-subtle: color-mix(in srgb, var(--commerce-line) 85%, var(--commerce-promo-warm));
+  --cta-disabled-bg: var(--commerce-disabled-bg);
+  --cta-disabled-text: var(--commerce-disabled-ink);
+  --cta-ghost-hover: var(--bg-subtle);
+  --cta-ghost-text: var(--text-primary);
   --cta-next-bg: var(--accent);
   --cta-next-hover: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
   --cta-next-text: var(--text-primary);
-
-  /* Selected filter/tab/option: visibly selected, without competing with a CTA. */
+  --cta-primary-bg: color-mix(in srgb, var(--commerce-action) 86%, var(--accent));
+  --cta-primary-hover: color-mix(in srgb, var(--cta-primary-bg) 84%, var(--gray-700));
+  --cta-primary-text: var(--text-on-brand);
+  --cta-secondary-bg: var(--bg-surface);
+  --cta-secondary-border: color-mix(in srgb, var(--commerce-action) 38%, var(--commerce-control-line));
+  --cta-secondary-hover: color-mix(in srgb, var(--commerce-promo-warm) 55%, var(--commerce-paper));
+  --cta-secondary-text: color-mix(in srgb, var(--cta-primary-bg) 92%, var(--gray-700));
+  --focus-outline: 2px solid var(--focus-ring-color);
+  --focus-ring-color: var(--cta-primary-bg);
+  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring-color);
+  --link-default: var(--cta-secondary-text);
+  --link-hover: color-mix(in srgb, var(--cta-primary-bg) 80%, var(--gray-700));
   --selection-bg: var(--cta-secondary-hover);
   --selection-border: var(--cta-secondary-text);
   --selection-text: var(--text-primary);
-
-  /* Ghost CTA — Quiet utility action (15.16:1 on hover) */
-  --cta-ghost-text: var(--text-primary);
-  --cta-ghost-hover: var(--bg-subtle);
-
-  /* Disabled CTA / Control state (4.86:1 contrast preserved) */
-  --cta-disabled-bg: var(--commerce-disabled-bg);
-  --cta-disabled-text: var(--commerce-disabled-ink);
-
-  /* 1D. Link & Focus Ring */
-  /* Resolved: #B64032 — 5.09:1 on canvas, 5.57:1 on surface, 5.03:1 on subtle (AA) */
-  --link-default: var(--cta-secondary-text);
-  /* Resolved: #A33C30 — 5.90:1 on canvas (AA) */
-  --link-hover: color-mix(in srgb, var(--cta-primary-bg) 80%, var(--gray-700));
-  --focus-ring-color: var(--cta-primary-bg);
-  /* Valid directly inside existing `box-shadow: var(--focus-ring)` call sites */
-  --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring-color);
-  --focus-outline: 2px solid var(--focus-ring-color);
-
-  /* 1E. Semantic Status & Promo Badges (Every pair verified >= 5.95:1 WCAG AA) */
-  /* Success — Fresh Pandan Leaf: #216846 on #E9F4ED (5.95:1) */
-  --status-success-bg: var(--commerce-success-bg);
-  --status-success-text: var(--commerce-success);
-  --status-success-border: var(--commerce-success-line);
-
-  /* Warning — Roasted Ginger Amber: #80500C on #FFF3D8 (6.21:1) */
-  --status-warning-bg: var(--commerce-status-warning-bg);
-  --status-warning-text: var(--commerce-status-warning);
-  --status-warning-border: color-mix(in srgb, var(--commerce-status-warning) 32%, var(--border-subtle));
-
-  /* Danger — Chili Berry Alert: #A72C32 on #F9ECED (5.98:1) */
   --status-danger-bg: color-mix(in srgb, var(--commerce-action) 9%, var(--commerce-paper));
-  --status-danger-text: color-mix(in srgb, var(--commerce-action) 88%, var(--gray-700));
   --status-danger-border: color-mix(in srgb, var(--status-danger-text) 38%, var(--border-subtle));
-
-  /* Info — Cool Mineral Water Blue: #215D94 on #E7F1FD (6.02:1) */
+  --status-danger-text: color-mix(in srgb, var(--commerce-action) 88%, var(--gray-700));
   --status-info-bg: var(--commerce-status-info-bg);
-  --status-info-text: var(--commerce-status-info);
   --status-info-border: color-mix(in srgb, var(--commerce-status-info) 32%, var(--border-subtle));
+  --status-info-text: var(--commerce-status-info);
+  --status-success-bg: var(--commerce-success-bg);
+  --status-success-border: var(--commerce-success-line);
+  --status-success-text: var(--commerce-success);
+  --status-warning-bg: var(--commerce-status-warning-bg);
+  --status-warning-border: color-mix(in srgb, var(--commerce-status-warning) 32%, var(--border-subtle));
+  --status-warning-text: var(--commerce-status-warning);
+  --surface-canvas: var(--bg-canvas);
+  --surface-card: var(--bg-surface);
+  --surface-raised: var(--bg-surface);
+  --surface-search: #F3F1EC;
+  --surface-sidebar: #EFECE6;
+  --surface-sunken: var(--commerce-neutral);
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+  --text-base: 1rem;
+  --text-hero: clamp(2rem, 3.6vw, 2.875rem);
+  --text-inverse: var(--gray-50);
+  --text-kicker: 0.6875rem;
+  --text-label: 0.8125rem;
+  --text-lg: 1.25rem;
+  --text-main: var(--text-primary);
+  --text-md: 1.125rem;
+  --text-muted: var(--commerce-disabled-ink);
+  --text-on-brand: var(--commerce-paper);
+  --text-placeholder: #6B7280;
+  --text-primary: color-mix(in srgb, var(--gray-700) 78%, var(--v1-logo-ink));
+  --text-secondary: color-mix(in srgb, var(--gray-700) 65%, var(--commerce-disabled-ink));
+  --text-sm: 0.875rem;
+  --text-tertiary: var(--gray-400);
+  --text-xl: 1.5rem;
+  --text-xs: 0.75rem;
 
-  /* Promo / Deal Badge — Honey Butter Gold & Caramelized Malt: #6C4610 on #FFE9BB (6.99:1) */
-  --badge-promo-bg: color-mix(in srgb, var(--commerce-promo-gold) 68%, var(--commerce-promo-warm));
-  --badge-promo-text: color-mix(in srgb, var(--commerce-status-warning) 78%, var(--gray-700));
-
-  /* -----------------------------------------------------------------------
-     2. TYPOGRAPHY & SIZE SCALE (Self-hosted Vietnamese WOFF2 subsets)
-     ----------------------------------------------------------------------- */
-  --font-display: var(--font-heading);
+  /* 3. TYPOGRAPHY, SPACING, RADIUS, CONTAINERS & CONTROLS */
+  --btn-height-lg: 50px;
+  --btn-height-md: 44px;
+  --btn-height-sm: 36px;
+  --container-full: 1920px;
+  --container-lg: 1360px;
+  --container-max-width: var(--container-full);
+  --container-md: 960px;
+  --container-sm: 640px;
+  --control-height-lg: 48px;
+  --control-height-sm: 36px;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-editorial: var(--cf-serif, 'Source Serif 4', serif);
-
-  /* Strict Eyebrow / Kicker scale (non-interactive section labels only) */
-  --text-kicker: 0.6875rem; /* 11px — pair with uppercase + --tracking-kicker */
-  --tracking-kicker: 0.08em;
-
-  /* Modular Type Scale (12px floor -> fluid campaign hero) */
-  --text-xs: 0.75rem;     /* 12px — captions, badges, unit tags, timestamps */
-  --text-label: 0.8125rem; /* 13px — dense labels/form feedback */
-  --text-sm: 0.875rem;    /* 14px — dense commerce body, card titles, secondary controls */
-  --text-base: 1rem;      /* 16px — primary reading copy & all mobile form inputs (no iOS zoom) */
-  --text-md: 1.125rem;    /* 18px — card group headings, highlighted prices */
-  --text-lg: 1.25rem;     /* 20px — panel & modal titles */
-  --text-xl: 1.5rem;      /* 24px — section headings */
-  --text-2xl: 1.75rem;    /* 28px — functional page H1 (desktop) */
-  --text-3xl: 2.25rem;    /* 36px — promotional spotlight titles */
-  --text-hero: clamp(2rem, 3.6vw, 2.875rem); /* 32px -> 46px fluid hero display */
-
-  /* Weights */
-  --font-regular: 400;
-  --font-medium: 500;
-  --font-semibold: 600;
   --font-bold: 700;
+  --font-display: var(--font-heading);
+  --font-editorial: var(--cf-serif, 'Source Serif 4', serif);
   --font-extrabold: 800;
-
-  /* Line Heights & Tracking */
-  --leading-tight: 1.22;
-  --leading-snug: 1.36;
+  --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
+  --font-medium: 500;
+  --font-regular: 400;
+  --font-semibold: 600;
   --leading-normal: 1.55;
-  --tracking-tight: -0.025em;
-
-  /* -----------------------------------------------------------------------
-     3. BUTTON, RADIUS, CONTAINER WIDTH & SPACING HIERARCHY
-     ----------------------------------------------------------------------- */
-
-  /* Button Height Hierarchy (44px touch floor enforced on mobile/touch) */
-  --btn-height-sm: 36px;  /* Desktop compact toolbar / table row action */
-  --btn-height-md: 44px;  /* Standard Primary / Secondary / Stepper target (WCAG 2.5.8) */
-  --btn-height-lg: 50px;  /* Hero CTA, Checkout confirm & Auth submit */
-
-  /* Border-Radius Hierarchy (nested concentric progression: control < card < modal < pill) */
-  --radius-sm: 10px;      /* Inputs, standard buttons, chips, product media wells */
-  --radius-md: 16px;      /* Product cards, workspace panels, summary cards */
-  --radius-lg: 22px;      /* Modals, bottom sheets, editorial banners */
-  --radius-pill: 9999px;  /* Quick-add circles, quantity capsules, promo pills */
-
-  /* Container Width Hierarchy (replaces 24+ ad-hoc max-width values) */
-  --container-sm: 640px;   /* Auth card, confirmation dialog, single-column form */
-  --container-md: 960px;   /* Focused account / order detail / editorial reading rail */
-  --container-lg: 1360px;  /* Standard 5-column snack shelf, catalog, cart & checkout */
-  --container-full: 1920px;/* Outer fluid shell cap */
-
-  /* 4px Base Spacing Scale (--space-1 -> --space-12, backward-compatible with existing steps) */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 28px;
-  --space-8: 32px;
-  --space-9: 36px;
+  --leading-snug: 1.36;
+  --leading-tight: 1.22;
+  --line-normal: 1.5;
+  --line-tight: 1.2;
+  --neg-space-3-5: -14px;
+  --radius-card: 18px;
+  --radius-icon-btn: 12px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-pill: 9999px;
+  --radius-sm: 10px;
+  --radius-xl: 24px;
+  --radius-xs: 8px;
+  --space-0-25: 1px;
+  --space-0-5: 2px;
+  --space-1-5: 6px;
+  --space-10-5: 42px;
   --space-10: 40px;
   --space-11: 44px;
   --space-12: 48px;
+  --space-1: 4px;
+  --space-2-5: 10px;
+  --space-2: 8px;
+  --space-3-5: 14px;
+  --space-3: 12px;
+  --space-4-5: 18px;
+  --space-4: 16px;
+  --space-5-5: 22px;
+  --space-5: 20px;
+  --space-6-5: 26px;
+  --space-6: 24px;
+  --space-7-5: 30px;
+  --space-7: 28px;
+  --space-8-5: 34px;
+  --space-8: 32px;
+  --space-9-5: 38px;
+  --space-9: 36px;
+  --tracking-kicker: 0.08em;
+  --tracking-tight: -0.025em;
+
+  /* 4. ELEVATION, MOTION & Z-INDEX */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --filter-shadow-soft: drop-shadow(0 16px 18px rgba(66, 47, 25, 0.12));
+  --motion-base: 150ms;
+  --motion-fast: 100ms;
+  --motion-normal: 200ms;
+  --motion-page: 400ms;
+  --motion-slow: 300ms;
+  --shadow-ambient: 0 0 20px rgba(23, 20, 13, 0.06);
+  --shadow-card-hover: 0 8px 22px rgba(23, 20, 13, 0.075);
+  --shadow-card: 0 2px 12px rgba(23, 20, 13, 0.035);
+  --shadow-direct: 0 4px 12px rgba(23, 20, 13, 0.08);
+  --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
+  --z-drawer: 30;
+  --z-dropdown: 10;
+  --z-modal: 40;
+  --z-sticky: 20;
+  --z-toast: 50;
+  --z-tooltip: 60;
+
+  /* 5. COMMERCE LAYOUT SCALE & SHARED COMPONENT TOKENS */
+  --awning-accent: var(--accent);
+  --awning-cream-border: color-mix(in srgb, var(--commerce-control-line) 75%, var(--commerce-promo-gold));
+  --awning-cream: var(--commerce-media-bg);
+  --awning-ink-muted: var(--commerce-muted);
+  --awning-ink: var(--commerce-ink);
+  --awning-live: var(--success);
+  --awning-red-dark: var(--commerce-action-hover);
+  --awning-red-mid: var(--commerce-action);
+  --awning-red: var(--commerce-action);
+  --awning-white: var(--commerce-paper);
+  --commerce-body-leading: var(--leading-normal);
+  --commerce-body-size: var(--text-sm);
+  --commerce-bottom-space: calc(var(--commerce-nav-space) + var(--commerce-rail-space));
+  --commerce-breadcrumb-gap: 14px;
+  --commerce-breadcrumb-size: 13px;
+  --commerce-btn-height-sm: var(--btn-height-sm);
+  --commerce-btn-height: var(--btn-height-md);
+  --commerce-btn-radius: var(--radius-sm);
+  --commerce-campaign-title-size: clamp(34px, 3.6vw, 46px);
+  --commerce-caption-size: var(--text-xs);
+  --commerce-card-leading: 1.38;
+  --commerce-card-radius: var(--radius-md);
+  --commerce-card-title-height: calc(var(--commerce-card-title) * var(--commerce-card-leading) * 2);
+  --commerce-card-title: var(--text-sm);
+  --commerce-compact-gap: var(--space-2);
+  --commerce-compact-panel-padding: var(--space-4);
+  --commerce-compact-stack: var(--space-3);
+  --commerce-control-radius: var(--radius-sm);
+  --commerce-decision-label-size: var(--text-label);
+  --commerce-heading-weight: var(--font-bold);
+  --commerce-home-section-gap: clamp(24px, 3vw, 38px);
+  --commerce-ink: var(--text-main);
+  --commerce-media-bg: color-mix(in srgb, var(--commerce-promo-warm) 48%, var(--commerce-paper));
+  --commerce-media-radius: var(--radius-sm);
+  --commerce-muted: var(--text-secondary);
+  --commerce-nav-space: 0px;
+  --commerce-page-end-space: 44px;
+  --commerce-page-entry-space: 20px;
+  --commerce-page-gutter: clamp(18px, 3vw, 56px);
+  --commerce-page-title-font: var(--commerce-heading-weight) var(--commerce-title-size)/1.2 var(--font-heading);
+  --commerce-panel-heading-size: var(--text-lg);
+  --commerce-panel-radius: var(--radius-md);
+  --commerce-panel-shadow: var(--shadow-card);
+  --commerce-panel-title-font: var(--commerce-section-heading-weight) var(--commerce-panel-heading-size)/1.3 var(--font-heading);
+  --commerce-rail-space: 0px;
+  --commerce-red: var(--commerce-action);
+  --commerce-section-gap: clamp(var(--space-4), 2vw, var(--space-6));
+  --commerce-section-heading-weight: var(--font-extrabold);
+  --commerce-section-size: var(--text-xl);
+  --commerce-section-title-font: var(--commerce-section-heading-weight) var(--commerce-section-size)/1.25 var(--font-heading);
+  --commerce-state-height: clamp(216px, 24vw, 272px);
+  --commerce-sticky-height: 64px;
+  --commerce-title-size: var(--text-2xl);
+  --commerce-touch: var(--btn-height-md);
+  --v1-border-strong: var(--cta-secondary-border);
+  --v1-border: var(--border-subtle);
+  --v1-brand-deep: var(--cta-primary-hover);
+  --v1-brand-hover: var(--cta-primary-hover);
+  --v1-brand-soft: var(--cta-secondary-hover);
+  --v1-brand: var(--cta-primary-bg);
+  --v1-error-ink: var(--status-danger-text);
+  --v1-gold: var(--badge-promo-bg);
+  --v1-ink: var(--text-primary);
+  --v1-muted: var(--text-muted);
+  --v1-radius-control: var(--radius-sm);
+  --v1-radius-panel: var(--radius-md);
+  --v1-shadow-control: 0 2px 0 color-mix(in srgb, var(--cta-primary-hover) 14%, transparent);
+  --v1-shadow-panel: 0 2px 10px color-mix(in srgb, var(--cta-primary-hover) 5%, transparent);
+  --v1-surface-tinted: var(--cta-secondary-hover);
+  --v1-surface-warm: var(--bg-subtle);
+  --v1-surface: var(--bg-surface);
+
+  /* 6. LEGACY LAYOUT & COMPONENT DIMENSIONS */
+  --badge-size: 17px;
+  --cat-art-size: 46px;
+  --cat-card-max-size: 145px;
+  --cat-card-size: 84px;
+  --header-height-lg: 70px;
+  --hero-cutout-max-height: 295px;
+  --hero-decoration-right: -110px;
+  --hero-decoration-size: 330px;
+  --hero-decoration-top: -170px;
+  --hero-grid-min-height-lg: 560px;
+  --hero-grid-min-height: 420px;
+  --hero-mobile-btn-font-size: 12.5px;
+  --hero-mobile-btn-height: 40px;
+  --hero-mobile-btn-padding-inline: 15px;
+  --hero-sub-max-width: 440px;
+  --icon-btn-size: 38px;
+  --mobile-cat-art-size: 42px;
+  --mobile-cat-card-min-height: 98px;
+  --mobile-cat-card-padding: 9px 6px;
+  --mobile-cat-card-radius: 14px;
+  --mobile-cat-card-size: 88px;
+  --mobile-cat-label-min-height: 28px;
+  --modal-max-width: 460px;
+  --promo-art-height: 142px;
+  --promo-art-margin-right: -4px;
+  --promo-art-min-width: 112px;
+  --promo-art-width: 40%;
+  --promo-card-min-height: 190px;
+  --promo-card-padding: 22px 24px;
+  --promo-mobile-art-height: 116px;
+  --promo-mobile-art-margin-right: -5px;
+  --promo-mobile-art-min-width: 88px;
+  --promo-mobile-art-width: 36%;
+  --promo-mobile-btn-height: 32px;
+  --promo-mobile-btn-padding-inline: 13px;
+  --search-height: 40px;
+  --section-mobile-gap: 26px;
+  --toast-bottom: 82px;
 }
 
 @media (max-width: 767px) {
   :root {
-    /* Enforce 44px minimum touch target even on small button variants on phones */
     --btn-height-sm: 44px;
-    --text-2xl: 1.5rem;    /* 24px page H1 on mobile */
-    --text-xl: 1.25rem;    /* 20px section H2 on mobile */
-    --text-lg: 1.125rem;   /* 18px panel H2/H3 on mobile */
+    --commerce-bottom-space: max(0px, calc(var(--commerce-nav-space) + var(--commerce-rail-space) - var(--space-2)));
+    --commerce-breadcrumb-gap: 10px;
+    --commerce-breadcrumb-size: 12px;
+    --commerce-campaign-title-size: 21px;
+    --commerce-card-leading: 1.34;
+    --commerce-card-title: var(--text-label);
+    --commerce-decision-label-size: var(--text-xs);
+    --commerce-nav-space: max(var(--commerce-nav-measured,0px),calc(64px + env(safe-area-inset-bottom,0px)));
+    --commerce-page-end-space: 0px;
+    --commerce-page-entry-space: 0px;
+    --commerce-page-gutter: var(--space-3);
+    --commerce-rail-space: var(--commerce-rail-measured,0px);
+    --commerce-section-gap: var(--space-6);
+    --commerce-sticky-height: 50px;
+    --home-gutter: var(--space-3);
+    --text-2xl: 1.5rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
   }
 }
 
 @media (max-width: 359px) {
   :root {
-    --text-2xl: 1.25rem;   /* 20px page H1 on ultra-narrow 320px phones */
-    --text-xl: 1.125rem;   /* 18px section H2 on 320px phones */
+    --commerce-page-gutter: var(--space-2);
+    --home-gutter: var(--space-2);
+    --text-2xl: 1.25rem;
+    --text-xl: 1.125rem;
   }
 }
 

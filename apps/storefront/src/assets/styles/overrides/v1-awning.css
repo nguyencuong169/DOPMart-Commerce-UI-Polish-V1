@@ -2,18 +2,7 @@
  * Strictly imported by V1 (src/assets/styles/main.css). V2 and V3 do not load this file.
  */
 
-:root {
-  --awning-red: var(--commerce-action);
-  --awning-red-mid: var(--commerce-action);
-  --awning-red-dark: var(--commerce-action-hover);
-  --awning-cream: var(--commerce-media-bg);
-  --awning-cream-border: color-mix(in srgb, var(--commerce-control-line) 75%, var(--commerce-promo-gold));
-  --awning-accent: var(--accent);
-  --awning-ink: var(--commerce-ink);
-  --awning-ink-muted: var(--commerce-muted);
-  --awning-white: var(--commerce-paper);
-  --awning-live: var(--success);
-}
+/* Variables merged into ../design-tokens.css */
 
 .v1-live-dot {
   display: inline-block;
