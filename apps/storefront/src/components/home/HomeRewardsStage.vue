@@ -107,7 +107,10 @@ onBeforeUnmount(()=>{
     <div ref="stage" class="reward-stage" :data-visible="visible">
       <div class="reward-voucher">
         <header class="reward-voucher-heading">
-          <h2 class="reward-title">Săn vé hời, tặng niềm vui</h2>
+          <div class="reward-heading-copy">
+            <p class="reward-kicker"><TicketPercent :size="16" aria-hidden="true"/> DOP Voucher</p>
+            <h2 class="reward-title">Săn vé hời, tặng niềm vui</h2>
+          </div>
           <RouterLink v-if="offer||status==='error'" :to="dealPath" class="reward-all" aria-label="Kho mã ưu đãi"><span class="reward-all-label">Kho mã ưu đãi</span><span class="reward-all-short" aria-hidden="true">Kho mã</span> <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
         </header>
         <div class="reward-foil">
@@ -138,7 +141,7 @@ onBeforeUnmount(()=>{
       </div>
 
       <div class="reward-gift" :data-gift-status="giftStatus">
-        <h2 class="reward-title reward-gift-title"><Gift :size="22" aria-hidden="true"/> DOP Gift</h2>
+        <h2 class="reward-kicker reward-gift-title"><Gift :size="16" aria-hidden="true"/> DOP Gift</h2>
         <div v-if="fanPlans.length" class="reward-fan" aria-label="Thẻ DOP Gift">
           <button v-for="(plan,index) in fanPlans" :key="plan.id" type="button" class="reward-gift-card"
             :data-denomination="v1GiftDenomination(plan.faceValue)" :data-selected="choice===plan.id"
@@ -146,7 +149,8 @@ onBeforeUnmount(()=>{
             :disabled="giftStatus!=='ready'" @click="choose(plan.id)">
             <span class="reward-gift-face">
               <strong>{{denomination(plan.faceValue)}}</strong>
-              <span><Gift :size="20" aria-hidden="true"/> DOP Gift</span>
+              <span v-if="giftStatus==='ready'" class="reward-card-price">Giá bán {{formatMoney(plan.price)}}</span>
+              <span class="reward-card-brand"><Gift :size="16" aria-hidden="true"/> DOP Gift</span>
               <i class="reward-sheen" aria-hidden="true"/>
             </span>
           </button>
@@ -161,8 +165,7 @@ onBeforeUnmount(()=>{
         </div>
         <div class="reward-gift-footer">
           <div v-if="confirmedPlan" class="reward-gift-price" aria-live="polite">
-            <strong>Chỉ {{formatMoney(confirmedPlan.price)}}</strong>
-            <p>Mệnh giá {{formatMoney(confirmedPlan.faceValue)}}<template v-if="confirmedPlan.faceValue>confirmedPlan.price">, tiết kiệm {{formatMoney(confirmedPlan.faceValue-confirmedPlan.price)}}</template></p>
+            <strong v-if="confirmedPlan.faceValue>confirmedPlan.price">Tiết kiệm {{formatMoney(confirmedPlan.faceValue-confirmedPlan.price)}}</strong>
           </div>
           <div v-else class="reward-gift-price" role="status">
             <strong>{{giftStatus==='error'?'Chưa tải được gói thẻ':giftStatus==='empty'?'Chưa có gói thẻ đang mở':'Đang kiểm tra mệnh giá…'}}</strong>
@@ -186,20 +189,22 @@ onBeforeUnmount(()=>{
   --reward-gold:var(--v1-gift-gold-light);
   --reward-ink:var(--v1-gift-gold-ink);
   display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--space-8);
-  border-radius:var(--radius-lg);background:var(--reward-red);padding:var(--space-8) var(--space-10);
+  border-radius:var(--radius-lg);background:var(--reward-red);padding:var(--space-5) var(--space-8);
   color:var(--text-on-brand);font:var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-heading);
 }
-.reward-voucher,.reward-gift {display:flex;flex-direction:column;gap:var(--space-4);min-width:0;justify-content:center;}
+.reward-voucher,.reward-gift {display:flex;flex-direction:column;gap:var(--space-3);min-width:0;justify-content:center;}
 .reward-voucher-heading {display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);}
 .reward-title {margin:0;text-wrap:balance;color:var(--text-on-brand);font:var(--font-bold) var(--text-2xl)/var(--leading-snug) var(--font-heading);}
-.reward-gift-title {display:flex;align-items:center;gap:var(--space-2);}
-.reward-foil {position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr);min-height:calc(var(--space-12)*5);overflow:hidden;border-radius:var(--radius-md);color:var(--reward-ink);background:linear-gradient(115deg,var(--v1-gift-gold-deep),var(--reward-gold) 22%,var(--v1-gift-gold-deep) 40%,var(--badge-promo-bg) 54%,var(--reward-gold) 73%,var(--v1-gift-gold-deep));transform:rotate(-1deg);isolation:isolate;}
+.reward-heading-copy {display:grid;gap:var(--space-1);min-width:0;}
+.reward-kicker {display:flex;align-items:center;gap:var(--space-1);margin:0;color:var(--reward-gold);font:var(--font-bold) var(--text-kicker)/var(--leading-normal) var(--font-body);letter-spacing:var(--tracking-kicker);text-transform:uppercase;}
+.reward-gift-title {grid-area:title;}
+.reward-foil {position:relative;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr);min-height:0;overflow:hidden;border-radius:var(--radius-md);color:var(--reward-ink);background:linear-gradient(115deg,var(--v1-gift-gold-deep),var(--reward-gold) 22%,var(--v1-gift-gold-deep) 40%,var(--badge-promo-bg) 54%,var(--reward-gold) 73%,var(--v1-gift-gold-deep));transform:rotate(-1deg);isolation:isolate;margin-inline:var(--space-2);box-shadow:0 var(--space-3) var(--space-5) color-mix(in srgb,var(--v1-logo-ink) 28%,transparent);}
 .reward-stage .reward-stub {position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--space-2);padding:var(--space-4);min-width:0;border:0;border-inline-end:2px dashed var(--reward-ink);color:var(--reward-ink);}
 .reward-stub::before,.reward-stub::after {content:'';position:absolute;inset-inline-end:calc(-1 * var(--space-3));width:var(--space-6);aspect-ratio:1;background:var(--reward-red);border-radius:50%;top:calc(-1 * var(--space-3));z-index:2;}
 .reward-stub::after {top:auto;bottom:calc(-1 * var(--space-3));}
 .reward-stage .reward-stub strong {font:var(--font-bold) clamp(var(--text-2xl),3.6vw,var(--text-hero))/1 var(--font-heading);color:var(--reward-ink);letter-spacing:var(--tracking-tight);}
 .reward-stage .reward-stub span {font:var(--font-semibold) var(--text-label)/var(--leading-snug) var(--font-heading);color:var(--reward-ink);overflow-wrap:anywhere;max-width:100%;}
-.reward-stage .reward-voucher-copy {min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:var(--space-3);padding:var(--space-5);}
+.reward-stage .reward-voucher-copy {min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:var(--space-2);padding:var(--space-4);}
 .reward-voucher-copy h3 {margin:0;font:var(--font-bold) var(--text-lg)/var(--leading-snug) var(--font-heading);color:var(--reward-ink);}
 .reward-stage .reward-voucher-copy p {margin:0;color:var(--reward-ink);font:var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-heading);}
 .reward-stage :is(.reward-cta,.reward-retry,.reward-save) {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-height-md);padding-inline:var(--space-4);border-radius:var(--radius-pill);font:var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-heading);text-decoration:none;white-space:normal;}
@@ -213,10 +218,10 @@ onBeforeUnmount(()=>{
 .reward-all {display:inline-flex;align-items:center;gap:var(--space-2);flex:none;min-height:var(--btn-height-md);color:var(--reward-gold);font-weight:var(--font-semibold);text-decoration:none;}
 .reward-all-short {display:none;}
 .reward-all:hover {text-decoration:underline;}
-.reward-fan {position:relative;min-height:calc(var(--space-12)*4.4);perspective:1000px;isolation:isolate;}
+.reward-fan {grid-area:fan;position:relative;min-height:calc(var(--space-12)*3.1);perspective:1000px;isolation:isolate;}
 .reward-gift-card {
   --gift-deep:var(--status-info-text);--gift-light:var(--status-info-text);--gift-on:var(--text-on-brand);
-  position:absolute;inset-inline-start:50%;top:50%;width:min(60%,18rem);aspect-ratio:1.6;border:0;padding:0;border-radius:var(--radius-md);background:transparent;cursor:pointer;
+  position:absolute;inset-inline-start:50%;top:50%;width:min(52%,16rem);aspect-ratio:1.6;border:0;padding:0;border-radius:var(--radius-md);background:transparent;cursor:pointer;
   transform:translate(-50%,-50%) translate(var(--fan-x),var(--fan-y)) rotate(var(--fan-tilt));z-index:var(--fan-order);transition:transform .45s cubic-bezier(.2,.8,.3,1);
 }
 .reward-gift-card[data-denomination=jade] {--gift-deep:var(--v1-gift-jade-deep);--gift-light:var(--v1-gift-jade-light);}
@@ -225,21 +230,23 @@ onBeforeUnmount(()=>{
 .reward-gift-card[data-denomination=gold] {--gift-deep:var(--v1-gift-gold-deep);--gift-light:var(--v1-gift-gold-light);--gift-on:var(--v1-gift-gold-ink);}
 .reward-gift-card[data-denomination=amethyst] {--gift-deep:var(--v1-gift-amethyst-deep);--gift-light:var(--v1-gift-amethyst-light);}
 .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(var(--fan-x),calc(-1 * var(--space-3))) scale(1.06);}
-.reward-gift-face {position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:var(--space-2);padding:var(--space-4);border:1px solid color-mix(in srgb,var(--bg-surface) 60%,transparent);border-radius:var(--radius-md);overflow:hidden;isolation:isolate;color:var(--gift-on);background:linear-gradient(135deg,var(--gift-deep),var(--gift-light));box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);}
+.reward-gift-face {position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:var(--space-1);padding:var(--space-3);border:1px solid color-mix(in srgb,var(--bg-surface) 60%,transparent);border-radius:var(--radius-md);overflow:hidden;isolation:isolate;color:var(--gift-on);background:linear-gradient(135deg,var(--gift-deep),var(--gift-light));box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);}
 .reward-gift-face::before,.reward-gift-face::after {content:'';position:absolute;right:-12%;top:-35%;width:58%;aspect-ratio:1;border-radius:50%;border:var(--space-4) solid color-mix(in srgb,var(--bg-surface) 18%,transparent);z-index:-1;}
 .reward-gift-face::after {right:9%;top:auto;bottom:-63%;}
 .reward-gift-card[data-selected=true] .reward-gift-face {box-shadow:0 0 var(--space-6) color-mix(in srgb,var(--gift-light) 72%,var(--bg-surface)),0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);animation:reward-flip .65s ease-out;}
 .reward-gift-face strong {font:var(--font-bold) clamp(var(--text-2xl),3vw,var(--text-hero))/1 var(--font-heading);color:var(--gift-on);overflow-wrap:anywhere;}
-.reward-gift-face span {display:flex;align-items:center;gap:var(--space-2);font-weight:var(--font-semibold);}
-.reward-gift-placeholder {min-height:calc(var(--space-12)*3);display:grid;place-items:center;}
+.reward-gift-face span {display:flex;align-items:center;gap:var(--space-1);font-weight:var(--font-semibold);}
+.reward-gift-face .reward-card-price {font:var(--font-medium) var(--text-label)/var(--leading-snug) var(--font-body);color:var(--gift-on);text-align:start;overflow-wrap:anywhere;}
+.reward-gift-face .reward-card-brand {font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-body);}
+.reward-gift-placeholder {grid-area:fan;min-height:calc(var(--space-12)*3);display:grid;place-items:center;}
 .reward-gift-placeholder span {display:flex;align-items:center;gap:var(--space-3);color:var(--text-on-brand);border:1px dashed var(--reward-gold);padding:var(--space-6);border-radius:var(--radius-md);background:color-mix(in srgb,var(--reward-red) 82%,var(--bg-surface));font-weight:var(--font-bold);}
-.reward-plan-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr));gap:var(--space-2);}
+.reward-plan-options {grid-area:options;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr));gap:var(--space-2);}
 .reward-plan-options button {min-height:var(--btn-height-md);border:1px solid color-mix(in srgb,var(--reward-red) 35%,var(--bg-surface));border-radius:var(--radius-pill);background:transparent;color:var(--text-on-brand);font:var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-heading);cursor:pointer;overflow-wrap:anywhere;}
 .reward-plan-options button[aria-pressed=true] {background:var(--reward-gold);color:var(--reward-ink);border-color:var(--reward-gold);}
 .reward-plan-options button:disabled,.reward-gift-card:disabled {cursor:default;opacity:.75;}
-.reward-gift-footer {display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap;}
+.reward-gift-footer {grid-area:footer;display:flex;justify-content:space-between;align-items:center;gap:var(--space-3);flex-wrap:wrap;}
 .reward-gift-price {flex:1 1 12rem;}
-.reward-gift-price strong {font:var(--font-bold) var(--text-2xl)/var(--leading-snug) var(--font-heading);color:var(--reward-gold);}
+.reward-gift-price strong {font:var(--font-semibold) var(--text-base)/var(--leading-snug) var(--font-heading);color:var(--reward-gold);}
 .reward-gift-price p {margin:var(--space-1) 0 0;color:var(--text-on-brand);}
 .reward-gift-retry {display:inline-flex;align-items:center;min-height:var(--btn-height-md);background:transparent;border:0;color:var(--reward-gold);text-decoration:underline;font:inherit;cursor:pointer;}
 .reward-sheen {position:absolute;inset-block:-60%;left:-35%;width:16%;background:color-mix(in srgb,var(--bg-surface) 72%,transparent);filter:blur(10px);transform:translateX(0) rotate(20deg);pointer-events:none;animation:reward-glint 6s ease-in-out infinite;animation-play-state:paused;z-index:-1;}
@@ -249,7 +256,16 @@ onBeforeUnmount(()=>{
 @keyframes reward-flip {from{transform:rotateY(-360deg) scale(.85);}}
 .reward-stage :is(a,button):focus-visible {outline:3px solid var(--reward-gold);outline-offset:3px;}
 .reward-foil :is(a,button):focus-visible {outline-color:var(--reward-ink);}
-@media(max-width:1000px) { .reward-stage {padding:var(--space-6);gap:var(--space-6);} .reward-gift-footer {align-items:start;} .reward-gift-price strong {font-size:var(--text-xl);} .reward-stage .reward-voucher-copy {padding:var(--space-4);} }
+@media(min-width:1001px) {
+  /* Keep a safe strip above the red stage for the raised selected Gift.
+     The right-hand heading sits below the fan, so the art never masks it. */
+  .reward-stage:has(.reward-fan) {margin-block-start:var(--space-8);}
+  .reward-gift {display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"fan" "title" "options" "footer";align-content:start;gap:var(--space-2);}
+  .reward-fan {min-height:clamp(calc(var(--space-12)*3.25),15vw,calc(var(--space-12)*3.85));margin-block-start:calc(-1 * var(--space-7));}
+  .reward-gift-card {width:min(50%,15rem);}
+  .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(var(--fan-x),calc(-1 * var(--space-6))) scale(1.06);}
+}
+@media(max-width:1000px) { .reward-title {font-size:var(--text-xl);} .reward-stage {padding:var(--space-4);gap:var(--space-5);} .reward-gift-footer {align-items:start;} .reward-stage .reward-voucher-copy {padding:var(--space-3);} }
 @media(max-width:767px) {
   .reward-stage {grid-template-columns:minmax(0,1fr);padding:var(--space-4);gap:var(--space-4);}
   .reward-title {font-size:var(--text-xl);}
@@ -258,20 +274,20 @@ onBeforeUnmount(()=>{
   .reward-voucher-heading .reward-all {font-size:var(--text-xs);gap:var(--space-1);}
   .reward-voucher-heading .reward-all-label {display:none;}
   .reward-voucher-heading .reward-all-short {display:inline;}
-  .reward-foil {grid-template-columns:minmax(0,.82fr) minmax(0,1.65fr);min-height:0;transform:none;}
+  .reward-foil {grid-template-columns:minmax(0,.82fr) minmax(0,1.65fr);min-height:0;transform:none;margin-inline:var(--space-1);}
   .reward-stage .reward-stub {padding:var(--space-2);}
   .reward-stage .reward-voucher-copy {padding:var(--space-3);gap:var(--space-2);}
   .reward-stage .reward-voucher-copy p {font-size:var(--text-label);}
   .reward-voucher-copy h3 {font-size:var(--text-base);}
-  .reward-fan {min-height:clamp(calc(var(--space-12)*3.15),40vw,calc(var(--space-12)*4.6));}
-  .reward-gift-card {width:min(54%,17rem);}
+  .reward-fan {min-height:clamp(calc(var(--space-12)*2.8),37vw,calc(var(--space-12)*4));margin-block-end:var(--space-2);}
+  .reward-gift-card {width:min(54%,15rem);}
   .reward-plan-options {grid-template-columns:repeat(var(--plan-columns),minmax(0,1fr));gap:var(--space-2);}
   .reward-gift-face {padding:var(--space-3);}
-  .reward-gift-price {flex:1 1 100%;}
+  .reward-gift-price {flex:1 1 auto;}
   .reward-gift-footer {gap:var(--space-2);}
   .reward-gift-footer .reward-buy {align-self:start;}
 }
-@media(max-width:359px){.reward-plan-options button {font-size:var(--text-label);}.reward-stage .reward-cta,.reward-stage .reward-save {padding-inline:var(--space-2);}}
+@media(max-width:359px){.reward-gift-face .reward-card-price {font-size:var(--text-xs);}.reward-gift-face .reward-card-brand svg {display:none;}.reward-plan-options button {font-size:var(--text-label);}.reward-stage .reward-cta,.reward-stage .reward-save {padding-inline:var(--space-2);}}
 @media(hover:hover) and (min-width:768px) and (prefers-reduced-motion:no-preference){.reward-foil {transition:transform .3s ease;}.reward-foil:hover {transform:rotate(0deg) scale(1.01);}}
 @media(prefers-reduced-motion:reduce){.reward-sheen {display:none;animation:none;}.reward-gift-card,.reward-gift-face {transition:none;animation:none!important;}}
 </style>

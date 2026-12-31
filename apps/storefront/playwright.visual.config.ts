@@ -31,6 +31,7 @@ export default defineConfig({
         'navigation.spec.ts',
         'card-identity.spec.ts',
         'home-landing-polish.spec.ts',
+        'promo-banner.spec.ts',
         'home-mood.spec.ts',
         'home-visible-card-rows.spec.ts',
         'v1-product-rail-consistency.spec.ts',

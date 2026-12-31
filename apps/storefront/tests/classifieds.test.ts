@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedShortName, classifiedBodyParts, classifiedHotScore, classifiedRemaining, hotPostIds, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
+import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, classifiedCommentOperation, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedShortName, classifiedBodyParts, classifiedHotScore, classifiedRemaining, hotPostIds, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
 
 const ok = { type: 'Cần bán', title: 'Bàn phím cơ', body: 'Còn mới 95%', contact: 'Tầng 3, bàn B02', detail: '300.000đ' };
 
@@ -15,6 +15,13 @@ describe('classifieds draft', () => {
     expect(draftError({ ...ok, body: 'a'.repeat(501) })).toMatch(/500/);
     expect(draftError({ ...ok, contact: '' })).toMatch(/liên hệ/);
     expect(draftError({ ...ok, contact: 'a'.repeat(86) })).toMatch(/85/);
+  });
+  it('reuses one key for the exact comment intent, but never for changed text, target or mentions', () => {
+    const a=classifiedCommentOperation(undefined,'  Xin chào ','root',['b','a']);
+    expect(classifiedCommentOperation(a,'Xin chào','root',['a','b'])).toBe(a);
+    expect(classifiedCommentOperation(a,'Xin chào khác','root',['a','b']).requestId).not.toBe(a.requestId);
+    expect(classifiedCommentOperation(a,'Xin chào','other',['a','b']).requestId).not.toBe(a.requestId);
+    expect(classifiedCommentOperation(a,'Xin chào','root',['a']).requestId).not.toBe(a.requestId);
   });
   it('creates request ids the API accepts', () => {
     const id = newClassifiedRequestId();

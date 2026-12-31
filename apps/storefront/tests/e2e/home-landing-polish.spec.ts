@@ -656,16 +656,17 @@ test('V1 DOP Connect follows the reference and uses real routes, fresh signals a
   await expect(board.getByRole('link',{name:/Đường truyền này chờ bạn/})).toHaveAttribute('href',/redirect=.*rao-vat.*dang-bai/);
   for(const width of [320,390,768,1440]){
     await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     const geometry=await board.locator('.connect-board').evaluate(root=>{
       const r=root.getBoundingClientRect();
       const controls=[...root.querySelectorAll('a,button')].map(el=>el.getBoundingClientRect());
       const nodes=[...root.querySelectorAll('.connect-node,.connect-hub a')].map(el=>el.getBoundingClientRect());
       return {fits:controls.every(x=>x.left>=r.left-1&&x.right<=r.right+1&&x.height>=44),
-        overlapped:nodes.some((a,i)=>nodes.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top))};
+        overlapped:nodes.some((a,i)=>nodes.slice(i+1).some(b=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)),nodes:nodes.map(n=>({x:n.x,y:n.y,w:n.width,h:n.height}))};
     });
     expect(geometry.fits,'controls at '+width).toBe(true);
-    expect(geometry.overlapped,'network nodes at '+width).toBe(false);
+    expect(geometry.overlapped,'network nodes at '+width+' '+JSON.stringify(geometry.nodes)).toBe(false);
   }
   await board.getByRole('link',{name:'Đăng bài',exact:true}).click();
   await expect(page).toHaveURL(/login/);
@@ -752,4 +753,348 @@ for (const width of [390,1440]) test('V1 DOP Connect staggered inward network an
   await expect(network.locator('.connect-pulse').first()).toBeAttached();
   await page.evaluate(()=>window.scrollTo(0,0));
   await expect(network.locator('.connect-pulse')).toHaveCount(0);
+});
+
+test('V1 stall information width stays independent of 1, 2 or 3 products',async({page})=>{
+  const listings=(shop:string)=>Array.from({length:3},(_,index)=>{
+    const id=shop+'-fixed-'+index;
+    return product(id,'Món '+index,{partnerStoreId:shop,inventory:{quantity:10,availableQuantity:10},
+      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0}],createdAt:'2026-12-24T00:00:00Z'});
+  });
+  const a=listings('fixed-a'),b=listings('fixed-b');
+  let count=1;
+  await page.route('**/api/products',route=>route.fulfill({json:[...products,...a,...b]}));
+  await page.route('**/api/partner-stores',route=>route.fulfill({json:[a,b].map((items,i)=>({
+    id:i?'fixed-b':'fixed-a',name:'Gian hàng '+i,status:'ACTIVE',isOpenNow:true,availability:'open',previewProducts:items.slice(0,count)
+  }))}));
+  const widths=new Map<number,number>();
+  for(count=1;count<=3;count++){
+    await page.goto('/?ui=v1');
+    await page.locator('#home-market-community').scrollIntoViewIfNeeded();
+    const rows=page.locator('#home-market-community .community-panel--market');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.locator('.product-card')).toHaveCount(count*2);
+    for(const width of [390,768,1024,1280,1440,1920]){
+      await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+      const geometry=await rows.evaluateAll(els=>els.map(el=>{
+        const w=el.querySelector('.community-stall-intro')!.getBoundingClientRect().width;
+        const rail=el.querySelector('.community-offers')!.getBoundingClientRect();
+        const cards=[...el.querySelectorAll('.community-offers > .product-card')].map(card=>card.getBoundingClientRect());
+        return {w,centered:cards.length>0&&Math.abs((cards[0]!.left+cards.at(-1)!.right)/2-(rail.left+rail.right)/2)<3};
+      }));
+      expect(geometry[0]!.w).toBeCloseTo(geometry[1]!.w,0);
+      if(count===1)widths.set(width,geometry[0]!.w);
+      else expect(geometry[0]!.w,'fixed width at '+width+' / '+count).toBeCloseTo(widths.get(width)!,0);
+      if(width>=1024||count<=2)expect(geometry.every(x=>x.centered),'centered '+width+'/'+count).toBeTruthy();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    }
+  }
+});
+
+function projectorPost(id:string,title:string,now=Date.now()){
+  return {id,title,type:'Cần bán',author:'Nguyễn QA',created:now-60000,until:now+86400000,ended:false,expired:false,
+    likeCount:3,commentCount:2,body:'Nội dung thật đã xác minh từ API.\nHẹn nhận tại pantry.',contact:'Pantry tầng 3',detail:'150.000đ',
+    own:false,version:1,liked:false,reaction:null,reactions:{heart:3,haha:0,wow:0,sad:0},
+    images:[{id:'one',url:'/uploads/classifieds/qa-photo-one.webp'},{id:'two',url:'/uploads/classifieds/qa-photo-two.webp'}]};
+}
+
+test('Connect desktop projector opens only on demand, verifies detail, restores focus and retains full post route',async({page})=>{
+  let detailReads=0,writes=0;
+  const entry=projectorPost('qa-projector','Bàn phím cơ còn tốt');
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET')writes++;
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:entry});}
+    if(path.endsWith('/classifieds/'+entry.id+'/comments'))return route.fulfill({json:{comments:[],commentCount:0}});
+    if(path.includes('/uploads/classifieds/'))return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#888"/></svg>'});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post');await expect(card).toBeVisible();
+  expect(detailReads).toBe(0);
+  await expect(board).not.toContainText(entry.body);
+  await expect(card).toHaveAttribute('href',/post=qa-projector/);
+  await card.focus();await card.press('Enter');
+  const dialog=page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  expect(detailReads).toBe(1);
+  expect(new URL(page.url()).pathname).toBe('/');
+  await expect(dialog).toContainText(entry.body.split('\n')[0]!);
+  await expect(dialog).toContainText('150.000đ');
+  await expect(dialog).toContainText('Pantry tầng 3');
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 1 của '+entry.title);
+  await dialog.getByRole('button',{name:'Ảnh sau'}).click();
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 2 của '+entry.title);
+  await expect(dialog.getByRole('button',{name:'Ảnh sau'})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Ảnh trước'}).click();
+  await expect(dialog.getByRole('img')).toHaveAttribute('alt','Ảnh 1 của '+entry.title);
+  for(const size of [{width:1920,height:1080},{width:1366,height:768},{width:1024,height:650}]){
+    await page.setViewportSize(size);
+    await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    const r=await dialog.boundingBox();expect(r).not.toBeNull();
+    expect(r!.x).toBeGreaterThanOrEqual(0);expect(r!.x+r!.width).toBeLessThanOrEqual(size.width+1);
+    expect(r!.y).toBeGreaterThanOrEqual(0);expect(r!.y+r!.height).toBeLessThanOrEqual(size.height+1);
+    expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  }
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).focus();
+  await page.keyboard.press('Shift+Tab');await expect(dialog.getByRole('combobox',{name:'Viết bình luận'})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(card).toBeFocused();
+  await card.click();await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  await dialog.getByRole('link',{name:'Xem toàn bộ bài'}).click();
+  await expect(page).toHaveURL(/rao-vat\?post=qa-projector/);
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(0);
+  // On phones the same anchor remains the real full-detail route.
+  await page.setViewportSize({width:390,height:844});await page.goto('/?ui=v1');
+  await board.scrollIntoViewIfNeeded();await expect(card).toBeVisible();await card.click();
+  await expect(page).toHaveURL(/rao-vat\?post=qa-projector/);await expect(dialog).toHaveCount(0);
+});
+
+test('Connect projector recovers from network and denied or ended details without retaining unverified content',async({page,context})=>{
+  const entry=projectorPost('qa-recovery','Tin kiểm tra');
+  let state:'error'|'ready'|'denied'|'ended'|'malformed'='error',reads=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+entry.id)){
+      reads++;
+      if(state==='error')return route.fulfill({status:503,json:{}});
+      if(state==='denied')return route.fulfill({status:404,json:{}});
+      return route.fulfill({json:state==='ended'?{...entry,ended:true}:state==='malformed'?{...entry,id:'other'}:{...entry,images:[]}});
+    }
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await card.click();await expect(dialog.getByRole('heading',{name:'Chưa mở được tin'})).toBeVisible();
+  await expect(dialog).not.toContainText('Nội dung thật');
+  state='ready';await dialog.getByRole('button',{name:'Thử lại'}).click();await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  expect(reads).toBe(2);
+  await context.setOffline(true);await expect(dialog).not.toContainText('Nội dung thật');await expect(dialog.getByRole('heading',{name:'Chưa mở được tin'})).toBeVisible();
+  await context.setOffline(false);await expect(dialog.getByRole('heading',{name:entry.title})).toBeVisible();
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).click();
+  for(const status of ['denied','ended','malformed'] as const){
+    state=status;await card.click();
+    await expect(dialog.getByRole('heading',{name:status==='malformed'?'Chưa mở được tin':'Tin không còn khả dụng'})).toBeVisible();
+    await expect(dialog).not.toContainText('Nội dung thật');
+    await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  }
+});
+
+test('Connect projector discards a delayed detail after closing or session switch',async({page})=>{
+  const first=projectorPost('qa-old','Tin cũ'),second=projectorPost('qa-next','Tin mới');
+  let release:(()=>void)|undefined;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+first.id)){await new Promise<void>(resolve=>release=resolve);return route.fulfill({json:first}).catch(()=>{});}
+    if(path.endsWith('/classifieds/'+second.id))return route.fulfill({json:{...second,images:[]}});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[first,second],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const dialog=page.getByRole('dialog');
+  await board.locator('.connect-post').filter({hasText:first.title}).click();
+  await expect(dialog.getByRole('heading',{name:'Đang mở tin…'})).toBeVisible();
+  await expect.poll(()=>typeof release).toBe('function');
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  await board.locator('.connect-post').filter({hasText:second.title}).click();
+  await expect(dialog.getByRole('heading',{name:second.title})).toBeVisible();
+  release!();await expect(dialog).not.toContainText(first.title);
+  await page.evaluate(()=>{localStorage.removeItem('dop_customer_access_token');window.dispatchEvent(new StorageEvent('storage',{key:'dop_customer_access_token'}));});
+  await expect(dialog).toHaveCount(0);
+});
+
+test('Connect hologram restores a stable focus target if its opener expires, and closes at mobile breakpoint',async({page})=>{
+  const now=Date.now(),first={...projectorPost('qa-expiry','Tin sắp hết hạn',now),until:now+60000},second=projectorPost('qa-second','Tin còn hạn',now);
+  let release:(()=>void)|undefined;
+  await page.clock.install({time:new Date(now)});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/'+first.id)){await new Promise<void>(resolve=>release=resolve);return route.fulfill({json:first}).catch(()=>{});}
+    if(path.endsWith('/classifieds/'+second.id))return route.fulfill({json:{...second,images:[]}});
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[first,second],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post').filter({hasText:first.title}),dialog=page.getByRole('dialog');
+  await card.focus();await card.press('Enter');
+  await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeFocused();
+  await expect.poll(()=>typeof release).toBe('function');
+  await page.clock.fastForward(61000);
+  await expect(card).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(board.getByRole('button',{name:'Tin mới'})).toBeFocused();
+  release!();
+  await expect(page.getByText(first.body,{exact:true})).toHaveCount(0);
+  const next=board.locator('.connect-post').filter({hasText:second.title});
+  await next.click();await expect(dialog.getByRole('heading',{name:second.title})).toBeVisible();
+  await page.setViewportSize({width:768,height:900});
+  await expect(dialog).toHaveCount(0);await expect(next).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden');
+});
+
+test('Connect thread hover projects horizontally, keeps pointer and keyboard context, and reads real replies on demand',async({page})=>{
+  const entry=projectorPost('qa-hover','Tin trên thread');
+  let detailReads=0,commentReads=0,writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET')writes++;
+    if(path.endsWith('/classifieds/'+entry.id+'/comments')){
+      commentReads++;return route.fulfill({json:{commentCount:2,comments:[
+        {id:'root',author:'An QA',body:'Mình quan tâm món này',created:Date.now()-60000,parentId:null,likeCount:1,liked:false,own:false},
+        {id:'reply',author:'Bình QA',body:'Hẹn pantry nhé',created:Date.now()-30000,parentId:'root',likeCount:0,liked:false,own:false}
+      ]}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:{...entry,images:[]}});}
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[entry],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.emulateMedia({reducedMotion:'no-preference'});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await expect(card).toBeVisible();expect(detailReads).toBe(0);expect(commentReads).toBe(0);
+  const filter=board.getByRole('button',{name:'Tin mới'});await filter.focus();
+  // Passing over a post briefly is not consent to load its private thread.
+  await card.hover();await page.waitForTimeout(100);await filter.hover();await page.waitForTimeout(390);
+  expect(detailReads).toBe(0);expect(commentReads).toBe(0);await expect(dialog).toHaveCount(0);
+  await card.hover();await expect(dialog).toBeVisible();await expect(dialog).toHaveAttribute('aria-modal','false');await expect(filter).toBeFocused();
+  await expect(dialog.getByText('Mình quan tâm món này')).toBeVisible();
+  await expect(dialog.locator('.projector-reply')).toContainText('Hẹn pantry nhé');
+  expect(detailReads).toBe(1);expect(commentReads).toBe(1);
+  // Sample the actual CSS timeline: extend horizontally while remaining a
+  // fine line, then expand upward from its unchanged lower-left origin.
+  const stages=await dialog.locator('.projector-glass').evaluate(el=>{
+    const node=el as HTMLElement, name=getComputedStyle(node).animationName;
+    node.style.animationName='none';void node.offsetHeight;node.style.animationName=name;void node.offsetHeight;
+    const animation=node.getAnimations().find(a=>a instanceof CSSAnimation&&a.animationName===name);
+    if(!animation)throw new Error('Missing projection animation: '+name+' / '+node.getAnimations().length);
+    animation.pause();animation.currentTime=180;const line=el.getBoundingClientRect().toJSON();
+    animation.currentTime=500;const sheet=el.getBoundingClientRect().toJSON();
+    animation.finish();const final=el.getBoundingClientRect().toJSON();
+    return {line,sheet,final};
+  });
+  expect(stages.line.width).toBeGreaterThan(stages.final.width*.55);
+  expect(stages.line.height).toBeLessThan(stages.final.height*.03);
+  expect(stages.sheet.height).toBeGreaterThan(stages.final.height*.65);
+  expect(stages.sheet.left).toBeCloseTo(stages.line.left,0);
+  expect(stages.sheet.bottom).toBeCloseTo(stages.line.bottom,0);
+  const rail=await dialog.locator('.projector-rail').evaluate(el=>{
+    const node=el as HTMLElement,name=getComputedStyle(node).animationName;
+    node.style.animationName='none';void node.offsetHeight;node.style.animationName=name;void node.offsetHeight;
+    const a=node.getAnimations().find(a=>a instanceof CSSAnimation&&a.animationName===name);
+    if(!a)throw new Error('Missing horizontal rail animation');
+    a.pause();a.currentTime=180;const during=Number(getComputedStyle(node).opacity);
+    a.finish();const final=Number(getComputedStyle(node).opacity);
+    return {during,final};
+  });
+  expect(rail.during).toBeGreaterThan(.9);expect(rail.final).toBe(0);
+  const geometry=await dialog.evaluate(el=>({left:el.getBoundingClientRect().left,right:el.getBoundingClientRect().right,overflow:el.scrollWidth-el.clientWidth}));
+  const trigger=await card.boundingBox();expect(geometry.right).toBeLessThan(trigger!.x);expect(geometry.left).toBeGreaterThanOrEqual(0);expect(geometry.overflow).toBeLessThanOrEqual(1);
+  // Mouse can cross the gap to the preview and it remains available.
+  await dialog.hover();await page.waitForTimeout(650);await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Ghim cửa sổ chi tiết'}).click();await expect(dialog).toHaveAttribute('aria-modal','true');
+  await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeFocused();expect(detailReads).toBe(1);expect(commentReads).toBe(1);
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(card).toBeFocused();
+  await page.mouse.move(20,100);await card.hover();
+  await expect(dialog.getByRole('button',{name:'Viết bình luận'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Viết bình luận'}).click();
+  await expect(dialog.getByRole('combobox',{name:'Viết bình luận'})).toBeFocused();
+  await dialog.getByRole('link',{name:'Xem toàn bộ bài'}).click();await expect(page).toHaveURL(/rao-vat\?post=qa-hover/);
+  expect(writes).toBe(0);
+  await page.setViewportSize({width:390,height:844});await page.goto('/?ui=v1');await board.scrollIntoViewIfNeeded();await card.hover();await page.waitForTimeout(500);await expect(dialog).toHaveCount(0);
+});
+
+test('Connect compact pinned thread keeps one scroller and real idempotent writes in the existing API',async({page})=>{
+  const entry={...projectorPost('qa-thread-write','Tin có nội dung dài cần xem thêm'),body:'Nội dung giữ nguyên. '.repeat(70),images:[],likeCount:0,commentCount:1,reactions:{heart:0,haha:0,wow:0,sad:0}};
+  type CommentFixture={id:string;author:string;body:string;created:number;parentId:string|null;likeCount:number;liked:boolean;own:boolean};
+  const list:CommentFixture[]=[{id:'parent',author:'An QA',body:'Mình quan tâm',created:Date.now()-10000,parentId:null,likeCount:0,liked:false,own:false}];
+  const keys:string[]=[],reactionWrites:unknown[]=[],likeWrites:unknown[]=[];
+  let reaction:'heart'|null=null,loseReaction=true,loseComment=true,detailReads=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-projector'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname,method=route.request().method();
+    const current=()=>({...entry,liked:!!reaction,reaction,likeCount:reaction?1:0,reactions:{heart:reaction?1:0,haha:0,wow:0,sad:0},commentCount:list.length});
+    if(path.endsWith('/classifieds/'+entry.id+'/like')&&method==='POST'){
+      const data=route.request().postDataJSON();reactionWrites.push(data);reaction=data.desiredReaction;
+      if(loseReaction){loseReaction=false;return route.abort('failed');}
+      return route.fulfill({json:current()});
+    }
+    if(path.endsWith('/comments/parent/like')&&method==='POST'){
+      const data=route.request().postDataJSON();likeWrites.push(data);list[0]!.liked=data.desiredLiked;list[0]!.likeCount=data.desiredLiked?1:0;
+      return route.fulfill({json:{liked:list[0]!.liked,likeCount:list[0]!.likeCount}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id+'/comments')){
+      if(method==='GET')return route.fulfill({json:{comments:list,commentCount:list.length}});
+      const data=route.request().postDataJSON();keys.push(data.requestId);
+      const row={id:'created-'+data.requestId,author:'QA',body:data.body,created:Date.now(),parentId:data.parentId??null,likeCount:0,liked:false,own:true};
+      if(!list.some(c=>c.id===row.id))list.push(row);
+      if(loseComment){loseComment=false;return route.abort('failed');}
+      return route.fulfill({json:{...list.find(c=>c.id===row.id),commentCount:list.length}});
+    }
+    if(path.endsWith('/classifieds/'+entry.id)){detailReads++;return route.fulfill({json:current()});}
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[current()],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.setViewportSize({width:1024,height:768});await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  const card=board.locator('.connect-post'),dialog=page.getByRole('dialog');
+  await card.hover();await expect(dialog.getByRole('button',{name:'Viết bình luận'})).toBeVisible();
+  for(const width of [1024,1366]){
+    await page.setViewportSize({width,height:768});
+    const r=await dialog.boundingBox(),header=await page.locator('.site-header').boundingBox();
+    expect(r!.y).toBeGreaterThanOrEqual(header!.y+header!.height+15);
+    expect(r!.width).toBeLessThanOrEqual(width===1024?480:540);
+    const footer=await dialog.locator('.projector-footer').boundingBox();
+    expect(footer!.y+footer!.height).toBeLessThanOrEqual(r!.y+r!.height+1);
+  }
+  expect(reactionWrites).toHaveLength(0);expect(keys).toHaveLength(0);
+  await dialog.getByRole('button',{name:'Viết bình luận'}).click();
+  const input=dialog.getByRole('combobox',{name:'Viết bình luận'});
+  await expect(input).toBeFocused();
+  const scroll=dialog.getByRole('region',{name:'Nội dung và bình luận'});
+  await expect(scroll).toBeVisible();await expect(dialog.getByRole('button',{name:'Xem thêm'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Xem thêm'}).click();
+  const before=await dialog.locator('.projector-header').boundingBox();
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  expect(await dialog.locator('.projector-header').boundingBox()).toEqual(before);
+  await expect(input).toBeInViewport();await expect(dialog.getByRole('button',{name:'Đóng chi tiết tin'})).toBeInViewport();
+  expect(await dialog.locator('.projector-thread-list').evaluate(el=>getComputedStyle(el).overflowY)).toBe('visible');
+  await dialog.getByRole('button',{name:'Trả lời'}).first().click();await expect(dialog.getByText('Trả lời An QA')).toBeVisible();
+  await input.fill('Mình sẽ liên hệ.');
+  await dialog.getByRole('button',{name:'Gửi bình luận'}).click();
+  await expect(dialog.getByRole('status').filter({hasText:'Chưa xác nhận được lần gửi'})).toBeVisible();
+  expect(keys).toHaveLength(1);expect(list).toHaveLength(2);
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+  // Refreshing and reopening recovers the same pending draft and key.
+  await page.reload();await board.scrollIntoViewIfNeeded();await card.click();await expect(input).toHaveValue('Mình sẽ liên hệ.');
+  await dialog.getByRole('button',{name:'Gửi lại'}).click();
+  await expect(dialog.getByRole('status').filter({hasText:'Đã gửi bình luận'})).toBeVisible();
+  expect(keys).toEqual([keys[0],keys[0]]);expect(list).toHaveLength(2);
+  await expect(dialog.getByText('Mình sẽ liên hệ.',{exact:true})).toHaveCount(1);
+  await dialog.getByRole('button',{name:'Thả tim'}).click();
+  await expect(dialog.getByRole('button',{name:'1 cảm xúc'})).toHaveAttribute('aria-pressed','true');
+  expect(reactionWrites).toEqual([{reaction:'heart',desiredReaction:'heart'}]);expect(detailReads).toBeGreaterThan(1);
+  await dialog.getByRole('button',{name:'Thích bình luận'}).first().click();
+  await expect(dialog.getByRole('button',{name:'Bỏ thích bình luận'})).toHaveAttribute('aria-pressed','true');
+  expect(likeWrites).toEqual([{desiredLiked:true}]);
+  await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).focus();
+  await page.keyboard.press('Shift+Tab');await expect(input).toBeFocused();
+  await page.keyboard.press('Escape');await expect(card).toBeFocused();
 });

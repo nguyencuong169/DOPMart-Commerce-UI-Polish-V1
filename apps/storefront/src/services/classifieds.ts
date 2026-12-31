@@ -45,6 +45,13 @@ export function newClassifiedRequestId(): string {
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** An exact comment intent keeps its original idempotency key until acknowledgement. */
+export interface ClassifiedCommentOperation { intent: string; requestId: string }
+export function classifiedCommentOperation(previous: ClassifiedCommentOperation | undefined, text: string, parentId?: string, refs: readonly string[] = []): ClassifiedCommentOperation {
+  const intent = JSON.stringify([text.trim(), parentId ?? null, [...refs].sort()]);
+  return previous?.intent === intent ? previous : { intent, requestId: newClassifiedRequestId() };
+}
+
 /** Top-level comments oldest first, each with its replies; a reply whose parent is gone is shown as its own comment. */
 export function commentThreads(items: readonly ClassifiedComment[]): { comment: ClassifiedComment; replies: ClassifiedComment[] }[] {
   const ids = new Set(items.map(c => c.id));

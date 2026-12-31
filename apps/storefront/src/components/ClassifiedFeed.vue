@@ -13,11 +13,11 @@ import {
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
   LoaderCircle, RotateCw,
 } from '@lucide/vue';
-import { connected, sessionReady, sessionRevision } from '../services/customer';
+import { checkoutOwner, connected, sessionReady, sessionRevision } from '../services/customer';
 import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
-  classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
+  classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, classifiedCommentOperation, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
   BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, hotPostIds, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags, trimDraft,
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
@@ -27,7 +27,7 @@ import { useClassifiedMentionPicker, useClassifiedReactors } from '../composable
 import { useBoardLayout } from '../composables/useBoardLayout';
 import { useFieldValidation } from '../composables/useFieldValidation';
 import ClassifiedPostActions from './ClassifiedPostActions.vue';
-import { draftHasText, dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate } from '../utils/classifiedDraftStore';
+import { draftHasText, dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate, readPendingComment, savePendingComment, clearPendingComment } from '../utils/classifiedDraftStore';
 import { filtersFromQuery, filtersToQuery, type BoardFilters } from '../utils/classifiedFilters';
 import { holdNewPosts } from '../utils/classifiedRefresh';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
@@ -1238,14 +1238,19 @@ async function sendComment(post: Classified) {
   const t = thread(post.id), text = t.text.trim();
   if (!text || t.busy) return;
   const parentId = t.replyTo?.id, refs = selectedMentionRefs(post).sort();
-  const intent = JSON.stringify([text, parentId ?? null, refs]);
-  // Retrying the same unacknowledged draft uses its original key; a new intent gets a new key.
-  if (t.pending?.intent !== intent) t.pending = { intent, requestId: newClassifiedRequestId() };
+  // Both board and Home thread use the exact same idempotency intent.
+  const owner = v1Board ? checkoutOwner.value : '';
+  const previous = t.pending ?? (owner ? readPendingComment(owner,post.id) : undefined);
+  const operation = classifiedCommentOperation(previous, text, parentId, refs);
+  t.pending = operation;
+  if(owner)savePendingComment(owner,post.id,operation);
+  const intent = operation.intent;
   t.busy = true;t.operation='send';
   t.revision++;
   t.error = '';
   try {
-    const created = await classifiedsApi.comment(post.id, text, parentId, refs, t.pending.requestId);
+    const created = await classifiedsApi.comment(post.id, text, parentId, refs, operation.requestId);
+    if(owner)clearPendingComment(owner,post.id,operation.requestId);
     if (threads[post.id] !== t) return;
     // Reconnect/background refresh may already have loaded the committed comment.
     if (!t.items.some(c => c.id === created.id)) t.items = [...t.items, created];

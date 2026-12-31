@@ -207,15 +207,34 @@ test('Home Reward fan shows real selectable Gift plans and exact buy link at fou
   const band=page.locator('#home-voucher-break'),gift=band.locator('.reward-gift');
   await expect(gift).toHaveAttribute('data-gift-status','ready');
   await expect(gift.locator('.reward-gift-card')).toHaveCount(4);
-  await expect(gift).toContainText('280.000đ');
+  await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 280.000đ');
+  await expect(band.locator('.reward-kicker')).toHaveText(['DOP Voucher','DOP Gift']);
   await expect(gift.getByRole('link',{name:'Mua DOP Gift 300K'})).toHaveAttribute('href','/prepaid?plan=plan300');
-  for(const width of [320,390,768,1440]){
+  for(const width of [320,390,768,1024,1440,1920]){
     await page.setViewportSize({width,height:900});
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
     await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 500/}).click();
-    await expect(gift).toContainText('470.000đ');
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 470.000đ');
     await expect(gift.getByRole('link',{name:'Mua DOP Gift 500K'})).toHaveAttribute('href','/prepaid?plan=plan500');
     await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 1.000.000/}).click();
-    await expect(gift).toContainText('950.000đ');
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 950.000đ');
+    await expect(gift.locator('.reward-gift-footer')).not.toContainText('950.000đ');
+    const selected=await gift.evaluate(el=>{
+      const box=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
+      const card=box('.reward-gift-card[data-selected=true]');
+      const price=box('.reward-gift-card[data-selected=true] .reward-card-price');
+      const stage=el.closest('.reward-stage')!.getBoundingClientRect();
+      const band=el.closest('#home-voucher-break')!.getBoundingClientRect();
+      const options=box('.reward-plan-options'),title=box('.reward-gift-title');
+      return {cardTop:card.top,stageTop:stage.top,bandTop:band.top,priceInside:price.top>=card.top&&price.bottom<=card.bottom,
+        beforeOptions:card.bottom<=options.top+1, beforeTitle:card.bottom<=title.top+1};
+    });
+    expect(selected.priceInside&&selected.beforeOptions,'Gift fits '+width).toBeTruthy();
+    if(width>=1001){
+      expect(selected.cardTop,'Gift stands above stage '+width).toBeLessThan(selected.stageTop);
+      expect(selected.cardTop,'Gift does not cover prior block '+width).toBeGreaterThanOrEqual(selected.bandTop);
+      expect(selected.beforeTitle).toBeTruthy();
+    }
     const bounds=await band.evaluate(root=>{
       const r=root.getBoundingClientRect();
       const controls=[...root.querySelectorAll('button,a')].filter(el=>el.getBoundingClientRect().height>0).map(el=>el.getBoundingClientRect());

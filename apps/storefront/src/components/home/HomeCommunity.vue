@@ -408,7 +408,7 @@ onBeforeUnmount(() => {
         <p v-if="v1 && marketConflicts" role="status" class="community-market-feedback">Giá hoặc quy cách trên kệ chưa xác nhận. <button type="button" class="community-retry" :disabled="marketRefreshPending || partnerStoresLoading" @click="retryMarket">Thử lại</button></p>
         <p v-if="marketFeedback" role="status" class="community-market-feedback">{{ marketFeedback }}</p>
         <div v-for="(row,index) in marketRows" :key="row.store?.id || 'market-' + index"
-          class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :class="{'community-panel--mirror':index%2===1,'community-panel--one':row.offers.length===1,'community-panel--two':row.offers.length===2}">
+          class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :data-offer-count="row.offers.length" :class="{'community-panel--mirror':index%2===1,'community-panel--one':!v1 && row.offers.length===1,'community-panel--two':!v1 && row.offers.length===2}">
           <header class="community-stall-intro">
             <div class="community-stall-awning" aria-hidden="true"><span v-for="n in 11" :key="n"></span></div>
             <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ (marketAvailabilityUnconfirmed || row.offers.some(marketTermsUnconfirmed)) && row.offers.length ? (partnerStoresError || (!marketRefreshPending && !partnerStoresLoading) ? 'CHƯA XÁC NHẬN' : 'ĐANG XÁC MINH') : row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
@@ -963,8 +963,8 @@ onBeforeUnmount(() => {
 .community-note a:focus-visible, .community-content :is(button,a):focus-visible {
   outline: 2px solid var(--commerce-focus); outline-offset: 2px;
 }
-/* Preserve the five-column catalogue's actual desktop card width. The
-   storefront panel takes the remaining rail, even with just one/two cards. */
+/* Preserve the catalogue's desktop card width. V1 reserves the same
+   three-card rail for every stall; legacy V2/V3 count variants are unchanged. */
 @media (min-width: 1280px) {
   .community-market { container-type: inline-size; }
   .community-panel--market {
@@ -1007,7 +1007,8 @@ onBeforeUnmount(() => {
   }
   .community-content.community-stall-content .community-offers { justify-content: flex-start; }
   .community-stall-content .community-offers > .product-card { flex-basis: calc((100% - 10px) / 2); }
-  .community-panel--one .community-content.community-stall-content .community-offers { justify-content: center; }
+  .community-panel--one .community-content.community-stall-content .community-offers,
+  .home-community--v1 .community-panel--market:is([data-offer-count="1"],[data-offer-count="2"]) .community-content.community-stall-content .community-offers { justify-content: center; }
   .community-offers > * { scroll-snap-align: start; }
   .community-swipe-cue {
     display: inline-flex;
