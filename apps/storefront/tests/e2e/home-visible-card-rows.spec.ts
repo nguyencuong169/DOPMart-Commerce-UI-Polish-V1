@@ -30,8 +30,7 @@ const stores=[a,b].map((offers,i)=>({id:'shop-'+(i?'b':'a'),name:'Gian hàng '+(
   isOpenNow:true,availability:'open',activeProductCount:3,inStockProductCount:3,availableProductCount:3,previewProducts:offers}));
 const products=[
   item('fresh-ordinary','Sữa',{homeShelf:'new',isNew:true,createdAt:'2026-12-28T13:00:00Z'}),
-  // DOP-branded shelves no longer borrow linked-store SKUs. Preserve the
-  // original varied-price/stock alignment fixture with an owned product set.
+  // Preserve a distinct set of four editorial products after the market preview loads.
   ...a.map((p,i)=>({...p,id:'fresh-dop-'+i,partnerStoreId:undefined,
     units:p.units?.map(u=>({...u,id:'fresh-dop-'+i+'-single',productId:'fresh-dop-'+i}))})),
   ...group,...a,...b,
@@ -74,6 +73,10 @@ for(const width of [320,390]) {
       contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="60" height="100"><rect width="60" height="100"/></svg>'
     }));
     await page.goto('/?ui=v1');
+    // Home only removes linked SKU IDs once their lazy market preview is rendered.
+    // Measure settled cards, not the provisional pre-preview recommendation set.
+    await page.locator('#home-market-community').scrollIntoViewIfNeeded();
+    await expect(page.locator('#home-market-community .community-offers > .product-card')).toHaveCount(6);
     const shelf=page.locator('#new-shelf .commerce-shelf-grid');
     await shelf.scrollIntoViewIfNeeded();
     await expect(shelf.locator('.commerce-product-card:visible')).toHaveCount(4);
