@@ -91,3 +91,45 @@ test('V1 local expiry removes stale voucher even when server refresh fails',asyn
   await expect(page.getByText('Chưa cập nhật được mã ưu đãi.')).toBeVisible();
   await expect(save(page,'GOOD')).toBeVisible();
 });
+
+for(const width of [390,1366])test('V1 Deals stale purchase guard '+width,async({page})=>{
+ const f=await fixture(page);
+ await page.setViewportSize({width,height:width===390?844:768});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/deals?ui=v1');
+ const card=page.locator('#deals-hot-grid .commerce-product-card').first(),add=card.locator('.cart-add-btn');
+ await expect(add).toBeEnabled();
+ f.failProducts(true);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(page.getByText('Chưa cập nhật được sản phẩm mới.')).toBeVisible();
+ const enabled=await add.isEnabled();
+ await page.locator('#deals-hot-shelf').evaluate(el=>el.scrollIntoView({block:'start',behavior:'instant'}));
+ if(process.env.CAPTURE_DEALS_RECOVERY)await page.screenshot({path:process.env.CAPTURE_DEALS_RECOVERY+'/deals-fixed-stale-'+width+'.png',animations:'disabled'});
+ await add.evaluate(el=>(el as HTMLButtonElement).click());
+ await page.waitForTimeout(300);
+ const cart=await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
+
+ expect(enabled).toBe(false);expect(cart).toEqual([]);
+ f.failProducts(false);await page.locator('#deals-hot-shelf').getByRole('button',{name:'Thử lại',exact:true}).click();await expect(add).toBeEnabled();
+ // A price change between rendering and clicking must not add the stale offer.
+ f.setProducts([{...deal,price:12000}]);await add.click();
+ await expect(card.locator('.price-now')).toHaveText('12.000đ');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual([]);
+ await expect(add).toBeEnabled();await add.click();
+ await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toMatchObject([{productId:deal.id,qty:1,unitPrice:12000}]);
+});
+for(const width of [390,1366])test('V1 Deals manual retry coalesces repeated clicks '+width,async({page})=>{
+ const f=await fixture(page);
+ let reads=0,release=()=>{};const gate=new Promise<void>(r=>release=r);
+ await page.setViewportSize({width,height:width===390?844:768});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/deals?ui=v1');await expect(save(page,'GOOD')).toBeVisible();
+ f.failCoupons(true);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(page.getByText('Chưa cập nhật được mã ưu đãi.')).toBeVisible();
+ await page.route('**/api/promotions',async route=>{reads++;await gate;return route.fulfill({json:[coupon('GOOD')]});});
+ const retry=page.locator('#deals-vouchers').getByRole('button',{name:'Thử lại',exact:true});
+ try{
+  await retry.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});
+  await expect.poll(()=>reads).toBeGreaterThan(0);await page.waitForTimeout(250);
+
+  expect(reads).toBe(1);const waiting=page.locator('#deals-vouchers').getByRole('button',{name:'Đang tải…',exact:true});await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+ }finally{release();}
+ await expect(save(page,'GOOD')).toBeEnabled();
+});

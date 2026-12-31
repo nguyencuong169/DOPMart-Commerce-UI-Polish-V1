@@ -1,10 +1,15 @@
 import { defineStore } from 'pinia';
 import { reactive, computed, ref, watch } from 'vue';
-import { products, loading, error, loadProducts, listingDiscount } from './catalog';
+import { products, loading, error, loadProducts, listingDiscount, hasCatalogSnapshot } from './catalog';
 import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/savedVouchers';
 import * as customer from '../services/customer';
+import { validPartnerVoucherSnapshot } from '../utils/promoSpotlight';
 
 export { products, loading, error, loadProducts };
+export const dealsOffline=ref(false);
+export const dealsBrowsePurchaseReason=computed(()=>dealsOffline.value?'Mất kết nối mạng':
+  error.value?'Chưa cập nhật được sản phẩm':loading.value||!hasCatalogSnapshot.value?'Đang cập nhật sản phẩm':'');
+
 export type WalletOffer = { code: string; kind?:string|null; value?:number|null; minimum?:number|null; accountLimit?:number; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; dailyAccountLimited?:boolean; ownUses?:number|null; saved?:boolean };
 export type PartnerOffer=WalletOffer & {id:string;partnerStoreId:string;issuerName:string;logoPath?:string|null;storeOpen:boolean;lastDiscount?:number};
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
@@ -75,21 +80,39 @@ let sessionEpoch = 0;
 let requestSequence = 0;
 let partnerSeq=0;
 let partnerPromise:Promise<boolean>|undefined;
+let partnerTrailing:Promise<boolean>|undefined;
+let partnerAbort:AbortController|undefined;
 export function loadPartnerVouchers(force=false):Promise<boolean>{
   if(!verifiesWallet)return Promise.resolve(false);
+  // A forced invalidation may need a fresh read after the current request,
+  // but never overlap the two reads or create N copies on a click burst.
+  if(__STOREFRONT_DESIGN__==='v1'&&partnerPromise){
+    if(!force)return partnerTrailing??partnerPromise;
+    if(!partnerTrailing){
+      const epoch=sessionEpoch;
+      const queued=partnerPromise.then(()=>{
+        if(partnerTrailing===queued)partnerTrailing=undefined;
+        return epoch===sessionEpoch?loadPartnerVouchers():false;
+      });
+      partnerTrailing=queued;
+    }
+    return partnerTrailing;
+  }
   if(partnerPromise&&!force)return partnerPromise;
   const epoch=sessionEpoch,seq=++partnerSeq;
   dealsState.partnerLoading=true;
   dealsState.partnerError="";
-  const request=customer.request<PartnerOffer[]>('/commerce/partner-voucher-catalog').then(rows=>{
+  const controller=new AbortController();
+  if(__STOREFRONT_DESIGN__==='v1')partnerAbort=controller;
+  const request=customer.request<PartnerOffer[]>('/commerce/partner-voucher-catalog','GET',undefined,controller.signal).then(rows=>{
     if(epoch!==sessionEpoch||seq!==partnerSeq)return false;
-    if(!Array.isArray(rows))throw Error("Invalid partner coupon catalog");
+    if(!Array.isArray(rows)||(__STOREFRONT_DESIGN__==='v1'&&!validPartnerVoucherSnapshot(rows)))throw Error("Invalid partner coupon catalog");
     dealsState.partnerOffers=rows;trackExpiry();return true;
   }).catch(()=>{
     if(epoch===sessionEpoch&&seq===partnerSeq)dealsState.partnerError="Chưa tải được voucher gian hàng.";
     return false;
   }).finally(()=>{
-    if(seq===partnerSeq){dealsState.partnerLoading=false;partnerPromise=undefined;}
+    if(seq===partnerSeq){dealsState.partnerLoading=false;partnerPromise=undefined;partnerAbort=undefined;}
   });
   partnerPromise=request;
   return request;
@@ -172,7 +195,7 @@ watch(customer.connected, connected => {
   refreshQueued=false;
   dealsState.saved = [];
   dealsState.offers.clear();
-  partnerSeq++;partnerPromise=undefined;dealsState.partnerOffers=[];dealsState.partnerLoading=false;dealsState.partnerError="";
+  partnerSeq++;partnerAbort?.abort();partnerAbort=undefined;partnerPromise=undefined;partnerTrailing=undefined;dealsState.partnerOffers=[];dealsState.partnerLoading=false;dealsState.partnerError="";
   clearTimeout(expiryTimer);
   dealsState.walletLoading = false;
   dealsState.walletBusy = false;

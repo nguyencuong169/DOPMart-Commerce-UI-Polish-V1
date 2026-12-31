@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
-import { actions } from "../runtime/storefront";
+import { actions, queueCartRefresh, personalCartStatus } from "../runtime/storefront";
 import {
-  dealsState,
+  dealsState, dealsOffline, dealsBrowsePurchaseReason,
   hotItems,
   products,
   loadProducts,
@@ -27,13 +27,15 @@ import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
 import { responsiveHeroSrcset } from "../utils/heroArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { computed, ref, onMounted, onUnmounted, watch, defineAsyncComponent, nextTick } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch, defineAsyncComponent, nextTick, provide } from "vue";
 import { useRouter } from "vue-router";
 
 import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts, categories, listingPrices, listingDiscountPercent } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import { selectDealSpotlight } from "../utils/dealSpotlight";
 import DopSelect from "../components/common/DopSelect.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import { validPromotionSnapshot } from "../utils/promoSpotlight";
 import * as customer from "../services/customer";
 
 const router = useRouter();
@@ -41,6 +43,7 @@ const voucherAction=useVoucherCardAction();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+if (!v2) { dealsOffline.value=!navigator.onLine; provide("deals-browse-purchase-reason",dealsBrowsePurchaseReason); }
 if (!v2 && dealsState.category === 'combo') dealsState.category = 'all';
 const DealSpotlight = __STOREFRONT_DESIGN__ === "v3" ? defineAsyncComponent(() => import("../design-v3/DealSpotlight.vue")) : null;
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
@@ -125,7 +128,7 @@ const filteredDealCombos = computed(() => sortedDeals.value.filter(p => p.catego
 const comboOnlyDeals = computed(() => v2 && (dealsState.category === 'combo'
   || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0)));
 const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
-void loadProducts();
+if(v2)void loadProducts();else if(!dealsOffline.value)void refreshProducts();
 
 function pruneExpiredVouchers() {
   const now = Date.now();
@@ -148,7 +151,23 @@ function trackVoucherExpiry() {
     void loadVouchers(true);
   }, Math.max(1, Math.min(2147483647, Math.min(...ends) - Date.now() + 1)));
 }
-async function loadVouchers(silent = false) {
+let voucherRead:Promise<void>|undefined;
+let voucherReconnectQueued=false;
+function loadVouchers(silent = false):Promise<void> {
+  if(v2)return readVouchers(silent);
+  if(!mounted||dealsOffline.value){vouchersLoading.value=false;return Promise.resolve();}
+  if(voucherRead)return voucherRead;
+  voucherRevalidating.value=true;
+  voucherRead=readVouchers(silent).finally(()=>{
+    voucherRead=undefined;
+    if(voucherReconnectQueued&&mounted&&!dealsOffline.value){
+      voucherReconnectQueued=false;void loadVouchers(true);return;
+    }
+    voucherRevalidating.value=false;
+  });
+  return voucherRead;
+}
+async function readVouchers(silent = false) {
   const sequence = ++voucherLoadSequence;
   if (!silent) { vouchersLoading.value = true; voucherError.value = false; }
   try {
@@ -162,11 +181,11 @@ async function loadVouchers(silent = false) {
     }
     const rows =
       await customer.request<
-        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null; dailyAccountLimited?:boolean; accountLimit?:number }[]
+        { code: string; kind: string; value: number; minimum: number; startsAt?: string | null; endsAt?: string | null; active?:boolean; dailyAccountLimited?:boolean; accountLimit?:number }[]
       >("/promotions");
     if (sequence !== voucherLoadSequence) return;
-    void loadPartnerVouchers();
-    vouchers.value = rows.map((p) => ({
+    if (!validPromotionSnapshot(rows)) throw new Error("Invalid promotion catalog");
+    vouchers.value = rows.filter(p=>p.active!==false&&(!p.startsAt||Date.parse(p.startsAt)<=Date.now())).map((p) => ({
       code: p.code,
       endsAt: p.endsAt,
       title: p.code,
@@ -193,25 +212,37 @@ async function loadVouchers(silent = false) {
     if (sequence === voucherLoadSequence) vouchersLoading.value = false;
   }
 }
+function retryProducts(){
+  if(!dealsOffline.value&&!loading.value)void refreshProducts();
+}
+function markDealsOffline(){dealsOffline.value=true;voucherReconnectQueued=false;}
 function refreshDeals() {
   if (document.visibilityState !== 'visible') return;
+  const reconnected=dealsOffline.value&&navigator.onLine;
+  dealsOffline.value=!navigator.onLine;
   pruneExpiredVouchers();
-  void refreshProducts();
-  if (!vouchersLoading.value && !voucherRevalidating.value) {
-    voucherRevalidating.value = true;
-    void loadVouchers(!voucherError.value).finally(() => { voucherRevalidating.value = false; });
+  if(dealsOffline.value)return;
+  if(reconnected&&loading.value)void refreshProducts().then(()=>{if(mounted&&!dealsOffline.value)void refreshProducts();});
+  else void refreshProducts();
+  if(reconnected&&voucherRead)voucherReconnectQueued=true;
+  if (!vouchersLoading.value && !voucherRevalidating.value) void loadVouchers(!voucherError.value);
+  void loadPartnerVouchers(reconnected);
+  if (customer.connected.value) {
+    if(personalCartStatus.value!=='loading')queueCartRefresh();
+    if(!dealsState.walletLoading && !dealsState.walletBusy)void loadSavedVouchers();
   }
-  if (customer.connected.value && !dealsState.walletLoading && !dealsState.walletBusy) void loadSavedVouchers();
 }
 useVisibleRefresh(refreshDeals, { enabled: !v2 });
 onMounted(() => {
   mounted = true;
+  if(!v2){window.addEventListener('offline',markDealsOffline);if(!dealsOffline.value)void loadPartnerVouchers();}
   void loadVouchers();
 });
 onUnmounted(() => {
   mounted = false;
   voucherLoadSequence++;
   clearTimeout(expiryTimer);
+  if(!v2)window.removeEventListener('offline',markDealsOffline);
 });
 if (v2) {
   watch(customer.connected, () => {
@@ -248,10 +279,8 @@ async function saveVoucher(code: string, partnerId?:string) {
       // A quota may have expired since the public catalogue was loaded. Re-read
       // without hiding the other vouchers; transient errors retain the known list.
       const focus = document.activeElement;
-      voucherRevalidating.value = true;
       try { await loadVouchers(true); }
       finally {
-        voucherRevalidating.value = false;
         await nextTick();
         if (!vouchers.value.some(v => v.code === code) && focus instanceof HTMLElement && !focus.isConnected && document.activeElement === document.body)
           document.getElementById('deals-vouchers-heading')?.focus();
@@ -266,12 +295,12 @@ async function saveVoucher(code: string, partnerId?:string) {
 }
 async function saveV1Voucher(v:VoucherItem){
   const focus=document.activeElement;
+  if(dealsOffline.value||voucherRevalidating.value||voucherStale.value)return;
   await voucherAction.save(v);
-  if(voucherAction.problem(v)){
-    voucherRevalidating.value=true;
+  if(mounted&&voucherAction.problem(v)){
     try{await loadVouchers(true);}
     finally{
-      voucherRevalidating.value=false;await nextTick();
+      await nextTick();
       if(!eligibleDopVouchers.value.some(row=>row.code===v.code)&&focus instanceof HTMLElement&&!focus.isConnected&&document.activeElement===document.body)
         document.getElementById('deals-vouchers-heading')?.focus();
     }
@@ -485,9 +514,11 @@ function pick(id: string) {
         </div>
         <DealsFilter v-else-if="v2" v-model="dealsState.category" />
 
-        <p v-if="!v2 && error && hasCatalogSnapshot" class="commerce214-stale" role="status">
-          Chưa cập nhật được sản phẩm mới.
-          <button type="button" class="purchase-text-link" @click="refreshProducts">Thử lại</button>
+        <p v-if="!v2 && (dealsOffline || (hasCatalogSnapshot && (error || loading)))" class="commerce214-stale" role="status">
+          {{ dealsOffline ? 'Mất kết nối. Bạn đang xem dữ liệu gần nhất.' : loading ? 'Đang cập nhật giá và tồn kho…' : 'Chưa cập nhật được sản phẩm mới.' }}
+          <DopAsyncButton variant="ghost" class="purchase-text-link" icon="refresh" lock-width
+            :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"
+            :disabled="dealsOffline||loading" @click="retryProducts"/>
         </p>
         <div
           id="deals-hot-grid"
@@ -539,9 +570,11 @@ function pick(id: string) {
             <span v-if="eligibleDopVouchers.length" class="voucher-shelf-count">{{ eligibleDopVouchers.length }} mã</span>
           </div>
 
-          <p v-if="voucherStale && !voucherError" class="commerce214-stale" role="status">
-            Chưa cập nhật được mã ưu đãi.
-            <button type="button" class="purchase-text-link" :disabled="voucherRevalidating" @click="loadVouchers(true)">Thử lại</button>
+          <p v-if="dealsOffline || (voucherStale && !voucherError)" class="commerce214-stale" role="status">
+            {{ dealsOffline ? 'Mất kết nối. Chưa thể kiểm tra mã ưu đãi.' : 'Chưa cập nhật được mã ưu đãi.' }}
+            <DopAsyncButton variant="ghost" class="purchase-text-link" icon="refresh" lock-width
+              :phase="voucherRevalidating?'checking':'retry'" :label="voucherRevalidating?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"
+              :disabled="dealsOffline||voucherRevalidating" @click="loadVouchers(true)"/>
           </p>
           <div
             v-if="vouchersLoading"
@@ -554,7 +587,7 @@ function pick(id: string) {
             ><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
           </div>
           <EmptyState
-            v-else-if="voucherError"
+            v-else-if="voucherError && !dealsOffline"
             variant="error"
             message="Chưa tải được mã ưu đãi."
             action-label="Thử lại"
@@ -566,7 +599,7 @@ function pick(id: string) {
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
-              :busy="dealsState.walletBusy || voucherRevalidating || !!voucherAction.active.value || !!voucherAction.checking.value"
+              :busy="dealsOffline || voucherStale || dealsState.walletBusy || voucherRevalidating || !!voucherAction.active.value || !!voucherAction.checking.value"
               :saving="voucherAction.active.value===voucherAction.key(v)"
               :checking="voucherAction.checking.value===voucherAction.key(v)"
               :problem="voucherAction.problem(v)"
@@ -576,7 +609,7 @@ function pick(id: string) {
             />
           </div>
           <div v-else class="coupon-strip-empty">
-            <p>Hiện chưa có voucher.</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a>
+            <p>{{ dealsOffline ? 'Chưa tải được mã khi mất kết nối.' : 'Hiện chưa có voucher.' }}</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a>
           </div>
           <PartnerVoucherOffers />
         </div>

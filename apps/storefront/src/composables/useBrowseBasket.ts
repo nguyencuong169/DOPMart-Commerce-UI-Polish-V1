@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { products, catalogStorePurchaseReason, catalog, loadPartnerStores, catalogBrowsePurchaseReason, homeComboPurchaseReason, refreshProducts, loadCombos } from '../stores/catalog';
+import { dealsBrowsePurchaseReason } from '../stores/deals';
 import { actions, personalCartStatus } from '../runtime/storefront';
 import { commerce } from '../stores/commerce';
 import {
@@ -19,7 +20,9 @@ export function useBrowseBasket() {
   const currentRoute=useRoute();
   const home=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='storefront';
   const catalogBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='catalog';
-  const verifiedBrowse=()=>home()||catalogBrowse();
+  const dealsBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='deals';
+  const reviewedBrowse=()=>catalogBrowse()||dealsBrowse();
+  const verifiedBrowse=()=>home()||reviewedBrowse();
   const personalReason=computed(()=>!verifiedBrowse() || !remote ? '' :
     !sessionReady.value ? 'Đang xác minh giỏ hàng' :
       connected.value && personalCartStatus.value!=='ready' ?
@@ -29,9 +32,9 @@ export function useBrowseBasket() {
   const groupPlan = (product:Product, requested=1, unit?:ProductUnit|null) => {
     const plan=verifiedBrowse() && shoppingForGroup.value
       ? groupHomePurchasePlan(product,lines.value,homeGroupObservations.value,requested,unit,homeGroupPurchaseBasket.value)
-      : catalogBrowse() ? personalBrowsePurchasePlan(product,lines.value,products,requested,unit,personalCatalogBasket.value)
+      : reviewedBrowse() ? personalBrowsePurchasePlan(product,lines.value,products,requested,unit,personalCatalogBasket.value)
       : {...purchasePlan(product,lines.value,requested,unit),reason:'',conflict:'',usedBase:0,available:product.inventory?.availableQuantity??product.inventory?.quantity??0};
-    const storeReason=catalogBrowse()?catalogStorePurchaseReason(product):'';
+    const storeReason=reviewedBrowse()?catalogStorePurchaseReason(product,catalogBrowse()):'';
     return storeReason?{...plan,maxAdd:0,addQuantity:0,canAdd:false,canBuy:false,reason:storeReason}:plan;
   };
   const groupConflict = (product:Product) => verifiedBrowse() && shoppingForGroup.value ? groupPurchaseState(product,homeGroupPurchaseBasket.value.rowsById.get(product.id)??[]).conflict : '';
@@ -48,7 +51,7 @@ export function useBrowseBasket() {
     : '/cart');
   async function editGroup(id: string, quantity: number, unitId: string | undefined, target: string, saleTerms?:string) {
     const path=currentRoute.fullPath;
-    const ok = await changeGroupProduct(id, quantity, unitId, target, verifiedBrowse(), saleTerms, catalogBrowse()?()=>currentRoute.fullPath===path&&(quantity<=0||!!catalogOffer(id,unitId)):undefined);
+    const ok = await changeGroupProduct(id, quantity, unitId, target, verifiedBrowse(), saleTerms, reviewedBrowse()?()=>currentRoute.fullPath===path&&(quantity<=0||!!catalogOffer(id,unitId)):undefined);
     if (!ok) actions.showToast(verifiedBrowse()?'Chưa xác nhận được lần cập nhật giỏ nhóm. Kiểm tra giỏ trước khi tiếp tục.':'Chưa cập nhật được giỏ nhóm. Kiểm tra trạng thái nhóm hoặc tồn kho.', verifiedBrowse()?'info':'error');
     return ok;
   }
@@ -56,11 +59,11 @@ export function useBrowseBasket() {
   // the exact reviewed offer to an action; guest drafts re-read before saving.
   function catalogOffer(id:string,unitId?:string){
     const product=products.find(p=>p.id===id);
-    if(!product||catalogBrowsePurchaseReason.value)return undefined;
+    if(!product||(dealsBrowse()?dealsBrowsePurchaseReason.value:catalogBrowsePurchaseReason.value))return undefined;
     if(product.category==='combo'&&id.startsWith('combo:')&&
       (!product.comboPurchase?.signature||homeComboPurchaseReason(product)))return undefined;
     const unit=unitId?product.units?.find(u=>u.id===unitId):product.units?.find(u=>u.isDefault)??product.units?.[0];
-    if(unitId&&!unit||catalogStorePurchaseReason(product))return undefined;
+    if(unitId&&!unit||catalogStorePurchaseReason(product,catalogBrowse()))return undefined;
     const saleTerms=product.category==='combo'?undefined:reviewedSaleTerms(product,unit?.id);
     if(product.category!=='combo'&&!saleTerms)return undefined;
     return {product,unit,signature:product.comboPurchase?.signature,saleTerms,terms:saleTerms??product.comboPurchase?.signature??JSON.stringify([product.name,product.price,product.oldPrice,product.comboItems])};
@@ -69,9 +72,9 @@ export function useBrowseBasket() {
     const reviewed=catalogOffer(id,unitId);
     if(!reviewed){actions.showToast('Chưa xác nhận được sản phẩm. Kiểm tra lại trước khi thêm.','info');return;}
     const session=sessionRevision(),path=currentRoute.fullPath,wasConnected=connected.value;
-    const validContext=()=>catalogBrowse()&&currentRoute.fullPath===path&&session===sessionRevision()&&connected.value===wasConnected&&!shoppingForGroup.value;
+    const validContext=()=>reviewedBrowse()&&currentRoute.fullPath===path&&session===sessionRevision()&&connected.value===wasConnected&&!shoppingForGroup.value;
     if(remote&&!connected.value){
-      await Promise.all([refreshProducts(),...(reviewed.product.category==='combo'?[loadCombos(true)]:[]),...(catalog.store&&reviewed.product.partnerStoreId===catalog.store?[loadPartnerStores(true)]:[])]);
+      await Promise.all([refreshProducts(),...(reviewed.product.category==='combo'?[loadCombos(true)]:[]),...(catalogBrowse()&&catalog.store&&reviewed.product.partnerStoreId===catalog.store?[loadPartnerStores(true)]:[])]);
       const fresh=catalogOffer(id,unitId);
       if(!validContext()||fresh?.terms!==reviewed.terms){
         actions.showToast('Thông tin món vừa thay đổi. Kiểm tra lại trước khi thêm.','info');return;
@@ -82,13 +85,13 @@ export function useBrowseBasket() {
   async function add(id: string, quantity: number, unitId?: string, target = shoppingGroupCode.value) {
     if(!target && personalReason.value)return false;
     if(target){
-      const reviewed=catalogBrowse()&&quantity>0?catalogOffer(id,unitId):undefined;
-      if(catalogBrowse()&&quantity>0&&!reviewed)return false;
+      const reviewed=reviewedBrowse()&&quantity>0?catalogOffer(id,unitId):undefined;
+      if(reviewedBrowse()&&quantity>0&&!reviewed)return false;
       return editGroup(id, quantity, unitId, target, reviewed?.saleTerms);
     }
-    const catalogAtClick=catalogBrowse();
+    const catalogAtClick=reviewedBrowse();
     const opts=catalogAtClick?await prepareCatalogIncrease(id,unitId):undefined;
-    if(catalogAtClick&&(!catalogBrowse()||!opts) || shoppingGroupCode.value!==target)return false;
+    if(catalogAtClick&&(!reviewedBrowse()||!opts) || shoppingGroupCode.value!==target)return false;
     return actions.addToCart(id, quantity, unitId,opts);
   }
   async function step(line: CartItem, delta: number) {
@@ -96,13 +99,13 @@ export function useBrowseBasket() {
     if(!target && personalReason.value)return false;
     const id=line.productId??line.id;
     if(target){
-      const reviewed=catalogBrowse()&&delta>0?catalogOffer(id,line.unitId):undefined;
-      if(catalogBrowse()&&delta>0&&!reviewed)return false;
+      const reviewed=reviewedBrowse()&&delta>0?catalogOffer(id,line.unitId):undefined;
+      if(reviewedBrowse()&&delta>0&&!reviewed)return false;
       return editGroup(id, delta, line.unitId, target, reviewed?.saleTerms);
     }
-    const catalogAtClick=catalogBrowse();
+    const catalogAtClick=reviewedBrowse();
     const opts=catalogAtClick?(delta>0?await prepareCatalogIncrease(id,line.unitId):{reviewedBrowse:true as const}):undefined;
-    if(catalogAtClick&&(!catalogBrowse()||!opts)||shoppingGroupCode.value!==target)return false;
+    if(catalogAtClick&&(!reviewedBrowse()||!opts)||shoppingGroupCode.value!==target)return false;
     return actions.changeCart(line.id, delta,opts);
   }
   return { lines, groupPlan, groupConflict, blocked, blockedReason, writing, route, add, step, forGroup: shoppingForGroup, target: shoppingGroupCode };

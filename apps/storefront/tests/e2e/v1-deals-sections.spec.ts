@@ -177,13 +177,13 @@ test('V1 deals and catalog filter and order by the actual displayed unit, with e
     await page.setViewportSize({width,height:844});
     await page.goto('/deals?ui=v1');
     const cards=page.locator('#deals-hot-grid > .commerce-product-card');
-    await expect(cards).toHaveCount(3);
-    await expect(cards.locator('.product-title')).toHaveText([rows[1].name,rows[2].name,rows[3].name]);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.locator('.product-title')).toHaveText([rows[1].name,rows[2].name]);
     await expect(cards.first().locator('.price-now')).toHaveText('8.000đ');
     await expect(cards.first().locator('.product-img')).toHaveAttribute('src',/box\.webp/);
     await page.getByRole('button',{name:/^Sắp xếp ưu đãi:/}).click();
     await page.getByRole('option',{name:'Giá thấp đến cao'}).click();
-    await expect(cards.locator('.price-now')).toHaveText(['8.000đ','9.000đ','60.000đ']);
+    await expect(cards.locator('.price-now')).toHaveText(['8.000đ','9.000đ']);
     if(width<768){
       const pair=await cards.evaluateAll(list=>list.slice(0,2).map(el=>({h:el.getBoundingClientRect().height,bottom:el.querySelector('.product-bottom')!.getBoundingClientRect().bottom})));
       expect(Math.abs(pair[0]!.h-pair[1]!.h)).toBeLessThanOrEqual(1);

@@ -1,5 +1,6 @@
 import type { Product } from '../types';
 import { discountPercent } from './discountPercent';
+import { voucherStatus } from './savedVouchers';
 
 export type Promotion = { code: string; kind: string; minimum: number; value: number };
 export type TimedPromotion = Promotion & {startsAt?: string|null; endsAt?: string|null; active?: boolean};
@@ -20,6 +21,28 @@ export function validPromotionSnapshot(rows: unknown): rows is TimedPromotion[] 
         (row.startsAt && row.endsAt && Date.parse(row.startsAt)>=Date.parse(row.endsAt))) return false;
     seen.add(row.code);
     return true;
+  });
+}
+// Identity is issuer + code (same code across issuers is valid); archived
+// receipt projections intentionally have null terms and are never advertised.
+export function validPartnerVoucherSnapshot(rows: unknown): boolean {
+  if (!Array.isArray(rows)) return false;
+  const ids=new Set<string>(), issuerCodes=new Set<string>();
+  return rows.every(row=>{
+    if(!row||typeof row!=='object'||typeof row.id!=='string'||!row.id.trim()||
+      typeof row.partnerStoreId!=='string'||!row.partnerStoreId.trim()||
+      typeof row.issuerName!=='string'||!row.issuerName.trim()||
+      typeof row.code!=='string'||!row.code.trim()||row.code.length>50||
+      !(row.status==='available'||Object.prototype.hasOwnProperty.call(voucherStatus,row.status))||
+      typeof row.storeOpen!=='boolean'||(row.saved!==undefined&&typeof row.saved!=='boolean')||
+      (row.ownUses!=null&&(!Number.isSafeInteger(row.ownUses)||row.ownUses<0))||
+      (row.accountLimit!=null&&(!Number.isSafeInteger(row.accountLimit)||row.accountLimit<0)))return false;
+    const pair=JSON.stringify([row.partnerStoreId,row.code]);
+    if(ids.has(row.id)||issuerCodes.has(pair))return false;
+    if(row.id.startsWith('archived:')){
+      if(row.status!=='archived'||row.kind!==null||row.value!==null||row.minimum!==null||!validDate(row.endsAt))return false;
+    }else if(!validPromotionSnapshot([row])||row.kind==='shipping')return false;
+    ids.add(row.id);issuerCodes.add(pair);return true;
   });
 }
 export function currentlyAdvertisablePromotions(rows: readonly TimedPromotion[], now: number): TimedPromotion[] {
