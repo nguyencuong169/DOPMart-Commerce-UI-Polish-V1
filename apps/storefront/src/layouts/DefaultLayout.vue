@@ -34,6 +34,7 @@ watch(()=>[route.path,route.query.tab,route.query.category,route.query.id],()=>{
 // active-room switch reachable without leaving Home. No extra dock slot.
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp'||(stageDesign==='v1'&&route.name==='storefront'));
 const showGroupMode = computed(() => shoppingForGroup.value && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
+const groupSignalInDock=ref(false);
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
 // Provide a first-tab skip link on every route while preserving tested Home & Catalog labels.
@@ -130,6 +131,7 @@ function measureBottomControls(){
   };
   const root=document.documentElement.style;
   const nav=navSpace(navElement)+'px',rail=railSpace(railElement)+'px';
+  groupSignalInDock.value=stageDesign==='v1' && !!fixedRect(navElement) && !!navElement?.classList.contains('mobile-bnav--accessory');
   if(root.getPropertyValue('--commerce-nav-measured')!==nav)root.setProperty('--commerce-nav-measured',nav);
   if(root.getPropertyValue('--commerce-rail-measured')!==rail)root.setProperty('--commerce-rail-measured',rail);
 }
@@ -223,7 +225,7 @@ watch(()=>route.name,()=>{updateScroll();scheduleBottomControls();},{flush:'post
 watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </script>
 <template>
-<div ref="layout" class="storefront-layout" :data-stage-page="stageDesign !== 'v1' ? String(route.name ?? '') : undefined" :data-group-signal="showGroupMode || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
+<div ref="layout" class="storefront-layout" :data-stage-page="stageDesign !== 'v1' ? String(route.name ?? '') : undefined" :data-group-signal="(showGroupMode && !groupSignalInDock) || undefined" :data-home-theme="isHome ? activeHeroTheme : undefined" :data-header-mode="isHome && !scrolled ? 'campaign' : 'standard'" :data-surface-ready="isHome && !!surface" :data-keyboard-open="keyboardOpen" :data-drawer-open="drawerOpen">
 <div v-if="isHome" class="campaign-surface" aria-hidden="true" :style="surface ? {height: surface.height + 'px'} : undefined">
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
@@ -235,11 +237,11 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <DrawerBackdrop />
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen">
-  <GroupBrowseShortcut v-if="(showBrowseGroup && browseGroup) || showGroupMode" :room="browseGroup" />
+  <GroupBrowseShortcut v-if="!groupSignalInDock && ((showBrowseGroup && browseGroup) || showGroupMode)" :room="browseGroup" />
   <RouterView v-if="!privateViewBlocked" :key="stageDesign==='v1'?expiredSession:0" />
 </div>
 <SiteFooter :inert="drawerOpen" />
-<MobileBnav :inert="drawerOpen" />
+<MobileBnav :inert="drawerOpen" :group-signal-in-dock="groupSignalInDock" />
 <Toast :inert="drawerOpen" />
 </div>
 </template>

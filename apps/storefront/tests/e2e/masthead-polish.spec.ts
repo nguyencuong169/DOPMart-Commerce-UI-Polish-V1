@@ -279,8 +279,8 @@ for(const width of [320,390,430]){
     ],unreadCount:1}}));
     await page.goto('/products?ui=v1');
     const header=page.locator('.site-header'),dock=page.locator('.mobile-bnav');
-    const color=await dock.evaluate(el=>getComputedStyle(el).backgroundColor);
-    const paper=await dock.locator('.bnav-active-track > span').evaluate(el=>getComputedStyle(el).backgroundColor);
+    const color=await dock.locator('.bnav-item--cart').evaluate(el=>getComputedStyle(el).backgroundColor);
+    const paper=await header.evaluate(el=>{const probe=document.createElement('span');probe.style.backgroundColor='var(--v1-nav-selected-paper)';el.append(probe);const color=getComputedStyle(probe).backgroundColor;probe.remove();return color;});
     const logo=header.getByRole('link',{name:'DOP Mart — Trang chủ'});
     await expect(header).toHaveCSS('background-color',color);
     expect(color).toBe('rgb(184, 45, 53)');

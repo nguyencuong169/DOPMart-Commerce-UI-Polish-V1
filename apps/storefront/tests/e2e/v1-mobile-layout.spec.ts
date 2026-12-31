@@ -554,7 +554,7 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
 }
 
 for (const width of [320,390,430]) {
-  test('V1 F dock opens contextual menus immediately and slides to selection '+width, async ({page}) => {
+  test('V1 B+C dock opens contextual menus immediately and slides to selection '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     await fixture(page);
     await page.goto('/products?ui=v1');
@@ -565,7 +565,8 @@ for (const width of [320,390,430]) {
     const account=dock.locator('button[aria-label="Menu tài khoản"]');
     await expect(dock.getByRole('link',{name:'Sản phẩm',exact:true})).toBeVisible();
     for(const item of await dock.locator('.bnav-item').all()){
-      await expect(item.locator('.bnav-label')).toBeHidden();
+      if (await item.evaluate(el=>el.classList.contains('bnav-item--cart'))) await expect(item.locator('.bnav-label')).toBeHidden();
+      else await expect(item.locator('.bnav-label')).toBeVisible();
       const rect=await inside(page,item);
       expect(rect.width).toBeGreaterThanOrEqual(44);
       expect(rect.height).toBeGreaterThanOrEqual(44);
@@ -581,7 +582,7 @@ for (const width of [320,390,430]) {
     await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await deals.boundingBox())!.x-(await deals.boundingBox())!.width/2)).toBeLessThan(2);
     expect((await track.boundingBox())!.x).toBeGreaterThan(initial!.x);
     const sheet=await inside(page,dealDialog);
-    expect(sheet.y+sheet.height).toBeLessThanOrEqual((await dock.boundingBox())!.y+1);
+    expect(sheet.y+sheet.height).toBeCloseTo(844,0);
     await page.keyboard.press('Escape');
     await expect(dealDialog).toBeHidden();
     await expect(deals).toBeFocused();
@@ -609,6 +610,62 @@ for (const width of [320,390,430]) {
     await expect(page.locator('#mobile-account-menu')).toHaveCount(1);
   });
 }
+
+for (const width of [320,390,430]) test('V1 B+C community sheet and separate cart keep stable tab positions '+width, async ({page}) => {
+  await page.setViewportSize({width,height:844});
+  await fixture(page);
+  await page.goto('/products?ui=v1');
+  const dock=page.locator('.mobile-bnav');
+  const tabs=dock.locator('.bnav-item');
+  await expect(tabs).toHaveCount(5);
+  const community=dock.getByRole('button',{name:'Menu cộng đồng',exact:true});
+  const cart=dock.getByRole('link',{name:/^Giỏ hàng,/});
+  const track=dock.locator('.bnav-active-track');
+  const before=await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})));
+  expect((await cart.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  expect(await cart.evaluate(el=>Math.abs(el.getBoundingClientRect().width-el.getBoundingClientRect().height))).toBeLessThan(1);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const motion = await community.evaluate(el => new Promise<{x:number,y:number}[]>(resolve=>{
+    const track=document.querySelector('.bnav-active-track')!;
+    const sheet=document.querySelector('#mobile-community-menu')!;
+    const samples:{x:number,y:number}[]=[];
+    (el as HTMLElement).focus(); (el as HTMLElement).click();
+    let t0=performance.now();
+    const frame=()=>{samples.push({x:track.getBoundingClientRect().x,y:sheet.getBoundingClientRect().y});if(performance.now()-t0<420)requestAnimationFrame(frame);else resolve(samples);};
+    requestAnimationFrame(frame);
+  }));
+  expect(motion.length).toBeGreaterThan(3);
+  expect(new Set(motion.map(f=>Math.round(f.x))).size).toBeGreaterThan(2);
+  expect(new Set(motion.map(f=>Math.round(f.y))).size).toBeGreaterThan(2);
+  const sheet=page.getByRole('dialog',{name:'Cộng đồng',exact:true});
+  await expect(sheet).toBeVisible();
+  await expect(community).toHaveAttribute('aria-expanded','true');
+  await expect(community).toHaveClass(/bnav-item--selected/);
+  await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await community.boundingBox())!.x-(await community.boundingBox())!.width/2)).toBeLessThan(2);
+  await expect(sheet.getByRole('link',{name:/Gian hàng liên kết/})).toHaveAttribute('href','/partner-stores');
+  await expect(sheet.getByRole('link',{name:/Rao vặt/})).toHaveAttribute('href','/rao-vat');
+  await expect(sheet.getByRole('link',{name:/Đặt hàng nhóm/})).toHaveAttribute('href','/group-orders');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(community).toBeFocused();
+  expect(await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})))).toEqual(before);
+  await community.click();
+  await sheet.getByRole('link',{name:/Rao vặt/}).click();
+  await expect(page).toHaveURL(/\/rao-vat/);
+  await expect(sheet).toBeHidden();
+  await expect(community).toHaveAttribute('aria-current','page');
+  await community.click();
+  await sheet.getByRole('link',{name:/Đặt hàng nhóm/}).click();
+  await expect(page).toHaveURL(/\/group-orders/);
+  await expect(sheet).toBeHidden();
+  await expect(community).toHaveAttribute('aria-current','page');
+  expect(await tabs.evaluateAll(els=>els.map(el=>({x:el.getBoundingClientRect().x,w:el.getBoundingClientRect().width})))).toEqual(before);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(track).toHaveCSS('transition-duration','0s');
+  await community.click(); await expect(sheet).toBeVisible();
+  await page.setViewportSize({width:1024,height:844});
+  await expect(sheet).toBeHidden();
+});
 
 test('V1 F off-route voucher destination receives focus and a single current menu item',async({page})=>{
   await page.setViewportSize({width:390,height:844});

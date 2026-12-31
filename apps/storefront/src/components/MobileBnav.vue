@@ -14,7 +14,7 @@ import {
   Ticket,
   Store,
   Tag,
-  X, Link, Copy, Clock3, UserRoundMinus, CircleX,
+  X, Link, Copy, Clock3, UserRoundMinus, CircleX, Ellipsis,
 } from "@lucide/vue";
 import { cartCount } from "../stores/commerce";
 import {
@@ -22,12 +22,15 @@ import {
   groupCount,
   groupMenuVisible,
   setShoppingMode,
+  groupFresh, shoppingForGroup, canShopForGroup, canAddGroup,
 } from "../stores/groupShopping";
-import { remote, connected } from "../services/customer";
+import { remote, connected, sessionRevision } from "../services/customer";
 import { auth } from "../stores/auth";
 import { availablePartnerVouchers, dealsState, loadPartnerVouchers } from "../stores/deals";
 import { accountMenuOpen, setAccountMenuOpen, groupDock, type GroupDockAction } from "../stores/mobileUi";
 import CustomerNav from "./common/CustomerNav.vue";
+import { isGroupShoppingPage } from "../utils/groupLifecycle";
+const props = defineProps<{ groupSignalInDock?: boolean }>();
 
 const route = useRoute();
 const router = useRouter();
@@ -40,8 +43,31 @@ const mobileViewport = ref(typeof window !== "undefined" && window.matchMedia("(
 const isAccountMenu = (item: NavigationItem) =>
   accountMenuAvailable.value && item.to === "/account";
 const hasActiveGroup = computed(
-  () => groupMenuVisible.value && !!activeGroup.value,
+  () => groupMenuVisible.value && !!activeGroup.value && (!isV1 || (connected.value && activeGroup.value.isMember)),
 );
+const groupAccessory = computed(() => isV1 && hasActiveGroup.value ? activeGroup.value : null);
+const clock = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | undefined;
+watch(groupAccessory, group => {
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = undefined;
+  clock.value = Date.now();
+  if (group && mobileViewport.value) clockTimer = setInterval(() => { clock.value = Date.now(); }, 1000);
+}, { immediate: true });
+const groupAccessoryStatus = computed(() => {
+  const group = groupAccessory.value;
+  if (!group) return '';
+  if (!groupFresh.value) return 'Đang đồng bộ';
+  if (group.status === 'ORDERED') return 'Theo dõi đơn nhóm';
+  if (group.status === 'LOCKED') return 'Đã chốt nhóm';
+  const remaining = Math.max(0, Math.ceil((Date.parse(group.expiresAt) - clock.value) / 60000));
+  return Number.isFinite(remaining) && remaining > 0 ? `Còn ${remaining} phút` : 'Hết thời gian';
+});
+const groupAccessoryMode = computed(() => shoppingForGroup.value
+  ? (canShopForGroup.value ? 'Đang mua cho nhóm' : 'Chưa thể thêm món vào nhóm')
+  : 'Đơn nhóm');
+const groupBrowseControls = computed(() => !!props.groupSignalInDock && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
+
 
 type NavigationItem = {
   to: string;
@@ -71,7 +97,7 @@ const items = computed<NavigationItem[]>(() => {
     },
   ];
 
-  if (activeGroupVisible && activeGroup.value) {
+  if (!isV1 && activeGroupVisible && activeGroup.value) {
     navigation.push({
       to: `/group-order/${encodeURIComponent(activeGroup.value.inviteCode)}`,
       label: "Giỏ nhóm",
@@ -94,6 +120,13 @@ const items = computed<NavigationItem[]>(() => {
           : ["account", "orders", "login", "register"],
     },
   );
+  if (isV1) {
+    const [products, cart, deals, account] = navigation;
+    return [products!, deals!, {
+      to: '/partner-stores', label: 'Cộng đồng', icon: UsersRound,
+      names: ['partner-market', 'classifieds', 'group-orders', 'group-order'],
+    }, account!, cart!];
+  }
   return navigation;
 });
 
@@ -101,9 +134,34 @@ const items = computed<NavigationItem[]>(() => {
 const dealsMenu = ref<HTMLDialogElement|null>(null);
 const dealsMenuOpen = ref(false);
 const isDealsMenu = (item: NavigationItem) => isV1 && item.to === "/deals";
+const communityMenu = ref<HTMLDialogElement|null>(null);
+const communityMenuOpen = ref(false);
+const isCommunityMenu = (item: NavigationItem) => isV1 && item.to === '/partner-stores';
+function closeCommunityMenu() {
+  if (communityMenu.value?.open) communityMenu.value.close();
+  communityMenuOpen.value = false;
+}
+function toggleCommunityMenu() {
+  if (communityMenuOpen.value) { closeCommunityMenu(); return; }
+  if (!communityMenu.value || !mobileViewport.value) return;
+  closeDealsMenu(); closeGroupMenu(); setAccountMenuOpen(false);
+  communityMenuOpen.value = true;
+  communityMenu.value.showModal();
+}
+function communityBackdrop(event: MouseEvent) {
+  const d = communityMenu.value;
+  if (!d || event.target !== d) return;
+  const r = d.getBoundingClientRect();
+  if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closeCommunityMenu();
+}
+const communitySections = [
+  { to:'/partner-stores', route:'partner-market', label:'Gian hàng liên kết', icon:Store },
+  { to:'/rao-vat', route:'classifieds', label:'Rao vặt', icon:Tag },
+  { to:'/group-orders', route:'group-orders', label:'Đặt hàng nhóm', icon:UsersRound },
+];
 const groupMenu=ref<HTMLDialogElement|null>(null), groupMenuOpen=ref(false), showRemoveMembers=ref(false);
-const groupContext=computed(()=>isV1&&route.name==='group-order'&&groupDock.value?.code===String(route.params.code||'')?groupDock.value:null);
-const isGroupMenu=(item:NavigationItem)=>!!groupContext.value && item.names.includes('group-order');
+const groupContext=computed(()=>isV1&&route.name==='group-order'&&groupDock.value?.code===String(route.params.code||'')&&groupDock.value.session===sessionRevision()?groupDock.value:null);
+const isGroupMenu=(item:NavigationItem)=>!isV1 && !!groupContext.value && item.names.includes('group-order');
 const groupActions=computed(()=>groupContext.value?.actions.filter(a=>!a.id.startsWith('remove:'))??[]);
 const removeActions=computed(()=>groupContext.value?.actions.filter(a=>a.id.startsWith('remove:'))??[]);
 const groupActionIcons:Record<string,Component>={invite:Link,copy:Copy,extend:Clock3,exit:CircleX};
@@ -111,7 +169,7 @@ function closeGroupMenu(){if(groupMenu.value?.open)groupMenu.value.close();group
 function toggleGroupMenu(){
   if(groupMenuOpen.value){closeGroupMenu();return;}
   if(!groupContext.value||!groupMenu.value||!mobileViewport.value)return;
-  closeDealsMenu();setAccountMenuOpen(false);groupMenuOpen.value=true;groupMenu.value.showModal();
+  closeDealsMenu();closeCommunityMenu();setAccountMenuOpen(false);groupMenuOpen.value=true;groupMenu.value.showModal();
 }
 function groupBackdrop(event:MouseEvent){const d=groupMenu.value;if(!d||event.target!==d)return;const r=d.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeGroupMenu();}
 function runGroupAction(action:GroupDockAction){
@@ -119,9 +177,10 @@ function runGroupAction(action:GroupDockAction){
   if(!current||current.disabled)return;closeGroupMenu();void nextTick(current.run);
 }
 watch(()=>groupContext.value?[groupContext.value.code,groupContext.value.roomId,groupContext.value.session].join(':'):'',closeGroupMenu);
-const isContextMenu = (item: NavigationItem) => isAccountMenu(item) || isDealsMenu(item) || isGroupMenu(item);
+const isContextMenu = (item: NavigationItem) => isAccountMenu(item) || isDealsMenu(item) || isCommunityMenu(item) || isGroupMenu(item);
 const selectedIndex = computed(() => items.value.findIndex(item =>
-  groupMenuOpen.value ? isGroupMenu(item) :
+  groupMenuOpen.value ? isCommunityMenu(item) :
+  communityMenuOpen.value ? isCommunityMenu(item) :
   dealsMenuOpen.value ? isDealsMenu(item) :
   accountMenuOpen.value ? isAccountMenu(item) :
   item.names.includes(String(route.name)) || (route.name === "storefront" && item.to === "/products")
@@ -138,7 +197,7 @@ function closeDealsMenu(){
 function toggleDealsMenu(){
   if(dealsMenuOpen.value){closeDealsMenu();return;}
   if(dealsMenu.value && window.matchMedia('(max-width:767px)').matches){
-    closeGroupMenu();setAccountMenuOpen(false);
+    closeGroupMenu();closeCommunityMenu();setAccountMenuOpen(false);
     dealsMenuOpen.value=true;dealsMenu.value.showModal();
     if(route.name !== "deals") void loadPartnerVouchers();
   }
@@ -161,17 +220,24 @@ async function jumpDeals(hash:string){
   target?.scrollIntoView({block:'start',behavior:'instant'});
 }
 let media:MediaQueryList|undefined;
-const onResize=()=>{mobileViewport.value=!!media?.matches;if(!media?.matches){closeDealsMenu();closeGroupMenu();}};
+const onResize=()=>{mobileViewport.value=!!media?.matches;if(!media?.matches){closeDealsMenu();closeGroupMenu();closeCommunityMenu();}};
 onMounted(()=>{if(isV1){media=window.matchMedia('(max-width:767px)');media.addEventListener('change',onResize);}});
-onBeforeUnmount(()=>{media?.removeEventListener('change',onResize);closeDealsMenu();closeGroupMenu();});
-watch(()=>route.fullPath,()=>{closeDealsMenu();closeGroupMenu();});
-watch(accountMenuAvailable, available => { if (!available) setAccountMenuOpen(false); });
+onBeforeUnmount(()=>{media?.removeEventListener('change',onResize);closeDealsMenu();closeGroupMenu();closeCommunityMenu();if(clockTimer)clearInterval(clockTimer);});
+watch(()=>route.fullPath,()=>{closeDealsMenu();closeGroupMenu();closeCommunityMenu();});
+watch(accountMenuAvailable, available => { if (!available) { setAccountMenuOpen(false); closeGroupMenu(); closeCommunityMenu(); } });
+watch(() => [connected.value, sessionRevision()], () => { closeGroupMenu(); closeCommunityMenu(); closeDealsMenu(); });
+watch(mobileViewport, mobile => {
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = undefined;
+  if (mobile && groupAccessory.value) { clock.value = Date.now(); clockTimer = setInterval(() => { clock.value = Date.now(); }, 1000); }
+});
 
 function handleItemClick(item: NavigationItem) {
+  if (isCommunityMenu(item)) { toggleCommunityMenu(); return; }
   if (isGroupMenu(item)) { toggleGroupMenu(); return; }
   if (isDealsMenu(item)) { toggleDealsMenu(); return; }
   if (isAccountMenu(item)) {
-    closeDealsMenu();closeGroupMenu();
+    closeDealsMenu();closeGroupMenu();closeCommunityMenu();
     setAccountMenuOpen(!accountMenuOpen.value);
     return;
   }
@@ -182,11 +248,27 @@ function handleItemClick(item: NavigationItem) {
 <template>
   <nav
     class="mobile-bnav mobile-bnav--flat"
-    :class="{ 'mobile-bnav--group-active': hasActiveGroup, 'mobile-bnav--auth': authDock }"
+    :class="{ 'mobile-bnav--group-active': !isV1 && hasActiveGroup, 'mobile-bnav--auth': authDock, 'mobile-bnav--split': isV1, 'mobile-bnav--accessory': !!groupAccessory }"
     aria-label="Điều hướng di động"
   >
-    <span v-if="isV1" class="bnav-active-track" :class="{ 'is-hidden': selectedIndex < 0 }"
-      :style="{ '--bnav-index': Math.max(0, selectedIndex) }" aria-hidden="true"><span /></span>
+    <Transition name="bnav-accessory">
+      <div v-if="groupAccessory" class="bnav-group-accessory" :data-shopping-group="groupBrowseControls && shoppingForGroup || undefined" :data-state="groupBrowseControls && shoppingForGroup ? (canShopForGroup ? 'ready' : 'paused') : undefined">
+        <RouterLink class="bnav-group-link" :to="'/group-order/'+encodeURIComponent(groupAccessory.inviteCode)"
+          :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" :data-testid="groupBrowseControls ? 'browse-group-shortcut' : undefined">
+          <span class="bnav-group-icon"><UsersRound :size="22" aria-hidden="true" /><span v-if="groupCount" class="bnav-badge show bnav-group-count" aria-hidden="true">{{ groupCount > 99 ? '99+' : groupCount }}</span></span>
+          <span class="bnav-group-copy"><strong>{{ groupAccessory.name || 'Đơn nhóm' }}</strong>
+            <small v-if="groupBrowseControls && shoppingForGroup"><span data-testid="group-shopping-mode">{{ groupAccessoryMode }}</span><span class="bnav-group-status">{{ groupAccessoryStatus }}</span></small>
+            <small v-else>{{ groupAccessory.members.length }} người · {{ groupAccessoryStatus }}</small></span>
+          <ChevronRight :size="18" aria-hidden="true" />
+        </RouterLink>
+        <button v-if="groupBrowseControls && shoppingForGroup" type="button" class="bnav-group-switch" @click="setShoppingMode('personal')">Mua cá nhân</button>
+        <button v-else-if="groupBrowseControls && canAddGroup()" type="button" class="bnav-group-switch" @click="setShoppingMode('group')">Mua nhóm</button>
+        <button v-if="groupContext && groupContext.code===groupAccessory.inviteCode" type="button" class="bnav-group-more" aria-label="Menu đặt hàng nhóm"
+          aria-haspopup="dialog" :aria-expanded="groupMenuOpen" aria-controls="mobile-group-menu" @click="toggleGroupMenu"><Ellipsis :size="22" aria-hidden="true" /></button>
+      </div>
+    </Transition>
+    <span v-if="isV1" class="bnav-active-track" :class="{ 'is-hidden': selectedIndex < 0 || selectedIndex >= 4 }"
+      :style="{ '--bnav-index': Math.min(3, Math.max(0, selectedIndex)) }" aria-hidden="true"><span /></span>
     <component
       :is="isContextMenu(item) ? 'button' : RouterLink"
       v-for="(item, index) in items"
@@ -194,8 +276,8 @@ function handleItemClick(item: NavigationItem) {
       :to="isContextMenu(item) ? undefined : item.to"
       :type="isContextMenu(item) ? 'button' : undefined"
       :aria-haspopup="isContextMenu(item) ? 'dialog' : undefined"
-      :aria-expanded="isGroupMenu(item) ? groupMenuOpen : isDealsMenu(item) ? dealsMenuOpen : isAccountMenu(item) ? accountMenuOpen : undefined"
-      :aria-controls="isGroupMenu(item) ? 'mobile-group-menu' : isDealsMenu(item) ? 'mobile-deals-menu' : isAccountMenu(item) ? 'mobile-account-menu' : undefined"
+      :aria-expanded="isCommunityMenu(item) ? communityMenuOpen : isGroupMenu(item) ? groupMenuOpen : isDealsMenu(item) ? dealsMenuOpen : isAccountMenu(item) ? accountMenuOpen : undefined"
+      :aria-controls="isCommunityMenu(item) ? 'mobile-community-menu' : isGroupMenu(item) ? 'mobile-group-menu' : isDealsMenu(item) ? 'mobile-deals-menu' : isAccountMenu(item) ? 'mobile-account-menu' : undefined"
       @click="handleItemClick(item)"
       class="bnav-item"
       :class="{
@@ -206,7 +288,7 @@ function handleItemClick(item: NavigationItem) {
       :aria-current="
         item.names.includes(String(route.name)) ? 'page' : undefined
       "
-      :aria-label="isGroupMenu(item) ? 'Menu đặt hàng nhóm' : isDealsMenu(item) ? 'Menu ưu đãi' : isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel || (isV1 ? (item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label) : undefined)"
+      :aria-label="isCommunityMenu(item) ? 'Menu cộng đồng' : isGroupMenu(item) ? 'Menu đặt hàng nhóm' : isDealsMenu(item) ? 'Menu ưu đãi' : isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel || (isV1 ? (item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label) : undefined)"
     >
       <span
         class="bnav-icon-wrap"
@@ -246,6 +328,16 @@ function handleItemClick(item: NavigationItem) {
         }}</span
       >
     </component>
+    <dialog v-if="isV1" ref="communityMenu" id="mobile-community-menu" class="mobile-context-sheet" aria-labelledby="mobile-community-title"
+      @close="communityMenuOpen=false" @click="communityBackdrop">
+      <div class="account-sheet-head"><h2 id="mobile-community-title">Cộng đồng</h2><button type="button" aria-label="Đóng menu cộng đồng" autofocus @click="closeCommunityMenu"><X :size="20" aria-hidden="true"/></button></div>
+      <div class="customer26-nav">
+        <RouterLink v-for="section in communitySections" :key="section.to" :to="section.to"
+          :aria-current="route.name===section.route || (section.route==='group-orders' && route.name==='group-order') ? 'page' : undefined" @click="closeCommunityMenu">
+          <component :is="section.icon" :size="22" aria-hidden="true"/><span>{{ section.label }}</span><ChevronRight :size="16" aria-hidden="true"/>
+        </RouterLink>
+      </div>
+    </dialog>
     <dialog v-if="isV1" ref="dealsMenu" id="mobile-deals-menu" class="mobile-context-sheet"
       aria-labelledby="mobile-deals-title" @close="dealsMenuOpen=false" @click="dealsBackdrop">
       <div class="account-sheet-head">
@@ -266,9 +358,9 @@ function handleItemClick(item: NavigationItem) {
         <template v-for="action in groupActions" :key="action.id">
           <button v-if="action.id==='exit'&&removeActions.length" type="button" class="group-dock-action" :aria-expanded="showRemoveMembers" aria-controls="mobile-group-remove-members" @click="showRemoveMembers=!showRemoveMembers"><UserRoundMinus :size="19" aria-hidden="true"/><span>Xóa thành viên</span><ChevronDown :size="15" aria-hidden="true"/></button>
           <div v-if="action.id==='exit'&&removeActions.length" v-show="showRemoveMembers" id="mobile-group-remove-members" class="group-dock-members">
-            <button v-for="member in removeActions" :key="member.id" type="button" class="group-dock-action" :disabled="member.disabled" @click="runGroupAction(member)"><UserRoundMinus :size="17" aria-hidden="true"/><span>{{member.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
+            <button v-for="member in removeActions" :key="member.id" type="button" class="group-dock-action is-destructive" :disabled="member.disabled" @click="runGroupAction(member)"><UserRoundMinus :size="17" aria-hidden="true"/><span>{{member.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
           </div>
-          <button type="button" class="group-dock-action" :disabled="action.disabled" @click="runGroupAction(action)"><component :is="groupActionIcons[action.id]" :size="19" aria-hidden="true"/><span>{{action.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
+          <button type="button" class="group-dock-action" :class="{ 'is-destructive': action.id==='exit' }" :disabled="action.disabled" @click="runGroupAction(action)"><component :is="groupActionIcons[action.id]" :size="19" aria-hidden="true"/><span>{{action.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
         </template>
       </div>
     </dialog>

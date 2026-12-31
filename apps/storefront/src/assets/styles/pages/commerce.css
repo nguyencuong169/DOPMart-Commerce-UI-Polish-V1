@@ -5047,7 +5047,7 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
 /* Mobile account menu stays in the existing bottom navigation. The desktop
    aside is the same component; native modal supplies focus trap and Escape. */
 @media (max-width: 767px) {
-  html:has(:is(dialog#mobile-account-menu,dialog#mobile-deals-menu)[open]) body { overflow: hidden; }
+  html:has(:is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu)[open]) body { overflow: hidden; }
   :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) {
     position: fixed;
     inset: auto 0 0;
@@ -5065,7 +5065,7 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
     box-shadow: var(--commerce-panel-shadow);
   }
   :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet):not([open]) { display: none; }
-  :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)::backdrop {
+  :is(dialog#mobile-account-menu,dialog#mobile-deals-menu,dialog#mobile-community-menu,dialog#mobile-group-menu)::backdrop {
     background: color-mix(in srgb, var(--commerce-ink) 42%, transparent);
   }
   .account-sheet-head {
@@ -5079,7 +5079,6 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
     padding-block-end: var(--space-2);
     background: var(--commerce-paper);
   }
-  .mobile-bnav > dialog.mobile-context-sheet .customer26-nav a[data-voucher-issuer] { color:var(--voucher-accent); }
   .account-sheet-head h2 { font: var(--commerce-panel-title-font); }
   .account-sheet-head button {
     display: grid;
