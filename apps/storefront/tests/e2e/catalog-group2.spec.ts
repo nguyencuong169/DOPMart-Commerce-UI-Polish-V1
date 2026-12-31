@@ -170,10 +170,11 @@ test('wide V1 catalog shares PDP media scale and centers partial rows with its o
     await expect(related).toBeVisible();
     const relatedCard = await related.boundingBox();
     const relatedMedia = await related.locator('.product-media').boundingBox();
-    // Wide catalog has six slots; the independent PDP rail retains five.
+    // Both rails share the same rule, based on their own available width.
     const relatedRail=(await carousel.boundingBox())!;
-    expect(Math.abs(relatedCard!.width-(relatedRail.width-4*parseFloat(gap))/5)).toBeLessThan(4);
-    if(expectedColumns===5)expect(Math.abs(listCard!.width-relatedCard!.width)).toBeLessThan(3);
+    const relatedColumns=width>=1440 && relatedRail.width>=1280?6:5;
+    expect(Math.abs(relatedCard!.width-(relatedRail.width-(relatedColumns-1)*parseFloat(gap))/relatedColumns)).toBeLessThan(4);
+    if(expectedColumns===relatedColumns)expect(Math.abs(listCard!.width-relatedCard!.width)).toBeLessThan(3);
     expect(Math.abs(listMedia!.height-relatedMedia!.height)).toBeLessThan(2);
     expect(await carousel.evaluate(el=>getComputedStyle(el).columnGap)).toBe(gap);
     await page.unroute('**/api/products/poca-1');

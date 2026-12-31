@@ -1023,38 +1023,7 @@
   padding-block: var(--home-space);
 }
 
-/* Step 4: Consistent 5 / 4 / 3 / 2 product shelf grid rhythm across V1 Home */
-#storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
-  gap: var(--space-4);
-}
-@media (min-width: 1280px) {
-  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
-    --commerce-product-columns: 5;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-@media (min-width: 960px) and (max-width: 1279px) {
-  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
-    --commerce-product-columns: 4;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-}
-@media (min-width: 768px) and (max-width: 959px) {
-  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
-    --commerce-product-columns: 3;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-}
-@media (max-width: 767px) {
-  #storefront-view.commerce-home .commerce-shelf-grid.commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) {
-    --commerce-product-columns: 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-}
-
+/* Standard shelf columns and gaps are owned by the common rail rules. */
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .home-mood, .home-community, .commerce-shelf, #home-voucher-break.home-reward) > .container {
   box-sizing: border-box;
   width: 100%;

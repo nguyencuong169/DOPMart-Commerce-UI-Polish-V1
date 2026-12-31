@@ -186,8 +186,8 @@
    Keep the normal card footprint and center incomplete rows. */
 @media (min-width:768px) {
   .storefront-layout #storefront-view.commerce-home #combo-shelf .commerce-grid-rail .commerce-combo-grid {
-    --combo-gap:clamp(10px, 1.25vw, 20px);
-    --combo-columns:min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+    --combo-gap:var(--commerce-grid-gap);
+    --combo-columns:var(--commerce-card-columns);
     display:flex; flex-wrap:wrap; justify-content:center; gap:var(--combo-gap);
   }
   .storefront-layout #storefront-view.commerce-home #combo-shelf .commerce-combo-grid > .product-card {

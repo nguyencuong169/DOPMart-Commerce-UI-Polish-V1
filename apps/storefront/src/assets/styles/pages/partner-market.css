@@ -100,9 +100,47 @@
   .market-v1 .pm1-preview-count[data-preview-limit="4"] { display:block; }
 }
 @container (width >= 980px) {
-  .market-v1 .pm1-cards { grid-template-columns:repeat(var(--v1-wide-card-count,5),minmax(0,1fr)); gap:var(--v1-wide-card-gap,16px); }
+  .market-v1 .pm1-cards { grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--v1-wide-card-gap,16px); }
   .market-v1 .pm1-cards > :nth-child(n+6) { display:none; }
   .market-v1 .pm1-preview-count[data-preview-limit="5"] { display:block; }
+}
+/* Desktop V1 linked stalls reserve one standard column for the awning.
+   The remaining preview tracks and label use the same outer rail threshold. */
+@media (min-width:1280px) {
+  @container commerce-card-rail (min-width:1000px) {
+    .market-v1 .pm1-row {
+      --stall-preview-count:calc(var(--commerce-product-columns) - 1);
+      grid-template-columns:minmax(0,calc((100cqw - (var(--commerce-product-columns) - 1) * var(--commerce-grid-gap)) / var(--commerce-product-columns))) minmax(0,1fr);
+    }
+    .market-v1 .pm1-row .pm1-cards {
+      display:flex; flex-wrap:wrap; justify-content:center;
+      gap:var(--commerce-grid-gap);
+    }
+    .market-v1 .pm1-row .pm1-cards > * {
+      flex:0 0 calc((100% - (var(--stall-preview-count) - 1) * var(--commerce-grid-gap)) / var(--stall-preview-count));
+      min-inline-size:0;
+    }
+  }
+}
+@media (1280px <= width < 1440px) {
+  @container commerce-card-rail (min-width:1000px) {
+    .market-v1 .pm1-row .pm1-cards > :nth-child(n+5) {display:none;}
+    .market-v1 .pm1-row .pm1-preview-count {display:none;}
+    .market-v1 .pm1-row .pm1-preview-count[data-preview-limit="4"] {display:block;}
+  }
+}
+@media (min-width:1440px) {
+  @container commerce-card-rail (1000px <= width < 1280px) {
+    .market-v1 .pm1-row .pm1-cards > :nth-child(n+5) {display:none;}
+    .market-v1 .pm1-row .pm1-preview-count {display:none;}
+    .market-v1 .pm1-row .pm1-preview-count[data-preview-limit="4"] {display:block;}
+  }
+}
+@media (min-width:1440px) {
+  @container commerce-card-rail (min-width:1280px) {
+    .market-v1 .pm1-row .pm1-preview-count {display:none;}
+    .market-v1 .pm1-row .pm1-preview-count[data-preview-limit="5"] {display:block;}
+  }
 }
 .market-v1 .v2-booth-empty-menu { display:flex; gap:var(--space-2); align-items:center; color:var(--commerce-muted); padding:12px 0; }
 

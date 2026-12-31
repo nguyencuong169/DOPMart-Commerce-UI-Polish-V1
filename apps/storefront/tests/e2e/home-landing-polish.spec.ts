@@ -625,6 +625,7 @@ test('V1 linked stall rails match desktop catalogue cards and a compact, reachab
   const first=market.locator('.community-panel--market').first();
   const cue=first.locator('.community-swipe-cue');
   await expect(cue).toBeVisible();
+  await expect(first.locator('.community-stall-awning span').first()).toHaveCSS('height','25px');
   const intro=await first.locator('.community-stall-intro').evaluate(el=>{
     const title=el.querySelector('h3')!.getBoundingClientRect(),cta=el.querySelector('.community-stall-cta')!.getBoundingClientRect();
     return {titleRight:title.right,ctaLeft:cta.left,ctaHeight:cta.height,
@@ -794,6 +795,15 @@ test('V1 stall information width stays independent of 1, 2 or 3 products',async(
     for(const width of [390,768,1024,1280,1440,1920]){
       await page.setViewportSize({width,height:900});
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+      if(width>=1024){
+        // A viewport resize can be reported before the container's second
+        // style pass. Wait for the measured rail and its density to agree.
+        await expect.poll(()=>rows.evaluateAll(els=>els.map(el=>{
+          const rail=el.parentElement!.clientWidth;
+          const expected=innerWidth>=1440&&rail>=1280?6:innerWidth>=1280&&rail>=1000?5:innerWidth>=960&&rail>=810?4:innerWidth>=768&&rail>=520?3:2;
+          return Number.parseInt(getComputedStyle(el).getPropertyValue('--commerce-product-columns'))===expected;
+        }))).toEqual([true,true]);
+      }
       const geometry=await rows.evaluateAll(els=>els.map(el=>{
         const w=el.querySelector('.community-stall-intro')!.getBoundingClientRect().width;
         const rail=el.querySelector('.community-offers')!.getBoundingClientRect();
@@ -802,7 +812,7 @@ test('V1 stall information width stays independent of 1, 2 or 3 products',async(
       }));
       expect(geometry[0]!.w).toBeCloseTo(geometry[1]!.w,0);
       if(count===1)widths.set(width,geometry[0]!.w);
-      else expect(geometry[0]!.w,'fixed width at '+width+' / '+count).toBeCloseTo(widths.get(width)!,0);
+      else await expect.poll(()=>rows.first().locator('.community-stall-intro').evaluate(el=>el.getBoundingClientRect().width),{message:'fixed width at '+width+' / '+count}).toBeCloseTo(widths.get(width)!,0);
       if(width>=1024||count<=2)expect(geometry.every(x=>x.centered),'centered '+width+'/'+count).toBeTruthy();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     }
@@ -1135,10 +1145,20 @@ test('V1 Home a single seller retains one real stall and editorial shelves exclu
     await expect(market.locator('.community-offers > .product-card')).toHaveCount(5);
     await expect(page.locator('#new-shelf [data-partner-card=true],#sale-shelf [data-partner-card=true],#best-shelf [data-partner-card=true]')).toHaveCount(0);
     const rail=market.locator('.community-offers');
-    await expect.poll(()=>rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
     const cue=market.getByRole('button',{name:/Xem thêm sản phẩm/});
-    await cue.click();
-    await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<=2)).toBe(true);
+    const row=market.locator('.community-panel--market');
+    const railWidth=await row.evaluate(el=>el.parentElement!.clientWidth);
+    const slots=width>=1440&&railWidth>=1280?5:width>=1280&&railWidth>=1000?4:width>=1024?3:2;
+    const shown=await rail.evaluate(el=>{ const box=el.getBoundingClientRect(); return [...el.children].filter(card=>{const r=card.getBoundingClientRect();return r.left>=box.left-2&&r.right<=box.right+2;}).length; });
+    expect(shown).toBe(slots);
+    if(slots<5){
+      await expect.poll(()=>rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+      await cue.click();
+      await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<=2)).toBe(true);
+    }else{
+      await expect(cue).toBeHidden();
+      expect(await rail.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(2);
+    }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });

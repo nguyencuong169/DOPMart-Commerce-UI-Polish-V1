@@ -1780,10 +1780,6 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
 #pdp-view .pdp-combo-navigation a:hover { color:var(--commerce-action); border-color:var(--commerce-action); }
 #pdp-view .pdp-combo-navigation a:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 
-@media (min-width: 960px) {
-  #pdp-view .pdp-related-carousel { --carousel-cols: 5; }
-}
-
 /* A short shelf keeps ordinary card widths without an empty full-width panel. */
 #pdp-view .pdp25-related.pdp25-related--short {
   width: min(100%, 35rem);

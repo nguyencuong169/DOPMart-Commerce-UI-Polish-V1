@@ -99,6 +99,10 @@ const comboRecoveryReason=computed<string>((previous)=>{
 });
 const comboRecoveryLabel=computed(()=>combosError.value?'Thử lại combo':'Kiểm tra lại combo');
 
+const v1MixedPage=computed(()=>!v2 && !isComboView.value &&
+  pageItems.value.some(item=>item.category==='combo') &&
+  pageItems.value.some(item=>item.category!=='combo'));
+const v1OnlyCombos=computed(()=>!v2 && pageItems.value.length>0 && pageItems.value.every(item=>item.category==='combo'));
 const searchComboCount=computed(()=>v3GroupedSearch.value ? filtered.value.filter(item=>item.category==='combo').length : 0);
 const searchSections=computed(()=>[
   { id:'singles', label:'Sản phẩm lẻ', items:pageItems.value.filter(item=>item.category!=='combo') },
@@ -766,6 +770,16 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                   @click="retryCatalog" />
               </template>
             </EmptyState>
+            <template v-else-if="v1MixedPage">
+              <template v-for="section in searchSections" :key="section.id">
+                <h2 class="catalog-card-kind-heading" :id="'catalog-kind-'+section.id">{{ section.id === 'combos' && !catalog.query.trim() ? 'Combo' : section.label }}</h2>
+                <div class="product-grid commerce-adaptive-grid" role="region" :aria-labelledby="'catalog-kind-'+section.id"
+                  :class="{ 'commerce-adaptive-grid--combo': section.id === 'combos' }">
+                  <ProductGrid :items="section.items" :keep-order="true" :eager-count="4"
+                    :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()" @wish="actions.toggleWish" />
+                </div>
+              </template>
+            </template>
             <div v-else-if="searchComboCount" class="v3-catalog-search-sections">
               <section v-for="section in searchSections" :key="section.id" :aria-labelledby="'catalog-search-'+section.id">
                 <h2 :id="'catalog-search-'+section.id">{{ section.label }}</h2>
@@ -777,7 +791,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 </div>
               </section>
             </div>
-            <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
+            <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView || v1OnlyCombos }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"
                   :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()"
                   @wish="actions.toggleWish"

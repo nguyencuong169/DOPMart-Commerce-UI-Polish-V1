@@ -121,7 +121,7 @@ describe('V1 market stalls and purchase guard', () => {
     const compact=selectHomeMarketRows([a], 'new', true);
     expect(compact.map(row=>row.store?.id)).toEqual(['one']);
     expect(compact[0]?.offers.map(offer=>offer.productId)).toEqual(['a','b','c','d','e']);
-    expect(selectHomeMarketRows([a,b], 'new', true)).toEqual(multiple);
+    expect(selectHomeMarketRows([a,b], 'new', true).map(row=>row.offers.length)).toEqual([5,2]);
     const imbalanced=selectHomeMarketRows([
       store('small',[product('a','small')]),
       store('large',['b','c','d'].map(id=>product(id,'large'))),

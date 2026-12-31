@@ -123,26 +123,43 @@ test('V1 shopping rails use their own responsive columns and home deals preview 
   const saleItems = Array.from({length: 12}, (_, k) =>
     base('sku-qa-sale-'+k, 'Ưu đãi '+k, {homeShelf:'sale', isNew:false, oldPrice:15000}));
   await page.route('**/api/products', route => route.fulfill({ json: [...saleItems, ...products.filter(p=>p.category==='combo')] }));
-  for (const [width, count] of [[390,2],[1280,4],[1366,5],[1440,6],[1920,6]]) {
+  for (const width of [320,390,768,1024,1280,1366,1440,1920,2560]) {
     await page.setViewportSize({width,height:900});
-    for (const [url, selector, columns] of [
-      ['/products','#catalog-results .product-grid',width >= 1280 ? 5 : count],
-      ['/products?category=combo','#catalog-results .product-grid',Math.max(1,count-1)],
-      ['/deals','#deals-hot-grid',width >= 1280 ? 5 : count],
-      ['/','#sale-shelf .home-deals-tiles',width >= 1280 ? 5 : count],
+    for (const [url, selector, combo] of [
+      ['/products','#catalog-results .product-grid',false],
+      ['/products?category=combo','#catalog-results .product-grid',true],
+      ['/deals','#deals-hot-grid',false],
+      ['/','#sale-shelf .home-deals-tiles',false],
     ] as const) {
       await page.goto(url);
       const grid=page.locator(selector).first();
       await expect(grid.locator('.product-card:not(.loading)').first()).toBeVisible();
-      // Full-width Catalog has six slots when the actual rail permits; ordinary Home/Deals rails keep five.
-      const expected=url==='/products'&&width>=1440&&(await grid.boundingBox())!.width>=1280?6:columns;
-      expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(expected);
+      const rail=await grid.evaluate(el=>el.closest('.commerce-grid-rail')!.clientWidth);
+      const base=width>=1440&&rail>=1280?6:width>=1280&&rail>=1000?5:width>=960&&rail>=810?4:width>=768&&rail>=520?3:2;
+      const expected=combo?Math.max(1,base-1):base;
+      expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width+' rail '+rail).toBe(expected);
+      if(url==='/products'){
+        const comboGrid=page.locator('#catalog-results .product-grid.commerce-adaptive-grid--combo');
+        await expect(comboGrid.locator('.commerce-combo-card')).toHaveCount(3);
+        expect(await comboGrid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length)).toBe(Math.max(1,base-1));
+        await expect(grid.locator('.commerce-combo-card')).toHaveCount(0);
+      }
       if (url==='/') {
-        // One full row (two rows of two on phones), never a lone offer below.
-        await expect(grid.locator('.product-card:visible')).toHaveCount(columns === 2 ? 4 : columns);
+        await expect(grid.locator('.product-card:visible')).toHaveCount(expected===2?4:expected===3?6:expected);
         const band=page.locator('#home-voucher-break');
         expect(await band.evaluate(e=>e.clientWidth===e.parentElement?.clientWidth)).toBe(true);
+        await grid.scrollIntoViewIfNeeded();
+        if ([390,1440,1920].includes(width)) await grid.screenshot({path:test.info().outputPath('home-products-'+width+'.png')});
+        if(width>=768) {
+          const combos=page.locator('#combo-shelf .commerce-combo-grid');
+          const layout=await combos.evaluate(el=>{
+            const card=el.querySelector('.product-card')!.getBoundingClientRect();
+            return (el.clientWidth+parseFloat(getComputedStyle(el).columnGap))/(card.width+parseFloat(getComputedStyle(el).columnGap));
+          });
+          expect(Math.abs(layout-Math.max(1,base-1))).toBeLessThan(.1);
+        }
       }
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     }
   }
 });

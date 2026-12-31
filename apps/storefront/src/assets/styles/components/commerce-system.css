@@ -148,55 +148,78 @@
 
 
 /* --- Commerce Adaptive Grid (commerce-adaptive-grid.css) --- */
-/* V1 shopping-card density, based on the usable rail, not just viewport.
-   Full ordinary shelves match the PDP recommendation cards. The combo
-   geometry remains independent, including its existing responsive tracks. */
+/* V1 inventory-card density follows the usable rail. Standard products
+   have 2/3/4/5/6 slots; combo-only shelves reserve one fewer (at least one).
+   A mixed shelf containing combos caps at five without reordering items. */
 .storefront-layout {
-  --v1-wide-card-count: 5;
+  --v1-wide-card-count: 6;
   --v1-wide-card-gap: 16px;
   --v1-card-media-height: clamp(164px, 13vw, 200px);
 }
-.commerce-grid-rail {
+.commerce-grid-rail,
+.storefront-layout .dop-carousel--product,
+.home-community--v1 .community-market,
+.market-v1 .pm1-list {
   container: commerce-card-rail / inline-size;
 }
-
+.commerce-adaptive-grid,
+.storefront-layout .dop-carousel--product > .dop-carousel-track,
+.home-community--v1 .community-panel--market,
+.market-v1 .pm1-row {
+  --commerce-product-columns: 2;
+  --commerce-grid-gap: clamp(10px, 1.25vw, 20px);
+}
 .storefront-layout :is(#catalog-view, #storefront-view, #deals-view, #cart-view, #pdp-view, #account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid {
   display: grid;
-  grid-template-columns: repeat(min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0))), minmax(0, 1fr));
-  gap: var(--commerce-grid-gap, clamp(10px, 1.25vw, 20px));
+  grid-template-columns: repeat(var(--commerce-card-columns), minmax(0, 1fr));
+  gap: var(--commerce-grid-gap);
 }
-
+.commerce-adaptive-grid {
+  --commerce-max-columns: var(--v1-wide-card-count);
+  --commerce-card-columns: max(1, min(var(--commerce-max-columns), calc(var(--commerce-product-columns) - var(--commerce-column-offset, 0))));
+}
 .commerce-adaptive-grid--combo {
   --commerce-column-offset: 1;
 }
-.commerce-adaptive-grid:not(.commerce-adaptive-grid--combo) {
-  --commerce-max-columns: var(--v1-wide-card-count);
+.commerce-adaptive-grid:has(.commerce-combo-card),
+.commerce-adaptive-grid--combo {
+  --commerce-max-columns: 5;
 }
-
-/* Use the actual content rail as well as the screen width: an account or
-   sidebar rail does not squeeze in the same number of cards as a full page. */
+.storefront-layout .dop-carousel--product > .dop-carousel-track {
+  --carousel-cols: min(var(--commerce-product-columns), var(--carousel-max-columns, 6));
+  --carousel-gap: var(--commerce-grid-gap);
+}
+.storefront-layout .dop-carousel--product > .dop-carousel-track:has(> .commerce-combo-card) {
+  --carousel-max-columns: 5;
+}
 @media (min-width: 768px) {
   @container commerce-card-rail (min-width: 520px) {
-    .commerce-adaptive-grid { --commerce-product-columns: 3; }
+    .storefront-layout :is(.commerce-adaptive-grid, .dop-carousel--product > .dop-carousel-track, .home-community--v1 .community-panel--market, .market-v1 .pm1-row) { --commerce-product-columns: 3; }
   }
 }
 @media (min-width: 960px) {
   @container commerce-card-rail (min-width: 810px) {
-    .commerce-adaptive-grid { --commerce-product-columns: 4; }
+    .storefront-layout :is(.commerce-adaptive-grid, .dop-carousel--product > .dop-carousel-track, .home-community--v1 .community-panel--market, .market-v1 .pm1-row) { --commerce-product-columns: 4; }
   }
 }
-@media (min-width: 1360px) {
-  @container commerce-card-rail (min-width: 1180px) {
-    .commerce-adaptive-grid { --commerce-product-columns: 5; }
+@media (min-width: 1280px) {
+  @container commerce-card-rail (min-width: 1000px) {
+    .storefront-layout :is(.commerce-adaptive-grid, .dop-carousel--product > .dop-carousel-track, .home-community--v1 .community-panel--market, .market-v1 .pm1-row) {
+      --commerce-product-columns: 5;
+      --commerce-grid-gap: var(--v1-wide-card-gap);
+    }
+    .commerce-adaptive-grid:not(.commerce-adaptive-grid--combo) .commerce27-skeleton-media {
+      height:var(--v1-card-media-height);
+      min-height:0;
+      aspect-ratio:auto;
+    }
   }
 }
 @media (min-width: 1440px) {
   @container commerce-card-rail (min-width: 1280px) {
-    .commerce-adaptive-grid { --commerce-product-columns: 6; }
-    #catalog-view.v1-catalog-unified .commerce-adaptive-grid {
-      --commerce-product-columns:6;
-      --commerce-max-columns:6;
-      --commerce-grid-gap:var(--v1-wide-card-gap);
+    .storefront-layout :is(.commerce-adaptive-grid, .dop-carousel--product > .dop-carousel-track, .home-community--v1 .community-panel--market, .market-v1 .pm1-row) {
+      --commerce-product-columns: 6;
+      --commerce-grid-gap: var(--v1-wide-card-gap);
     }
   }
 }
@@ -207,7 +230,7 @@
   #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid--combo > .commerce-combo-card:only-child {
     grid-column: 1 / -1;
     justify-self: center;
-    --combo-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+    --combo-columns: var(--commerce-card-columns);
     inline-size: calc((100% - (var(--combo-columns) - 1) * var(--commerce-grid-gap, clamp(10px, 1.25vw, 20px))) / var(--combo-columns));
   }
 }
@@ -235,55 +258,35 @@
   }
 }
 
-/* One-row editorial previews have an explicit "Xem tất cả" entry.
-   Hide only the overflow cards, never an incomplete sixth on desktop.
-   The product detail page retains its full wide-screen history. */
+/* One-row editorial and ordinary recent previews on desktop. Phone history swipes. */
 @media (960px <= width < 1280px) {
-  @container commerce-card-rail (width >= 810px) {
-    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5 of .product-card) { display:none; }
+  @container commerce-card-rail (min-width: 810px) {
+    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
   }
 }
 @media (min-width: 1280px) {
   @container commerce-card-rail (810px <= width < 1000px) {
-    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5 of .product-card) { display:none; }
+    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+5 of .product-card) { display:none; }
   }
+}
+@media (1280px <= width < 1440px) {
   @container commerce-card-rail (min-width: 1000px) {
-    .commerce-adaptive-grid:not(.commerce-adaptive-grid--combo),
-    .commerce28-home-recent .commerce-adaptive-grid {
-      --commerce-product-columns: var(--v1-wide-card-count);
-      --commerce-grid-gap: var(--v1-wide-card-gap);
-    }
-    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo):not([data-discovery="recent"] *) > .product-card:nth-child(n+6 of .product-card) { display:none; }
-    .commerce-adaptive-grid:not(.commerce-adaptive-grid--combo) .commerce27-skeleton-media {
-      height:var(--v1-card-media-height);
-      min-height:0;
-      aspect-ratio:auto;
-    }
+    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
   }
 }
-
-/* All ordinary product carousels (PDP and cart recommendations) share
-   the same five desktop slots. Category and allocation carousels are separate. */
-@media (min-width:1280px) {
-  .storefront-layout :is(.pdp-related-carousel, .dop-carousel--product:has(> .cart-cross-sell-carousel)) {
-    --carousel-cols:var(--v1-wide-card-count);
-    --carousel-gap:var(--v1-wide-card-gap);
+@media (min-width: 1440px) {
+  @container commerce-card-rail (1000px <= width < 1280px) {
+    :is(.commerce-adaptive-grid--home, .commerce28-home-recent .commerce-adaptive-grid):not(.commerce-adaptive-grid--combo):not(:has(.commerce-combo-card)) > .product-card:nth-child(n+6 of .product-card) { display:none; }
   }
 }
-
 .commerce-adaptive-grid.deals-filtered-combos {
   margin-block-start: clamp(14px, 2vw, 28px);
-}
-
-/* History uses regular slots even when every viewed product is a combo. */
-.commerce28-home-recent .commerce-adaptive-grid {
-  --commerce-column-offset: 0;
 }
 
 /* The grid centering rules below skip rows containing combos. */
 .storefront-layout :is(#storefront-view #best-shelf, .commerce28-home-recent:has(.commerce-combo-card), #cart-view:has(.cart-empty-panel)) .commerce-grid-rail .product-grid.commerce-adaptive-grid {
   --v1-balanced-gap: var(--commerce-grid-gap, clamp(10px, 1.25vw, 20px));
-  --v1-balanced-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+  --v1-balanced-columns: var(--commerce-card-columns);
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -326,15 +329,15 @@
 }
 
 
-/* The full catalogue has six ordinary slots; incomplete rows remain centred. */
+/* Wide ordinary shelves have six slots; incomplete rows remain centred. */
 @media (min-width:1440px) {
   @container commerce-card-rail (min-width:1280px) {
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(1)) > .commerce-product-card:nth-last-child(-n + 1) { --last-row-shift-6: 2.5; }
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(2)) > .commerce-product-card:nth-last-child(-n + 2) { --last-row-shift-6: 2; }
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(3)) > .commerce-product-card:nth-last-child(-n + 3) { --last-row-shift-6: 1.5; }
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(4)) > .commerce-product-card:nth-last-child(-n + 4) { --last-row-shift-6: 1; }
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(5)) > .commerce-product-card:nth-last-child(-n + 5) { --last-row-shift-6: 0.5; }
-    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))) > .commerce-product-card { inset-inline-start:calc((100% + var(--commerce-grid-gap)) * var(--last-row-shift-6,0)); }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(1)) > .commerce-product-card:nth-last-child(-n + 1) { --last-row-shift-6: 2.5; }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(2)) > .commerce-product-card:nth-last-child(-n + 2) { --last-row-shift-6: 2; }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(3)) > .commerce-product-card:nth-last-child(-n + 3) { --last-row-shift-6: 1.5; }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(4)) > .commerce-product-card:nth-last-child(-n + 4) { --last-row-shift-6: 1; }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(5)) > .commerce-product-card:nth-last-child(-n + 5) { --last-row-shift-6: 0.5; }
+    .storefront-layout .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))) > .commerce-product-card { inset-inline-start:calc((100% + var(--commerce-grid-gap)) * var(--last-row-shift-6,0)); }
   }
 }
 

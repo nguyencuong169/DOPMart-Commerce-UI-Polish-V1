@@ -78,7 +78,8 @@ test('wide V1 catalog renders 24 items across six columns with pagination',async
   await page.goto('/products?ui=v1');
   const grid=page.locator('#catalog-view .catalog213-results > .product-grid');
   await expect(grid.locator('.commerce-product-card')).toHaveCount(24);
-  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
+  await expect(grid.filter({hasNot:page.locator('.commerce-combo-card')}).first()).toBeVisible();
+  expect(await grid.evaluateAll(els=>els.map(el=>({combo:el.classList.contains('commerce-adaptive-grid--combo'),columns:getComputedStyle(el).gridTemplateColumns.split(' ').length})))).toEqual([{combo:false,columns:6},{combo:true,columns:5}]);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
 

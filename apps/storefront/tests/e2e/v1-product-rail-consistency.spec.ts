@@ -67,7 +67,7 @@ async function measure(page:Page, selector:string, auditedArt=false) {
     const cards=[...el.querySelectorAll<HTMLElement>('.commerce-product-card')].filter(c=>c.getBoundingClientRect().width>0);
     const first=cards[0].getBoundingClientRect(), media=cards[0].querySelector('.product-media')!.getBoundingClientRect();
     const row=cards.filter(c=>{const r=c.getBoundingClientRect();return Math.abs(r.top-first.top)<2&&r.right<=bounds.right+3;});
-    return {rail:bounds.width,width:first.width,media:media.height,gap:parseFloat(styles.columnGap),
+    return {rail:bounds.width,outerRail:el.closest(".pm1-list")?.clientWidth??bounds.width,width:first.width,media:media.height,gap:parseFloat(styles.columnGap),
       firstRow:row.length,priceSize:getComputedStyle(cards[0].querySelector('.price-now')!).fontSize,
       photoPadding:getComputedStyle(cards[0].querySelector('.product-media')!).padding,
       cardPadding:getComputedStyle(cards[0]).padding,
@@ -75,10 +75,10 @@ async function measure(page:Page, selector:string, auditedArt=false) {
   });
 }
 
-test('V1 full product shelves retain common media, with six wide catalog slots',async({page})=>{
+test('V1 full product shelves retain common media and rail-based six-slot density',async({page})=>{
   test.setTimeout(120_000);
   const fillCart=await setup(page,undefined,true);
-  for(const width of [1440,1920,390]){
+  for(const width of [1280,1366,1440,1920,390]){
     await page.setViewportSize({width,height:900});
     await page.goto('/products');
     const ref=await measure(page,'#catalog-results .commerce-adaptive-grid',true);
@@ -106,14 +106,18 @@ test('V1 full product shelves retain common media, with six wide catalog slots',
       expect(g.photoPadding,selector).toBe(ref.photoPadding);
       expect(g.cardPadding,selector).toBe(ref.cardPadding);
       if(width>=1280){
-        expect(g.firstRow,selector).toBeLessThanOrEqual(5);
-        if(g.rail>=1000&&g.total>=5){
-          expect(g.firstRow,selector).toBe(5);
+        const available=selector.includes('pm1-cards')?g.outerRail:g.rail;
+        const slots=width>=1440&&available>=1280?6:available>=1000?5:available>=810?4:available>=520?3:2;
+        const expected=selector.includes('pm1-cards')?slots-1:slots;
+        expect(g.firstRow,selector+' @ '+width).toBe(Math.min(expected,g.total));
+        if(available>=1000){
           expect(g.gap,selector).toBe(16);
-          // All standalone product cards now use the catalogue media scale.
-          const expectedMedia=ref.media;
-          expect(Math.abs(g.media-expectedMedia),selector).toBeLessThan(2);
-          expect(Math.abs(g.width-(g.rail-4*g.gap)/5),selector).toBeLessThan(4);
+          expect(Math.abs(g.media-ref.media),selector).toBeLessThan(2);
+          // Track width excludes the scrollbar/padding (carousel uses a 2px inset).
+          expect(Math.abs(g.width-(g.rail-(expected-1)*g.gap)/expected),selector).toBeLessThan(4);
+        }
+        if(width===1440 && ['#new-shelf .commerce-adaptive-grid','#sale-shelf .commerce-adaptive-grid','.market-v1 .pm1-cards'].includes(selector)){
+          await page.locator(selector).first().screenshot({path:test.info().outputPath(selector.includes('new-shelf')?'home-new-1440.png':selector.includes('sale-shelf')?'home-deals-1440.png':'market-1440.png')});
         }
       }
     }
@@ -122,18 +126,19 @@ test('V1 full product shelves retain common media, with six wide catalog slots',
   await page.setViewportSize({width:1920,height:900});
   await page.goto('/cart');
   const cross=await measure(page,'.cart-cross-sell-carousel',true);
-  expect(cross.firstRow).toBe(5);
+  expect(cross.firstRow).toBe(6);
   expect(cross.gap).toBe(16);
-  expect(cross.total).toBeGreaterThan(5);
+  expect(cross.total).toBeGreaterThan(6);
 });
 
 test('V1 recent home shelf keeps desktop rows and one swipeable phone rail',async({page})=>{
   await setup(page);
   await page.goto('/');
   const selector='.commerce28-home-recent .commerce28-grid';
-  for(const [width,firstRow,total] of [[1440,5,5],[1280,5,5],[1279,4,4],[768,3,6],[390,2,6]]){
+  for(const [width,firstRow,total] of [[1440,6,6],[1280,5,5],[1279,4,4],[768,3,6],[390,2,6]]){
     await page.setViewportSize({width,height:900});
-    expect(await measure(page,selector),String(width)).toMatchObject({firstRow,total});
+    await page.locator(selector).evaluate(el=>el.scrollLeft=0);
+    await expect.poll(()=>measure(page,selector),{message:String(width)}).toMatchObject({firstRow,total});
   }
   const rail=page.locator(selector);
   expect(await rail.evaluate(el=>{
@@ -168,7 +173,7 @@ test('V1 home recommendations exclude actual contextual cards without changing e
   await market.scrollIntoViewIfNeeded();
   await expect(market.locator('.product-card:visible')).toHaveCount(6);
   const personal=page.locator('#personal-shelf .product-card:visible');
-  await expect(personal).toHaveCount(5);
+  await expect(personal).toHaveCount(6);
   const read=()=>page.evaluate(()=>{
     const ids=(selector:string)=>[...document.querySelectorAll<HTMLElement>(selector+' .product-card')].flatMap(c=>{
       const a=c.querySelector<HTMLAnchorElement>('a.product-title');const id=a&&new URL(a.href).searchParams.get('id');

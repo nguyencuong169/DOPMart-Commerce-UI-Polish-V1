@@ -65,7 +65,7 @@ test('Combo cards keep a visible frame across home and the dedicated catalog', a
   }
 });
 
-test('V1 catalog uses six wide cards; editorial and combo geometry stay independent', async ({page}) => {
+test('V1 standard shelves use six wide cards while combo rails reserve one slot', async ({page}) => {
   const ordinary = Array.from({length:8}, (_, i) => item('shelf-'+i, 'Món ưu đãi '+i, {
     oldPrice: 18000, homeShelf: 'sale',
   }));
@@ -74,14 +74,14 @@ test('V1 catalog uses six wide cards; editorial and combo geometry stay independ
   }));
   await page.route('**/api/products', route => route.fulfill({json:[...ordinary,...bundles]}));
   await page.route('**/api/promotions', route => route.fulfill({json:[]}));
-  const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const columns = (selector: string) => page.locator(selector).first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  const matrix = [[390,2],[768,3],[1280,4],[1366,5],[1440,6],[2048,6],[2560,6]] as const;
+  const matrix = [[390,2],[768,3],[1280,5],[1366,5],[1440,6],[2048,6],[2560,6]] as const;
   // Home deals use the shared adaptive grid; combos reserve one track fewer (phones swipe sideways).
   await page.goto('/');
   await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
   // Home deals preview whole rows only: never a lone offer on a second row.
-  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,5,3,5],[1366,5,4,5],[1440,5,5,5],[2048,5,5,5]] as const) {
+  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,5,4,5],[1366,5,4,5],[1440,6,5,6],[2048,6,5,6]] as const) {
     await page.setViewportSize({width,height:900});
     expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
     await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(visible);
@@ -103,7 +103,7 @@ test('V1 catalog uses six wide cards; editorial and combo geometry stay independ
     await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
-      expect(await columns(productGrid), path+' at '+width).toBe(width >= 1280 ? 5 : expected);
+      expect(await columns(productGrid), path+' at '+width).toBe(expected);
       expect(await noOverflow()).toBe(true);
     }
   }
@@ -113,14 +113,14 @@ test('V1 catalog uses six wide cards; editorial and combo geometry stay independ
   await expect(page.locator('#deals-hot-grid .commerce-product-card')).toHaveCount(8);
   for (const [suffix, isCombo] of [['',false],['?category=snacks',false],['?category=combo',true]] as const) {
     await page.goto('/products'+suffix);
-    const selector = '.catalog213-results > .product-grid';
+    const selector = isCombo ? '.catalog213-results > .product-grid.commerce-adaptive-grid--combo' : '.catalog213-results > .product-grid:not(.commerce-adaptive-grid--combo)';
     await expect(page.locator(selector+' .commerce-product-card').first()).toBeVisible();
     const card = page.locator(selector+' .commerce-product-card').first();
     let previousWideCard = 0;
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       const label = (suffix || 'all products')+' at '+width;
-      expect(await columns(selector), label).toBe(isCombo ? expected-1 : width >= 1440 ? 6 : width >= 1280 ? 5 : expected);
+      expect(await columns(selector), label).toBe(isCombo ? expected-1 : expected);
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
         const panel = page.locator('#catalog-view .v1-catalog-panel');
