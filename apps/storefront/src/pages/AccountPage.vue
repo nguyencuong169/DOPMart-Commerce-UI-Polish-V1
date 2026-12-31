@@ -1620,11 +1620,10 @@ const activeOrderArtwork = computed(() => {
                 class="purchase-text-link"
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
+              <nav v-if="v1Wallet && !accountMobile && (walletRows.length || walletSourceUnknown)" class="v1-wallet-links" aria-label="Liên kết ưu đãi">
+                <RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+              </nav>
             </div>
-            <nav v-if="v1Wallet && !accountMobile" class="v1-wallet-links" aria-label="Liên kết ưu đãi">
-              <RouterLink v-if="walletRows.length || walletSourceUnknown" to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-              <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-text-link">DOP Gift <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-            </nav>
             <RouterLink v-if="showPrepaidCards && !v1Wallet" to="/prepaid" class="purchase-btn purchase-btn-outline">
               Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>

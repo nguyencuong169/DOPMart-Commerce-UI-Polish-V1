@@ -1020,6 +1020,17 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   grid-template-rows: minmax(0, 1fr);
 }
 
+/* The pair shares the middle of its showroom; preserve each pack's calibrated
+   scale and contact shadow. Mobile and zoom keep their existing presentation. */
+@media (min-width: 768px) {
+  #pdp-view .pdp25-stage .combo-has-floor[data-count="2"] > .commerce223-combo-slot {
+    align-items: center;
+  }
+  #pdp-view .pdp25-stage .combo-has-floor[data-count="2"] > .commerce223-combo-slot > img {
+    object-position: center;
+  }
+}
+
 #pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="3"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }

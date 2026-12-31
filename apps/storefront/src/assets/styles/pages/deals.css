@@ -972,7 +972,7 @@ html[data-storefront-design="v1"] :is(.market-seller-voucher-label,.gs-compact-s
 /* Wallet: compact navigation and issuer filter, without hiding any actions. */
 .customer26-voucher-panel .customer212-vouchers { margin-bottom:0; }
 .customer26-voucher-panel .v1-wallet-links {
-  display:flex; align-items:center; justify-content:space-between; gap:var(--space-2);
+  display:flex; align-items:center; justify-content:flex-end; gap:var(--space-2);
 }
 .customer26-voucher-panel .v1-wallet-links a { min-height:48px; display:inline-flex; align-items:center; gap:var(--space-1); }
 .customer26-voucher-panel .v1-wallet-toolbar {

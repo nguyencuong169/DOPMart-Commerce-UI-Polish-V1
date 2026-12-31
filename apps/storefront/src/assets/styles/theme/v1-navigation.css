@@ -323,7 +323,8 @@ html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awni
     height: var(--bnav-row-size);
     display: grid;
     place-items: start center;
-    padding-block-start: 5px;
+    /* Match the centered 28px icon + 2px gap + 12px label stack. */
+    padding-block-start: calc((var(--bnav-row-size) - 42px) / 2);
     z-index: 1;
     pointer-events: none;
     transform: translateX(calc(var(--bnav-index) * 100%));

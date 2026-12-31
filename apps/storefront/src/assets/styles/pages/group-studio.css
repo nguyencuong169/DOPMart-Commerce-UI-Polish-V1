@@ -833,6 +833,7 @@ html[data-storefront-design="v1"] .group-studio .gs-steps [data-complete="true"]
 .gs-v1-review .gs-input[readonly] { background:var(--commerce-neutral); }
 .gs-v1-review .gs-address-choice { display:grid; gap:6px; font-weight:700; font-size:.86rem; }
 .gs-v1-review .gs-v1-review-items { min-width:0; display:grid; }
+.gs-v1-review .gs-review-scroll-hint { display:flex; align-items:center; justify-content:center; gap:var(--space-1); margin:0; padding:var(--space-2) 0; color:var(--commerce-muted); font-size:var(--commerce-caption-size); text-align:center; }
 .gs-v1-review .gs-photo-tile { display:grid; place-items:center; width:var(--v1-transaction-thumb); height:var(--v1-transaction-thumb); padding:0; border-radius:0; background:transparent; }
 .group-studio.gs-v1-review .gs-roster .gs-line { grid-template-columns:var(--v1-transaction-thumb) minmax(0,1fr) max-content; }
 .gs-v1-review .gs-item-name { gap:1px; align-self:end; }
@@ -862,12 +863,7 @@ html[data-storefront-design="v1"] .group-studio .gs-steps [data-complete="true"]
   .gs-v1-review .gs-checkout-wide { grid-column:1/-1; }
   .group-studio.gs-v1-review .gs-roster .gs-member { padding-top:8px; gap:6px; }
   .group-studio.gs-v1-review .gs-roster .gs-member + .gs-member { margin-top:8px; }
-  .gs-v1-review .gs-v1-review-items { max-height:clamp(125px,calc(100dvh - 570px),420px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; padding-inline-end:4px; }
-}
-@media (min-width:901px) and (min-height:900px) {
-  /* Four enlarged product rows fit at a typical desktop height; shorter
-     displays reserve the original space for the confirmation rail. */
-  .gs-v1-review .gs-v1-review-items { max-height:clamp(125px,calc(100dvh - 505px),460px); }
+  .gs-v1-review .gs-v1-review-items { max-height:clamp(220px,calc(100dvh - 370px),460px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; padding-inline-end:4px; }
 }
 @media (min-width:1200px) {
   .group-studio.gs-v1-review .gs-roster .gs-line { grid-template-columns:var(--v1-transaction-thumb) minmax(0,1fr) minmax(104px,auto) minmax(78px,auto); }

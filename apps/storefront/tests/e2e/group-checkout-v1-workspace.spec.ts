@@ -379,3 +379,28 @@ test('V1 group mobile independent panels keep member products and validate close
   await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
   await page.setViewportSize({width:1440,height:900});await expect(delivery).toBeHidden();await expect(page.locator('.gs-reviewed-delivery')).toBeVisible();
 });
+
+test('V1 desktop group review exposes more rows and explains the remaining scroll', async ({page}) => {
+  await page.setViewportSize({width:1366,height:768});
+  const state=await fixture(page,0,false,'many-items',5);state.status='LOCKED';
+  await page.goto('/group-order/qa-group?ui=v1');
+  const list=page.locator('.gs-v1-review-items');
+  await expect(list.locator('.gs-member')).toHaveCount(5);
+  const hint=page.locator('#gs-review-scroll-hint');
+  await expect(hint).toBeVisible();
+  await expect(hint).toContainText('5 thành viên');
+  await expect(list).toHaveAttribute('aria-describedby','gs-review-scroll-hint');
+  await expect(list).toHaveAttribute('tabindex','0');
+  const metrics=await list.evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight}));
+  expect(metrics.height).toBeGreaterThanOrEqual(320);
+  expect(metrics.scroll).toBeGreaterThan(metrics.height);
+  await list.focus();
+  await list.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+  await expect.poll(()=>list.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+  await expect(list.locator('.gs-member').last()).toBeVisible();
+  await expect(page.getByRole('button',{name:'Kiểm tra tổng tiền'})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await expect(hint).toHaveCount(0);
+  await expect(list).not.toHaveAttribute('tabindex','0');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

@@ -851,16 +851,17 @@ const reviewListScrollable = ref(false);
 let reviewListObserver: ResizeObserver | undefined;
 function measureReviewList() {
   const el = reviewListEl.value;
-  reviewListScrollable.value = Boolean(el && el.scrollHeight > el.clientHeight + 1);
+  reviewListScrollable.value = Boolean(el && el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1);
 }
 watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity], () => {
   reviewListObserver?.disconnect();
   if (v1Review.value && reviewListEl.value && typeof ResizeObserver !== 'undefined') {
     reviewListObserver = new ResizeObserver(measureReviewList);
     reviewListObserver.observe(reviewListEl.value);
+    for (const member of reviewListEl.value.children) reviewListObserver.observe(member);
   }
-  void nextTick(measureReviewList);
-});
+  measureReviewList();
+},{flush:'post'});
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 const groupOffline=ref(typeof navigator!=="undefined"&&navigator.onLine === false);
 function markGroupOffline(){groupOffline.value=true;}
@@ -1316,7 +1317,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           <div v-if="!v1Review" class="gs-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0">
             <span :style="{width:readyProgress+'%'}"></span>
           </div>
-          <div v-if="v1Review||roomWorkspace||!reviewing||wide||showCart" id="group-cart-items" ref="reviewListEl" :class="{'gs-v1-review-items':v1Review,'dop-checkout-collapsible-items':v1Review}" :data-expanded="v1Review?groupProductsOpen:undefined" :tabindex="v1Review&&reviewListScrollable?0:undefined" :aria-label="v1Review?'Sản phẩm từng thành viên':undefined">
+          <div v-if="v1Review||roomWorkspace||!reviewing||wide||showCart" id="group-cart-items" ref="reviewListEl" :class="{'gs-v1-review-items':v1Review,'dop-checkout-collapsible-items':v1Review}" :data-expanded="v1Review?groupProductsOpen:undefined" :tabindex="v1Review&&reviewListScrollable?0:undefined" :role="v1Review&&reviewListScrollable?'region':undefined" :aria-label="v1Review?'Sản phẩm từng thành viên':undefined" :aria-describedby="v1Review&&reviewListScrollable?'gs-review-scroll-hint':undefined">
             <div v-for="(member,index) in rosterMembers"
               :key="member.id" class="gs-member" :class="{'gs-room-member':roomWorkspace}" :data-tone="roomWorkspace ? index % 4 : undefined">
               <div v-if="roomWorkspace" class="gs-room-member-row">
@@ -1391,6 +1392,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
             </div>
             <p v-if="!v1Review&&!roomWorkspace&&group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
           </div>
+          <p v-if="v1Review && reviewListScrollable" id="gs-review-scroll-hint" class="gs-review-scroll-hint"><ChevronDown :size="15" aria-hidden="true"/> Cuộn danh sách để xem đủ {{group.members.length}} thành viên · {{groupQuantity}} món</p>
           <div v-if="!roomWorkspace&&!reviewInline&&!reviewing&&(groupStage||stage==='cart'||!group.isMember)&&(groupStage||!isOpen||!group.isMember)" class="gs-foot-total"><span>{{ recordedSellerCancellation ? 'Tổng lúc đặt' : 'Tổng đơn nhóm' }}</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
           <div v-if="!roomWorkspace&&group.isOwner&&stage==='cart'" class="gs-checkout-footer">
             <span v-if="!groupStage">Còn {{group.members.length-readyCount}} thành viên chưa chốt · thanh toán khi cả nhóm chốt.</span>

@@ -174,3 +174,34 @@ test('V1 combo catalog detail navigation keeps exact 2, 3 and 4-pack artwork and
  await page.goBack();await expect(page).toHaveURL(/\/products\?category=combo/);
  await expect(cards.first()).toBeVisible();
 });
+
+test('V1 single combo catalog centers one normal grid cell and pair artwork is centered on desktop', async ({page})=>{
+ const trio={...combo,id:'combo:second',name:'QA Combo 2',comboItems:[{productId:noodle.id,qty:2},{productId:sausage.id,qty:1}]};
+ let all=[noodle,sausage,combo,trio];
+ await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1))}));
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  const id=path.startsWith('/api/products/')?decodeURIComponent(path.slice('/api/products/'.length)):null;
+  return route.fulfill({json:path==='/api/products'?all:path==='/api/categories'?[{id:'noodles',name:'Mì và xúc xích'}]:id?all.find(item=>item.id===id):[]});
+ });
+ for(const width of [768,1024,1366,1920]){
+  await page.setViewportSize({width,height:900});
+  all=[noodle,sausage,combo,trio];await page.goto('/products?category=combo&ui=v1');
+  const grid=page.locator('#catalog-view .product-grid.commerce-adaptive-grid--combo');
+  const cards=grid.locator('.commerce-combo-card');
+  await expect(cards).toHaveCount(2);
+  const normal=(await cards.first().boundingBox())!.width;
+  all=[noodle,sausage,combo];await page.reload();
+  await expect(cards).toHaveCount(1);
+  const g=(await grid.boundingBox())!,c=(await cards.first().boundingBox())!;
+  expect(Math.abs(c.width-normal),String(width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(c.x+c.width/2-g.x-g.width/2),String(width)).toBeLessThanOrEqual(2);
+ }
+ await page.goto('/product?id='+encodeURIComponent(combo.id)+'&ui=v1');
+ const stage=page.locator('.pdp25-stage .commerce223-combo-art[data-count="2"]');
+ await expect(stage).toBeVisible();
+ for(const img of await stage.locator('img').all())await expect(img).toHaveCSS('object-position','50% 50%');
+ await page.getByRole('button',{name:'Phóng to ảnh sản phẩm'}).click();
+ const zoom=page.getByRole('dialog',{name:'Ảnh sản phẩm phóng to'});
+ await expect(zoom.locator('.commerce223-combo-slot')).toHaveCount(2);
+});

@@ -597,3 +597,18 @@ test('V1 checkout normalized unchanged seller code does not quote again on Enter
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
  expect(quotes).toHaveLength(count);
 });
+
+test('V1 wallet keeps one prepaid destination and a reachable offers action', async ({page}) => {
+  await fixture(page,true);
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto('/account?tab=vouchers&ui=v1');
+  await expect(page.locator('.v1-wallet-links').getByRole('link',{name:'Khám phá ưu đãi'})).toBeVisible();
+  await expect(page.locator('.v1-wallet-links a[href="/prepaid"]')).toHaveCount(0);
+  await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Thẻ trả trước'})).toBeVisible();
+  await page.setViewportSize({width:390,height:844});
+  await expect(page.locator('.v1-wallet-links')).toHaveCount(0);
+  await page.getByRole('button',{name:'Menu tài khoản'}).click();
+  const menu=page.getByRole('dialog',{name:'Menu tài khoản'});
+  await expect(menu.getByRole('link',{name:'Thẻ trả trước'})).toBeVisible();
+  await expect(menu.getByRole('link',{name:'Khám phá ưu đãi'})).toBeVisible();
+});

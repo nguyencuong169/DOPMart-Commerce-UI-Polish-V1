@@ -201,6 +201,17 @@
   }
 }
 
+/* A lone result in the dedicated V1 combo catalogue stays the same width as
+   one regular grid cell, but is centered rather than stranded on the left. */
+@media (min-width: 768px) {
+  #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid--combo > .commerce-combo-card:only-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    --combo-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+    inline-size: calc((100% - (var(--combo-columns) - 1) * var(--commerce-grid-gap, clamp(10px, 1.25vw, 20px))) / var(--combo-columns));
+  }
+}
+
 /* Home is a preview (the section link opens the full list). Hide the partial
    last row of ordinary products only; keep every loaded combo accessible. */
 @media (max-width: 767px) {
