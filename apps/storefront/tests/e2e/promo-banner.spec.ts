@@ -119,7 +119,7 @@ test('deals and combo show one grid of shared cards, with no view switch', async
   }
 });
 
-test('V1 ordinary shopping rails use up to 5 columns and home deals preview whole rows', async ({page}) => {
+test('V1 shopping rails use their own responsive columns and home deals preview whole rows', async ({page}) => {
   const saleItems = Array.from({length: 12}, (_, k) =>
     base('sku-qa-sale-'+k, 'Ưu đãi '+k, {homeShelf:'sale', isNew:false, oldPrice:15000}));
   await page.route('**/api/products', route => route.fulfill({ json: [...saleItems, ...products.filter(p=>p.category==='combo')] }));
@@ -134,7 +134,9 @@ test('V1 ordinary shopping rails use up to 5 columns and home deals preview whol
       await page.goto(url);
       const grid=page.locator(selector).first();
       await expect(grid.locator('.product-card:not(.loading)').first()).toBeVisible();
-      expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(columns);
+      // Full-width Catalog has six slots when the actual rail permits; ordinary Home/Deals rails keep five.
+      const expected=url==='/products'&&width>=1440&&(await grid.boundingBox())!.width>=1280?6:columns;
+      expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(expected);
       if (url==='/') {
         // One full row (two rows of two on phones), never a lone offer below.
         await expect(grid.locator('.product-card:visible')).toHaveCount(columns === 2 ? 4 : columns);
