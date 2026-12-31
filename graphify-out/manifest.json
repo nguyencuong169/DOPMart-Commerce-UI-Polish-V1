@@ -8616,9 +8616,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
-    "mtime": 1798688175.0,
-    "seen": 1798688318.101776,
-    "ast_hash": "3500c8d1d057569536099e20fd2bbf2e",
+    "mtime": 1798698505.5539777,
+    "seen": 1798698523.2389002,
+    "ast_hash": "59518ab81d9be691987d729f5b9e1b35",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/visualFixture.ts": {

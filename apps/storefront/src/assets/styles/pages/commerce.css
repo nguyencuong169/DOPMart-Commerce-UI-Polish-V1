@@ -5404,7 +5404,7 @@ html[data-storefront-design="v1"] #account-view .customer26-layout:has(> .v1-set
 /* Wide half-page forms have room for the three standard fields in one row;
    stay at two fields per row on smaller screens to keep inputs readable. */
 @media (min-width: 1800px) {
-  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields:has(> .dop-field:nth-child(3):last-child) {
+  html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields:has(> .dop-text-field-host:nth-child(3):last-child) {
     grid-template-columns: minmax(0,1fr) minmax(0,.85fr) minmax(0,1.25fr);
   }
   html[data-storefront-design="v1"] #account-view .v1-settings-workspace .customer26-profile-panel .customer26-fields > :has(#account-prof-email):last-child {
