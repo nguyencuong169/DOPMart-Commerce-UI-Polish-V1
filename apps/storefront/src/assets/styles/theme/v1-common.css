@@ -488,12 +488,12 @@
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner {
   position:absolute;
   opacity:0;
-  animation:dop-action-spin 800ms linear infinite, qty-pending 80ms 220ms forwards;
+  animation:dop-action-spin 800ms linear infinite, qty-pending 110ms linear 180ms forwards;
 }
 .commerce-product-card .smart-cart-control .cart-add-btn > .commerce214-spinner + svg,
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner + svg {
   opacity:0;
-  transition:opacity 80ms 180ms, scale 120ms var(--ease-out);
+  transition:opacity 110ms linear 180ms, scale 120ms var(--ease-out);
 }
 @keyframes qty-pending { from { opacity:0; } to { opacity:1; } }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:focus-visible { outline-offset:-3px; }
@@ -534,7 +534,7 @@
   }
   .qty-previous::before { content:attr(data-value); }
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button > svg:only-child {
-    transition:scale 120ms var(--ease-out), opacity 80ms;
+    transition:scale 120ms var(--ease-out);
   }
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:active:not(:disabled) > svg { scale:.84; }
 }
@@ -560,6 +560,33 @@
   }
 }
 
+/* The slot survives the add/stepper swap. Keep the disk's hover tone
+   there while the glyph changes, even on a quick response. */
+@property --v1-cart-face {
+  syntax:"<color>";
+  inherits:true;
+  initial-value:transparent;
+}
+.commerce-product-card { --v1-cart-face:var(--cta-primary-bg); }
+.commerce-product-card .smart-cart-control > .cart-add-btn:not(:has(.card-action-state)) {
+  transform:none;
+  transition:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.commerce-product-card .smart-cart-control .card-qty-btn {
+  -webkit-tap-highlight-color:transparent;
+}
+@media (hover:hover) and (pointer:fine) {
+  .commerce-product-card .smart-cart-control:has(> .cart-add-btn:hover, .card-qty-btn--plus:hover),
+  .commerce-product-card .card-unit-option .cart-add-btn:not(:disabled):hover {
+    --v1-cart-face:var(--cta-primary-hover);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .commerce-product-card .smart-cart-control { transition:--v1-cart-face 150ms ease; }
+  .smart-cart-control .cart-add-cart-icon:only-child { transition:scale 120ms var(--ease-out); }
+  .smart-cart-control .cart-add-btn:not(:disabled):active > .cart-add-cart-icon { scale:.84; }
+}
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)) {
   position:relative;
   display:inline-flex;
@@ -575,15 +602,9 @@
   border:0;
   box-shadow:none;
   border-radius:var(--radius-pill);
-  background:var(--cta-primary-bg);
+  background:var(--v1-cart-face, var(--cta-primary-bg));
   background-clip:content-box;
   color:var(--cta-primary-text);
-}
-.commerce-product-card .cart-add-btn:not(:has(.card-action-state)):not(:disabled):not(.added):is(:hover,:active) {
-  background:var(--cta-primary-hover);
-  background-clip:content-box;
-  color:var(--cta-primary-text);
-  box-shadow:none;
 }
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)):disabled {
   background:var(--cta-disabled-bg);
@@ -591,7 +612,7 @@
   color:var(--cta-disabled-text);
 }
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state))[aria-busy="true"] {
-  background:var(--cta-primary-hover);
+  background:var(--v1-cart-face, var(--cta-primary-bg));
   background-clip:content-box;
   color:var(--cta-primary-text);
   cursor:progress;
@@ -629,6 +650,10 @@
 }
 .storefront-layout .card-qty-stepper button:last-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock]):is(:hover,:active)::before {
   background:var(--cta-primary-hover);
+}
+.storefront-layout .commerce-product-card .smart-cart-control .card-qty-stepper button:last-child:is(:not(:disabled),[aria-busy="true"],[data-pending-lock])::before {
+  background-color:var(--v1-cart-face);
+  transition:none;
 }
 .storefront-layout .card-qty-stepper output {
   font-size:var(--text-sm);

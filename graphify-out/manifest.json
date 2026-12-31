@@ -104,7 +104,7 @@
   "apps/storefront/src/components/ProductCard.vue": {
     "mtime": 1798704271.489778,
     "seen": 1798704318.2709749,
-    "ast_hash": "e817888efc77dd587e7dcc6d6c4639b5",
+    "ast_hash": "b14e42ea0485a6868cd0703bb5dbc278",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ProductGrid.vue": {
@@ -8720,7 +8720,7 @@
   "apps/storefront/src/components/home/HomeMoodBlock.vue": {
     "mtime": 1798704271.4977782,
     "seen": 1798704318.2710772,
-    "ast_hash": "b6f01796c77ad9cc13ab724b94e24f60",
+    "ast_hash": "427f9b10938b59da01fb3463519cad17",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/homeCommunity.ts": {
@@ -9296,7 +9296,7 @@
   "apps/storefront/tests/e2e/smart-components.spec.ts": {
     "mtime": 1798704271.5617797,
     "seen": 1798704318.2715013,
-    "ast_hash": "a156d229fbe7fb5a3f3ae2e407fd2556",
+    "ast_hash": "9ff4e13b9b6130ee07e149d84d5b29f9",
     "semantic_hash": ""
   },
   "apps/storefront/tests/smartPhase3Cards.test.ts": {

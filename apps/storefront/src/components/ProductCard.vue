@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
       <template v-else-if="!previewOnly">
       <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
         :basket-lock="waitingForBasket" :quiet-guard="quietRefreshGuard" :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
-        :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded"
+        :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded && smartCartMode !== 'add'"
         :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
         :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
         :unit-badge-count="!smartMulti && hasUnits && inCart > 0 ? inCart : undefined"

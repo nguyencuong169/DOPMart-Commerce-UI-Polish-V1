@@ -248,8 +248,9 @@ const displayed = computed(() => completedChanged.value ? undefined : attemptPai
 // Exclude what the shopper sees, including a review pair, rather than every candidate.
 watch(displayed, pair => emit('shown-products', pair?.items.map(pick => pick.product.id) ?? []), { immediate: true });
 const controlsLocked = computed(() => pending.value || checking.value || recoveryError.value || result.value === 'review');
-const canAdd = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
-  (!durable || !!ownerKey.value) && !blocked.value && !customer.busy.value && customer.sessionReady.value && !loading.value && !props.catalogPending && !error.value &&
+const pairReady = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
+  (!durable || !!ownerKey.value) && customer.sessionReady.value && !loading.value && !props.catalogPending && !error.value);
+const canAdd = computed(() => pairReady.value && !blocked.value && !customer.busy.value &&
   (forGroup.value || personalCartStatus.value === 'ready'));
 const budgetOptions = moodBudgets.map(value => ({ value, label: 'Tối đa ' + formatMoney(value) }));
 const intentIcons = { pair: CupSoda, meal: Soup, sweet: Cookie } as const;
@@ -498,7 +499,7 @@ async function runPair() {
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="btn-primary mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' && !completedChanged ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
-            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :reserve-labels="['Đang thêm…', 'Thêm 2 món']" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
+            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :data-basket-lock="durable && writing && pairReady || undefined" :label="pending?'Đang thêm…':'Thêm 2 món'" :reserve-labels="['Đang thêm…', 'Thêm 2 món']" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}
@@ -760,6 +761,12 @@ async function runPair() {
   background: var(--cta-disabled-bg);
   border-color: var(--border-subtle);
   cursor: not-allowed;
+}
+.mood-actions .mood-add[data-basket-lock]:disabled {
+  background:var(--cta-primary-bg);
+  color:var(--cta-primary-text);
+  opacity:1;
+  cursor:progress;
 }
 .mood-intents button:disabled { opacity: .65; cursor: not-allowed; }
 .mood-notice { font-size:var(--text-xs); color:var(--text-secondary); margin:0; line-height:var(--leading-snug); }

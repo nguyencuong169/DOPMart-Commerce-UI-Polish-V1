@@ -499,3 +499,85 @@ test('Phase 2 cart button exact-unit picker pending state is scoped to the acted
   expect(f.writes).toEqual([{unitId:'smart-can',quantity:2},{unitId:'smart-pack',quantity:1},{unitId:'smart-can',quantity:3}]);
  });
 });
+
+for (const [route, shelf] of [['/', '#new-shelf'], ['/products', '#catalog-results']] as const) {
+ test('Phase 2 cart button stays visible through pointer add and remove '+route,async({browser,page,baseURL},testInfo)=>{
+  const width=page.viewportSize()!.width;
+  const mobile=width<768;
+  const context=await browser.newContext({baseURL,viewport:{width,height:900},hasTouch:mobile,isMobile:mobile,reducedMotion:'no-preference'});
+  try {
+   const p=await context.newPage(), f=await setup(p,true,false,0,true);
+   await p.goto(route+'?ui=v1');
+   const cards=p.locator(shelf+' .commerce-product-card');
+   const card=cards.filter({hasText:sku.name});
+   const add=card.locator('.smart-cart-control .cart-add-btn'), minus=card.locator('.card-qty-btn').first();
+   await expect(add).toBeEnabled({timeout:20000});
+   if(route==='/')await expect(p.locator('#home-mood .mood-summary')).toBeVisible();
+   await expect(cards.filter({hasText:'sibling'}).locator('.card-qty-btn--plus')).toBeEnabled();
+   const idle=cards.filter({hasText:'idle'}).locator('.cart-add-btn');
+   await expect(idle).toBeEnabled();
+   await p.evaluate(()=>document.fonts.ready);
+   await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   // Scrolling into view starts the shelf entrance on its parent rail.
+   // Finish that one-time animation before sampling the first pointer event.
+   await card.evaluate(async el=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    await Promise.allSettled((el.closest('.commerce-grid-rail') ?? el).getAnimations()
+      .filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));
+   });
+   const settle=()=>card.evaluate(async el=>{
+    await Promise.allSettled(el.getAnimations({subtree:true})
+      .filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished));
+   });
+   for(const [button,next] of [[add,1],[minus,0]] as const){
+    if(!mobile)await button.hover();
+    await settle();
+    // Measure the actual button, not just the slot or the shelf containing it.
+    const stop=await card.evaluateHandle((el,shelf)=>{
+     const root=el.closest(shelf)!;
+     const neighbours=Array.from(root.querySelectorAll('.commerce-product-card')).filter(c=>c!==el)
+       .flatMap(c=>Array.from(c.querySelectorAll('.smart-cart-control button,.price-col')));
+     const box=(node:Element)=>{
+      const rect=node.getBoundingClientRect();
+      return [rect.x+scrollX,rect.y+scrollY,rect.width,rect.height].map(Math.round).join('/');
+     };
+     const anchor=new Set<string>(), tiles=new Set<string>();
+     let minOpacity=1, minInk=1, frame=0, count=0, staleSuccess=false;
+     function sample(){
+      count++;
+      const disk=el.querySelector('.smart-cart-control .cart-add-btn,.smart-cart-control .card-qty-btn--plus');
+      anchor.add(disk?.isConnected?box(disk):'missing');
+      if(disk){
+       staleSuccess ||= disk.classList.contains('added');
+       minOpacity=Math.min(minOpacity,Number(getComputedStyle(disk).opacity));
+       const ink=Array.from(disk.querySelectorAll('svg')).reduce((sum,svg)=>sum+Number(getComputedStyle(svg).opacity),0);
+       minInk=Math.min(minInk,ink);
+      }
+      tiles.add(JSON.stringify(neighbours.map(n=>[box(n),getComputedStyle(n).opacity,getComputedStyle(n).backgroundColor,n.textContent])));
+      frame=requestAnimationFrame(sample);
+     }
+     sample();
+     return ()=>{cancelAnimationFrame(frame);return {count,anchor:[...anchor],variants:tiles.size,minOpacity,minInk,staleSuccess};};
+    },shelf);
+    f.cartGate=deferred();
+    if(mobile)await button.tap();else await button.click({delay:90});
+    await expect(button).toHaveAttribute('aria-busy','true');
+    await expect(idle).toBeDisabled();
+    if(route==='/')await expect(p.locator('#home-mood .mood-notice')).toHaveCount(0);
+    if(next)await expect.poll(()=>button.locator('.commerce214-spinner').evaluate(s=>Number(getComputedStyle(s).opacity))).toBe(1);
+    f.cartGate.resolve();
+    await expect(next?minus:add).toBeEnabled();
+    await settle();
+    const stats=await stop.evaluate(finish=>finish());
+    await testInfo.attach(next?'add':'remove',{body:JSON.stringify(stats),contentType:'application/json'});
+    expect(stats.count).toBeGreaterThan(1);
+    expect(stats.anchor).toHaveLength(1);
+    expect(stats.variants).toBe(1);
+    expect(stats.staleSuccess).toBe(false);
+    expect(stats.minOpacity).toBe(1);
+    expect(stats.minInk).toBeGreaterThan(.85);
+   }
+   expect(f.writes).toEqual([1,0]);
+  } finally {outstanding.forEach(resolve=>resolve());await context.close();}
+ });
+}
