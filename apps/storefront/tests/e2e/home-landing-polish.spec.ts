@@ -795,6 +795,14 @@ test('V1 stall information width stays independent of 1, 2 or 3 products',async(
     for(const width of [390,768,1024,1280,1440,1920]){
       await page.setViewportSize({width,height:900});
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
+      if(width<768){
+        // The stacked awning must fill the row after its responsive layout
+        // settles; don't use a transitional desktop bounding box as baseline.
+        await expect.poll(()=>rows.evaluateAll(els=>els.map(el=>{
+          const intro=el.querySelector('.community-stall-intro')!;
+          return Math.abs(intro.getBoundingClientRect().width-el.clientWidth)<2;
+        }))).toEqual([true,true]);
+      }
       if(width>=1024){
         // A viewport resize can be reported before the container's second
         // style pass. Wait for the measured rail and its density to agree.
