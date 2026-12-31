@@ -101,12 +101,17 @@
   background-color: var(--bg-page);
   font-size: var(--text-sm);
   color: var(--text-primary);
-  outline: none;
 }
 
 .form-input:focus {
   border-color: var(--primary);
   background-color: var(--bg-surface);
+  box-shadow: var(--focus-ring);
+}
+
+.form-input:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 1px;
 }
 
 .toast-msg {

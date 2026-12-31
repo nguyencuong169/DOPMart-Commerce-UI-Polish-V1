@@ -852,7 +852,12 @@ function shareLink(code: string) {
               <label><input v-model="mode" type="radio" name="prepaid-mode" value="self" /> Mua cho mình</label>
               <label><input v-model="mode" type="radio" name="prepaid-mode" value="gift" /> Gửi tặng</label>
             </fieldset>
-<label v-if="mode==='gift' && connected" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
+<DopTextField v-if="v1 && mode==='gift' && connected" id="prepaid-recipient-email" class="prepaid-recipient" label="Email tài khoản nhận (không bắt buộc)"
+              v-model="recipient" type="email" :maxlength="254" autocomplete="email"
+              hint="Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link."
+              :state="purchaseBusy ? 'pending' : 'idle'" :disabled="purchaseBusy"
+              @blur="recipient = recipient.trim()" />
+            <label v-else-if="mode==='gift' && connected" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
               <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
               <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
             </label>

@@ -41,6 +41,7 @@
   --commerce-status-warning-bg: #fff3d8;
   --commerce-status-warning: #80500c;
   --commerce-success-bg: #e9f4ed;
+  --commerce-success-line: color-mix(in srgb, var(--commerce-success) 32%, var(--commerce-paper));
   --commerce-success: #216846;
   --error: var(--commerce-action);
   --gray-100: #E5E2DC;
@@ -176,6 +177,7 @@
   --radius-xs: 8px;
   --space-0-25: 1px;
   --space-0-5: 2px;
+  --space-1-25: 5px;
   --space-1-5: 6px;
   --space-10-5: 42px;
   --space-10: 40px;
@@ -187,6 +189,7 @@
   --space-3-5: 14px;
   --space-3: 12px;
   --space-4-5: 18px;
+  --space-45: 180px;
   --space-4: 16px;
   --space-5-5: 22px;
   --space-5: 20px;
@@ -197,6 +200,7 @@
   --space-8-5: 34px;
   --space-8: 32px;
   --space-9-5: 38px;
+  --space-97-5: 390px;
   --space-9: 36px;
   --tracking-kicker: 0.08em;
   --tracking-tight: -0.025em;

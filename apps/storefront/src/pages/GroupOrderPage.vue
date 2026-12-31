@@ -1211,14 +1211,20 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
                 <summary><Ticket v-if="v1Review" class="gs-voucher-icon" :size="20" aria-hidden="true"/>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}<ChevronDown v-if="v1Review" class="gs-voucher-chevron" :size="18" aria-hidden="true"/></summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
                 <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
-                <label v-if="acceptsDopVoucher" :data-voucher-issuer="v1Review?'dop':undefined">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
+                <DopFormField v-if="acceptsDopVoucher && v1Review" id="gs-voucher-dop" class="gs-field" :data-voucher-issuer="'dop'" :label="hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi'" :state="!!quote||busy?'readonly':'idle'" v-slot="{attrs}">
+                  <input v-bind="attrs" v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                </DopFormField>
+                <label v-else-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
                   <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
                   <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" @click="removeVoucher">Không dùng voucher</button>
                 </div>
                 <div v-for="seller in voucherGroups" :key="seller.storeId!">
-                  <label :data-voucher-issuer="v1Review?'partner':undefined">Voucher · {{ seller.name }}
+                  <DopFormField v-if="v1Review" :id="'gs-voucher-partner-' + seller.storeId" class="gs-field" data-voucher-issuer="partner" :label="'Voucher · ' + seller.name" :state="!!quote||busy?'readonly':'idle'" v-slot="{attrs}">
+                    <input v-bind="attrs" v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                  </DopFormField>
+                  <label v-else>Voucher · {{ seller.name }}
                     <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                   </label>
                   <PartnerVoucherChooser v-if="v1Review || packTones" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"

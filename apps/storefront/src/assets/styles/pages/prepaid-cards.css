@@ -442,7 +442,7 @@
   [data-prepaid-design="v1"] .prepaid-v1-recipient-compact strong { font-size:var(--commerce-caption-size); }
   [data-prepaid-design="v1"] .prepaid-v1-recipient-compact button { font-size:var(--commerce-caption-size); padding-inline:.25rem; }
   [data-prepaid-design="v1"][data-v1-task=buy]:has(.prepaid-v1-form) .prepaid-shell { padding-block-end:5.5rem; }
-  [data-prepaid-design="v1"] .prepaid-v1-summary { position:fixed; inset:auto 0 max(0px,calc(var(--commerce-nav-measured,64px) - 8px)) 0; border-radius:0; border-width:1px 0 0; z-index:30; background:var(--commerce-paper); padding:.5rem .85rem; display:flex; align-items:center; justify-content:space-between; gap:.55rem; box-shadow:0 -3px 14px color-mix(in srgb,var(--commerce-ink) 8%,transparent); }
+  [data-prepaid-design="v1"] .prepaid-v1-summary { position:fixed; inset:auto 0 max(0px,calc(var(--commerce-nav-measured,64px) - 8px)) 0; border-radius:0; border-width:1px 0 0; z-index:var(--z-drawer); background:var(--commerce-paper); padding:.5rem .85rem; display:flex; align-items:center; justify-content:space-between; gap:.55rem; box-shadow:0 -3px 14px color-mix(in srgb,var(--commerce-ink) 8%,transparent); }
   [data-prepaid-design="v1"] .prepaid-v1-summary-head, [data-prepaid-design="v1"] .prepaid-v1-summary-note, [data-prepaid-design="v1"] .prepaid-v1-summary-values p:not(.prepaid-v1-summary-total), [data-prepaid-design="v1"] .prepaid-v1-desktop-label { display:none; }
   [data-prepaid-design="v1"] .prepaid-v1-mobile-label { display:inline; }
   [data-prepaid-design="v1"] .prepaid-v1-summary-values .prepaid-v1-summary-total { display:grid; gap:0; border:0; margin:0; padding:0; line-height:1.35; }

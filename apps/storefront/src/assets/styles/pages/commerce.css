@@ -2260,7 +2260,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   position: fixed;
   inset: 0 0 auto;
   height: 3px;
-  z-index: 9999;
+  z-index: calc(var(--z-tooltip) + 10);
   pointer-events: none;
   overflow: hidden;
   background: color-mix(in srgb, var(--commerce-paper) 33%, transparent);
@@ -4897,7 +4897,7 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
   #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher > .purchase-btn {
     min-inline-size:0; padding-inline:var(--space-2);
   }
-  #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher > .checkout-input {
+  #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher > :is(.checkout-input, .dop-field) {
     height:auto; min-height:44px; align-self:stretch;
   }
   .checkout-v1-payment { margin-top:14px; padding-top:14px; }

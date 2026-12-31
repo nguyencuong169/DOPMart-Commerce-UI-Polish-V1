@@ -2189,9 +2189,13 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 }
 
 #deals-view #deals-category-grid .cat-card.shared-category-tile[aria-pressed="true"] {
-  outline: none;
   border: 2px solid var(--commerce-action);
   background: var(--commerce-paper);
+}
+
+#deals-view #deals-category-grid .cat-card.shared-category-tile:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: 2px;
 }
 
 #pdp-view .commerce28-shelf {

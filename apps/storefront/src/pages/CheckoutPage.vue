@@ -1240,16 +1240,32 @@ async function submit() {
                 </button>
               </div>
             </div>
-            <label v-if="hasPartner && acceptsDopVoucher" class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'dop' : undefined" for="checkout-voucher">Voucher DOP Mart</label>
+            <label v-if="v2 && hasPartner && acceptsDopVoucher" class="market-seller-voucher-label" for="checkout-voucher">Voucher DOP Mart</label>
             <div v-if="acceptsDopVoucher" class="checkout25-voucher">
+              <DopFormField v-if="!v2" id="checkout-voucher" :label="hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
+                :data-voucher-issuer="hasPartner ? 'dop' : undefined"
+                :label-class="hasPartner ? 'market-seller-voucher-label' : 'dop-field-sr-only'"
+                :described-by="quoteFailure && !sellerVoucherError ? 'checkout-quote-error' : undefined"
+                :state="submitting || quoteBusy ? 'disabled' : 'idle'" v-slot="{ attrs }">
+                <input
+                  v-bind="attrs"
+                  class="checkout-input"
+                  v-model="voucher"
+                  :aria-invalid="voucherRejected ? true : undefined"
+                  placeholder="Mã ưu đãi"
+                  maxlength="50"
+                  enterkeyhint="done"
+                  :disabled="submitting || quoteBusy"
+                  @keydown.enter="applyVoucherFromKeyboard"
+                />
+              </DopFormField>
               <input
+                v-else
                 id="checkout-voucher"
                 :aria-label="hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
                 class="checkout-input"
                 v-model="voucher"
-                :aria-invalid="!v2 && voucherRejected ? true : undefined"
-                :aria-describedby="!v2 && quoteFailure && !sellerVoucherError ? 'checkout-quote-error' : undefined"
-                :placeholder="v2 ? 'Nhập mã ưu đãi' : 'Mã ưu đãi'"
+                placeholder="Nhập mã ưu đãi"
                 maxlength="50"
                 enterkeyhint="done"
                 :disabled="submitting || quoteBusy"
@@ -1301,14 +1317,26 @@ async function submit() {
             <button v-if="acceptsDopVoucher && (voucherMode !== 'auto' || (!v2 && quoteAction('auto')))" class="purchase-text-link" type="button"
               :disabled="quoteControlsLocked" :aria-busy="!v2 && quoteAction('auto') || undefined" @click="restoreAutomaticVoucher">{{ !v2 && quoteAction('auto') ? "Đang tìm mã tốt nhất…" : "Tự động chọn mã tốt nhất" }}</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
-              <label class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'partner' : undefined" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
+              <label v-if="v2" class="market-seller-voucher-label" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
               <div class="checkout25-voucher">
+                <DopFormField v-if="!v2" :id="'v1-voucher-' + seller.storeId" :label="'Voucher · ' + seller.name"
+                  data-voucher-issuer="partner"
+                  label-class="market-seller-voucher-label"
+                  :described-by="sellerVoucherError?.storeId===seller.storeId ? 'v1-voucher-error-'+seller.storeId : undefined"
+                  :state="quoteBusy || submitting ? 'disabled' : 'idle'" v-slot="{ attrs }">
+                  <input
+                    v-bind="attrs" v-model="sellerVoucherInput[seller.storeId!]"
+                    class="checkout-input" type="text" placeholder="Nhập mã của gian hàng" maxlength="50"
+                    autocapitalize="characters" :disabled="quoteBusy || submitting"
+                    :aria-invalid="sellerVoucherError?.storeId===seller.storeId || undefined"
+                    @keydown.enter="applySellerVouchers"
+                  />
+                </DopFormField>
                 <input
+                  v-else
                   :id="'v1-voucher-' + seller.storeId" v-model="sellerVoucherInput[seller.storeId!]"
                   class="checkout-input" type="text" placeholder="Nhập mã của gian hàng" maxlength="50"
                   autocapitalize="characters" :disabled="quoteBusy || submitting"
-                  :aria-invalid="!v2 && sellerVoucherError?.storeId===seller.storeId || undefined"
-                  :aria-describedby="!v2 && sellerVoucherError?.storeId===seller.storeId ? 'v1-voucher-error-'+seller.storeId : undefined"
                   @keydown.enter="applySellerVouchers"
                 />
               </div>

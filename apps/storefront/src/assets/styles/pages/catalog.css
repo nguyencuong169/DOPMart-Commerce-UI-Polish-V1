@@ -237,7 +237,7 @@
 .catalog-page-btn:focus-visible,
 .catalog-cat-btn:focus-visible,
 .catalog-mchip:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--commerce-action) 22%, transparent);
+  outline: var(--focus-outline);
   outline-offset: 2px;
 }
 

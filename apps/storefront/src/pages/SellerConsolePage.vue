@@ -667,7 +667,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <div class="seller-history-tools">
 
           <form class="seller-fields seller-history-search" role="search" aria-label="Tìm trong lịch sử đơn của quầy" @submit.prevent="v1?runHistorySearch():searchHistory()">
-            <label><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
+            <DopFormField v-if="v1" id="seller-history-search" label="Mã đơn hoặc mã phần đơn" label-class="seller-history-search-label" :state="historyBusy ? 'pending' : 'idle'" v-slot="{ attrs }">
+              <input v-bind="attrs" v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" />
+            </DopFormField>
+            <label v-else><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
             <div class="seller-controls">
               <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action seller-search-submit" type="submit" variant="outline" icon="search" aria-label="Tìm đơn" title="Tìm đơn"
                 :label="historyOrigin==='search'?'Đang tìm…':'Tìm đơn'" :reserve-labels="['Đang tìm…', 'Tìm đơn']" mobile-icon-only :phase="historyBusy&&historyOrigin==='search'?'checking':'idle'" :disabled="historyBusy"/>
