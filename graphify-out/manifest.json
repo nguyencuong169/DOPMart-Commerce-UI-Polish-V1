@@ -8616,9 +8616,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
-    "mtime": 1798742889.2303631,
-    "seen": 1798742912.1476333,
-    "ast_hash": "e401c2e3cfa061797bf192230c41c914",
+    "mtime": 1798743240.2116015,
+    "seen": 1798743258.6368082,
+    "ast_hash": "093b34da3ff024c01b8b94f944e2ede1",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/visualFixture.ts": {
@@ -8628,9 +8628,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/order-confirmation-v1.spec.ts": {
-    "mtime": 1798739207.8988535,
-    "seen": 1798739235.888632,
-    "ast_hash": "2084aee85f89709ee5fb8f2a5aa4afa6",
+    "mtime": 1798743240.4149992,
+    "seen": 1798743258.6378326,
+    "ast_hash": "35a847f4b8cf2e9e2138ade493c19480",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/NotFoundPage.vue": {
@@ -8796,9 +8796,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-partner-voucher-wallet.spec.ts": {
-    "mtime": 1798739207.9028535,
-    "seen": 1798739235.888676,
-    "ast_hash": "5147e1926047bc8cfdcbdc76dc6b6e6a",
+    "mtime": 1798743240.4229991,
+    "seen": 1798743258.6378875,
+    "ast_hash": "5f64d55d161f3c1c51ae5867a7b82d94",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/market-search-layout.spec.ts": {
@@ -9822,9 +9822,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/pages/AccountPage.css": {
-    "mtime": 1798739207.8323271,
-    "seen": 1798739235.887829,
-    "ast_hash": "a7841d646162b62d3190803809770fd7",
+    "mtime": 1798743240.2589989,
+    "seen": 1798743258.6369166,
+    "ast_hash": "374ad57a3a86f7bbd636fe6bcea9b705",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/pages/CartPage.css": {
@@ -9852,9 +9852,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/pages/OrdersPage.css": {
-    "mtime": 1798739207.8328528,
-    "seen": 1798739235.887835,
-    "ast_hash": "b43adaec6de53e392fe82f0f38a583d8",
+    "mtime": 1798743240.2618108,
+    "seen": 1798743258.6369238,
+    "ast_hash": "6c805ba02452a983d3ee9f28693ef343",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/tokens/design-tokens.css": {
@@ -10374,9 +10374,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/pages/AccountPage.css": {
-    "mtime": 1798739207.8437595,
-    "seen": 1798739235.8879468,
-    "ast_hash": "e189f9c8ed2d87c13d3a2d8803c6f42d",
+    "mtime": 1798743240.288712,
+    "seen": 1798743258.637044,
+    "ast_hash": "6b520dc671affac70c9e3556b32165b6",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/pages/CartPage.css": {
@@ -10404,9 +10404,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/pages/OrdersPage.css": {
-    "mtime": 1798739207.8440983,
-    "seen": 1798739235.887952,
-    "ast_hash": "a8878c59da22be7c6a7be2035a6acac8",
+    "mtime": 1798743240.2903244,
+    "seen": 1798743258.6370509,
+    "ast_hash": "18c37a18f113a38e0325ca4828168bcb",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/tokens/design-tokens.css": {
@@ -10902,9 +10902,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/account/AccountVouchersPanel.vue": {
-    "mtime": 1798742889.3499286,
-    "seen": 1798742912.1479464,
-    "ast_hash": "4902ea862e9735a07479a069aaaed599",
+    "mtime": 1798743240.314999,
+    "seen": 1798743258.6371338,
+    "ast_hash": "7a43ba9904f3e5bf68921f620d293774",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/orders/OrderConfirmationBanner.vue": {
@@ -10917,6 +10917,18 @@
     "mtime": 1798742889.3797832,
     "seen": 1798742912.1484084,
     "ast_hash": "614b5461a3fcea99cfcdd77b8e7c12e8",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v2/sfc/components/orders/OrderConfirmationBanner.css": {
+    "mtime": 1798743240.2589989,
+    "seen": 1798743258.6369133,
+    "ast_hash": "23c048f99680ac54f823bd6e8bc4c08f",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v3/sfc/components/orders/OrderConfirmationBanner.css": {
+    "mtime": 1798743240.288712,
+    "seen": 1798743258.6370413,
+    "ast_hash": "b25377b3c9ccadbb62e869eed8e6be46",
     "semantic_hash": ""
   },
   "package-lock.json": {
