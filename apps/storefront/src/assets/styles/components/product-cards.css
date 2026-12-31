@@ -2869,33 +2869,26 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
     --v1-quantity-count:calc(100cqi - 2 * var(--v1-quantity-hit));
   }
-  .smart-cart-multi .product-bottom:not(.card-wide-price):has(> .smart-cart-control > .cart-add-btn):not(:has(.card-action-state)) {
-    grid-template-columns:minmax(0,1fr) var(--v1-quantity-hit);
-    grid-template-rows:minmax(var(--commerce-touch),auto); gap:0 4px;
-  }
-  .smart-cart-multi .product-bottom:not(.card-wide-price) > .smart-cart-control:has(> .cart-add-btn):not(:has(.card-action-state)) {
-    grid-column:2; grid-row:1;
-  }
 }
 #pdp-view .pdp25-mobile-basket > .smart-cart-control { justify-content:center; inline-size:100%; }
 /* Keep the old cart centre as the + anchor. Only paint moves, never the
    price column, the button hit targets or the containing grid. */
 @media (prefers-reduced-motion:no-preference) {
-  .smart-cart-morph .smart-cart-control > .card-qty-stepper::before {
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper::before {
     transform-origin:right center;
     animation:cart-bridge 280ms ease;
   }
-  .smart-cart-morph .smart-cart-control > .card-qty-stepper button:first-child::before,
-  .smart-cart-morph .smart-cart-control > .card-qty-stepper button:first-child > svg:not(.dop-qty-spinner) {
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child::before,
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child > svg:not(.dop-qty-spinner) {
     animation:cart-unfold 280ms ease;
   }
-  .smart-cart-morph .smart-cart-control > .card-qty-stepper output {
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper output {
     animation:cart-count 140ms 155ms ease backwards;
   }
-  .smart-cart-morph .smart-cart-control > .card-qty-stepper button:last-child > svg:not(.dop-qty-spinner) {
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:last-child > svg:not(.dop-qty-spinner) {
     animation:cart-plus 220ms ease;
   }
-  .smart-cart-morph .smart-cart-control > :is(.card-unit-summary,.cart-add-btn) {
+  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > :is(.card-unit-summary,.cart-add-btn) {
     animation:cart-count 180ms var(--ease-out);
   }
 }

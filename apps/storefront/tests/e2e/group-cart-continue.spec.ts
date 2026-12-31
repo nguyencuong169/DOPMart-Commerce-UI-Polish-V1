@@ -792,3 +792,46 @@ test('V1 group shopping pauses immediately offline with no personal fallback',as
   await expect(card.locator('.card-qty-value')).toHaveText('4');
   expect(writes).toEqual([]);expect(personalWrites).toEqual([]);
 });
+
+for (const width of [320,390,1440]) test('V1 group quantity keeps member panels stationary '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {writes,personalWrites}=await fixture(page,false,true);
+  // Keep the real write/readback paths, but make their delay visible to the browser.
+  await page.route('**/api/commerce/group-orders/group-1/items/**',async r=>{
+    await new Promise(resolve=>setTimeout(resolve,350));await r.fallback();
+  });
+  await page.goto('/group-order/lunch');
+  const own=page.getByRole('region',{name:'Giỏ hàng của bạn'}), other=page.getByRole('region',{name:'Giỏ hàng đồng nghiệp'});
+  const control=own.getByRole('button',{name:/Tăng số lượng bánh gạo/i});
+  await expect(own.locator('.purchase-quantity output')).toHaveText('4',{timeout:20000});
+  await expect(control).toBeEnabled({timeout:15000});await control.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
+  await page.waitForTimeout(600);
+  await expect(other).toBeVisible();
+  await page.evaluate(()=>{
+    const w=window as any;w.__cartPanelFrames=[];w.__cartPanelStop=false;
+    const targets=['#gs-own-basket','[aria-label="Giỏ hàng của bạn"]','[aria-label="Giỏ hàng đồng nghiệp"]','.storefront-content','footer'];
+    function take(){
+      const values:Record<string,number[]>={};
+      for(const sel of targets){const e=document.querySelector(sel);if(e){const r=e.getBoundingClientRect();values[sel]=[r.x,r.y+scrollY,r.width,r.height];}}
+      w.__cartPanelFrames.push({values,scroll:scrollY,doc:document.documentElement.scrollHeight});
+      if(!w.__cartPanelStop)requestAnimationFrame(take);
+    }requestAnimationFrame(take);
+  });
+  await page.waitForTimeout(100);
+  await control.click();await expect(own.locator('.purchase-quantity output')).toHaveText('5');
+  await page.waitForTimeout(750);
+  const frames=await page.evaluate(()=>{const w=window as any;w.__cartPanelStop=true;return w.__cartPanelFrames});
+  const base=frames[0];
+  expect(Object.keys(base.values)).toContain('#gs-own-basket');
+  const changed:Record<string,number>={};
+  for(const frame of frames){
+    for(const [key,rect] of Object.entries(base.values) as [string,number[]][]){
+      expect(frame.values[key],key+' disappeared').toBeDefined();
+      const delta=Math.max(...rect.map((n,i)=>Math.abs(n-frame.values[key][i])));
+      if(delta>1)changed[key]=Math.max(changed[key]||0,delta);
+    }
+    expect(Math.abs(frame.scroll-base.scroll)).toBeLessThanOrEqual(1);
+  }
+  expect(changed).toEqual({});
+  expect(writes).toEqual([{id:'product-0',unitId:'',quantity:5}]);expect(personalWrites).toEqual([]);
+});

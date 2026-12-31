@@ -40,7 +40,7 @@ export default defineConfig({
         'v1-home-category-recovery.spec.ts',
         'home-v1-freshness.spec.ts',
         'home-v1-discovery.spec.ts',
-        'v1-smart-cart-control.spec.ts',
+        'v1-smart-cart-control.spec.ts', 'v1-async-button-reservations.spec.ts', 'v1-cart-page-stability.spec.ts', 'v1-cart-surface-stability.spec.ts',
         'pdp-pair-recovery-v1.spec.ts',
         'v1-product-detail-recovery.spec.ts',
         'notification-preferences.spec.ts',
@@ -105,6 +105,7 @@ export default defineConfig({
       ...(width === 1440 ? {} : { grep: [
         /Phase 2 (cart button|voucher button|auth button)/,
         /Phase 3 (CartPage SmartCartItemCard|compact CartListContent|combo V1 V3)\b/,
+        /Common async button phase matrix/,
       ] }),
       use: {viewport:{width,height:900}},
     })),

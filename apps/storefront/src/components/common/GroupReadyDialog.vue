@@ -43,7 +43,7 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
         <p v-if="error" class="grd-error" role="alert">{{error}}</p>
         <p v-else-if="!canConfirm&&!busy" class="grd-error" role="status">Đang đồng bộ nhóm. Chờ kết nối lại để chốt.</p>
         <div class="grd-actions">
-          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="emit('confirm')"/>
+          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :reserve-labels="['Đang chốt…', 'Chốt món']" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="emit('confirm')"/>
           <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="emit('confirm')"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
           <button ref="cancelButton" type="button" class="grd-secondary" :disabled="busy" @click="close">Tiếp tục chọn món</button>
         </div>

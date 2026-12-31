@@ -939,7 +939,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           <button v-if="groupStage" type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
           <DopAsyncButton v-if="group.isOwner&&!groupStage" class="gs-button gs-mobile-managed" variant="outline" icon="none" aria-label="Gia hạn 30 phút"
             :label="pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn 30 phút'" :mobile-label="pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn'"
-            :phase="pendingGroupAction==='extend'?'pending':'idle'" :disabled="busy||!synchronized" @click="extendGroup" />
+            :reserve-labels="['Đang gia hạn…', 'Gia hạn 30 phút']" :reserve-mobile-labels="['Đang gia hạn…', 'Gia hạn']" :phase="pendingGroupAction==='extend'?'pending':'idle'" :disabled="busy||!synchronized" @click="extendGroup" />
           <button v-else-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
         </div>
       </div>
@@ -959,7 +959,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           <input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="gs-input" @focus="inviteInput?.select()"/>
           <DopAsyncButton v-if="!groupStage" class="gs-button" variant="outline" icon="copy" aria-label="Sao chép link mời"
             :label="inviteCopying?'Đang sao chép…':copiedInvite===inviteLink?'Đã sao chép':'Sao chép'"
-            :phase="inviteCopying?'pending':copiedInvite===inviteLink?'success':'idle'" @click="copyInvite" />
+            :reserve-labels="['Đang sao chép…', 'Đã sao chép', 'Sao chép']" :phase="inviteCopying?'pending':copiedInvite===inviteLink?'success':'idle'" @click="copyInvite" />
           <button v-else type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
@@ -985,7 +985,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
 
             <div v-if="!placedV1" id="gs-placed-actions-slot" :hidden="!wide"></div>
             <p v-if="ownerCartRefreshError" class="gs-cart-sync" role="status">Đơn đã đặt. Chưa đồng bộ được giỏ cá nhân.
-              <DopAsyncButton v-if="!groupStage" class="gs-link" variant="ghost" icon="refresh" :label="ownerCartRefreshing?'Đang làm mới…':'Làm mới giỏ'" :phase="ownerCartRefreshing?'checking':'retry'" :disabled="!checkoutOnline" @click="refreshOwnerCart"/>
+              <DopAsyncButton v-if="!groupStage" class="gs-link" variant="ghost" icon="refresh" :label="ownerCartRefreshing?'Đang làm mới…':'Làm mới giỏ'" :reserve-labels="['Đang làm mới…', 'Làm mới giỏ']" :phase="ownerCartRefreshing?'checking':'retry'" :disabled="!checkoutOnline" @click="refreshOwnerCart"/>
               <button v-else type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
             </p>
           </div>
@@ -1057,7 +1057,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
         <p v-if="isOpen && failure" class="gs-focus-error" role="alert"><CircleAlert :size="18" aria-hidden="true"/><span>{{failure}}</span></p>
         <p v-else-if="isOpen && !synchronized" class="gs-focus-reconnect" role="status">Đang kết nối lại…</p>
         <div class="gs-focus-actions">
-          <DopAsyncButton v-if="isOpen&&!groupStage" class="gs-button gs-primary" :label="busy?'Đang tham gia…':'Tham gia nhóm'" :phase="busy?'pending':'idle'" :disabled="busy||!synchronized||!isOpen" @click="joinGroup"/>
+          <DopAsyncButton v-if="isOpen&&!groupStage" class="gs-button gs-primary" :label="busy?'Đang tham gia…':'Tham gia nhóm'" :reserve-labels="['Đang tham gia…', 'Tham gia nhóm']" :phase="busy?'pending':'idle'" :disabled="busy||!synchronized||!isOpen" @click="joinGroup"/>
           <button v-else-if="isOpen" type="button" class="gs-button gs-primary"
             :disabled="busy||!synchronized||!isOpen" @click="joinGroup">
             {{busy?'Đang tham gia…':'Tham gia nhóm'}} <ArrowRight :size="18" aria-hidden="true"/>
@@ -1413,9 +1413,9 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
             <div class="purchase-action-bar purchase-mobile-rail gs-v1-review-rail" :data-reviewed="!!quote">
               <div class="purchase-rail-amount"><small>{{quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</small><strong>{{formatMoney(quote?.total??groupTotal)}}</strong></div>
               <DopAsyncButton v-if="stage==='delivery'" ref="reviewAction" type="submit" form="group-delivery" class="gs-button gs-primary purchase-btn purchase-btn-primary"
-                :label="busy?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="busy?'checking':'idle'" :disabled="reviewBusy"/>
+                :label="busy?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra tổng tiền']" :phase="busy?'checking':'idle'" :disabled="reviewBusy"/>
               <DopAsyncButton v-else class="gs-button gs-primary purchase-btn purchase-btn-primary" :label="group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'"
-                :phase="group.checkoutInProgress||busy?'pending':'idle'" :disabled="reviewBusy" @click="checkout"/>
+                :reserve-labels="['Đang xử lý…', 'Xác nhận đặt hàng (COD)']" :phase="group.checkoutInProgress||busy?'pending':'idle'" :disabled="reviewBusy" @click="checkout"/>
             </div>
           </template>
         </section>

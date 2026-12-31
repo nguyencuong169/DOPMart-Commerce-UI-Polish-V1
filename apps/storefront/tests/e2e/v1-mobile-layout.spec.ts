@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Locator } from '@playwright/test';
-import { mockSnackArtwork } from './visualFixture';
+import { mockSnackArtwork, expectCheckoutContentMeasure, expectFullBleedCheckoutRail } from './visualFixture';
 import type { Product } from '../../src/types';
 
 const product: Product = {
@@ -205,12 +205,19 @@ const mobileMainSurfaces: [string, string, string?][] = [
   ['/group-order/missing', '.gs-v1-load-failure'],
   ['/prepaid', '.prepaid-hero'],
 ];
+// Split by user task so one slow route cannot consume a whole-screen audit's
+// timeout and mask measurements on the remaining pages.
+const mainSurfaceGroups = [
+  {name:'shopping',routes:mobileMainSurfaces.slice(0,8)},
+  {name:'account',routes:mobileMainSurfaces.slice(8,16)},
+  {name:'community',routes:mobileMainSurfaces.slice(16)},
+];
 for (const width of [320,390,430]) {
-  test('V1 all main surfaces align with the mobile shell '+width, async ({page}) => {
+  for (const group of mainSurfaceGroups) test('V1 all main surfaces align with the mobile shell '+width+' '+group.name, async ({page}) => {
     test.setTimeout(120_000);
     await page.setViewportSize({width,height:844});
     await fixture(page);
-    for (const [path,...selectors] of mobileMainSurfaces) {
+    for (const [path,...selectors] of group.routes) {
       await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
       // A detail loading skeleton may have the same class as the resolved
       // product. Wait for the real product heading before measuring its rail.
@@ -245,7 +252,14 @@ for (const width of [320,390,430]) {
         expect(row!.x-outer!.x).toBeGreaterThanOrEqual(8);
         expect(outer!.x+outer!.width-row!.x-row!.width).toBeGreaterThanOrEqual(8);
       }
+      if(width===320){
+        await page.evaluate(async()=>{document.documentElement.style.fontSize='125%';await document.fonts.ready;});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' enlarged text document width').toBe(true);
+      }
     }
+  });
+  test('V1 mobile inner gutters remain usable '+width,async({page})=>{
+    await page.setViewportSize({width,height:844});await fixture(page);
     await page.goto('/account?tab=notifications&ui=v1');
     const layout=page.locator('.customer26-layout');
     expect(await layout.evaluate(e=>parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThanOrEqual(12);
@@ -501,19 +515,38 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
       await page.goto(path+'?ui=v1');
       const layout = page.locator('.purchase-layout');
       const start = page.locator(selector), end = page.locator('.purchase-summary');
-      for (const card of [start, end]) {
+      const checkout=path==='/checkout';
+      for (const [index,card] of [start,end].entries()) {
         await expect(card).toBeVisible();
-        await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
-        await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
-        await expect(card).toHaveCSS('border-top-left-radius', '16px');
+        if(checkout && width>=768){
+          await expectCheckoutContentMeasure(card,index===0?560:640);
+          expect(await card.evaluate(e=>parseFloat(getComputedStyle(e).paddingInlineStart))).toBeGreaterThanOrEqual(16);
+        }else{
+          await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
+          await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
+        }
+        // Cart keeps the two cards; approved checkout is one paper workspace
+        // with square interior panels and a single boundary.
+        await expect(card).toHaveCSS('border-top-left-radius', checkout?'0px':'16px');
       }
+      if(checkout)await expectFullBleedCheckoutRail(page,page.locator('#checkout-view > .container'),layout);
       const a = await inside(page, start), b = await inside(page, end), frame = await inside(page, layout);
       expect(Math.abs(a.x - frame.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(b.x + b.width - frame.x - frame.width)).toBeLessThanOrEqual(1);
+      if(path==='/checkout' && width<768){
+        for(const box of [a,b,frame]){
+          expect(Math.abs(box.x)).toBeLessThanOrEqual(.5);
+          expect(Math.abs(box.width-width)).toBeLessThanOrEqual(.5);
+        }
+      }
       if (width < 960) {
         expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
         expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
-      } else {
+      } else if(checkout){
+        expect(Math.abs(b.x-a.x-a.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(a.width-b.width)).toBeLessThanOrEqual(1);
+        await expect(start).toHaveCSS('border-inline-end-width','1px');
+      }else {
         expect(b.x).toBeGreaterThan(a.x + a.width);
       }
     }
@@ -623,4 +656,52 @@ test('V1 F account menu selects only the current subsection',async({page})=>{
   const menu=page.getByRole('dialog',{name:'Menu tài khoản'});
   await expect(menu.locator('a[aria-current="page"]')).toHaveCount(1);
   await expect(menu.getByRole('link',{name:'Mã ưu đãi',exact:true})).toHaveAttribute('aria-current','page');
+});
+
+// Desktop companion of the mobile screen sweep. Inspect the mounted real
+// async controls, not only the standalone component fixture.
+for(const width of [320,390,1440])test('V1 all main surfaces keep async button labels inside their bounds '+width,async({page})=>{
+ test.setTimeout(180000);
+ await page.setViewportSize({width,height:width<768?844:900});
+ await fixture(page);
+ const surfaces=[...mobileMainSurfaces];
+ for(const [path,...selectors] of surfaces){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  if(path.startsWith('/product?'))await expect(page.getByRole('heading',{name:product.name,exact:true})).toBeVisible();
+  for(const selector of selectors)await expect(page.locator(selector!).first(),path+' '+selector).toBeVisible({timeout:15000});
+  await page.evaluate(()=>document.fonts.ready);
+  const result=await page.evaluate(()=>{
+   const buttons=[...document.querySelectorAll<HTMLButtonElement>('.dop-async-button')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+   return {overflow:document.documentElement.scrollWidth>innerWidth+1,
+    buttons:buttons.length,clipped:buttons.filter(e=>{
+      const copy=e.querySelector<HTMLElement>('.dop-action-copy');
+      return copy && !(innerWidth<768&&e.classList.contains('dop-action-mobile-icon-only')) && copy.scrollWidth>copy.clientWidth+1;
+    }).map(e=>e.textContent)};
+  });
+  expect(result.overflow,path).toBe(false);
+  expect(result.clipped,path).toEqual([]);
+ }
+});
+
+for (const width of [320,390,767]) test('V1 mobile checkout voucher gives the field more room than its stable action '+width, async ({page})=>{
+  await page.setViewportSize({width,height:844});await fixture(page);
+  await page.goto('/checkout?ui=v1');
+  const input=page.locator('#checkout-voucher');
+  await expect(input).toBeVisible();
+  const action=input.locator('..').locator('button.dop-async-button');
+  await expect(action).toBeVisible();
+  await page.evaluate(()=>document.fonts.ready);
+  for(const scale of ['100%','125%']){
+    await page.evaluate(value=>{document.documentElement.style.fontSize=value;},scale);
+    expect(await input.evaluate(e=>{
+      const input=e as HTMLInputElement, button=e.parentElement!.querySelector('button')!;
+      const field=input.getBoundingClientRect(),control=button.getBoundingClientRect(),style=getComputedStyle(input);
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      ctx.font=style.font;
+      const inner=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+      return field.width>control.width && field.right<=control.left+1 && control.right<=innerWidth+1 &&
+        field.height>=44 && control.height>=44 && Math.abs(field.height-control.height)<=1 && ctx.measureText(input.placeholder).width<=inner+1 &&
+        document.documentElement.scrollWidth<=innerWidth+1;
+    }),scale).toBe(true);
+  }
 });

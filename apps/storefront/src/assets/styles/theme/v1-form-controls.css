@@ -29,13 +29,15 @@
 @media(prefers-reduced-motion:reduce){.dop-password-length > span{transition:none}}
 
 .dop-async-wrap { display:contents; }
-.dop-async-button { position:relative; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; min-height:var(--btn-height-md); transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out),color 180ms var(--ease-out),box-shadow 180ms var(--ease-out),transform 120ms var(--ease-out); }
-.dop-action-stack { display:inline-grid; grid-template:"stack" / minmax(0,1fr); align-items:center; justify-items:center; min-width:0; }
+.dop-async-button { position:relative; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; max-inline-size:100%; min-height:var(--btn-height-md); transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out),color 180ms var(--ease-out),box-shadow 180ms var(--ease-out),transform 120ms var(--ease-out); }
+.dop-action-stack { display:inline-grid; grid-template:"stack" / minmax(0,1fr); align-items:center; justify-items:center; min-width:0; max-inline-size:100%; }
 .dop-action-copy { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-width:0; white-space:nowrap; transition:opacity var(--motion-base) var(--ease-out); }
-.dop-action-stack > .dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); height:0; overflow:hidden; visibility:hidden; white-space:nowrap; pointer-events:none; }
+.dop-action-stack > .dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-width:0; max-inline-size:100%; overflow:hidden; visibility:hidden; white-space:normal; overflow-wrap:anywhere; pointer-events:none; }
 /* Generated measuring text keeps candidate labels out of the active DOM text
    while preserving the intrinsic width of the same hidden grid track. */
-.dop-action-stack > .dop-action-ghost::after { content:attr(data-label); }
+.dop-action-stack > .dop-action-ghost::after { content:attr(data-label); min-width:0; }
+.dop-action-stack > .dop-action-copy { max-inline-size:100%; white-space:normal; overflow-wrap:anywhere; }
+.dop-action-stack > .dop-action-mobile-ghost { display:none; }
 .dop-action-ghost-icon { width:18px; flex:none; }
 .dop-action-icon { flex:none; }
 .dop-action-icon-only { min-inline-size:var(--btn-height-md); }
@@ -67,11 +69,9 @@ html[data-storefront-design="v1"] .dop-async-button:not(.dop-action-ghost)[data-
   box-shadow:inset 0 0 0 1px var(--status-warning-text);
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost[data-phase="retry"]:not(:disabled) {
-  padding-inline:6px; border:0; border-radius:var(--commerce-control-radius);
   background:transparent; color:var(--status-danger-text); text-decoration:underline; text-underline-offset:3px;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost[data-phase="recovery"]:not(:disabled) {
-  padding-inline:6px; border:0; border-radius:var(--commerce-control-radius);
   background:transparent; color:var(--status-warning-text); text-decoration:underline; text-underline-offset:3px;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost:is([data-phase="retry"],[data-phase="recovery"]):not(:disabled):hover {
@@ -99,6 +99,11 @@ html[data-storefront-design="v1"] .dop-async-button[data-phase="next"]:not(:disa
 @media(max-width:767px) {
   .dop-action-mobile-copy { display:inline; }
   .dop-action-desktop-copy { display:none; }
+  .dop-action-stack > .dop-action-desktop-ghost { display:none; }
+  .dop-action-stack > .dop-action-mobile-ghost { display:inline-flex; }
+  .dop-action-mobile-icon-only { inline-size:var(--commerce-touch); min-inline-size:var(--commerce-touch); padding-inline:0; }
+  .dop-action-mobile-icon-only .dop-action-stack > .dop-action-ghost { display:none; }
+  .dop-action-mobile-icon-only .dop-action-copy > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 
 /* Keep the existing toolbar widths; expose the explicit touch-sized clear action instead of the browser's tiny cancel glyph. */

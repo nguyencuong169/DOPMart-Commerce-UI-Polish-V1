@@ -7,6 +7,7 @@ import { Check, Ellipsis, Flag, Handshake, Heart, Link, LoaderCircle, MessageCir
 import { CLASSIFIED_REACTIONS, classifiedState, type Classified, type ClassifiedReactionKind } from '../services/classifieds';
 import { contactAction } from '../utils/classifiedContact';
 import { copyText } from '../../../clipboard-copy';
+import DopAsyncButton from './common/DopAsyncButton.vue';
 
 const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean; pendingAction?: "finish"|"renew"|"delete"|"report"|""; reactionPhase?: 'idle'|'pending'|'checking'|'recovery' }>();
 const emit = defineEmits<{
@@ -121,12 +122,22 @@ async function copyLink(event: MouseEvent) {
       <template v-else>
         <a v-if="step?.href" class="cf-step" :href="step.href" :title="post.contact" :target="step.href.startsWith('https:') ? '_blank' : undefined" rel="noopener noreferrer">{{ step.label }}<span class="commerce27-sr-only"> cho {{ post.author }}</span></a>
         <button v-else-if="step" type="button" class="cf-step" @click="emit('ask')">{{ step.label }}</button>
+        <DopAsyncButton v-else-if="v1Board && post.own && active" class="cf-step cf-step--own" variant="outline" icon="none" icon-position="start"
+          :label="pendingAction==='finish'?'Đang kết thúc…':'Sửa'" :reserve-labels="['Đang kết thúc…', 'Sửa']"
+          :phase="pendingAction==='finish'?'pending':'idle'" :disabled="busy" @click="emit('edit')"><template #icon><Pencil :size="18" aria-hidden="true"/></template></DopAsyncButton>
         <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='finish'?'pending':undefined" :disabled="busy" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
+        <DopAsyncButton v-else-if="v1Board && post.own" class="cf-step cf-step--own" variant="outline" icon="none" icon-position="start"
+          :label="pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'" :reserve-labels="['Đang gia hạn…', 'Gia hạn 7 ngày']"
+          :phase="pendingAction==='renew'?'pending':'idle'" :disabled="busy" @click="emit('renew')"><template #icon><Repeat :size="18" aria-hidden="true"/></template></DopAsyncButton>
         <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" :disabled="busy" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
         <div class="cf-overflow">
           <button type="button" class="cf-act" aria-label="Thêm thao tác" title="Thêm thao tác" :aria-expanded="open === 'menu'" @click="toggle('menu')"><Ellipsis :size="20" aria-hidden="true" /></button>
           <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">
-            <button type="button" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board?(copying?'pending':copied==='done'?'success':copied==='failed'?'retry':undefined):undefined" :disabled="v1Board && copying" :aria-busy="v1Board && copying||undefined" @click="copyLink"><component :is="v1Board && copying?LoaderCircle:copied === 'done' ? Check : Link" :class="{'dop-action-icon':v1Board && copying}" :size="18" aria-hidden="true" /><span role="status">{{ v1Board && copying?'Đang sao chép…':copied === 'done' ? 'Đã sao chép' : copied === 'failed' ? 'Chưa sao chép được' : 'Sao chép liên kết' }}</span></button>
+            <DopAsyncButton v-if="v1Board" variant="ghost" icon="copy" allow-repeat-success icon-position="start" live
+              :label="copying?'Đang sao chép…':copied==='done'?'Đã sao chép':copied==='failed'?'Chưa sao chép được':'Sao chép liên kết'"
+              :reserve-labels="['Đang sao chép…','Đã sao chép','Chưa sao chép được','Sao chép liên kết']"
+              :phase="copying?'pending':copied==='done'?'success':copied==='failed'?'retry':'idle'" :disabled="copying" @click="copyLink"/>
+            <button v-else type="button" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board?(copying?'pending':copied==='done'?'success':copied==='failed'?'retry':undefined):undefined" :disabled="v1Board && copying" :aria-busy="v1Board && copying||undefined" @click="copyLink"><component :is="v1Board && copying?LoaderCircle:copied === 'done' ? Check : Link" :class="{'dop-action-icon':v1Board && copying}" :size="18" aria-hidden="true" /><span role="status">{{ v1Board && copying?'Đang sao chép…':copied === 'done' ? 'Đã sao chép' : copied === 'failed' ? 'Chưa sao chép được' : 'Sao chép liên kết' }}</span></button>
             <input v-if="v1Board && copied==='failed'" :value="copyValue" readonly size="20" aria-label="Liên kết đầy đủ của bài viết" @focus="($event.currentTarget as HTMLInputElement).select()"/>
             <button v-if="post.likeCount" type="button" :aria-expanded="reactorsOpen" @click="choose(() => emit('reactors'))"><UsersRound :size="18" aria-hidden="true" />{{ reactorsOpen ? 'Ẩn' : 'Xem' }} ai đã thả cảm xúc</button>
             <template v-if="post.own">

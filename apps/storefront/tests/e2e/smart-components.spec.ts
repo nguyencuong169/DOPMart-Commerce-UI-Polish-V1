@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page, type Locator } from '@playwright
 import { mockVisualApi } from './visualFixture';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { writeFileSync } from 'node:fs';
 
 const sku = { id:'smart-phase2', name:'Nước QA', category:'drinks', brand:'DOP', unit:'Lon', price:12000, oldPrice:15000, active:true, isNew:true, homeShelf:'new',
   inventory:{quantity:20,availableQuantity:20}, units:[{id:'smart-can',productId:'smart-phase2',name:'Lon',multiplier:1,price:12000,oldPrice:15000,isDefault:true}] };
@@ -322,4 +323,179 @@ test('Phase 3 V1 combo shows one global recovery action and retries verified art
  await expect(card.locator('.cart-add-btn')).toBeDisabled();
  failed=false;await page.getByRole('button',{name:'Thử lại combo',exact:true}).click();
  await expect(card).toHaveAttribute('data-combo-state','ready');await expect(card.locator('.cart-add-btn')).toBeEnabled();expect(writes).toBe(0);
+});
+
+// Exercise the actual common component for all ten phases, not merely
+// whichever subset a particular screen happens to reach.
+test('Common async button phase matrix keeps peer interactive at every state',async({browser,page})=>{
+ test.setTimeout(120000);
+ const root=fileURLToPath(new URL('../../',import.meta.url));
+ const port=5800+(page.viewportSize()?.width??390);
+ const server=await createServer({root,mode:'storefront-v1',server:{host:'127.0.0.1',port,strictPort:true,hmr:false},configFile:root+'vite.config.ts'});
+ await server.listen();
+ try{
+  for(const width of viewportWidths(page))for(const motion of ['no-preference','reduce'] as const)await withPage(browser,'http://127.0.0.1:'+port,width,motion,async p=>{
+   await p.goto('/tests/e2e/fixtures/smart-button-states.html');
+   const buttons=p.locator('button.dop-async-button'),target=buttons.first(),peer=buttons.last();
+   await expect(target).toBeEnabled();await p.evaluate(()=>document.fonts.ready);
+   const get=async(el:Locator)=>el.evaluate(e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return {x:b.x,y:b.y,w:b.width,h:b.height,bg:c.backgroundColor,opacity:c.opacity,text:e.textContent}});
+   const before=await get(target),other=await get(peer);
+   let hits=0,peerHits=0;
+   for(const phase of ['idle','pending','waiting','checking','success','redirecting','next','retry','recovery','error']){
+    await p.evaluate(phase=>{(window as any).fixture.phase.value=phase},phase);
+    await expect(target).toHaveAttribute('data-phase',phase);
+    const busy=['pending','waiting','checking','redirecting'].includes(phase),locked=busy||phase==='success';
+    if(locked)await expect(target).toBeDisabled();else await expect(target).toBeEnabled();
+    if(busy)await expect(target).toHaveAttribute('aria-busy','true');else await expect(target).not.toHaveAttribute('aria-busy','true');
+    expect(await target.getByRole('img').count()).toBe(0);
+    for(const k of ['x','y','w','h'] as const)expect(Math.abs((await get(target))[k]-before[k]),phase+' '+k).toBeLessThanOrEqual(1);
+    await expect(peer).toBeEnabled();expect(await get(peer)).toEqual(other);
+    // DOM click intentionally verifies the native disabled guard without
+    // waiting for a disabled element to become enabled.
+    await target.evaluate(e=>(e as HTMLButtonElement).click());
+    if(!locked)hits++;
+    await peer.evaluate(e=>(e as HTMLButtonElement).click());peerHits++;
+    expect(await p.evaluate(()=>[(window as any).fixture.hits.value,(window as any).fixture.peerHits.value])).toEqual([hits,peerHits]);
+    if(busy||phase==='success'||phase==='error')await expect(target.locator('..').getByRole('status')).not.toBeEmpty();
+    if(motion==='reduce')expect(await target.locator('.dop-action-icon').evaluate(e=>getComputedStyle(e).animationName)).toBe('none');
+   }
+   await p.evaluate(()=>{const f=(window as any).fixture;f.phase.value='idle';f.disabled.value=true});
+   await expect(target).toBeDisabled();await expect(peer).toBeEnabled();
+   await target.evaluate(e=>(e as HTMLButtonElement).click());
+   expect(await p.evaluate(()=>(window as any).fixture.hits.value)).toBe(hits);
+  });
+ }finally{await server.close();}
+});
+
+// Sample the actual animation and peer pixels on every rendered frame during
+// a deliberately slow write; acknowledgement must not replay a digit roll.
+test('Phase 2 cart button real frame motion and isolation',async({browser,page,baseURL},testInfo)=>{
+ test.setTimeout(120000);
+ for(const width of viewportWidths(page))await withPage(browser,baseURL,width,'no-preference',async p=>{
+  const f=await setup(p,true,false,9,true);
+  await p.goto('/products?ui=v1');
+  const cards=p.locator('#catalog-results .commerce-product-card'), own=cards.filter({hasText:sku.name});
+  const other=cards.filter({hasText:/sibling|idle/});
+  const plus=own.locator('.card-qty-btn--plus'),minus=own.locator('.card-qty-btn').first();
+  await expect(plus).toBeEnabled({timeout:20000});await expect(other.locator('.cart-add-btn')).toBeEnabled();
+  await p.evaluate(()=>document.fonts.ready);await plus.scrollIntoViewIfNeeded();await p.mouse.move(0,0);await p.waitForTimeout(700);
+  for(const [button,value,direction] of [[plus,10,'up'],[minus,9,'down']] as const){
+   f.cartGate=deferred();
+   await p.evaluate(({name})=>{
+    const w=window as any;w.motionFrames=[];w.motionStarts=[];w.motionStop=false;
+    const cards=[...document.querySelectorAll('#catalog-results .commerce-product-card')];
+    const own=cards.find(e=>e.querySelector('.product-title')?.textContent?.includes(name))!;
+    const peers=cards.filter(e=>e!==own);
+    const started=(raw:Event)=>{
+      const event=raw as AnimationEvent;
+      if(event.animationName==='qty-in' && (event.target as Element).closest('.commerce-product-card')===own)
+        w.motionStarts.push({name:event.animationName,direction:(event.target as Element).closest('.qty-roll')?.getAttribute('data-direction')});
+    };
+    own.addEventListener('animationstart',started);
+    w.motionCleanup=()=>own.removeEventListener('animationstart',started);
+    const take=()=>{
+     const cur=own.querySelector('.qty-current'), c=cur?getComputedStyle(cur):null;
+     const matrix=c?.transform&&c.transform!=='none'?new DOMMatrixReadOnly(c.transform):null;
+     const peersPaint=peers.flatMap(el=>[...el.querySelectorAll('.smart-cart-control button,.price-col,.card-qty-value')].map(e=>{
+       const r=e.getBoundingClientRect(),s=getComputedStyle(e),pseudo=getComputedStyle(e,'::before');
+       return [r.x+scrollX,r.y+scrollY,r.width,r.height,s.opacity,s.backgroundColor,s.color,pseudo.backgroundColor,e.textContent,e.querySelector('.dop-qty-spinner,.commerce214-spinner')!==null];
+     }));
+     w.motionFrames.push({t:performance.now(),y:matrix?.m42??0,opacity:Number(c?.opacity??1),direction:own.querySelector('.qty-roll')?.getAttribute('data-direction'),peers:peersPaint});
+     if(!w.motionStop)requestAnimationFrame(take);
+    };requestAnimationFrame(take);
+   },{name:sku.name});
+   await p.waitForTimeout(100);
+   await button.press('Enter');
+   await expect(own.locator('output')).toHaveText(String(value));
+   await expect.poll(()=>f.writes.at(-1)).toBe(value);
+   await button.evaluate(e=>{(e as HTMLButtonElement).click();(e as HTMLButtonElement).click()});
+   await expect(other.locator('.cart-add-btn')).toBeDisabled();
+   await other.locator('.cart-add-btn').evaluate(e=>(e as HTMLButtonElement).click());
+   await p.waitForTimeout(450);f.cartGate.resolve();
+   await expect(button).toBeEnabled();await expect(other.locator('.cart-add-btn')).toBeEnabled();
+   await p.waitForTimeout(350);
+   const {frames,starts}=await p.evaluate(()=>{const w=window as any;w.motionStop=true;w.motionCleanup();return {frames:w.motionFrames as {t:number;y:number;opacity:number;direction:string;peers:unknown}[],starts:w.motionStarts as {name:string;direction:string}[]}});
+   const tracePath=testInfo.outputPath('motion-'+width+'-'+direction+'.json');
+   writeFileSync(tracePath,JSON.stringify({frames,starts}));
+   await testInfo.attach('motion-'+width+'-'+direction,{path:tracePath,contentType:'application/json'});
+   const active=frames.filter(f=>f.direction===direction && f.opacity>0 && f.opacity<.99);
+   // Every CI run proves the actual CSS animation started exactly once.
+   // Frame-count checks run separately with a dedicated browser to avoid
+   // conflating a saturated shared CI worker with an application regression.
+   expect(starts).toEqual([{name:'qty-in',direction}]);
+   if(process.env.DOP_STRICT_MOTION_FRAMES){
+     expect(active.length,'intermediate rendered digit frames').toBeGreaterThanOrEqual(2);
+     expect(active.some(f=>direction==='up'?f.y>1:f.y< -1)).toBe(true);
+   }
+   expect(frames.at(-1)?.opacity).toBe(1);
+   expect(frames.at(-1)?.y).toBe(0);
+   // Ignore only the native disabled attribute on peers; the complete
+   // neighbour painted state, number, spinner visibility and rect must hold.
+   expect(frames.every(f=>JSON.stringify(f.peers)===JSON.stringify(frames[0]!.peers))).toBe(true);
+  }
+  expect(f.writes).toEqual([10,9]);
+ });
+});
+
+test('Phase 2 cart button exact-unit picker pending state is scoped to the acted unit',async({browser,page,baseURL})=>{
+ test.setTimeout(120000);
+ for(const width of viewportWidths(page))await withPage(browser,baseURL,width,'no-preference',async p=>{
+  const item={...sku,units:[...sku.units,{...sku.units[0],id:'smart-pack',name:'Lốc 4',price:40000,multiplier:4,isDefault:false}]};
+  const f={qty:new Map([['smart-can',1]]),writes:[] as {unitId:string;quantity:number}[],gate:deferred(),reject:false};
+  await mockVisualApi(p);await p.addInitScript(()=>localStorage.setItem('dop_customer_access_token','unit-picker-fixture'));
+  await p.route('**/api/**',async r=>{
+   const path=new URL(r.request().url()).pathname,method=r.request().method();let json:unknown=[];
+   if(path==='/api/products')json=[item];
+   if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
+   if(path==='/api/commerce/profile')json=profile;
+   if(path==='/api/commerce/cart')json=[...f.qty].filter(([,qty])=>qty>0).map(([unitId,quantity])=>{
+     const u=item.units.find(x=>x.id===unitId)!;return {productId:sku.id,unitId,quantity,unitName:u.name,unitMultiplier:u.multiplier,unitPrice:u.price,availableUnitStock:Math.floor(20/u.multiplier),product:item};
+   });
+   if(path==='/api/commerce/cart/'+sku.id&&method==='PUT'){
+     const body=r.request().postDataJSON();f.writes.push({unitId:body.unitId,quantity:body.quantity});
+     expect(body.expectedQuantity).toBe(f.qty.get(body.unitId)||0);
+     await f.gate.promise;if(f.reject){f.reject=false;return r.fulfill({status:409,json:{message:'Không đủ hàng'}})}f.qty.set(body.unitId,body.quantity);json={ok:true};
+   }
+   if(path.endsWith('/notifications'))json={items:[],unreadCount:0};
+   await r.fulfill({json});
+  });
+  await p.goto('/products?ui=v1');
+  const card=p.locator('#catalog-results .commerce-product-card').first();
+  await expect(card.locator('.card-unit-trigger')).toBeEnabled({timeout:20000});
+  await card.locator('.card-unit-trigger').click();
+  const picker=card.getByRole('dialog',{name:/Chọn quy cách/});
+  const one=picker.locator('.smart-unit-option').filter({hasText:'Lon'}),pack=picker.locator('.smart-unit-option').filter({hasText:'Lốc 4'});
+  await expect(one.locator('output')).toHaveText('1');
+  await expect(pack.locator('.cart-add-btn')).toBeEnabled();
+  await p.evaluate(()=>document.fonts.ready);await p.mouse.move(0,0);await p.waitForTimeout(400);
+  const paint=async(row:Locator)=>row.evaluate(e=>{
+    const b=e.getBoundingClientRect();return [b.x,b.y,b.width,b.height,...[...e.querySelectorAll('button, output, .card-unit-info')].map(x=>{
+     const r=x.getBoundingClientRect(),s=getComputedStyle(x);return [r.x,r.y,r.width,r.height,s.opacity,s.backgroundColor,getComputedStyle(x,'::before').backgroundColor,x.textContent];
+    })];
+  });
+  const packBefore=await paint(pack);
+  await one.locator('.card-qty-btn--plus').press('Enter');await expect.poll(()=>f.writes.length).toBe(1);
+  await expect(one.locator('.card-qty-btn--plus')).toHaveAttribute('aria-busy','true');
+  await expect(one.locator('output')).toHaveText('2');
+  await expect(pack.locator('.cart-add-btn')).toBeDisabled();expect(await paint(pack)).toEqual(packBefore);
+  await pack.locator('.cart-add-btn').evaluate(e=>(e as HTMLButtonElement).click());
+  f.gate.resolve();await expect(pack.locator('.cart-add-btn')).toBeEnabled();await expect(one.locator('.card-qty-btn--plus')).toBeFocused();expect(await paint(pack)).toEqual(packBefore);
+  await p.mouse.move(0,0);await p.waitForTimeout(350);const oneBefore=await paint(one);
+  f.gate=deferred();await pack.locator('.cart-add-btn').press('Enter');await expect.poll(()=>f.writes.length).toBe(2);
+  await expect(pack.locator('.cart-add-btn')).toHaveAttribute('aria-busy','true');
+  await expect(pack.locator('.commerce214-spinner')).toHaveCount(1);
+  await expect(one.locator('.card-qty-btn--plus')).toBeDisabled();expect(await paint(one)).toEqual(oneBefore);
+  f.gate.resolve();await expect(pack.locator('output')).toHaveText('1');
+  await expect(one.locator('.card-qty-btn--plus')).toBeEnabled();expect(await paint(one)).toEqual(oneBefore);
+  // A rejected increment rolls back only the acted unit, leaving the
+  // other selected variant and exact confirmed server quantities intact.
+  f.reject=true;f.gate=deferred();
+  await one.locator('.card-qty-btn--plus').press('Enter');
+  await expect(one.locator('output')).toHaveText('3');
+  await expect.poll(()=>f.writes.length).toBe(3);
+  f.gate.resolve();await expect(one.locator('output')).toHaveText('2');await expect(pack.locator('output')).toHaveText('1');
+  await expect(one.locator('.card-qty-btn--plus')).toBeEnabled();
+  expect(f.qty.get('smart-can')).toBe(2);expect(f.qty.get('smart-pack')).toBe(1);
+  expect(f.writes).toEqual([{unitId:'smart-can',quantity:2},{unitId:'smart-pack',quantity:1},{unitId:'smart-can',quantity:3}]);
+ });
 });

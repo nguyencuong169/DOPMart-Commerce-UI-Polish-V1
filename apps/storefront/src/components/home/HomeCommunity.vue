@@ -37,7 +37,7 @@ const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
 }, {immediate: true});
-const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, writing, add, step, target } = useBrowseBasket();
 const addingSku = ref<string | null>(null);
 const marketFeedback = ref('');
 // A visible cue complements the existing native horizontal rail. It also
@@ -106,6 +106,15 @@ function marketUnavailable(offer: HomeMarketPreview) {
     return 'Kiểm tra quy cách trong giỏ';
   if (!marketPlan(offer).canAdd) return marketPlan(offer).reason || 'Đã đủ';
   return '';
+}
+// A routine public-shelf read or our own basket write must keep the
+// existing icon/stepper appearance. This is presentation only: the purchase
+// guard below still blocks every unverified increase.
+function quietMarketGuard(offer: HomeMarketPreview) {
+  if (!v1 || !hasPartnerStoresSnapshot.value || partnerStoresError.value || marketTermsUnconfirmed(offer)) return false;
+  const reason = marketUnavailable(offer);
+  return (reason === 'Chưa xác nhận' && (partnerStoresLoading.value || marketRefreshPending.value)) ||
+    (writing.value && ['Đang cập nhật giỏ hàng','Đang tải giỏ hàng','Giỏ nhóm chưa sẵn sàng'].includes(reason));
 }
 function marketRoute(store: PartnerStorePublic | null) {
   const shop = readStageMarketShop(store?.id);
@@ -386,7 +395,7 @@ onBeforeUnmount(() => {
                 :aria-busy="marketRefreshPending || partnerStoresLoading || undefined" @scroll.passive="updateMarketRailEnd(index,$event)">
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
-                  :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
+                  :purchase-guard="{reason:marketUnavailable(offer),quiet:quietMarketGuard(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
                     quantity:marketPlan(offer).inCart, priceUnconfirmed:marketTermsUnconfirmed(offer), availabilityUnconfirmed:marketAvailabilityUnconfirmed || marketTermsUnconfirmed(offer), add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
                   @wish="actions.toggleWish" />
               </div>

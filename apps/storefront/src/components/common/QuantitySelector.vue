@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   displayValue?: number | null;
   retainFocus?: boolean;
   basketLock?: boolean;
+  quietIncreaseLock?: boolean;
 }>(), { min: 1, max: Infinity, label: 'Số lượng', pendingSide: null, displayValue: null, retainFocus: true });
 const emit = defineEmits<{ 'update:modelValue': [value: number]; step: [delta: number, event: MouseEvent] }>();
 const root = ref<HTMLElement>();
@@ -88,7 +89,7 @@ watch([decBlocked, incBlocked, isBusy], async () => {
     </output>
     <button ref="plus" type="button" :class="card ? 'card-qty-btn card-qty-btn--plus' : undefined" :disabled="incBlocked || isBusy"
       :aria-label="increaseLabel || 'Tăng '+label.toLowerCase()" :title="increaseTitle" :data-market-pick="marketPick || undefined"
-      :aria-busy="pendingSide === 'inc' || undefined" :data-pending-lock="(basketLock && !increaseDisabled && modelValue < max) || (isBusy && !incBlocked && pendingSide !== 'inc') ? 'true' : undefined" @click="change(1,$event)">
+      :aria-busy="pendingSide === 'inc' || undefined" :data-pending-lock="(basketLock && !increaseDisabled && modelValue < max) || (quietIncreaseLock && increaseDisabled && modelValue < max) || (isBusy && !incBlocked && pendingSide !== 'inc') ? 'true' : undefined" @click="change(1,$event)">
       <LoaderCircle v-if="pendingSide === 'inc'" :size="15" class="dop-action-icon dop-qty-spinner" aria-hidden="true" />
       <Plus v-if="v1" :size="16" aria-hidden="true" /><template v-else-if="pendingSide !== 'inc'">+</template>
     </button>

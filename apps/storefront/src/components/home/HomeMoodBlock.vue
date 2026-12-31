@@ -20,7 +20,7 @@ import DopSelect from '../common/DopSelect.vue';
 
 const props = defineProps<{catalogPending?:boolean}>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
-const { lines, groupPlan, route, blocked, target, add, forGroup } = useBrowseBasket();
+const { lines, groupPlan, route, blocked, writing, target, add, forGroup } = useBrowseBasket();
 const intent = ref<MoodIntent>('pair');
 const budget = ref<MoodBudget>(30000);
 const selectedKey = ref('');
@@ -498,20 +498,22 @@ async function runPair() {
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="btn-primary mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' && !completedChanged ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
-            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
+            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :reserve-labels="['Đang thêm…', 'Thêm 2 món']" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}
-            <button v-if="durable && result==='idle' && (recoveryError || (!forGroup && personalCartStatus!=='ready') || blocked)" type="button"
-              class="purchase-text-link" :disabled="checking" @click="retryMoodBasket">{{ checking ? 'Đang kiểm tra…' : 'Thử lại' }}</button>
+            <DopAsyncButton v-if="durable && result==='idle' && (recoveryError || (!forGroup && personalCartStatus!=='ready') || blocked)" variant="ghost" icon="none" class="purchase-text-link" :disabled="checking"
+              :label="checking?'Đang kiểm tra…':'Thử lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lại']"
+              :phase="checking?'checking':'retry'" @click="retryMoodBasket"/>
             <button v-if="durable && result==='added' && completedChanged" type="button" class="purchase-text-link" @click="resetResult">Chọn lại gợi ý</button>
-            <button v-if="durable && result==='review' && attemptRoute && attemptBasket?.code===target" type="button"
-              class="purchase-text-link" :disabled="checking" @click="reviewAndRestart()">{{ checking ? 'Đang kiểm tra…' : 'Đã xem giỏ, chọn lại' }}</button>
+            <DopAsyncButton v-if="durable && result==='review' && attemptRoute && attemptBasket?.code===target" variant="ghost" icon="none" class="purchase-text-link" :disabled="checking"
+              :label="checking?'Đang kiểm tra…':'Đã xem giỏ, chọn lại'" :reserve-labels="['Đang kiểm tra…', 'Đã xem giỏ, chọn lại']"
+              :phase="checking?'checking':'retry'" @click="reviewAndRestart()"/>
             <button v-if="durable && result==='review' && attemptSessionMatches && attemptBasket?.code && attemptBasket.code!==target" type="button"
               class="purchase-text-link" :disabled="checking" @click="deferReview">Giữ lần thử cũ, chọn cho giỏ khác</button>
             <template v-if="result !== 'idle' && !attemptRoute"> Không thể mở giỏ ban đầu. Kiểm tra lại tài khoản và quyền truy cập giỏ trước khi mua tiếp.</template>
           </p>
-          <p v-else-if="blocked || (!forGroup && personalCartStatus === 'stale')" class="mood-notice" role="status">
+          <p v-else-if="(blocked && !writing) || (!forGroup && personalCartStatus === 'stale')" class="mood-notice" role="status">
             Giỏ hàng chưa sẵn sàng. <RouterLink :to="route">Kiểm tra giỏ</RouterLink>.
           </p>
           <p class="mood-meta">Mua lẻ theo ngân sách · không phải combo</p>

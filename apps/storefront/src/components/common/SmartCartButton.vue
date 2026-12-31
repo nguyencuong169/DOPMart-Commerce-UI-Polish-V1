@@ -19,6 +19,7 @@ const props = withDefaults(defineProps<{
   increaseDisabled?: boolean;
   busy?: boolean;
   basketLock?: boolean;
+  quietGuard?: boolean;
   pendingSide?: CartPendingSide;
   confirmed?: boolean;
   disabledReason?: string;
@@ -99,7 +100,7 @@ watch([() => props.mode, () => props.quantity, () => props.busy, () => props.dis
 <template>
   <component :is="v1 ? 'div' : PassThrough" :ref="v1 ? bindRoot : undefined"
     :class="v1 ? 'smart-cart-control' : undefined" :data-smart-cart-mode="v1 ? mode : undefined" :data-smart-cart-variant="v1 ? variant : undefined"
-    :data-basket-lock="v1 && basketLock && !increaseDisabled || undefined">
+    :data-basket-lock="v1 && basketLock && (!increaseDisabled || quietGuard) || undefined">
     <button v-if="mode === 'summary'" v-bind="$attrs" type="button" class="card-unit-summary smart-cart-slot"
       :class="{ 'btn-primary': v1 }"
       :aria-label="summaryName" :title="summaryFull" :aria-expanded="expanded" :disabled="locked" :aria-busy="busy || undefined" @click="openUnits">
@@ -109,7 +110,7 @@ watch([() => props.mode, () => props.quantity, () => props.busy, () => props.dis
       :model-value="quantity" :display-value="optimisticQty" :min="min" :max="max"
       :label="qtyLabel" :decrease-label="variant==='card' ? (quantity===1 ? 'Xóa '+productName+' khỏi giỏ' : 'Giảm số lượng '+productName) : undefined"
       :increase-label="variant==='card' ? 'Tăng số lượng '+productName+(disabledReason ? ' — '+disabledReason : '') : undefined" :increase-title="disabledReason || undefined"
-      :pending-side="side" :basket-lock="basketLock" :disabled="disabled || (busy && !side)" :increase-disabled="increaseDisabled"
+      :pending-side="side" :basket-lock="basketLock" :quiet-increase-lock="quietGuard" :disabled="disabled || (busy && !side)" :increase-disabled="increaseDisabled"
       :market-pick="marketPick" :aria-busy="busy || undefined" @step="step" />
     <DopAsyncButton v-else-if="variant === 'inline'" v-bind="$attrs" class="purchase-btn purchase-btn-primary btn-primary"
       icon="cart" :label="caption" :phase="inlinePhase" :phase-labels="{ idle:addCaption || addLabel, pending:'Đang thêm…', success:'Đã thêm' }"
@@ -120,7 +121,7 @@ watch([() => props.mode, () => props.quantity, () => props.busy, () => props.dis
       :data-market-pick="marketPick || undefined" :aria-label="label" :title="addTitle || disabledReason || addCaption || addLabel"
       :aria-expanded="hasUnits ? expanded : undefined" :disabled="locked" :aria-busy="busy || undefined" @click="add">
       <LoaderCircle v-if="busy" class="commerce214-spinner" :size="variant==='rail'?20:17" aria-hidden="true"/>
-      <span v-if="!busy && disabledReason && variant === 'card'" class="market-card-state card-action-state">{{ disabledReason }}</span>
+      <span v-if="!busy && disabledReason && variant === 'card' && !quietGuard" class="market-card-state card-action-state">{{ disabledReason }}</span>
       <Check v-else-if="!busy && confirmed" :size="17" aria-hidden="true"/>
       <slot v-else-if="!busy || (v1 && variant === 'card')" name="add-icon"><Plus v-if="stagePlusIcon" class="cart-add-cart-icon" :size="19" aria-hidden="true" /><ShoppingCart v-else class="cart-add-cart-icon" :size="variant==='rail'?20:18" aria-hidden="true"/></slot>
       <span v-if="!smartMulti && hasUnits && (unitBadgeCount ?? 0)>0 && !busy && !confirmed" class="cart-unit-badge-count" aria-hidden="true">{{unitBadgeCount}}</span>

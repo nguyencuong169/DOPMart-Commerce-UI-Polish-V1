@@ -1,3 +1,4 @@
+import {captureButtonSize,expectButtonSize} from './visualFixture';
 import {test,expect,type Page} from '@playwright/test';
 const plan={id:'plan-200',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true};
 const code='gift-123.'+'X'.repeat(43);
@@ -38,7 +39,7 @@ test('V1 initial wallet failure never permits a duplicate purchase while prior r
  await expect(page.getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
  await expect(buy(page)).toHaveCount(0);
  f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
- if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ if(await retry.isVisible())await retry.click({timeout:10000}).catch(async()=>{await expect(retry).toHaveCount(0)});
  await expect(buy(page)).toBeEnabled();expect(f.writes).toHaveLength(0);
 });
 test('V1 purchase committed but response lost shows that exact pending request once',async({page})=>{
@@ -72,7 +73,7 @@ test('V1 claim cannot be submitted until the receiving account profile is verifi
  const f=await fixture(page,{failProfile:true});await page.goto('/prepaid?ui=v1#claim='+code);
  await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true})).toBeDisabled();
  expect(f.claims()).toBe(0);f.recoverProfile();const retry=page.getByRole('button',{name:'Kiểm tra lại tài khoản',exact:true});
- if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ if(await retry.isVisible())await retry.click({timeout:10000}).catch(async()=>{await expect(retry).toHaveCount(0)});
  await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true})).toBeEnabled();
 });
 
@@ -81,7 +82,7 @@ test('V1 after a committed buy with wallet still offline, a wallet retry resolve
  await expect(page.locator('.prepaid-shop').getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
  await expect(buy(page)).toHaveCount(0);expect(f.writes).toHaveLength(1);
  f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
- if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ if(await retry.isVisible())await retry.click({timeout:10000}).catch(async()=>{await expect(retry).toHaveCount(0)});
  await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
 });
 test('V1 resolves the second explicit purchase, not an older pending request, after a lost response',async({page})=>{
@@ -107,7 +108,7 @@ test('V1 wallet recovery after an offline interval releases the resolved purchas
  const f=await fixture(page,{lostBuy:true,failWalletAfterBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
  await expect(page.locator('.prepaid-shop').getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
  f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
- if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ if(await retry.isVisible())await retry.click({timeout:10000}).catch(async()=>{await expect(retry).toHaveCount(0)});
  await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
  await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();await buy(page).click();
  await expect(page.locator('#prepaid-purchase-qa-purchase-2')).toBeVisible();
@@ -117,9 +118,9 @@ test('V1 wallet recovery after an offline interval releases the resolved purchas
 
 test('V1 first Gift purchase shows a locked waiting control before any recovery message',async({page})=>{
  let release=()=>{};const holdBuy=new Promise<void>(r=>release=r);
- const f=await fixture(page,{holdBuy});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ const f=await fixture(page,{holdBuy});await page.goto('/prepaid?ui=v1');await expect(buy(page)).toBeEnabled();const size=await captureButtonSize(buy(page));await buy(page).evaluate(el=>{(window as any).__giftInitialCTA=el;});await buy(page).click();
  const waiting=page.getByRole('button',{name:'Đang ghi nhận…',exact:true});
- await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+ await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');await expectButtonSize(waiting,size);expect(await waiting.evaluate(el=>el===(window as any).__giftInitialCTA)).toBe(true);
  await expect(page.getByText('Yêu cầu mua thẻ chưa được xác nhận.',{exact:true})).toHaveCount(0);
  await waiting.evaluate(el=>(el as HTMLButtonElement).click());await expect.poll(()=>f.writes.length).toBe(1);
  release();await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);

@@ -852,7 +852,7 @@ onUnmounted(() => {
                 {{ serverPaged ? ordersTotal : filtered.length }} đơn hàng
               </p>
               <DopAsyncButton v-if="remote && !v2" class="purchase-text-link order-refresh-action" variant="ghost" icon="refresh"
-                :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :phase="manualOrderRead?'checking':'idle'"
+                :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :reserve-labels="['Đang tải…', 'Làm mới trạng thái']" mobile-icon-only :phase="manualOrderRead?'checking':'idle'"
                 :disabled="ordersLoading || orderOffline" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
               <button
                 v-else-if="remote"
@@ -1101,7 +1101,7 @@ onUnmounted(() => {
                 <p v-if="orderOffline" class="purchase-note" role="status">Mất kết nối mạng. Giữ nguyên lựa chọn; kiểm tra lại khi có mạng.</p>
                 <div v-if="pendingHere" class="purchase-note order-rebuy-recovery" role="status">
                   Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
-                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected||orderOffline" @click="rebuy(o)"/>
+                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :reserve-labels="['Đang kiểm tra…', 'Thử lại yêu cầu']" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected||orderOffline" @click="rebuy(o)"/>
                   <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
                 </div>
                 <p v-else-if="!v2 && toGroup && !groupTargetValid && !rebuyReading" class="customer26-error" role="status">
@@ -1198,7 +1198,7 @@ onUnmounted(() => {
                       ><small>Chưa gồm phí giao hàng và ưu đãi.</small>
                     </div>
                     <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying===o.id?'Đang thêm…':'Thêm món đã chọn'"
-                      :phase="rebuying===o.id?'pending':'idle'" :disabled="orderOffline||!connected||!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
+                      :reserve-labels="['Đang thêm…', 'Thêm món đã chọn']" :phase="rebuying===o.id?'pending':'idle'" :disabled="orderOffline||!connected||!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
                     <button v-else
                       type="button"
                       class="purchase-btn purchase-btn-primary"

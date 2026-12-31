@@ -940,7 +940,7 @@ async function submit() {
           <p v-if="recovery === 'failed'">Hãy kiểm tra lại để tránh đặt trùng.</p>
         </div>
         <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
-          :label="recovery==='checking'?'Đang kiểm tra…':'Kiểm tra lại'" :phase="recovery==='checking'?'checking':'recovery'" :disabled="!online || reconnecting" @click="reconcileCheckout()"/>
+          :label="recovery==='checking'?'Đang kiểm tra…':'Kiểm tra lại'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra lại']" :phase="recovery==='checking'?'checking':'recovery'" :disabled="!online || reconnecting" @click="reconcileCheckout()"/>
         <button v-else-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout()">Kiểm tra lại</button>
       </section>
       <CartReadNotice v-else-if="personalCartStatus !== 'ready'"
@@ -1039,7 +1039,7 @@ async function submit() {
             <div v-if="addressFailure">
               <p class="purchase-note" :role="v2 ? undefined : 'status'">{{ addressFailure }}</p>
               <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="outline" icon="none"
-                :phase="addressLoading?'checking':'idle'" :disabled="!online || reconnecting || submitting"
+                :reserve-labels="['Đang tải địa chỉ…', 'Tải lại địa chỉ đã lưu']" :phase="addressLoading?'checking':'idle'" :disabled="!online || reconnecting || submitting"
                 :label="addressLoading?'Đang tải địa chỉ…':'Tải lại địa chỉ đã lưu'" @click="retrySavedAddresses"/>
             </div>
             <div v-if="!v2" class="checkout25-fields">
@@ -1249,13 +1249,13 @@ async function submit() {
                 v-model="voucher"
                 :aria-invalid="!v2 && voucherRejected ? true : undefined"
                 :aria-describedby="!v2 && quoteFailure && !sellerVoucherError ? 'checkout-quote-error' : undefined"
-                placeholder="Nhập mã ưu đãi"
+                :placeholder="v2 ? 'Nhập mã ưu đãi' : 'Mã ưu đãi'"
                 maxlength="50"
                 enterkeyhint="done"
                 :disabled="submitting || quoteBusy"
                 @keydown.enter="applyVoucherFromKeyboard"
               /><DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
-                :label="quoteAction('dop')?'Đang kiểm tra…':'Áp dụng'" :phase="quoteAction('dop')?'checking':'idle'" icon="none"
+                :label="quoteAction('dop')?'Đang kiểm tra…':'Áp dụng'" :reserve-labels="['Đang kiểm tra…', 'Áp dụng']" :phase="quoteAction('dop')?'checking':'idle'" icon="none"
                 :disabled="quoteControlsLocked" @click="applyVoucher()"/>
               <button v-else
                 type="button"
@@ -1326,7 +1326,7 @@ async function submit() {
             <DopAsyncButton v-if="!v2 && voucherSellers.length && (sellerVoucherDirty || quoteAction('seller-check'))"
               class="purchase-btn purchase-btn-outline market-seller-voucher-slot" variant="outline" icon="none"
               :label="quoteAction('seller-check') ? 'Đang kiểm tra voucher gian hàng…' : 'Kiểm tra voucher gian hàng'"
-              :phase="quoteAction('seller-check')?'checking':'idle'"
+              :reserve-labels="['Đang kiểm tra voucher gian hàng…', 'Kiểm tra voucher gian hàng']" :phase="quoteAction('seller-check')?'checking':'idle'"
               :disabled="quoteControlsLocked || !sellerVoucherDirty" @click="applySellerVouchers()"/>
             <button v-else-if="v2 && voucherSellers.length" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
               :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
@@ -1456,7 +1456,7 @@ async function submit() {
           </template>
           <DopAsyncButton v-if="!v2 && customer.remote && (!displayedQuote || quoteAction('total'))"
             class="purchase-btn purchase-btn-outline checkout25-quote-retry" variant="outline"
-            :label="quoteAction('total')?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="quoteAction('total')?'checking':'idle'" icon="search"
+            :label="quoteAction('total')?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra tổng tiền']" :phase="quoteAction('total')?'checking':'idle'" icon="search"
             :disabled="quoteControlsLocked||voucherDirty" @click="retryQuote()"/>
           </div>
           <p
@@ -1578,7 +1578,7 @@ async function submit() {
             <DopAsyncButton v-else-if="!v2" class="purchase-btn purchase-btn-primary" ref="reviewButton"
               :type="deliveryNeedsAttention?'button':'submit'" form="checkout-order-form"
               :label="submitting?'Đang đặt hàng…':deliveryNeedsAttention?'Bổ sung thông tin':'Xác nhận đặt hàng'"
-              :phase="submitting?'pending':'idle'" :disabled="deliveryNeedsAttention?submitting:!canOrder"
+              :reserve-labels="['Đang đặt hàng…', 'Bổ sung thông tin', 'Xác nhận đặt hàng']" :phase="submitting?'pending':'idle'" :disabled="deliveryNeedsAttention?submitting:!canOrder"
               :described-by="deliveryNeedsAttention?'checkout-delivery-reminder':undefined"
               @click="deliveryNeedsAttention && focusDeliveryField()"/>
             <button v-else

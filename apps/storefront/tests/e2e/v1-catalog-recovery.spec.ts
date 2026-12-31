@@ -160,7 +160,8 @@ test('V1 catalog offline preserves the current page and only clamps after author
   rows=rows.slice(0,24);block=new Promise<void>(r=>{release=r});
   await page.context().setOffline(false);
   await expect(root.getByText('Đang cập nhật dữ liệu sản phẩm…',{exact:false})).toBeVisible();
-  await expect(root.locator('.commerce214-stale')).toHaveAttribute('data-tone','info');
+  await expect(root.locator('.catalog-result-meta')).toHaveAttribute('data-tone','info');
+  await expect(root.locator('.commerce214-stale[data-tone=info]')).toHaveCount(0);
   await expect(page).toHaveURL(/page=2/);
   release();block=undefined;
   await expect(root.locator('.commerce-product-card')).toHaveCount(24);

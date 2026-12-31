@@ -4109,7 +4109,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     margin:0; padding:0;
     border-radius: var(--commerce-control-radius); background: var(--commerce-neutral);
   }
-  #orders-view .v1-account-toolbar .order-refresh-action > span:not(.dop-action-copy),
+  #orders-view .v1-account-toolbar .order-refresh-action > span:not(.dop-action-copy,.dop-action-stack),
   #orders-view .v1-account-toolbar .order-refresh-action .dop-action-copy > span { display: none; }
   #orders-view .v1-account-toolbar:not(:has(.order-refresh-action)) .customer26-search { margin-inline-end:0; }
   #account-view .customer26-voucher-panel {
@@ -4866,7 +4866,23 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
   .storefront-content #checkout-view.checkout-v1 .purchase-layout { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:767px) {
+  /* The paper workspace meets the mobile shell edges; the interior
+     horizontal dividers and existing task padding remain intact. */
+  html[data-storefront-design="v1"] .storefront-content #checkout-view.checkout-v1 > .container:has(> .purchase-layout) > :is(.purchase-page-header,.purchase-layout,.checkout-v1-retry-note) {
+    border-inline:0; border-radius:0;
+  }
   .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel) { padding-block:14px; }
+  /* Keep the editable voucher field dominant; reserve phase height rather
+     than letting a long checking label take the input's typing space. */
+  #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher {
+    grid-template-columns:minmax(0,1fr) minmax(100px,44%);
+  }
+  #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher > .purchase-btn {
+    min-inline-size:0; padding-inline:var(--space-2);
+  }
+  #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher > .checkout-input {
+    height:auto; min-height:44px; align-self:stretch;
+  }
   .checkout-v1-payment { margin-top:14px; padding-top:14px; }
   .checkout-v1-tenders { grid-template-columns:minmax(0,1fr); gap:var(--space-2); }
   .checkout-v1-tender { min-height:58px; padding:9px 11px; }
@@ -5198,11 +5214,11 @@ html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .custome
 html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action {
   display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:44px; padding-inline:10px; gap:var(--space-1-5);
 }
-html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy),
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy,.dop-action-stack),
 html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action .dop-action-copy > span { display:inline; }
 @media(max-width:767px) {
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action { inline-size:44px; padding:0; }
-  html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy),
+  html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy,.dop-action-stack),
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action .dop-action-copy > span { display:none; }
 }
 

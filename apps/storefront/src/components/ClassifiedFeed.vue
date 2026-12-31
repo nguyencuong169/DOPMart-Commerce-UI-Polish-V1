@@ -1662,12 +1662,12 @@ function askDeleteComment(postId: string, id: string) {
                 <p>Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu bài, nội dung trong form sẽ thay bản đang đăng.</p>
                 <button type="button" class="cf-btn" @click="continueWithDraft">Tiếp tục với bản nháp</button>
               </div>
-              <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" @click="loadLatestEdit"/>
+              <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :reserve-labels="['Đang tải…', 'Tải bản mới để đối chiếu']" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" @click="loadLatestEdit"/>
               <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
             </section>
             <p v-if="formError" class="cf-error" :data-feedback="v1Board ? formFeedback : undefined" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
-              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':formError && formFeedback==='recovery'?'recovery':'idle'" :disabled="saving||editConflict"/>
+              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :reserve-labels="['Đang lưu…', 'Lưu bài', 'Đăng bài', 'Đang tải ảnh '+CLASSIFIED_IMAGE_MAX+'/'+CLASSIFIED_IMAGE_MAX+'…', 'Đang cập nhật ảnh…']" :phase="saving?'pending':formError && formFeedback==='recovery'?'recovery':'idle'" :disabled="saving||editConflict"/>
               <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <template v-if="!v1Board && discarding">
                 <span class="cf-ask">Bỏ các thay đổi?</span>
@@ -1689,16 +1689,19 @@ function askDeleteComment(postId: string, id: string) {
         </p>
 
         <p v-if="linkedMessage" id="cf-linked-message" class="cf-thread-note" role="status" tabindex="-1">
-          {{ linkedMessage }} <button v-if="linkedRetry" type="button" class="cf-link" :disabled="v1Board && linkedOpening" :aria-busy="v1Board && linkedOpening||undefined" @click="openLinked(true)">{{ v1Board && linkedOpening?'Đang kiểm tra…':'Thử lại' }}</button>
+          {{ linkedMessage }} <DopAsyncButton v-if="v1Board&&linkedRetry" variant="ghost" icon="none" class="cf-link" :disabled="linkedOpening" :label="linkedOpening?'Đang kiểm tra…':'Thử lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lại']" :phase="linkedOpening?'checking':'retry'" @click="openLinked(true)"/>
+          <button v-else-if="linkedRetry" type="button" class="cf-link" @click="openLinked(true)">Thử lại</button>
         </p>
         <p v-if="loadFailed && (loaded || linkedPost)" class="cf-notice" role="alert">
-          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <button type="button" class="cf-link" :disabled="v1Board && manualLoadBusy" :aria-busy="v1Board && manualLoadBusy||undefined" @click="retryFeed">{{ v1Board && manualLoadBusy?'Đang tải…':'Tải lại' }}</button>
+          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
+          <button v-else type="button" class="cf-link" @click="retryFeed">Tải lại</button>
         </p>
         <ul v-if="!loaded && !loadFailed && !linkedPost" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
           <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>
         </ul>
         <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
-          Chưa tải được bảng tin. <button type="button" class="cf-link" :disabled="v1Board && manualLoadBusy" :aria-busy="v1Board && manualLoadBusy||undefined" @click="retryFeed">{{ v1Board && manualLoadBusy?'Đang tải…':'Tải lại' }}</button>
+          Chưa tải được bảng tin. <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
+          <button v-else type="button" class="cf-link" @click="retryFeed">Tải lại</button>
         </p>
         <div v-else-if="!shown.length" class="cf-state" :class="{ 'cf-state--designed': redesignedBoard }" role="status">
           <template v-if="redesignedBoard">
@@ -1768,7 +1771,7 @@ function askDeleteComment(postId: string, id: string) {
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </label>
-                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId" @click="sendReport(p)"/>
+                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :reserve-labels="['Đang kiểm tra…', 'Đang gửi…', 'Kiểm tra lại', 'Gửi báo cáo']" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId" @click="sendReport(p)"/>
                   <button v-else type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
                   <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
                 </div>

@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {resolve} from 'node:path';
-import {semanticColor} from './visualFixture';
+import {semanticColor,captureButtonSize,expectButtonSize} from './visualFixture';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
 async function openProfileIfMobile(page:Page){if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();}
@@ -817,10 +817,11 @@ test('V1 combined desktop saves show waiting only for the task in flight',async(
  await page.goto('/account?tab=profile&ui=v1');
  const save=page.getByRole('button',{name:'Lưu thay đổi',exact:true});
  await page.locator('#account-prof-name').fill('QA pending');
+ const size=await captureButtonSize(save),peer=page.getByRole('button',{name:'Thêm địa chỉ',exact:true}),peerSize=await captureButtonSize(peer);
  await save.click();
- await expect(page.getByRole('button',{name:'Đang lưu…',exact:true})).toHaveCount(1);
- await expect(page.getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeDisabled();
+ const waiting=page.getByRole('button',{name:'Đang lưu…',exact:true});await expect(waiting).toHaveCount(1);await expectButtonSize(waiting,size);
+ await expect(peer).toBeDisabled();await expectButtonSize(peer,peerSize);
  release();
- await expect(page.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
+ const finished=page.getByRole('button',{name:'Đã lưu',exact:true});await expect(finished).toBeDisabled();await expectButtonSize(finished,size);
  expect(state.profileWrites).toHaveLength(1);
 });
