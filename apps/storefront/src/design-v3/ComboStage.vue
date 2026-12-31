@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown } from '@lucide/vue';
-import ProductCard from '../components/ProductCard.vue';
+import SmartComboCard from '../components/combo/SmartComboCard.vue';
 import MotionTrack from './MotionTrack.vue';
 import type { Product } from '../types';
 
@@ -21,7 +21,7 @@ const emit = defineEmits<{ wish: [id: string] }>();
         </div>
         <section v-if="spotlight" class="v2-combo-spotlight" aria-labelledby="v2-combo-spotlight-title">
           <h2 id="v2-combo-spotlight-title">Combo nổi bật</h2>
-          <ProductCard :product="spotlight" eager @wish="emit('wish', $event)" />
+          <SmartComboCard :combo="spotlight" eager @wish="emit('wish', $event)" />
         </section>
       </div>
     </div>

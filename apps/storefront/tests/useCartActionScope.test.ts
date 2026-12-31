@@ -1,135 +1,117 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import * as customer from '../src/services/customer';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 import { commerce } from '../src/stores/commerce';
+
+const session = vi.hoisted(() => ({ revision: 0 }));
+vi.mock('../src/runtime/storefront', () => ({ personalCartSession: () => session.revision }));
+vi.mock('../src/services/customer', () => ({ connected: ref(false) }));
+import { connected } from '../src/services/customer';
 import { useCartActionScope } from '../src/composables/useCartActionScope';
 
-describe('useCartActionScope', () => {
-  const scope = useCartActionScope();
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+const scope = useCartActionScope();
 
-  beforeEach(() => {
-    scope.resetAll();
+describe('useCartActionScope', () => {
+  beforeEach(() => { session.revision++; connected.value = false; scope.resetAll(); commerce.cart = []; });
+
+  it('shows an optimistic quantity but rolls back a rejected write without changing the saved cart', async () => {
+    const work = deferred<boolean>();
+    const saved = JSON.stringify(commerce.cart);
+    const action = scope.runLineMutation('sku:pack', { side: 'inc', confirmedQty: 2, nextQty: 3, work: () => work.promise });
+    expect(scope.displayQty('sku:pack', 2)).toBe(3);
+    expect(scope.getLineState('sku:pack')).toMatchObject({ busy: true, side: 'inc', optimisticQty: 3 });
+    expect(scope.pendingCount.value).toBe(1);
+    expect(JSON.stringify(commerce.cart)).toBe(saved);
+    work.resolve(false);
+    expect(await action).toBe(false);
+    expect(scope.displayQty('sku:pack', 2)).toBe(2);
+    expect(scope.getLineState('sku:pack')).toEqual({ busy: false, side: null, optimisticQty: null, error: 'Chưa cập nhật được số lượng.', uncertain: false });
+    expect(JSON.stringify(commerce.cart)).toBe(saved);
   });
 
-  it('exposes optimisticQty during pending mutation without mutating commerce.cart, then hands back to confirmedQty on success', async () => {
-    const beforeCartSnapshot = JSON.stringify(commerce.cart);
-    let resolveMutation!: (ok: boolean) => void;
+  it('clears a failed preview on thrown errors and exposes the supplied feedback', async () => {
+    const pending = deferred<boolean>();
+    const action = scope.runLineMutation('sku', { side: 'dec', confirmedQty: 4, nextQty: 3, work: () => pending.promise, errorMessage: 'Tải lại giỏ hàng' });
+    expect(scope.displayQty('sku', 4)).toBe(3);
+    pending.reject(new Error('connection lost'));
+    expect(await action).toBe(false);
+    expect(scope.displayQty('sku', 4)).toBe(4);
+    expect(scope.getLineState('sku').error).toBe('Tải lại giỏ hàng');
+    scope.clearLineError('sku');
+    expect(scope.getLineState('sku').error).toBe('');
+  });
 
-    const runPromise = scope.runLineMutation('sku-01:pack', {
-      side: 'inc',
-      confirmedQty: 2,
-      nextQty: 3,
-      work: () => new Promise<boolean>((resolve) => { resolveMutation = resolve; }),
-    });
-
-    expect(scope.getLineState('sku-01:pack')).toMatchObject({
-      busy: true,
-      side: 'inc',
-      optimisticQty: 3,
-      error: '',
-    });
-    expect(scope.displayQty('sku-01:pack', 2)).toBe(3);
-    expect(scope.pendingCount.value).toBe(1);
-    expect(JSON.stringify(commerce.cart)).toBe(beforeCartSnapshot);
-
-    resolveMutation(true);
-    expect(await runPromise).toBe(true);
-
-    expect(scope.getLineState('sku-01:pack')).toMatchObject({
-      busy: false,
-      side: null,
-      optimisticQty: null,
-      error: '',
-    });
-    expect(scope.displayQty('sku-01:pack', 3)).toBe(3);
+  it('locks only the exact line across consumers and returns to authoritative quantities', async () => {
+    const other = useCartActionScope();
+    const first = deferred<boolean>(), second = deferred<void>();
+    const one = scope.runLineMutation('sku:pack', { side: 'inc', confirmedQty: 1, nextQty: 2, work: () => first.promise });
+    const two = other.runLineMutation('sku:can', { side: 'dec', confirmedQty: 3, nextQty: 2, work: () => second.promise });
+    const duplicate = vi.fn(async () => true);
+    expect(await other.runLineMutation('sku:pack', { side: 'remove', confirmedQty: 1, work: duplicate })).toBe(false);
+    expect(duplicate).not.toHaveBeenCalled();
+    expect(other.pendingCount.value).toBe(2);
+    expect(other.getLineState('sku:pack').side).toBe('inc');
+    expect(scope.getLineState('sku:can').side).toBe('dec');
+    first.resolve(true);
+    expect(await one).toBe(true);
+    expect(other.displayQty('sku:pack', 8)).toBe(8);
+    expect(other.getLineState('sku:can').busy).toBe(true);
+    second.resolve();
+    expect(await two).toBe(true);
     expect(scope.pendingCount.value).toBe(0);
   });
 
-  it('rolls back displayQty to confirmedQty and sets inline error when work returns false or rejects', async () => {
-    const okFalse = await scope.runLineMutation('sku-02', {
-      side: 'inc',
-      confirmedQty: 4,
-      nextQty: 5,
-      errorMessage: 'Đã đạt giới hạn tồn kho.',
-      work: async () => false,
-    });
-
-    expect(okFalse).toBe(false);
-    expect(scope.displayQty('sku-02', 4)).toBe(4);
-    expect(scope.getLineState('sku-02').error).toBe('Đã đạt giới hạn tồn kho.');
-
-    scope.clearLineError('sku-02');
-    expect(scope.getLineState('sku-02').error).toBe('');
-
-    const rejected = await scope.runLineMutation('sku-02', {
-      side: 'dec',
-      confirmedQty: 4,
-      nextQty: 3,
-      work: async () => {
-        throw new Error('409 Conflict');
-      },
-    });
-
-    expect(rejected).toBe(false);
-    expect(scope.displayQty('sku-02', 4)).toBe(4);
-    expect(scope.getLineState('sku-02').error).toBe('Chưa cập nhật được số lượng.');
+  it('clears pending previews at an account transition and ignores an older response on the same key', async () => {
+    connected.value = true;
+    const old = deferred<boolean>();
+    const first = scope.runLineMutation('sku', { side: 'add', confirmedQty: 0, nextQty: 1, work: () => old.promise });
+    session.revision++;
+    connected.value = false;
+    expect(scope.pendingCount.value).toBe(0);
+    expect(scope.displayQty('sku', 6)).toBe(6);
+    const fresh = deferred<boolean>();
+    const second = scope.runLineMutation('sku', { side: 'dec', confirmedQty: 6, nextQty: 5, work: () => fresh.promise });
+    old.resolve(false);
+    expect(await first).toBe(false);
+    expect(scope.getLineState('sku')).toMatchObject({ busy: true, side: 'dec', optimisticQty: 5, error: '' });
+    fresh.resolve(true);
+    expect(await second).toBe(true);
+    expect(scope.pendingCount.value).toBe(0);
   });
 
-  it('keeps independent pendingSide and optimisticQty across distinct lineKeys', async () => {
-    let finishA!: (v: boolean) => void;
-    let finishB!: (v: boolean) => void;
+  it('resetAll clears a rejected line and an in-flight preview', async () => {
+    await scope.runLineMutation('old', { side: 'remove', confirmedQty: 1, nextQty: 0, work: async () => false });
+    const pending = deferred<boolean>();
+    const run = scope.runLineMutation('active', { side: 'inc', confirmedQty: 2, nextQty: 3, work: () => pending.promise });
+    scope.resetAll();
+    expect(scope.getLineState('old').error).toBe('');
+    expect(scope.displayQty('active', 2)).toBe(2);
+    expect(scope.pendingCount.value).toBe(0);
+    pending.resolve(false);
+    expect(await run).toBe(false);
+    expect(scope.getLineState('active').error).toBe('');
+  });
 
-    const pA = scope.runLineMutation('sku-a', {
+  it('marks 408/5xx failures as uncertain with connection-check feedback when no custom error is supplied', async () => {
+    const err = Object.assign(new Error('Service unavailable'), { status: 503 });
+    const action = scope.runLineMutation('sku:net', {
       side: 'inc',
       confirmedQty: 1,
       nextQty: 2,
-      work: () => new Promise<boolean>((r) => { finishA = r; }),
+      work: () => Promise.reject(err),
     });
-    const pB = scope.runLineMutation('sku-b', {
-      side: 'dec',
-      confirmedQty: 5,
-      nextQty: 4,
-      work: () => new Promise<boolean>((r) => { finishB = r; }),
+    expect(await action).toBe(false);
+    expect(scope.getLineState('sku:net')).toEqual({
+      busy: false,
+      side: null,
+      optimisticQty: null,
+      uncertain: true,
+      error: 'Kết nối chưa ổn định. Kiểm tra giỏ trước khi thử lại.',
     });
-
-    expect(scope.pendingCount.value).toBe(2);
-    expect(scope.getLineState('sku-a').side).toBe('inc');
-    expect(scope.getLineState('sku-b').side).toBe('dec');
-    expect(scope.displayQty('sku-a', 1)).toBe(2);
-    expect(scope.displayQty('sku-b', 5)).toBe(4);
-
-    finishA(true);
-    await pA;
-    expect(scope.getLineState('sku-a').busy).toBe(false);
-    expect(scope.getLineState('sku-b').busy).toBe(true);
-    expect(scope.getLineState('sku-b').side).toBe('dec');
-
-    finishB(true);
-    await pB;
-    expect(scope.pendingCount.value).toBe(0);
-  });
-
-  it('clears all line previews automatically when customer session owner changes', async () => {
-    const prevOwner = customer.checkoutOwner.value;
-    let finish!: (v: boolean) => void;
-
-    const pending = scope.runLineMutation('sku-session', {
-      side: 'add',
-      confirmedQty: 0,
-      nextQty: 1,
-      work: () => new Promise<boolean>((r) => { finish = r; }),
-    });
-
-    expect(scope.displayQty('sku-session', 0)).toBe(1);
-
-    customer.checkoutOwner.value = prevOwner === 'guest' ? 'user:test-reset' : 'guest';
-    expect(scope.displayQty('sku-session', 0)).toBe(0);
-    expect(scope.pendingCount.value).toBe(0);
-
-    finish(false);
-    await pending;
-    // Stale mutation must not write error back after session switch
-    expect(scope.getLineState('sku-session').error).toBe('');
-
-    customer.checkoutOwner.value = prevOwner;
   });
 });

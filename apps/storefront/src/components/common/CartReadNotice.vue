@@ -1,23 +1,16 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
 import { AlertCircle } from '@lucide/vue';
 import DopAsyncButton from './DopAsyncButton.vue';
 
-const props = defineProps<{
+const v1 = typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1';
+
+defineProps<{
   phase: 'loading' | 'error' | 'stale';
   hasSnapshot?: boolean;
   disabled?: boolean;
 }>();
 
-const emit = defineEmits<{ retry: [] }>();
-
-const hasFailed = ref(props.phase !== 'loading');
-watch(
-  () => props.phase,
-  (next) => {
-    if (next !== 'loading') hasFailed.value = true;
-  },
-);
+defineEmits<{ retry: [] }>();
 </script>
 
 <template>
@@ -33,18 +26,12 @@ watch(
           : 'Kiểm tra kết nối rồi thử lại để xem sản phẩm trong giỏ.' }}
       </p>
     </div>
-    <DopAsyncButton
-      v-if="phase !== 'loading' || hasFailed"
-      class="purchase-btn purchase-btn-primary btn-primary"
-      variant="primary"
-      icon="refresh"
-      lock-width
-      live
-      :disabled="disabled"
+    <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary btn-primary" variant="primary" icon="refresh" lock-width live
       :phase="phase === 'loading' ? 'checking' : 'recovery'"
       :phase-labels="{ checking: 'Đang tải lại…', recovery: 'Tải lại giỏ hàng' }"
       :label="phase === 'loading' ? 'Đang tải lại…' : 'Tải lại giỏ hàng'"
-      @click="emit('retry')"
-    />
+      :disabled="disabled" @click="$emit('retry')" />
+    <button v-else-if="phase !== 'loading'" type="button" class="purchase-btn purchase-btn-primary"
+      :disabled="disabled" @click="$emit('retry')">Tải lại giỏ hàng</button>
   </section>
 </template>

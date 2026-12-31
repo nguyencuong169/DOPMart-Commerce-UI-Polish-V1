@@ -162,7 +162,13 @@ test('V1 profile reconciles a committed lost response without repeating the writ
  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
  await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
  expect(state.profileWrites).toHaveLength(1);expect(state.profile.phone).toBe('+84 901-234-567');
- await page.reload();await expect(name).toHaveValue('QA saved');await expect(phone).toHaveValue('+84 901-234-567');
+ await page.reload();
+ if((page.viewportSize()?.width??1280)<768){
+  const summary=page.locator('.v1-profile-summary');
+  await expect(summary).toContainText('QA saved');await expect(summary).toContainText('+84 901-234-567');
+  await openProfileIfMobile(page);
+ }
+ await expect(name).toHaveValue('QA saved');await expect(phone).toHaveValue('+84 901-234-567');
 });
 test('V1 dropped profile write preserves the draft and waits for explicit retry',async({page})=>{
  const state=await fixture(page);state.profileFailure='drop';
@@ -175,7 +181,13 @@ test('V1 dropped profile write preserves the draft and waits for explicit retry'
  expect(state.profileWrites).toHaveLength(1);expect(state.profile.name).toBe('QA');expect(state.profile.phone).toBe('0901234567');
  state.profileFailure='normal';await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();await expect(page.getByText('Chưa thấy thay đổi đã lưu. Kiểm tra thông tin rồi lưu lại.')).toBeVisible();expect(state.profileWrites).toHaveLength(1);await save.click();await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
  expect(state.profileWrites).toHaveLength(2);expect(state.profileWrites[1]?.phone).toBeNull();
- await page.reload();await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
+ await page.reload();
+ if((page.viewportSize()?.width??1280)<768){
+  const summary=page.locator('.v1-profile-summary');
+  await expect(summary).toContainText('QA updated');await expect(summary).toContainText('Chưa cập nhật');
+  await openProfileIfMobile(page);
+ }
+ await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
 });
 test('V1 profile recovery does not overwrite newer input typed while checking the save',async({page})=>{
  const state=await fixture(page);state.profileFailure='commit-lost';

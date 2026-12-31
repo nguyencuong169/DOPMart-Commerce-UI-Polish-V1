@@ -2,143 +2,171 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { useAsyncAction } from '../src/composables/useAsyncAction';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
+  return { promise, resolve, reject };
+}
+
 describe('useAsyncAction', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
+  const scopes: ReturnType<typeof effectScope>[] = [];
+  function controller() {
+    const scope = effectScope();
+    scopes.push(scope);
+    return { scope, action: scope.run(() => useAsyncAction())! };
+  }
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { scopes.splice(0).forEach(scope => scope.stop()); vi.useRealTimers(); });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('transitions idle -> pending -> success -> idle with hold duration', async () => {
-    const action = useAsyncAction();
+  it('holds successful feedback before returning to idle', async () => {
+    const { action } = controller();
+    const result = deferred<number>();
     expect(action.phase.value).toBe('idle');
-    expect(action.busy.value).toBe(false);
-
-    let resolveWork!: (val: string) => void;
-    const pendingPromise = action.run(
-      () => new Promise<string>((resolve) => { resolveWork = resolve; }),
-      { successHoldMs: 500 },
-    );
-
+    const pending = action.run(() => result.promise, { successHoldMs: 800, announce: { pending: 'Đang lưu', success: 'Đã lưu' } });
     expect(action.phase.value).toBe('pending');
     expect(action.busy.value).toBe(true);
-
-    resolveWork('ok');
-    const result = await pendingPromise;
-    expect(result).toBe('ok');
+    expect(action.announcement.value).toBe('Đang lưu');
+    result.resolve(42);
+    expect(await pending).toBe(42);
     expect(action.phase.value).toBe('success');
-
-    vi.advanceTimersByTime(499);
+    expect(action.busy.value).toBe(false);
+    expect(action.announcement.value).toBe('Đã lưu');
+    vi.advanceTimersByTime(799);
     expect(action.phase.value).toBe('success');
-
     vi.advanceTimersByTime(1);
     expect(action.phase.value).toBe('idle');
-    expect(action.busy.value).toBe(false);
   });
 
-  it('transitions idle -> pending -> success -> redirecting when redirectAfterSuccess is true', async () => {
-    const action = useAsyncAction();
-    await action.run(async () => true, {
-      successHoldMs: 300,
-      redirectAfterSuccess: true,
-      announce: {
-        pending: 'Đang xác thực…',
-        success: 'Thành công',
-        redirecting: 'Đang chuyển đến thanh toán…',
-      },
-    });
-
+  it('holds successful feedback then enters the locked redirect phase', async () => {
+    const { action } = controller();
+    await action.run(async () => true, { redirectAfterSuccess: true, successHoldMs: 20 });
     expect(action.phase.value).toBe('success');
-    expect(action.announcement.value).toBe('Thành công');
-
-    vi.advanceTimersByTime(300);
+    vi.advanceTimersByTime(20);
     expect(action.phase.value).toBe('redirecting');
     expect(action.busy.value).toBe(true);
-    expect(action.announcement.value).toBe('Đang chuyển đến thanh toán…');
+    const second = vi.fn(async () => true);
+    expect(await action.run(second)).toBeUndefined();
+    expect(second).not.toHaveBeenCalled();
+    action.reset();
+    expect(await action.run(second, { successHoldMs: 0 })).toBe(true);
+    expect(second).toHaveBeenCalledTimes(1);
   });
 
-  it('classifies uncertain failures (undefined | 408 | >=500) as recovery and 4xx as retry', async () => {
-    const action = useAsyncAction();
+  it.each([undefined, 408, 500, 503])('treats status %s as an uncertain outcome', async status => {
+    const { action } = controller();
+    const failure = { status, message: 'Unknown outcome' };
+    const onError = vi.fn();
+    expect(await action.run(async () => { throw failure; }, { onError })).toBeUndefined();
+    expect(action.phase.value).toBe('recovery');
+    expect(action.uncertain.value).toBe(true);
+    expect(action.errorMessage.value).toBe('Unknown outcome');
+    expect(onError).toHaveBeenCalledWith(failure, true);
+  });
 
-    for (const status of [undefined, 408, 502]) {
-      await action.run(async () => {
-        throw { status, message: 'Mạng chập chờn' };
-      });
-      expect(action.phase.value).toBe('recovery');
-      expect(action.uncertain.value).toBe(true);
-      expect(action.errorMessage.value).toBe('Mạng chập chờn');
-    }
-
-    await action.run(async () => {
-      throw { status: 400, message: 'Mã đã hết lượt' };
-    });
+  it('requires a deliberate retry after a verified rejection', async () => {
+    const { action } = controller();
+    await action.run(async () => { throw { status: 400 }; }, { formatError: () => 'Kiểm tra dữ liệu' });
     expect(action.phase.value).toBe('retry');
     expect(action.uncertain.value).toBe(false);
-    expect(action.errorMessage.value).toBe('Mã đã hết lượt');
+    expect(action.errorMessage.value).toBe('Kiểm tra dữ liệu');
   });
 
-  it('enforces synchronous double-click latch within the same tick', async () => {
-    const action = useAsyncAction();
-    const work = vi.fn(
-      () =>
-        new Promise<number>((resolve) => {
-          setTimeout(() => resolve(42), 100);
-        }),
-    );
-
-    const p1 = action.run(work, { successHoldMs: 200 });
-    const p2 = action.run(work, { successHoldMs: 200 });
-    const p3 = action.run(work, { successHoldMs: 200 });
-
+  it('latches three invocations in the same tick to one mutation', async () => {
+    const { action } = controller();
+    const result = deferred<number>();
+    const work = vi.fn(() => result.promise);
+    const one = action.run(work);
+    const two = action.run(work);
+    const three = action.run(work);
     expect(work).toHaveBeenCalledTimes(1);
-    expect(await p2).toBeUndefined();
-    expect(await p3).toBeUndefined();
+    result.resolve(7);
+    expect(await Promise.all([one, two, three])).toEqual([7, undefined, undefined]);
+  });
 
-    vi.advanceTimersByTime(100);
-    expect(await p1).toBe(42);
+  it('ignores stale context results and does not call success or error handlers', async () => {
+    const { action } = controller();
+    let context = 'account-a';
+    const pending = deferred<number>();
+    const onSuccess = vi.fn(), onError = vi.fn();
+    const first = action.run(() => pending.promise, { contextKey: () => context, onSuccess, onError });
+    context = 'account-b';
+    action.reset();
+    await action.run(async () => 22, { successHoldMs: 10 });
+    pending.resolve(11);
+    expect(await first).toBeUndefined();
     expect(action.phase.value).toBe('success');
-
-    // Also blocks clicks during the brief success confirmation hold
-    expect(await action.run(work)).toBeUndefined();
-    expect(work).toHaveBeenCalledTimes(1);
-
-    vi.advanceTimersByTime(200);
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(10);
     expect(action.phase.value).toBe('idle');
   });
 
-  it('ignores stale responses when contextKey changes mid-flight', async () => {
-    let activeUser = 'user-a';
-    const action = useAsyncAction();
-    let finish!: (v: string) => void;
-
-    const promise = action.run(
-      () => new Promise<string>((resolve) => { finish = resolve; }),
-      { contextKey: () => activeUser, successHoldMs: 400 },
-    );
-
-    activeUser = 'user-b';
-    finish('stale-payload');
-    const out = await promise;
-
-    expect(out).toBeUndefined();
-    expect(action.phase.value).not.toBe('success');
+  it.each(['resolve', 'reject'] as const)('ignores a late %s when context changes without a reset', async outcome => {
+    const { action } = controller();
+    let context = 1;
+    const pending = deferred<number>();
+    const onSuccess = vi.fn(), onError = vi.fn();
+    const result = action.run(() => pending.promise, { contextKey: () => context, onSuccess, onError });
+    context = 2;
+    if (outcome === 'resolve') pending.resolve(11);
+    else pending.reject({ status: 500 });
+    expect(await result).toBeUndefined();
+    expect(action.phase.value).toBe('pending');
+    expect(action.errorMessage.value).toBe('');
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    action.reset();
+    expect(await action.run(async () => 22, { successHoldMs: 0 })).toBe(22);
+    expect(action.phase.value).toBe('idle');
   });
 
-  it('cleans up pending hold timers when Vue effectScope is disposed', async () => {
-    const scope = effectScope();
-    const action = scope.run(() => useAsyncAction())!;
-
-    await action.run(async () => 'done', {
-      successHoldMs: 600,
-      redirectAfterSuccess: true,
-    });
+  it('ignores a context change during the success hold', async () => {
+    const { action } = controller();
+    let context = 1;
+    await action.run(async () => 'ok', { contextKey: () => context, redirectAfterSuccess: true, successHoldMs: 20 });
     expect(action.phase.value).toBe('success');
+    context = 2;
+    vi.advanceTimersByTime(20);
+    expect(action.phase.value).toBe('success');
+    expect(vi.getTimerCount()).toBe(0);
+  });
 
+  it('does not overwrite a next phase set by the success callback', async () => {
+    const { action } = controller();
+    await action.run(async () => 1, { onSuccess: () => action.setPhase('next') });
+    vi.runAllTimers();
+    expect(action.phase.value).toBe('next');
+  });
+
+  it('honors a guard and an explicit checking mode', async () => {
+    const { action } = controller();
+    const work = vi.fn(async () => true);
+    expect(await action.run(work, { guard: () => false })).toBeUndefined();
+    expect(work).not.toHaveBeenCalled();
+    const pending = deferred<boolean>();
+    const first = action.run(() => pending.promise, { mode: 'checking', successHoldMs: 0 });
+    expect(action.phase.value).toBe('checking');
+    pending.resolve(true);
+    await first;
+    expect(action.phase.value).toBe('idle');
+  });
+
+  it('cancels timers and ignores late actions after the scope is disposed', async () => {
+    const { action, scope } = controller();
+    await action.run(async () => 'ok');
+    expect(vi.getTimerCount()).toBe(1);
     scope.stop();
-    vi.advanceTimersByTime(1000);
-    // Timer was cancelled on dispose, so phase never advanced to redirecting
-    expect(action.phase.value).toBe('success');
+    expect(vi.getTimerCount()).toBe(0);
+    const second = controller();
+    const pending = deferred<number>();
+    const onSuccess = vi.fn();
+    const first = second.action.run(() => pending.promise, { onSuccess });
+    second.scope.stop();
+    pending.resolve(5);
+    expect(await first).toBeUndefined();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

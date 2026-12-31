@@ -154,9 +154,14 @@ test('V1 reconciles a lost leave response by returning to personal cart',async({
 test('V1 group mutation stays unconfirmed and disabled while read is unavailable',async({page})=>{
  const state=await roomFixture(page,true,false);state.loseMutation=true;state.loseReadOnMutation=true;
  await page.goto('/group-order/ready-fixture?ui=v1');
- const extend=page.getByRole('button',{name:'Gia hạn 30 phút'});
+ const mobile=(page.viewportSize()?.width??1280)<768;
+ const dock=page.getByRole('button',{name:'Menu đặt hàng nhóm'});
+ const menu=page.getByRole('dialog',{name:'Đặt hàng nhóm'});
+ if(mobile)await dock.click();
+ const extend=(mobile?menu:page).getByRole('button',{name:'Gia hạn 30 phút'});
  await expect(extend).toBeEnabled();await extend.click();
  await expect(page.getByText('Chưa xác nhận được thay đổi.',{exact:false})).toBeVisible();
+ if(mobile)await dock.click();
  await expect(extend).toBeDisabled();expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
  state.loseRead=false;await expect(extend).toBeEnabled({timeout:12000});await expect(page.locator('.gs-delivery-error')).toHaveCount(0);expect(state.mutationCalls).toBe(1);
 });
@@ -320,4 +325,27 @@ for(const owner of [true,false])test('V1 mobile contextual group actions and exa
     await expect(menu.getByRole('button',{name:'Rời nhóm'})).toBeVisible();
     await page.keyboard.press('Escape');
   }
+});
+
+test('V1 offline room locks already-open ready dialog and never submits on reconnect',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await roomFixture(page,true,false);
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  await page.getByRole('button',{name:'Xác nhận chọn xong',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:/Chốt món/});
+  const confirm=dialog.getByRole('button',{name:'Chốt món',exact:true});
+  await expect(confirm).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(confirm).toBeDisabled();
+  expect(state.requests).toBe(0);
+  await expect(dialog.getByRole('status')).toContainText('Chờ kết nối lại');
+  if(process.env.CAPTURE_GROUP_OFFLINE)await page.screenshot({path:'/tmp/group-offline-'+process.env.CAPTURE_GROUP_OFFLINE+'.png'});
+  state.qty=3;state.revision++;
+  await page.context().setOffline(false);
+  await expect(confirm).toBeEnabled();
+  await expect(dialog).toContainText('3 đơn vị');
+  expect(state.requests).toBe(0);
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.requests).toBe(1);
 });

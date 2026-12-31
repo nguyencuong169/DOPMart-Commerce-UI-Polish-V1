@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { Coupon } from '../types';
-const props = defineProps<{ applied: Coupon | null }>();
+import type { AsyncActionPhase } from '../composables/useAsyncAction';
+import DopAsyncButton from './common/DopAsyncButton.vue';
+const props = defineProps<{ applied: Coupon | null; phase?: AsyncActionPhase; disabled?: boolean }>();
 const emit = defineEmits<{ apply: [code: string]; close: [] }>();
 
 const code = ref('');
 const isApplied = computed(() => !!props.applied);
 
 function applyCode() {
+  if (props.disabled || props.phase === 'pending') return;
   const c = code.value.trim().toUpperCase();
   if (!c) { emit('apply', ''); return; }
   if (c === 'DOP10K') { emit('apply', 'DOP10K'); return; }
@@ -26,7 +29,7 @@ const COUPONS = [
     <label class="form-label">Nhập mã ưu đãi</label>
     <div class="coupon-input-row">
       <input class="form-input" v-model="code" placeholder="VD: DOP10K" type="text" @keyup.enter="applyCode" />
-      <button class="btn-pill-primary" @click="applyCode">Áp dụng</button>
+      <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" label="Áp dụng" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang áp dụng…', retry: 'Thử lại' }" :disabled="props.disabled" @click="applyCode" />
     </div>
   </div>
   <div class="coupon-list">

@@ -1689,13 +1689,13 @@ const activeOrderArtwork = computed(() => {
                     :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :label="changingWallet===row.key?(checkingWalletRemoval?'Đang kiểm tra…':'Đang bỏ lưu…'):removalProblems[row.key]?.uncertain?'Kiểm tra lại':'Bỏ lưu'"
                     :phase="changingWallet===row.key?(checkingWalletRemoval?'checking':'pending'):removalProblems[row.key]?.uncertain?'recovery':removalProblems[row.key]?'retry':'idle'"
-                    :disabled="walletBlocked" icon="none" @click="changeWalletRow(row)"/>
+                    :disabled="walletBlocked" icon="none" lock-width :phase-labels="{idle:'Bỏ lưu',pending:'Đang bỏ lưu…',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại',retry:'Bỏ lưu'}" @click="changeWalletRow(row)"/>
                   <DopAsyncButton v-if="row.saved && !row.issue" class="purchase-btn purchase-btn-primary"
                     :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :label="choosingWallet===row.key?'Đang kiểm tra…':walletChoiceProblem(walletTarget(row))?.uncertain?'Kiểm tra lại':'Chọn mã'"
                     :phase="choosingWallet===row.key?'checking':walletChoiceProblem(walletTarget(row))?.uncertain?'recovery':'next'"
                     :disabled="walletBlocked||!!removalProblems[row.key]?.uncertain"
-                    icon="none" @click="chooseWalletRow(row)"/>
+                    icon="none" lock-width :phase-labels="{next:'Chọn mã',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại'}" @click="chooseWalletRow(row)"/>
                   <small v-if="removalProblems[row.key] || walletChoiceProblem(walletTarget(row))" role="alert">
                     {{ removalProblems[row.key]?.message || walletChoiceProblem(walletTarget(row))?.message }}
                   </small>

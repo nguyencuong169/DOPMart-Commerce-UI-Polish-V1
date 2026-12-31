@@ -498,6 +498,7 @@
   transition:opacity var(--motion-base) var(--ease-out);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output[data-optimistic="true"] { opacity:.72; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:is([aria-busy="true"],[data-pending-lock="true"]):disabled { opacity:1; }
 @media (prefers-reduced-motion: reduce) {
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner,
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {

@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
-import { Check, LoaderCircle, Minus, Plus, ShoppingCart } from '@lucide/vue';
+import { computed, nextTick, ref, watch, type ComponentPublicInstance, type FunctionalComponent } from 'vue';
+import { Check, ChevronDown, LoaderCircle, Plus, ShoppingCart } from '@lucide/vue';
 import type { CartPendingSide } from '../../composables/useCartActionScope';
-import type { AsyncActionPhase } from '../../composables/useAsyncAction';
 import DopAsyncButton from './DopAsyncButton.vue';
+import QuantitySelector from './QuantitySelector.vue';
 
+defineOptions({ inheritAttrs: false });
+const v1 = typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1';
+const PassThrough: FunctionalComponent = (_, { slots }) => slots.default?.();
 const props = withDefaults(defineProps<{
   mode: 'add' | 'stepper' | 'summary' | 'unavailable';
   productName: string;
@@ -30,273 +33,97 @@ const props = withDefaults(defineProps<{
   stagePlusIcon?: boolean;
   expanded?: boolean;
   variant?: 'card' | 'inline' | 'rail';
+  quantityLabel?: string;
+  addTitle?: string;
 }>(), {
-  max: Infinity,
-  min: 0,
-  busy: false,
-  pendingSide: null,
-  confirmed: false,
-  addLabel: 'Thêm vào giỏ',
-  variant: 'card',
+  max: Infinity, min: 0, busy: false, pendingSide: null, confirmed: false,
+  addLabel: 'Thêm vào giỏ', variant: 'card',
 });
-
 const emit = defineEmits<{
-  add: [event: MouseEvent];
-  step: [delta: number, event: MouseEvent];
-  openUnits: [event: MouseEvent];
+  add: [event: MouseEvent]; step: [delta: number, event: MouseEvent]; openUnits: [event: MouseEvent];
 }>();
-
 defineSlots<{ 'add-icon'?(): unknown }>();
-
-const rootEl = ref<HTMLDivElement>();
-const summaryBtnEl = ref<HTMLButtonElement>();
-const decBtnEl = ref<HTMLButtonElement>();
-const actionBtnEl = ref<HTMLButtonElement>();
-const inlineBtnRef = ref<{ focus: (options?: FocusOptions) => void }>();
-
-const keyboardTriggered = ref(false);
-
-const isExpanded = computed(() => props.mode === 'stepper');
-const effectiveQty = computed(() => props.optimisticQty ?? props.quantity);
-const isOptimistic = computed(() => props.optimisticQty != null && props.optimisticQty !== props.quantity);
-
-const isAdding = computed(() => props.pendingSide === 'add' || (props.busy && props.mode === 'add'));
-const isDecPending = computed(() => props.pendingSide === 'dec');
-const isIncPending = computed(() => props.pendingSide === 'inc');
-const isStepBusy = computed(() => isDecPending.value || isIncPending.value);
-
-const isUnavailable = computed(() => props.mode === 'unavailable' || Boolean(props.disabledReason));
-const isAddDisabled = computed(() => Boolean(props.disabled || isUnavailable.value || isAdding.value));
-const isDecDisabled = computed(() => Boolean(props.disabled || isStepBusy.value || effectiveQty.value <= props.min));
-const isIncDisabled = computed(() =>
-  Boolean(props.disabled || isStepBusy.value || props.increaseDisabled || effectiveQty.value >= props.max),
-);
-const isPrimaryActionDisabled = computed(() =>
-  isExpanded.value ? isIncDisabled.value : isAddDisabled.value,
-);
-
-const inlinePhase = computed<AsyncActionPhase>(() => {
-  if (isAdding.value) return 'pending';
-  if (props.confirmed) return 'success';
-  return 'idle';
-});
-
-const inlineLabel = computed(() => {
-  if (isAdding.value) return 'Đang thêm…';
-  if (props.confirmed) return 'Đã thêm';
-  return props.addLabel;
-});
-
-const inlinePhaseLabels = computed<Partial<Record<AsyncActionPhase, string>>>(() => ({
-  idle: props.addLabel,
-  pending: 'Đang thêm…',
-  success: 'Đã thêm',
-}));
-
-const resolvedAddAriaLabel = computed(() => {
-  if (props.disabledReason) return `${props.productName}: ${props.disabledReason}`;
-  if (props.forGroup) return `Thêm ${props.productName} vào giỏ nhóm`;
-  return `${props.addLabel} ${props.productName}`;
-});
-
-const resolvedActionAriaLabel = computed(() =>
-  isExpanded.value
-    ? `Tăng số lượng ${props.productName}`
-    : resolvedAddAriaLabel.value,
-);
-
-const liveMessage = computed(() => {
-  if (isAdding.value) return `Đang thêm ${props.productName}`;
-  if (props.confirmed) return `Đã thêm ${props.productName}`;
-  if (isIncPending.value) return `Đang tăng số lượng ${props.productName}`;
-  if (isDecPending.value) return `Đang giảm số lượng ${props.productName}`;
-  return '';
-});
-
-function focusControl(options?: FocusOptions): void {
-  if (props.mode === 'summary') {
-    summaryBtnEl.value?.focus(options);
-    return;
-  }
-  if (props.variant === 'inline' && !isExpanded.value) {
-    inlineBtnRef.value?.focus(options);
-    return;
-  }
-  if (isExpanded.value && isIncDisabled.value && !isDecDisabled.value) {
-    decBtnEl.value?.focus(options);
-    return;
-  }
-  actionBtnEl.value?.focus(options);
+const root = ref<HTMLElement>();
+function bindRoot(value: Element | ComponentPublicInstance | null) {
+  const element = value && '$el' in value ? value.$el : value;
+  root.value = element instanceof HTMLElement ? element : undefined;
 }
+const side = computed(() => props.pendingSide === 'dec' || props.pendingSide === 'inc' ? props.pendingSide : null);
+const locked = computed(() => props.disabled || props.busy || props.mode === 'unavailable');
+const caption = computed(() => props.busy ? 'Đang thêm…' : props.confirmed ? 'Đã thêm' : props.disabledReason || props.addCaption || props.addLabel);
+const qtyLabel = computed(() => props.quantityLabel ?? ('Số lượng ' + props.productName + ' trong giỏ'));
+const summaryName = computed(() => 'Trong giỏ: ' + (props.summaryFull || props.summaryText || '') + '. Chỉnh quy cách cho ' + props.productName);
+const label = computed(() => !v1 && props.busy ? props.addLabel : props.disabledReason ? props.disabledReason + ': ' + props.productName : props.addLabel);
+const inlinePhase = computed(() => props.busy ? 'pending' : props.confirmed ? 'success' : 'idle');
+let keyboardIntent: 'add' | 'inc' | 'dec' | null = null;
 
-defineExpose({ focus: focusControl });
-
-watch(
-  () => props.mode,
-  (nextMode, prevMode) => {
-    if (keyboardTriggered.value && prevMode !== nextMode) {
-      keyboardTriggered.value = false;
-      void nextTick(() => focusControl());
-    }
-  },
-);
-
-function onPrimaryActionClick(event: MouseEvent): void {
-  if (isPrimaryActionDisabled.value) {
-    event.preventDefault();
-    return;
-  }
-  keyboardTriggered.value = event.detail === 0;
-  if (isExpanded.value) {
-    emit('step', 1, event);
-  } else {
-    emit('add', event);
-  }
+function remember(event: MouseEvent, intent: 'add' | 'inc' | 'dec') {
+  if (event.detail === 0) keyboardIntent = intent;
+  else keyboardIntent = null;
 }
-
-function onDecClick(event: MouseEvent): void {
-  if (!isExpanded.value || isDecDisabled.value) {
-    event.preventDefault();
-    return;
-  }
-  keyboardTriggered.value = event.detail === 0;
-  emit('step', -1, event);
+function add(event: MouseEvent) {
+  if (locked.value) return;
+  remember(event, 'add');
+  if (props.hasUnits) emit('openUnits', event);
+  else emit('add', event);
 }
-
-function onInlineAddClick(event: MouseEvent): void {
-  if (isAddDisabled.value) {
-    event.preventDefault();
-    return;
-  }
-  keyboardTriggered.value = event.detail === 0;
-  emit('add', event);
+function step(delta: number, event: MouseEvent) {
+  if (locked.value || (delta > 0 && props.increaseDisabled)) return;
+  remember(event, delta > 0 ? 'inc' : 'dec');
+  emit('step', delta, event);
 }
-
-function onOpenUnits(event: MouseEvent): void {
-  if (props.disabled || props.busy) {
-    event.preventDefault();
-    return;
-  }
-  keyboardTriggered.value = event.detail === 0;
+function openUnits(event: MouseEvent) {
+  if (locked.value) return;
+  keyboardIntent = null;
   emit('openUnits', event);
 }
+function availableButton(preferPlus = true) {
+  return (preferPlus ? root.value?.querySelector<HTMLButtonElement>('.card-qty-btn--plus:enabled, .purchase-quantity button:last-child:enabled') : undefined)
+    ?? root.value?.querySelector<HTMLButtonElement>('button:enabled');
+}
+defineExpose({ focus: (options?: FocusOptions) => availableButton()?.focus(options) });
+watch([() => props.mode, () => props.quantity, () => props.busy, () => props.disabled], async () => {
+  if (!keyboardIntent) return;
+  await nextTick();
+  if (!root.value?.isConnected || locked.value) return;
+  const active = document.activeElement;
+  // Do not pull focus back if the user moved to a different control/dialog.
+  if (active !== document.body && !root.value.contains(active)) { keyboardIntent = null; return; }
+  if (active instanceof HTMLButtonElement && root.value.contains(active) && !active.disabled) { keyboardIntent = null; return; }
+  const target = availableButton(keyboardIntent !== 'dec');
+  if (target) { target.focus({ preventScroll: true }); keyboardIntent = null; }
+}, { flush: 'post' });
 </script>
 
 <template>
-  <div
-    ref="rootEl"
-    class="smart-cart-control"
-    :class="[
-      `smart-cart-control--${variant}`,
-      { 'smart-cart-control--multi': smartMulti },
-    ]"
-    :data-mode="mode"
-  >
-    <button
-      v-if="mode === 'summary'"
-      ref="summaryBtnEl"
-      type="button"
-      class="card-unit-summary smart-cart-slot"
-      :aria-expanded="expanded"
-      :aria-label="summaryFull || summaryText || `Chọn quy cách ${productName}`"
-      :aria-busy="busy ? 'true' : undefined"
-      :disabled="disabled || busy"
-      @click="onOpenUnits"
-    >
-      <span>{{ summaryText || `${effectiveQty} trong giỏ` }}</span>
+  <component :is="v1 ? 'div' : PassThrough" :ref="v1 ? bindRoot : undefined"
+    :class="v1 ? 'smart-cart-control' : undefined" :data-smart-cart-mode="v1 ? mode : undefined" :data-smart-cart-variant="v1 ? variant : undefined">
+    <button v-if="mode === 'summary'" v-bind="$attrs" type="button" class="card-unit-summary smart-cart-slot"
+      :class="{ 'btn-primary': v1 }"
+      :aria-label="summaryName" :title="summaryFull" :aria-expanded="expanded" :disabled="locked" :aria-busy="busy || undefined" @click="openUnits">
+      <span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true" />
     </button>
-
-    <DopAsyncButton
-      v-else-if="variant === 'inline' && !isExpanded"
-      ref="inlineBtnRef"
-      class="purchase-btn btn-primary smart-cart-slot"
-      variant="primary"
-      icon="cart"
-      lock-width
-      live
-      :phase="inlinePhase"
-      :label="inlineLabel"
-      :phase-labels="inlinePhaseLabels"
-      :disabled="isAddDisabled"
-      :title="disabledReason || undefined"
-      :aria-label="resolvedAddAriaLabel"
-      @click="onInlineAddClick"
-    />
-
-    <div
-      v-else
-      class="smart-cart-pill smart-cart-slot"
-      :class="{
-        'smart-cart-pill--expanded': isExpanded,
-        'smart-cart-pill--confirmed': !isExpanded && confirmed && !isAdding,
-        'smart-cart-pill--unavailable': !isExpanded && isUnavailable,
-        'smart-cart-pill--caption': !isExpanded && Boolean(addCaption),
-        'market-card-add': marketPick,
-        'pdp25-mobile-add': variant === 'rail',
-      }"
-      :data-pending-side="isStepBusy ? pendingSide : undefined"
-      role="group"
-      :aria-label="forGroup ? `Số lượng ${productName} trong giỏ nhóm` : `Số lượng ${productName} trong giỏ`"
-    >
-      <div class="smart-cart-pill-left" :aria-hidden="!isExpanded || undefined">
-        <button
-          ref="decBtnEl"
-          type="button"
-          class="smart-cart-pill-btn smart-cart-pill-dec card-qty-btn"
-          :tabindex="isExpanded ? 0 : -1"
-          :disabled="!isExpanded || isDecDisabled"
-          :aria-busy="isDecPending ? 'true' : undefined"
-          :aria-label="`Giảm số lượng ${productName}`"
-          @click="onDecClick"
-        >
-          <LoaderCircle
-            v-if="isDecPending"
-            :size="15"
-            class="dop-action-icon smart-cart-spinner"
-            aria-hidden="true"
-          />
-          <Minus v-else :size="15" aria-hidden="true" />
-        </button>
-        <output
-          class="smart-cart-pill-qty card-qty-value"
-          :data-optimistic="isOptimistic ? 'true' : undefined"
-          aria-live="polite"
-        >{{ effectiveQty }}</output>
-      </div>
-
-      <button
-        ref="actionBtnEl"
-        type="button"
-        class="smart-cart-pill-btn smart-cart-pill-action card-qty-btn--plus"
-        :disabled="isPrimaryActionDisabled"
-        :aria-busy="(isAdding || isIncPending) ? 'true' : undefined"
-        :aria-label="resolvedActionAriaLabel"
-        :title="!isExpanded && disabledReason ? disabledReason : undefined"
-        @click="onPrimaryActionClick"
-      >
-        <LoaderCircle
-          v-if="isAdding || isIncPending"
-          :size="18"
-          class="dop-action-icon smart-cart-spinner"
-          aria-hidden="true"
-        />
-        <Plus v-else-if="isExpanded" :size="16" aria-hidden="true" />
-        <Check v-else-if="confirmed" :size="18" aria-hidden="true" />
-        <slot v-else-if="$slots['add-icon']" name="add-icon" />
-        <Plus v-else-if="stagePlusIcon" :size="18" aria-hidden="true" />
-        <ShoppingCart v-else :size="18" aria-hidden="true" />
-        <span v-if="!isExpanded && addCaption" class="add-caption">{{ addCaption }}</span>
-        <span v-if="!isExpanded && hasUnits && unitBadgeCount" class="smart-cart-unit-badge" aria-hidden="true">
-          {{ unitBadgeCount }}
-        </span>
-      </button>
-    </div>
-
-    <span
-      v-if="variant !== 'inline' || isExpanded"
-      class="dop-field-sr-only"
-      role="status"
-      aria-live="polite"
-    >{{ liveMessage }}</span>
-  </div>
+    <QuantitySelector v-else-if="mode === 'stepper'" v-bind="$attrs" :card="variant === 'card'"
+      :model-value="quantity" :display-value="optimisticQty" :min="min" :max="max"
+      :label="qtyLabel" :decrease-label="variant==='card' ? (quantity===1 ? 'Xóa '+productName+' khỏi giỏ' : 'Giảm số lượng '+productName) : undefined"
+      :increase-label="variant==='card' ? 'Tăng số lượng '+productName+(disabledReason ? ' — '+disabledReason : '') : undefined" :increase-title="disabledReason || undefined"
+      :pending-side="side" :disabled="disabled || (busy && !side)" :increase-disabled="increaseDisabled"
+      :market-pick="marketPick" :aria-busy="busy || undefined" @step="step" />
+    <DopAsyncButton v-else-if="variant === 'inline'" v-bind="$attrs" class="purchase-btn purchase-btn-primary btn-primary"
+      icon="cart" :label="caption" :phase="inlinePhase" :phase-labels="{ idle:addCaption || addLabel, pending:'Đang thêm…', success:'Đã thêm' }"
+      :disabled="locked" lock-width live @click="add" />
+    <button v-else v-bind="$attrs" type="button" class="cart-add-btn smart-cart-slot"
+      :class="{ 'btn-primary': v1 && (variant !== 'rail' || forGroup), 'btn-secondary': v1 && variant === 'rail' && !forGroup, added:confirmed, 'has-units':hasUnits, 'has-unit-cart':!smartMulti&&hasUnits&&quantity>0, 'market-card-add':marketPick,
+        'purchase-btn purchase-btn-outline pdp25-mobile-add':variant==='rail' }"
+      :data-market-pick="marketPick || undefined" :aria-label="label" :title="addTitle || disabledReason || addCaption || addLabel"
+      :aria-expanded="hasUnits ? expanded : undefined" :disabled="locked" :aria-busy="busy || undefined" @click="add">
+      <LoaderCircle v-if="busy" class="commerce214-spinner" :size="variant==='rail'?20:17" aria-hidden="true"/>
+      <span v-else-if="disabledReason && variant === 'card'" class="market-card-state card-action-state">{{ disabledReason }}</span>
+      <Check v-else-if="confirmed" :size="17" aria-hidden="true"/>
+      <slot v-else name="add-icon"><Plus v-if="stagePlusIcon" class="cart-add-cart-icon" :size="19" aria-hidden="true" /><ShoppingCart v-else class="cart-add-cart-icon" :size="variant==='rail'?20:18" aria-hidden="true"/></slot>
+      <span v-if="!smartMulti && hasUnits && (unitBadgeCount ?? 0)>0 && !busy && !confirmed" class="cart-unit-badge-count" aria-hidden="true">{{unitBadgeCount}}</span>
+      <span v-if="!v1 && marketPick && !disabledReason && quantity>0" class="sr-only">Trong giỏ · {{quantity}}</span>
+    </button>
+    <span v-if="v1" class="dop-field-sr-only" role="status" aria-live="polite">{{ busy ? (side==='inc' || side==='dec' ? 'Đang cập nhật số lượng' : 'Đang thêm…') : confirmed ? 'Đã thêm' : disabledReason || '' }}</span>
+  </component>
 </template>

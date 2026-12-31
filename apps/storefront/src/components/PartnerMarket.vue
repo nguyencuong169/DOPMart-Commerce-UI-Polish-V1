@@ -9,6 +9,7 @@ import {dealsState, loadPartnerVouchers} from '../stores/deals';
 import DopSelect from './common/DopSelect.vue';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
+import SmartCartButton from './common/SmartCartButton.vue';
 import { actions, personalCartSession } from '../runtime/storefront';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { hasPartnerStoresSnapshot, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
@@ -396,19 +397,12 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
                   @wish="actions.toggleWish"
                 >
                   <template #purchase>
-                    <button type="button" class="cart-add-btn market-card-add" data-market-pick
-                      :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
-                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
-                      :aria-busy="addingSku === prod.id || undefined"
-                      :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (dishUnavailable(st, prod) ? dishUnavailable(st, prod) + ': ' : forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
-                      :title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
-                      @click="quickAddDish(st, prod)">
-                      <span v-if="addingSku === prod.id" aria-hidden="true">…</span>
-                      <span v-else-if="dishUnavailable(st, prod)" class="market-card-state">{{ dishUnavailable(st, prod) }}</span>
-                      <Check v-else-if="dishBasket(prod).quantity > 0" :size="17" aria-hidden="true" />
-                      <Plus v-else :size="19" aria-hidden="true" />
-                      <span v-if="!dishUnavailable(st, prod) && dishBasket(prod).quantity > 0" class="sr-only">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
-                    </button>
+                    <SmartCartButton mode="add" :product-name="prod.name" :quantity="dishBasket(prod).quantity"
+                      :busy="addingSku === prod.id" :pending-side="addingSku === prod.id ? 'add' : null"
+                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null" :disabled-reason="dishUnavailable(st, prod)"
+                      :confirmed="dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod)" market-pick stage-plus-icon
+                      :add-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
+                      :add-title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')" @add="quickAddDish(st, prod)" />
                   </template>
                 </ProductCard>
               </div>

@@ -1,0 +1,67 @@
+.dop-voucher-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--v2-stage-radius-input);
+  background: var(--commerce-neutral);
+  border: 1px solid var(--commerce-line);
+}
+.dop-voucher-meter--compact {
+  gap: 6px;
+  padding: 9px 12px;
+}
+.dop-voucher-meter[data-state="unlocked"] {
+  background: var(--commerce-success-bg);
+  border-color: var(--commerce-success-line);
+}
+.dop-voucher-meter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--commerce-ink);
+}
+.dop-voucher-meter--compact .dop-voucher-meter-head {
+  justify-content: flex-start;
+}
+.dop-voucher-meter-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--commerce-action);
+}
+.dop-voucher-meter[data-state="unlocked"] .dop-voucher-meter-head,
+.dop-voucher-meter[data-state="unlocked"] .dop-voucher-meter-icon {
+  color: var(--commerce-success);
+}
+.dop-voucher-meter[data-state="excluded"] .dop-voucher-meter-head {
+  color: var(--commerce-muted);
+}
+.dop-voucher-meter-label {
+  min-width: 0;
+  flex: 1;
+}
+.dop-voucher-meter-track {
+  height: 6px;
+  border-radius: var(--v2-stage-radius-pill);
+  background: var(--commerce-line);
+  overflow: hidden;
+}
+.dop-voucher-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--v2-stage-radius-pill);
+  background: var(--commerce-action);
+  transition: width 200ms var(--ease-out);
+}
+.dop-voucher-meter[data-state="unlocked"] .dop-voucher-meter-fill {
+  background: var(--commerce-success);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dop-voucher-meter-fill {
+    transition: none;
+  }
+}

@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import type { Address } from '../types';
-const props = defineProps<{ defaultLabel?: string }>();
+import type { AsyncActionPhase } from '../composables/useAsyncAction';
+import DopAsyncButton from './common/DopAsyncButton.vue';
+const props = defineProps<{ defaultLabel?: string; phase?: AsyncActionPhase; disabled?: boolean }>();
 const emit = defineEmits<{ save: [label:string, detail:string]; close: [] }>();
 
 const label = ref(props.defaultLabel || 'Địa chỉ mới');
 const detail = ref('');
 
 function save() {
+  if (props.disabled || props.phase === 'pending') return;
   const d = detail.value.trim();
   if (!d) { emit('save', '', ''); return; }
   emit('save', (label.value.trim() || 'Địa chỉ mới'), d);
@@ -23,6 +25,6 @@ function save() {
     <label class="form-label">Địa chỉ chi tiết</label>
     <input class="form-input" id="addr-detail" v-model="detail" type="text" placeholder="Số nhà, tên đường, phường/xã, Hà Nội" />
   </div>
-  <button class="btn-pill-primary" style="width: 100%; margin-top: 8px;" type="button" @click="save">Thêm địa chỉ</button>
+  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Thêm địa chỉ" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang lưu…', retry: 'Thử lại' }" :disabled="props.disabled" @click="save" />
 </div>
 </template>

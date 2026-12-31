@@ -65,6 +65,7 @@ export default defineConfig({
     },
     { name: 'catalog-group-contract-v1', testMatch:'home-v1-freshness.spec.ts',grep:/C02 Catalog whole group/,fullyParallel:true },
     { name: 'v1-checkout-review', testMatch:'checkout-v1-ui-review.spec.ts',grepInvert:/v3 reviews/i },
+    { name: 'group-member-tracking-v1', testMatch: 'group-member-tracking.spec.ts', grep: /\bv1\b/i, grepInvert: /\bv3\b/i },
     { name: 'v1-guest-checkout-artwork', testMatch:'guest-checkout.spec.ts',grep:/pickup and delivery options|two product images breathing room/,grepInvert:/\bv3\b|\bv43\b/ },
     {
       name: 'account-pattern-v1',
@@ -96,6 +97,13 @@ export default defineConfig({
     ...[1440,390,320].map(width => ({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
+    })),
+    // Smart controls cover desktop/tablet and both 320/390px. The fixed-mobile
+    // linked-market/detail and cart scenarios run only once.
+    ...[1440,768,390].map(width => ({
+      name: 'smart-components-'+width, testMatch: 'smart-components.spec.ts',
+      ...(width===1440?{}:{grep:/Phase 2 (cart button|voucher button|auth button)/}),
+      use: {viewport:{width,height:900}},
     })),
     // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.
     { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b|V1 login success remains authenticated|V1 server expiry immediately unmounts/i },

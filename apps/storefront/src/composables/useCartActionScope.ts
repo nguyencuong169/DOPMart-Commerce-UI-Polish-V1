@@ -1,5 +1,6 @@
 import { computed, reactive, watch, type ComputedRef } from 'vue';
-import * as customer from '../services/customer';
+import { personalCartSession } from '../runtime/storefront';
+import { connected } from '../services/customer';
 
 export type CartPendingSide = 'add' | 'dec' | 'inc' | 'remove' | null;
 
@@ -8,6 +9,7 @@ export interface CartLineActionState {
   side: CartPendingSide;
   optimisticQty: number | null;
   error: string;
+  uncertain: boolean;
 }
 
 export interface CartActionScope {
@@ -28,135 +30,90 @@ export interface CartActionScope {
   resetAll(): void;
 }
 
-const IDLE_LINE_STATE: Readonly<CartLineActionState> = Object.freeze({
-  busy: false,
-  side: null,
-  optimisticQty: null,
-  error: '',
-});
+const emptyState = (): CartLineActionState => ({ busy: false, side: null, optimisticQty: null, error: '', uncertain: false });
+const isUncertainFailure = (err: unknown): boolean => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  const status = typeof err === 'object' && err !== null && 'status' in err
+    ? (err as { status?: unknown }).status
+    : undefined;
+  return typeof status === 'number' ? status === 408 || status >= 500 : true;
+};
+const states = reactive<Record<string, CartLineActionState>>(Object.create(null) as Record<string, CartLineActionState>);
+let session = personalCartSession();
 
-const lineStates = reactive<Record<string, CartLineActionState>>({});
-const lineTokens = new Map<string, number>();
-let scopeEpoch = 0;
-
-function ensureLineState(lineKey: string): CartLineActionState {
-  if (!lineStates[lineKey]) {
-    lineStates[lineKey] = {
-      busy: false,
-      side: null,
-      optimisticQty: null,
-      error: '',
-    };
-  }
-  return lineStates[lineKey];
-}
-
-function resetAll(): void {
-  ++scopeEpoch;
-  lineTokens.clear();
-  for (const key of Object.keys(lineStates)) {
-    delete lineStates[key];
+function resetAll() {
+  session = personalCartSession();
+  for (const lineKey of Object.keys(states)) {
+    Object.assign(states[lineKey]!, emptyState());
+    delete states[lineKey];
   }
 }
 
-watch(
-  [customer.connected, customer.checkoutOwner, customer.expiredSession],
-  () => {
-    resetAll();
-  },
-  { flush: 'sync' },
-);
+// The runtime revision is a plain number. Its existing synchronous connected
+// watcher advances it; track that reactive session boundary without editing
+// the locked runtime contract. Also recheck at every mutation/read boundary.
+watch([connected, personalCartSession], resetAll, { flush: 'sync' });
 
-const pendingCount = computed(() =>
-  Object.values(lineStates).reduce((count, st) => (st.busy ? count + 1 : count), 0),
-);
+function checkSession() {
+  if (personalCartSession() !== session) resetAll();
+}
 
 function getLineState(lineKey: string): CartLineActionState {
-  if (!lineKey) return IDLE_LINE_STATE;
-  return lineStates[lineKey] ?? IDLE_LINE_STATE;
+  checkSession();
+  if (!states[lineKey]) {
+    states[lineKey] = emptyState();
+  }
+  return states[lineKey]!;
 }
 
-function displayQty(lineKey: string, confirmedQty: number): number {
-  if (!lineKey) return confirmedQty;
-  const state = lineStates[lineKey];
-  return state && state.optimisticQty !== null ? state.optimisticQty : confirmedQty;
+function displayQty(lineKey: string, confirmedQty: number) {
+  return getLineState(lineKey).optimisticQty ?? confirmedQty;
 }
+
+const pendingCount = computed(() => {
+  checkSession();
+  return Object.values(states).filter(state => state.busy).length;
+});
 
 async function runLineMutation(
   lineKey: string,
-  opts: {
-    side: Exclude<CartPendingSide, null>;
-    confirmedQty: number;
-    nextQty?: number;
-    work: () => Promise<boolean | void>;
-    errorMessage?: string;
-  },
+  opts: Parameters<CartActionScope['runLineMutation']>[1],
 ): Promise<boolean> {
-  if (!lineKey) return false;
-  const state = ensureLineState(lineKey);
+  const state = getLineState(lineKey);
   if (state.busy) return false;
+  const snapshot = session;
+  const current = () => snapshot === personalCartSession() && states[lineKey] === state;
+  Object.assign(state, { busy: true, side: opts.side, optimisticQty: opts.nextQty ?? null, error: '', uncertain: false });
 
-  const epochSnapshot = scopeEpoch;
-  const nextToken = (lineTokens.get(lineKey) ?? 0) + 1;
-  lineTokens.set(lineKey, nextToken);
-  const sessionSnapshot = customer.sessionRevision();
-  const connectedSnapshot = customer.connected.value;
-  const ownerSnapshot = customer.checkoutOwner.value;
-
-  state.busy = true;
-  state.side = opts.side;
-  state.optimisticQty =
-    opts.nextQty !== undefined ? Math.max(0, opts.nextQty) : null;
-  state.error = '';
-
-  const isSameContext = (): boolean =>
-    scopeEpoch === epochSnapshot &&
-    lineTokens.get(lineKey) === nextToken &&
-    customer.sessionRevision() === sessionSnapshot &&
-    customer.connected.value === connectedSnapshot &&
-    customer.checkoutOwner.value === ownerSnapshot;
-
+  let success = false;
+  let uncertain = false;
   try {
-    const outcome = await opts.work();
-    if (!isSameContext()) return false;
-
-    if (outcome === false) {
-      state.optimisticQty = null;
-      state.busy = false;
-      state.side = null;
-      state.error = opts.errorMessage ?? 'Chưa cập nhật được số lượng.';
-      return false;
-    }
-
-    state.optimisticQty = null;
-    state.busy = false;
-    state.side = null;
-    state.error = '';
-    return true;
-  } catch {
-    if (!isSameContext()) return false;
-    state.optimisticQty = null;
-    state.busy = false;
-    state.side = null;
-    state.error = opts.errorMessage ?? 'Chưa cập nhật được số lượng.';
-    return false;
+    success = (await opts.work()) !== false;
+    if (!success && typeof navigator !== 'undefined' && navigator.onLine === false) uncertain = true;
+  } catch (err) {
+    success = false;
+    uncertain = isUncertainFailure(err);
   }
+  checkSession();
+  if (!current()) return false;
+  Object.assign(state, {
+    busy: false,
+    side: null,
+    optimisticQty: null,
+    uncertain,
+    error: success
+      ? ''
+      : opts.errorMessage ?? (uncertain
+        ? 'Kết nối chưa ổn định. Kiểm tra giỏ trước khi thử lại.'
+        : 'Chưa cập nhật được số lượng.'),
+  });
+  return success;
 }
 
-function clearLineError(lineKey: string): void {
-  const state = lineStates[lineKey];
-  if (state) state.error = '';
+function clearLineError(lineKey: string) {
+  Object.assign(getLineState(lineKey), { error: '', uncertain: false });
 }
-
-const singletonScope: CartActionScope = {
-  pendingCount,
-  getLineState,
-  displayQty,
-  runLineMutation,
-  clearLineError,
-  resetAll,
-};
 
 export function useCartActionScope(): CartActionScope {
-  return singletonScope;
+  return { pendingCount, getLineState, displayQty, runLineMutation, clearLineError, resetAll };
 }

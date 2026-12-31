@@ -4,7 +4,6 @@ import { LoaderCircle, Minus, Plus } from '@lucide/vue';
 import type { CartPendingSide } from '../../composables/useCartActionScope';
 
 const v1 = typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1';
-
 const props = withDefaults(defineProps<{
   modelValue: number;
   min?: number;
@@ -17,138 +16,69 @@ const props = withDefaults(defineProps<{
   increaseDisabled?: boolean;
   increaseTitle?: string;
   marketPick?: boolean;
-  /** Shows spinner & aria-busy strictly on the pressed side without dimming the other icon unfairly. */
   pendingSide?: Extract<CartPendingSide, 'dec' | 'inc'> | null;
-  /** Visual preview quantity shown immediately before server acknowledgement. */
   displayValue?: number | null;
-  /** Optional hook to keep keyboard focus inside the stepper when one side becomes disabled. */
   retainFocus?: boolean;
-}>(), {
-  min: 1,
-  max: Infinity,
-  label: 'Số lượng',
-  pendingSide: null,
-  displayValue: null,
-  retainFocus: true,
-});
-
-const emit = defineEmits<{
-  'update:modelValue': [value: number];
-  step: [delta: number, event: MouseEvent];
-}>();
-
-const rootRef = ref<HTMLDivElement>();
-const decBtnRef = ref<HTMLButtonElement>();
-const incBtnRef = ref<HTMLButtonElement>();
-const lastFocusedSide = ref<'dec' | 'inc' | null>(null);
-
+}>(), { min: 1, max: Infinity, label: 'Số lượng', pendingSide: null, displayValue: null, retainFocus: true });
+const emit = defineEmits<{ 'update:modelValue': [value: number]; step: [delta: number, event: MouseEvent] }>();
+const root = ref<HTMLElement>();
+const minus = ref<HTMLButtonElement>();
+const plus = ref<HTMLButtonElement>();
 const shownQty = computed(() => props.displayValue ?? props.modelValue);
 const isBusy = computed(() => props.pendingSide === 'dec' || props.pendingSide === 'inc');
-const decDisabled = computed(() => Boolean(props.disabled || isBusy.value || shownQty.value <= props.min));
-const incDisabled = computed(() =>
-  Boolean(props.disabled || isBusy.value || props.increaseDisabled || shownQty.value >= props.max),
-);
-const isOptimistic = computed(() =>
-  props.displayValue != null && props.displayValue !== props.modelValue,
-);
+const decBlocked = computed(() => props.disabled || props.modelValue <= props.min);
+const incBlocked = computed(() => props.disabled || props.increaseDisabled || props.modelValue >= props.max);
 
-function onButtonFocus(side: 'dec' | 'inc'): void {
-  lastFocusedSide.value = side;
-}
-
-function onButtonBlur(event: FocusEvent): void {
-  const next = event.relatedTarget as Node | null;
-  if (next && rootRef.value && !rootRef.value.contains(next)) {
-    lastFocusedSide.value = null;
-  }
-}
-
-function change(delta: number, event: MouseEvent): void {
+function change(delta: number, event: MouseEvent) {
   if (props.disabled || isBusy.value || (delta > 0 && props.increaseDisabled)) return;
-  const current = shownQty.value;
   const next = delta < 0
-    ? Math.max(props.min, current + delta)
-    : Math.min(props.max, Math.max(props.min, current + delta));
-  if (next !== current && next >= props.min) {
+    ? Math.max(props.min, props.modelValue + delta)
+    : Math.min(props.max, Math.max(props.min, props.modelValue + delta));
+  if (next !== props.modelValue && next >= props.min) {
     emit('update:modelValue', next);
     emit('step', delta, event);
   }
 }
 
-watch([decDisabled, incDisabled], async ([decOff, incOff]) => {
-  if (!props.retainFocus || typeof document === 'undefined' || !lastFocusedSide.value) return;
-  await nextTick();
+// Only restore focus previously owned by this stepper; never steal focus
+// from a user who has already moved to another control.
+let lostFocus: 'dec' | 'inc' | null = null;
+watch([decBlocked, incBlocked, isBusy], async () => {
+  if (!v1 || !props.retainFocus || typeof document === 'undefined' || !root.value) { lostFocus = null; return; }
   const active = document.activeElement;
-  const lostToBody = !active || active === document.body || active === document.documentElement;
-  const stuckOnDisabled =
-    (lastFocusedSide.value === 'dec' && decOff && active === decBtnRef.value) ||
-    (lastFocusedSide.value === 'inc' && incOff && active === incBtnRef.value);
-  if (!lostToBody && !stuckOnDisabled) return;
-
-  if (lastFocusedSide.value === 'inc') {
-    if (!incOff) incBtnRef.value?.focus();
-    else if (!decOff) decBtnRef.value?.focus();
-  } else if (lastFocusedSide.value === 'dec') {
-    if (!decOff) decBtnRef.value?.focus();
-    else if (!incOff) incBtnRef.value?.focus();
+  if (active === minus.value) lostFocus = 'dec';
+  else if (active === plus.value) lostFocus = 'inc';
+  else if (active !== document.body) lostFocus = null;
+  if (!lostFocus) return;
+  await nextTick();
+  if (!root.value?.isConnected || !lostFocus || !props.retainFocus) return;
+  const current = document.activeElement;
+  if (current !== document.body && current !== minus.value && current !== plus.value) { lostFocus = null; return; }
+  const preferred = lostFocus === 'dec' ? minus.value : plus.value;
+  if ((current === minus.value && !minus.value?.disabled) || (current === plus.value && !plus.value?.disabled)) { lostFocus = null; return; }
+  const target = [preferred, lostFocus === 'dec' ? plus.value : minus.value].find(candidate => candidate && !candidate.disabled);
+  if (target) {
+    target.focus({ preventScroll: true });
+    lostFocus = null;
   }
-});
+}, { flush: 'pre' });
 </script>
 
 <template>
-  <div
-    ref="rootRef"
-    :class="card ? 'card-qty-stepper' : 'purchase-quantity'"
-    role="group"
-    :aria-label="label"
-    :data-pending-side="pendingSide || undefined"
-  >
-    <button
-      ref="decBtnRef"
-      type="button"
-      :class="card ? 'card-qty-btn' : undefined"
-      :disabled="decDisabled"
-      :aria-busy="pendingSide === 'dec' ? 'true' : undefined"
-      :aria-label="decreaseLabel || 'Giảm ' + label.toLowerCase()"
-      @focus="onButtonFocus('dec')"
-      @blur="onButtonBlur"
-      @click="change(-1, $event)"
-    >
-      <LoaderCircle
-        v-if="pendingSide === 'dec'"
-        :size="15"
-        class="dop-action-icon dop-qty-spinner"
-        aria-hidden="true"
-      />
-      <Minus v-else-if="v1" :size="16" aria-hidden="true" />
-      <template v-else>−</template>
+  <div ref="root" :class="card ? 'card-qty-stepper' : 'purchase-quantity'" role="group" :aria-label="label" :data-pending-side="pendingSide || undefined">
+    <button ref="minus" type="button" :class="card ? 'card-qty-btn' : undefined" :disabled="decBlocked || isBusy"
+      :aria-label="decreaseLabel || 'Giảm '+label.toLowerCase()" :aria-busy="pendingSide === 'dec' || undefined"
+      :data-pending-lock="isBusy && !decBlocked && pendingSide !== 'dec' ? 'true' : undefined" @click="change(-1,$event)">
+      <LoaderCircle v-if="pendingSide === 'dec'" :size="15" class="dop-action-icon dop-qty-spinner" aria-hidden="true" />
+      <Minus v-else-if="v1" :size="16" aria-hidden="true" /><template v-else>−</template>
     </button>
-    <output
-      :class="card ? 'card-qty-value' : undefined"
-      :data-optimistic="isOptimistic ? 'true' : undefined"
-      aria-live="polite"
-    >{{ shownQty }}</output>
-    <button
-      ref="incBtnRef"
-      type="button"
-      :class="card ? 'card-qty-btn card-qty-btn--plus' : undefined"
-      :disabled="incDisabled"
-      :aria-busy="pendingSide === 'inc' ? 'true' : undefined"
-      :aria-label="increaseLabel || 'Tăng ' + label.toLowerCase()"
-      :title="increaseTitle"
-      :data-market-pick="marketPick || undefined"
-      @focus="onButtonFocus('inc')"
-      @blur="onButtonBlur"
-      @click="change(1, $event)"
-    >
-      <LoaderCircle
-        v-if="pendingSide === 'inc'"
-        :size="15"
-        class="dop-action-icon dop-qty-spinner"
-        aria-hidden="true"
-      />
-      <Plus v-else-if="v1" :size="16" aria-hidden="true" />
-      <template v-else>+</template>
+    <output :class="card ? 'card-qty-value' : undefined" aria-live="polite"
+      :data-optimistic="displayValue != null && displayValue !== modelValue ? 'true' : undefined">{{ shownQty }}</output>
+    <button ref="plus" type="button" :class="card ? 'card-qty-btn card-qty-btn--plus' : undefined" :disabled="incBlocked || isBusy"
+      :aria-label="increaseLabel || 'Tăng '+label.toLowerCase()" :title="increaseTitle" :data-market-pick="marketPick || undefined"
+      :aria-busy="pendingSide === 'inc' || undefined" :data-pending-lock="isBusy && !incBlocked && pendingSide !== 'inc' ? 'true' : undefined" @click="change(1,$event)">
+      <LoaderCircle v-if="pendingSide === 'inc'" :size="15" class="dop-action-icon dop-qty-spinner" aria-hidden="true" />
+      <Plus v-else-if="v1" :size="16" aria-hidden="true" /><template v-else>+</template>
     </button>
   </div>
 </template>

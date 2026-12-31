@@ -1,23 +1,8 @@
-import {
-  computed,
-  getCurrentScope,
-  onScopeDispose,
-  ref,
-  type ComputedRef,
-  type Ref,
-} from 'vue';
+import { computed, getCurrentScope, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue';
 
 export type AsyncActionPhase =
-  | 'idle'
-  | 'pending'
-  | 'waiting'
-  | 'checking'
-  | 'success'
-  | 'redirecting'
-  | 'next'
-  | 'retry'
-  | 'recovery'
-  | 'error';
+  | 'idle' | 'pending' | 'waiting' | 'checking' | 'success'
+  | 'redirecting' | 'next' | 'retry' | 'recovery' | 'error';
 
 export interface AsyncActionOptions<T> {
   mode?: 'pending' | 'checking' | 'waiting';
@@ -43,186 +28,104 @@ export interface AsyncActionController {
   reset(): void;
 }
 
-const BUSY_PHASES: ReadonlySet<AsyncActionPhase> = new Set([
-  'pending',
-  'waiting',
-  'checking',
-  'redirecting',
-]);
-
-function defaultIsUncertain(err: unknown): boolean {
-  const status = (err as { status?: number } | null | undefined)?.status;
+function defaultUncertain(error: unknown) {
+  const status = (error as { status?: number } | null)?.status;
   return status === undefined || status === 408 || status >= 500;
 }
 
-function defaultFormatError(err: unknown): string {
-  if (typeof err === 'string' && err.trim()) return err.trim();
-  const message = (err as { message?: unknown } | null | undefined)?.message;
-  if (typeof message === 'string' && message.trim()) return message.trim();
-  return 'Đã xảy ra lỗi. Vui lòng thử lại.';
+function defaultError(error: unknown) {
+  if (typeof error === 'string' && error.trim()) return error.trim();
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === 'string' && message ? message : 'Chưa thực hiện được. Vui lòng thử lại.';
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
+const BUSY_PHASES: readonly AsyncActionPhase[] = ['pending', 'waiting', 'checking', 'redirecting'];
 
-export function useAsyncAction(
-  initialPhase: AsyncActionPhase = 'idle',
-): AsyncActionController {
+export function useAsyncAction(initialPhase: AsyncActionPhase = 'idle'): AsyncActionController {
   const phase = ref<AsyncActionPhase>(initialPhase);
   const errorMessage = ref('');
   const uncertain = ref(false);
-  const announceMap = ref<Partial<Record<AsyncActionPhase, string>>>({});
+  const labels = ref<Partial<Record<AsyncActionPhase, string>>>({});
+  const busy = computed(() => BUSY_PHASES.includes(phase.value));
+  const announcement = computed(() => labels.value[phase.value] ?? (
+    ['retry', 'recovery', 'error'].includes(phase.value) ? errorMessage.value : ''
+  ));
 
   let latched = false;
   let disposed = false;
-  let runToken = 0;
-  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clearTimer = () => { clearTimeout(timer); timer = undefined; };
 
-  function clearHoldTimer(): void {
-    if (holdTimer !== undefined) {
-      clearTimeout(holdTimer);
-      holdTimer = undefined;
-    }
-  }
-
-  const busy = computed(() => BUSY_PHASES.has(phase.value));
-
-  const announcement = computed(() => {
-    const custom = announceMap.value[phase.value];
-    if (custom !== undefined) return custom;
-    if (
-      phase.value === 'error' ||
-      phase.value === 'retry' ||
-      phase.value === 'recovery'
-    ) {
-      return errorMessage.value;
-    }
-    return '';
-  });
-
-  function setPhase(next: AsyncActionPhase): void {
-    clearHoldTimer();
-    ++runToken;
-    latched = BUSY_PHASES.has(next) || next === 'success';
-    if (next === 'idle' || next === 'next') {
-      latched = false;
-      errorMessage.value = '';
-      uncertain.value = false;
-    }
+  function setPhase(next: AsyncActionPhase) {
+    if (disposed) return;
+    if (timer !== undefined) clearTimer();
+    latched = BUSY_PHASES.includes(next);
     phase.value = next;
   }
 
-  function reset(): void {
-    clearHoldTimer();
-    ++runToken;
+  function reset() {
+    if (disposed) return;
+    generation++;
+    clearTimer();
     latched = false;
+    phase.value = initialPhase;
     errorMessage.value = '';
     uncertain.value = false;
-    announceMap.value = {};
-    phase.value = initialPhase;
+    labels.value = {};
   }
 
-  async function run<T>(
-    work: () => Promise<T>,
-    options: AsyncActionOptions<T> = {},
-  ): Promise<T | undefined> {
-    if (disposed || latched || busy.value) return undefined;
-    if (options.guard && !options.guard()) return undefined;
-
+  async function run<T>(work: () => Promise<T>, options: AsyncActionOptions<T> = {}): Promise<T | undefined> {
+    if (disposed || latched || options.guard?.() === false) return undefined;
+    // The latch is acquired before invoking work, including synchronous throws.
     latched = true;
-    clearHoldTimer();
-    const token = ++runToken;
-    const hasContext = typeof options.contextKey === 'function';
-    const contextSnapshot = hasContext ? options.contextKey!() : undefined;
-
-    announceMap.value = options.announce ?? {};
+    const invocation = ++generation;
+    const snapshot = options.contextKey?.();
+    const current = () => !disposed && invocation === generation && options.contextKey?.() === snapshot;
+    let keepLatched = false;
+    labels.value = options.announce ?? {};
     errorMessage.value = '';
     uncertain.value = false;
     phase.value = options.mode ?? 'pending';
-
-    const isStale = (): boolean =>
-      disposed ||
-      token !== runToken ||
-      (hasContext && options.contextKey!() !== contextSnapshot);
-
     try {
       const result = await work();
-      if (isStale()) {
-        if (token === runToken) latched = false;
-        return undefined;
-      }
-
+      if (!current()) return undefined;
       phase.value = 'success';
-      if (options.onSuccess) {
-        await options.onSuccess(result);
+      await options.onSuccess?.(result);
+      if (!current()) return undefined;
+      if (phase.value === 'success') {
+        const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const hold = options.successHoldMs ?? (reduced ? 200 : 800);
+        const finish = () => {
+          timer = undefined;
+          if (current() && phase.value === 'success') phase.value = options.redirectAfterSuccess ? 'redirecting' : 'idle';
+          keepLatched = phase.value === 'redirecting';
+          if (invocation === generation) latched = keepLatched;
+        };
+        if (hold > 0) timer = setTimeout(finish, hold);
+        else finish();
       }
-      if (isStale()) {
-        if (token === runToken) latched = false;
-        return result;
-      }
-
-      const defaultHold = prefersReducedMotion() ? 200 : 800;
-      const holdMs = Math.max(0, options.successHoldMs ?? defaultHold);
-
-      const finishHold = (): void => {
-        holdTimer = undefined;
-        if (isStale()) return;
-        if (options.redirectAfterSuccess) {
-          latched = true;
-          phase.value = 'redirecting';
-        } else {
-          latched = false;
-          if (phase.value === 'success') {
-            phase.value = 'idle';
-          }
-        }
-      };
-
-      if (holdMs > 0) {
-        holdTimer = setTimeout(finishHold, holdMs);
-      } else {
-        finishHold();
-      }
-
       return result;
-    } catch (err) {
-      if (isStale()) {
-        if (token === runToken) latched = false;
-        return undefined;
-      }
-      const isUnc = (options.isUncertain ?? defaultIsUncertain)(err);
-      const formatted = (options.formatError ?? defaultFormatError)(err);
-      latched = false;
-      uncertain.value = isUnc;
-      errorMessage.value = formatted;
-      phase.value = isUnc ? 'recovery' : 'retry';
-      options.onError?.(err, isUnc);
+    } catch (error) {
+      if (!current()) return undefined;
+      uncertain.value = (options.isUncertain ?? defaultUncertain)(error);
+      errorMessage.value = (options.formatError ?? defaultError)(error);
+      phase.value = uncertain.value ? 'recovery' : 'retry';
+      options.onError?.(error, uncertain.value);
       return undefined;
+    } finally {
+      if (invocation === generation && timer === undefined && !keepLatched) latched = false;
     }
   }
 
   if (getCurrentScope()) {
     onScopeDispose(() => {
       disposed = true;
-      clearHoldTimer();
+      generation++;
+      clearTimer();
       latched = false;
-      ++runToken;
     });
   }
 
-  return {
-    phase,
-    busy,
-    errorMessage,
-    uncertain,
-    announcement,
-    run,
-    setPhase,
-    reset,
-  };
+  return { phase, busy, errorMessage, uncertain, announcement, run, setPhase, reset };
 }

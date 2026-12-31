@@ -613,6 +613,9 @@ onBeforeUnmount(() => {
   color: var(--commerce-ink);
 }
 .notification-tabs button:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 1px; }
+@media (max-width: 767px), (pointer: coarse) {
+  .notification-tabs button { min-height: 44px; }
+}
 .notification-tab-count {
   min-width: 18px;
   padding: 1px 5px;

@@ -1,37 +1,40 @@
 /* V1 reusable field and async-action presentation. Business state stays in each owning feature. */
 
 .dop-field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
-.dop-field-required { color:var(--v1-error-ink,var(--error)); }
-.dop-field-label { font-size:var(--text-label); font-weight:600; line-height:1.45; color:var(--commerce-ink); }
+.dop-field-required { color:var(--status-danger-text); }
+.dop-field-label { font-size:var(--text-label); font-weight:600; line-height:1.45; color:var(--text-primary); }
 .dop-field-control { position:relative; display:flex; align-items:center; min-width:0; }
 .dop-field-control > :is(input,select,textarea) {
   min-width:0; width:100%; min-height:44px; padding:var(--space-2) var(--space-3);
-  border:1px solid var(--commerce-field-line); border-radius:var(--commerce-control-radius);
-  background:var(--commerce-paper); color:var(--commerce-ink); font:inherit;
+  border:1px solid var(--border-strong-field); border-radius:var(--commerce-control-radius);
+  background:var(--bg-surface); color:var(--text-primary); font:inherit;
 }
-.dop-field-control > :is(input,select,textarea):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.dop-field-control > :is(input,select,textarea):focus-visible { outline:var(--focus-outline); outline-offset:2px; }
 .dop-field-control.is-error > :is(input,select,textarea) { border-color:var(--status-danger-text); }
-.dop-field-control > :is(input,select,textarea):disabled { background:var(--commerce-disabled-bg); color:var(--commerce-disabled-ink); }
+.dop-field-control > :is(input,select,textarea):disabled { background:var(--cta-disabled-bg); color:var(--cta-disabled-text); }
 .dop-field-control:has(.dop-password-eye) > input { padding-inline-end:50px; }
 .dop-field-feedback { display:flex; flex-direction:column; gap:var(--space-1); min-width:0; }
 .dop-field-error, .dop-field-hint { margin:0; font-family:var(--font-body); font-size:var(--commerce-caption-size); line-height:1.5; overflow-wrap:anywhere; }
 .dop-field-error { color:var(--status-danger-text); font-size:var(--text-sm); font-weight:var(--font-semibold); line-height:1.45; }
-.dop-field-hint { color:var(--commerce-muted); }
-.dop-field-hint[data-complete="true"] { color:var(--success); font-weight:600; }
+.dop-field-hint { color:var(--text-muted); }
+.dop-field-hint[data-complete="true"] { color:var(--status-success-text); font-weight:600; }
 .dop-field-sr-only { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 
-.dop-password-eye { position:absolute; inset-inline-end:var(--space-1); display:grid; place-items:center; min-width:44px; min-height:44px; border:0; background:transparent; color:var(--commerce-muted); }
+.dop-password-eye { position:absolute; inset-inline-end:var(--space-1); display:grid; place-items:center; min-width:44px; min-height:44px; border:0; background:transparent; color:var(--text-muted); }
 .dop-password-field > .dop-field-feedback { margin-block-start:var(--space-1); gap:var(--space-2); }
 .dop-password-length { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-2); }
-.dop-password-length > span { height:6px; border-radius:var(--commerce-control-radius); background:var(--commerce-control-line); transition:background-color 160ms var(--ease-out); }
-.dop-password-length > span[data-ready="true"] { background:var(--commerce-status-warning); }
-.dop-password-length[data-complete="true"] > span[data-ready="true"] { background:var(--success); }
+.dop-password-length > span { height:6px; border-radius:var(--commerce-control-radius); background:var(--border-default); transition:background-color 160ms var(--ease-out); }
+.dop-password-length > span[data-ready="true"] { background:var(--status-warning-text); }
+.dop-password-length[data-complete="true"] > span[data-ready="true"] { background:var(--status-success-text); }
 @media(prefers-reduced-motion:reduce){.dop-password-length > span{transition:none}}
 
+.dop-async-wrap { display:contents; }
 .dop-async-button { position:relative; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; min-height:var(--btn-height-md); transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out),color 180ms var(--ease-out),box-shadow 180ms var(--ease-out),transform 120ms var(--ease-out); }
 .dop-action-stack { display:inline-grid; grid-template:"stack" / minmax(0,1fr); align-items:center; justify-items:center; min-width:0; }
 .dop-action-copy { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); min-width:0; white-space:nowrap; transition:opacity var(--motion-base) var(--ease-out); }
 .dop-action-stack > .dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:var(--space-2); height:0; overflow:hidden; visibility:hidden; white-space:nowrap; pointer-events:none; }
+/* Generated measuring text keeps candidate labels out of the active DOM text
+   while preserving the intrinsic width of the same hidden grid track. */
 .dop-action-stack > .dop-action-ghost::after { content:attr(data-label); }
 .dop-action-ghost-icon { width:18px; flex:none; }
 .dop-action-icon { flex:none; }
@@ -40,13 +43,9 @@
 .dop-async-button:active:not(:disabled) { transform:scale(.985); }
 :is(.dop-async-button,.dop-inline-action):is([data-phase="pending"],[data-phase="checking"],[data-phase="redirecting"]) .dop-action-icon { animation:dop-action-spin 800ms linear infinite; }
 .dop-async-button[data-phase="waiting"] .dop-action-icon { animation:dop-action-pulse 1300ms ease-in-out infinite; }
-html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"],[data-phase="redirecting"]):disabled { opacity:1;
-}
+html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"],[data-phase="redirecting"]):disabled { opacity:1; }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="checking"]):disabled {
   background:var(--cta-primary-hover); border-color:var(--cta-primary-hover); color:var(--cta-primary-text); opacity:1;
-}
-html[data-storefront-design="v1"] .dop-async-button.dop-action-primary[data-phase="redirecting"]:disabled {
-  background:var(--status-success-text); border-color:var(--status-success-text); color:var(--text-on-brand); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-outline:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"],[data-phase="redirecting"]):disabled {
   background:var(--cta-secondary-bg); border-color:var(--cta-secondary-border); color:var(--cta-secondary-text); opacity:1;
@@ -55,7 +54,8 @@ html[data-storefront-design="v1"] .dop-async-button.dop-action-danger:is([data-p
   background:var(--status-danger-bg); border-color:var(--status-danger-text); color:var(--status-danger-text); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost:is([data-phase="pending"],[data-phase="checking"],[data-phase="redirecting"]):disabled { opacity:1; }
-html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabled {
+html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabled,
+html[data-storefront-design="v1"] .dop-async-button.dop-action-primary[data-phase="redirecting"]:disabled {
   background:var(--status-success-text); border-color:var(--status-success-text); color:var(--text-on-brand); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button:not(.dop-action-ghost):is([data-phase="error"],[data-phase="retry"]):not(:disabled) {
@@ -75,7 +75,7 @@ html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost[data-phase=
   background:transparent; color:var(--status-warning-text); text-decoration:underline; text-underline-offset:3px;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost:is([data-phase="retry"],[data-phase="recovery"]):not(:disabled):hover {
-  background:transparent; text-decoration-thickness:2px;
+  background:color-mix(in srgb,var(--status-warning-text) 10%,transparent);
 }
 .dop-async-button:is([data-phase="pending"],[data-phase="checking"],[data-phase="redirecting"])::after {
   position:absolute; inset-inline-start:0; bottom:0; width:32%; height:2px; content:'';

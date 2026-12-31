@@ -812,8 +812,14 @@
 
 .customer216-voucher-actions .purchase-btn {
   min-height: 44px;
+  max-width: 100%;
   padding: 9px 12px;
   font-size: var(--text-xs);
+}
+
+.customer216-voucher-actions .dop-async-button .dop-action-copy {
+  white-space: normal;
+  text-align: left;
 }
 
 .customer212-voucher:has(.customer216-voucher-actions) {

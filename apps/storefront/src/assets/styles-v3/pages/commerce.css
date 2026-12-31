@@ -1466,6 +1466,7 @@
   border-radius: 50%;
   border: 1px solid var(--border-hairline);
   background: var(--commerce-paper);
+  transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out);
   z-index: 1;
   font-size: var(--v2-stage-label-size);
 }
@@ -2279,6 +2280,7 @@
   height: 5px;
   border-radius: 5px;
   background: var(--commerce-line);
+  transition: background-color 200ms var(--ease-out);
 }
 
 .customer216-track-bar span.done {
@@ -4459,3 +4461,10 @@
   letter-spacing:-.02em; color:var(--v2-stage-navy); margin:0;
 }
 .v2-purchase-heading p { margin:.4em 0 0; color:var(--commerce-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .customer26-timeline span,
+  .customer216-track-bar span {
+    transition: none;
+  }
+}

@@ -19,10 +19,6 @@
 .cart-row-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cart-row-unit { font-size: 11px; font-weight: 650; padding: 1px 6px; border-radius: 4px; background: var(--commerce-action-soft); color: var(--commerce-action); }
 .cart-row-price { font-size: 12.5px; color: var(--commerce-action); font-weight: 700; font-variant-numeric: tabular-nums; }
-.qty-box-sm { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
-.qty-box-sm button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--commerce-control-line); background: var(--commerce-paper); cursor: pointer; font-size: 16px; font-weight: 700; color: var(--commerce-ink); display: flex; align-items: center; justify-content: center; transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out); }
-.qty-box-sm button:hover { border-color: var(--commerce-action); background: var(--commerce-neutral); }
-.qty-box-sm span { min-width: 20px; text-align: center; font-weight: 700; font-size: 13px; color: var(--commerce-ink); }
 .cart-total { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; padding-top: 8px; font-size: 14px; font-weight: 600; color: var(--commerce-ink); font-variant-numeric: tabular-nums; }
 .cart-total span:last-child { color: var(--commerce-action); font-weight: 800; font-size: 18px; }
 .cart-order-cta { width: 100%; margin-top: 10px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; }

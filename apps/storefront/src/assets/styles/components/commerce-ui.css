@@ -1198,3 +1198,18 @@ h6 {
   }
 }
 
+
+.dop-offline-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--commerce-control-radius);
+  border: 1px solid color-mix(in srgb, var(--status-warning-text) 32%, transparent);
+  background: var(--status-warning-bg);
+  color: var(--status-warning-text);
+  font-size: .875rem;
+  line-height: 1.5;
+}

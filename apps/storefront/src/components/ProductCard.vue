@@ -43,7 +43,7 @@ const props = withDefaults(
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
-defineSlots<{ purchase?(): unknown }>();
+defineSlots<{ purchase?(): unknown; 'combo-status'?(): unknown }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
@@ -155,9 +155,6 @@ const stockInfo = computed(() => resolveStockDisplay(verifiedPurchaseReason && f
   ? displayedStock.value : stockLimit(props.product, displayUnit.value?.multiplier)));
 const adding = ref(false);
 const stepping = ref(false);
-const cartScope = useCartActionScope();
-const lineKey = computed(() => displayUnit.value?.id ? `${props.product.id}:${displayUnit.value.id}` : props.product.id);
-const lineAction = computed(() => cartScope.getLineState(lineKey.value));
 const { confirmed: showAdded, confirm, clear } = useTransientConfirmation();
 const wishing = computed(() => wishlistPending.value === props.product.id);
 const smartMulti = computed(() => !v2 && !props.previewOnly && !slots.purchase && (props.product.units?.length ?? 0) > 1 && (!props.detailUnit || !!props.purchaseGuard?.addUnit));
@@ -176,13 +173,23 @@ const summaryLabels = computed(() => chosenLines.value.map(({line,unit}) => {
 }));
 const summaryText = computed(() => summaryLabels.value.slice(0,2).map(x=>x.short).join(' · ') +(summaryLabels.value.length>2 ? ` · +${summaryLabels.value.length-2}` : ''));
 const summaryFull = computed(() => summaryLabels.value.map(x=>x.full).join(' · '));
-const effectiveCartQty = computed(() => lineAction.value.optimisticQty ?? inCart.value);
-const cartMode = computed<'add' | 'stepper' | 'summary' | 'unavailable'>(() => {
-  if (smartSummary.value) return 'summary';
-  if ((!hasUnits.value || smartInline.value) && effectiveCartQty.value > 0 && (!soldOut.value || Boolean(props.purchaseGuard))) return 'stepper';
-  if (!smartMulti.value && (Boolean(guardReason.value) || soldOut.value)) return 'unavailable';
-  return 'add';
+const cartMode = computed(() => smartSummary.value ? 'summary' : (!hasUnits.value || smartInline.value) && inCart.value > 0 ? 'stepper' : 'add');
+const cartActions = useCartActionScope();
+const lineKey = computed(() => {
+  const unitId = displayUnit.value?.id;
+  const key = unitId ? `${props.product.id}:${unitId}` : props.product.id;
+  return target.value ? `group:${target.value}:${key}` : key;
 });
+const cartAction = computed(() => cartActions.getLineState(lineKey.value));
+const smartCartMode = computed(() => cartAction.value.busy && cartAction.value.side === 'add' ? 'add' :
+  cartAction.value.busy && (cartAction.value.side === 'inc' || cartAction.value.side === 'dec') && cartMode.value !== 'summary'
+    ? 'stepper' : cartMode.value);
+const cardAddName = computed(() => withCardSpec(hasUnits.value ? 'Chọn quy cách cho '+props.product.name :
+  'Thêm '+buyName.value+(forGroup.value?' vào giỏ nhóm':' vào giỏ'),displayed.value));
+const cardAddTitle = computed(() => guardReason.value || (soldOut.value ? 'Hết hàng' : atLimit.value ? 'Đã đạt giới hạn' : hasUnits.value ? 'Chọn quy cách' : addLabel.value));
+const cardDisabled = computed(() => !!(groupBlocked.value || (guardPending.value && !cartAction.value.busy) || props.loading ||
+  (!cartAction.value.busy && (adding.value || stepping.value)) ||
+  (smartCartMode.value==='add' && !smartMulti.value && (guardReason.value || soldOut.value || (!hasUnits.value && atLimit.value)))));
 const morphCart = ref(false);
 watch(cartMode,()=>{if(!v2)morphCart.value=true;});
 const units = computed(() => props.product.units ?? []);
@@ -258,7 +265,7 @@ function closeUnitPicker(restoreFocus = false) {
   const wasOpen = showUnitPicker.value;
   showUnitPicker.value = false;
   if (wasOpen && restoreFocus) {
-    void nextTick(() => (pickerOpener?.isConnected && !pickerOpener.hasAttribute('disabled') ? pickerOpener : unitTriggerEl.value ?? specTriggerEl.value ?? bottomEl.value?.querySelector<HTMLElement>('.card-qty-btn:enabled'))?.focus({ preventScroll: true }));
+    void nextTick(() => (pickerOpener?.isConnected && !pickerOpener.hasAttribute('disabled') ? pickerOpener : unitTriggerEl.value ?? bottomEl.value?.querySelector<HTMLElement>('.card-unit-summary:enabled, .cart-add-btn:enabled, .card-qty-btn:enabled') ?? specTriggerEl.value)?.focus({ preventScroll: true }));
   }
 }
 
@@ -379,17 +386,16 @@ async function addOne(event: MouseEvent) {
   if (guardReason.value || soldOut.value) return;
   if (atLimit.value) return;
   const id = props.product.id;
-  const unitId = displayUnit.value?.id;
   clear();
   adding.value = true;
   try {
-    const ok = await cartScope.runLineMutation(lineKey.value, {
-      side: 'add',
-      confirmedQty: inCart.value,
-      nextQty: inCart.value + 1,
-      work: () => addDisplayed(id, unitId),
+    const unitId = displayUnit.value?.id;
+    const destination = target.value;
+    const ok = v2 ? await addDisplayed(id, unitId) : await cartActions.runLineMutation(lineKey.value, {
+      side: 'add', confirmedQty: inCart.value, nextQty: inCart.value + 1,
+      work: async () => (await addDisplayed(id, unitId)) && target.value === destination,
     });
-    if (ok && alive && props.product.id === id && displayUnit.value?.id === unitId) confirm();
+    if (ok && alive && props.product.id === id && displayUnit.value?.id === unitId && target.value === destination) confirm();
   } finally {
     adding.value = false;
     await restoreCartFocus(event, id, 1);
@@ -432,24 +438,25 @@ async function stepQuantity(delta: number, event: MouseEvent) {
   const id = props.product.id;
   stepping.value = true;
   try {
-    await cartScope.runLineMutation(lineKey.value, {
-      side: delta > 0 ? 'inc' : 'dec',
-      confirmedQty: inCart.value,
-      nextQty: Math.max(0, inCart.value + delta),
-      work: async () => {
-        if (delta > 0 && (props.purchaseGuard || inCart.value === 0)) {
-          return await addDisplayed(id, displayUnit.value?.id);
-        }
-        if (delta < 0 && props.purchaseGuard) {
-          await props.purchaseGuard.remove();
-          return true;
-        }
-        if (primaryCartLine.value) {
-          await step(primaryCartLine.value, delta);
-          return true;
-        }
-        return false;
-      },
+    const confirmedQty = inCart.value, destination = target.value;
+    const work = async () => {
+      let result: boolean | void;
+      if (delta > 0 && (props.purchaseGuard || confirmedQty === 0)) {
+        result = await addDisplayed(id, displayUnit.value?.id);
+      } else if (delta < 0 && props.purchaseGuard) {
+        result = await props.purchaseGuard.remove();
+      } else if (primaryCartLine.value) {
+        result = await step(primaryCartLine.value, delta);
+      } else return false;
+      await nextTick();
+      if (v2) return result;
+      // Legacy personal step returns void even on rejection. Use confirmed readback,
+      // not the optimistic preview, and never accept a different basket or SKU.
+      return result !== false && target.value === destination && props.product.id === id && inCart.value === Math.max(0, confirmedQty + delta);
+    };
+    if (v2) await work();
+    else await cartActions.runLineMutation(lineKey.value, {
+      side: delta > 0 ? 'inc' : 'dec', confirmedQty, nextQty: Math.max(0, confirmedQty + delta), work,
     });
   } finally {
     stepping.value = false;
@@ -476,7 +483,7 @@ onBeforeUnmount(() => {
     :data-v2-shelf-sku="v2 ? product.id : undefined"
     :data-partner-card="!v2 && seller.storeId ? 'true' : undefined"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase && !purchaseGuard && !previewOnly, 'card-preview-only': previewOnly, 'has-unit-picker-open': showUnitPicker, 'smart-cart-multi': smartMulti, 'smart-cart-morph': morphCart }"
-    :aria-busy="loading || undefined"
+    :aria-busy="(v2 ? loading || adding || stepping || wishing : loading) || undefined"
   >
     <div class="commerce-card-visual">
       <div class="product-top">
@@ -552,6 +559,7 @@ onBeforeUnmount(() => {
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
         <span v-if="v2 && stockInfo.isLow && !soldOut" class="commerce-stock-quantity card-stock-in-copy" data-low="true">{{ stockInfo.caption }}</span>
       </div>
+      <slot v-if="isCombo" name="combo-status" />
     </div>
     <div ref="bottomEl" class="product-bottom" :class="{ 'card-wide-price': !v2 && (inCart >= 100 || [displayed.price, displayed.oldPrice].some(amount => amount != null && formatMoney(amount).length > 7)) }">
       <div v-if="purchaseGuard?.priceUnconfirmed || groupTermsUnconfirmed" class="price-col"><span class="price-unit" role="status">Giá chưa xác nhận</span></div>
@@ -559,36 +567,16 @@ onBeforeUnmount(() => {
 
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
-      <SmartCartButton
-        v-if="!v2"
-        :mode="cartMode"
-        :product-name="buyName"
-        :quantity="inCart"
-        :optimistic-qty="lineAction.optimisticQty"
-        :min="0"
-        :disabled="groupBlocked || guardPending || loading"
-        :increase-disabled="Boolean(guardReason) || soldOut || atLimit"
-        :busy="adding || stepping || Boolean(purchaseGuard?.busy) || lineAction.busy"
-        :pending-side="lineAction.side"
-        :confirmed="showAdded"
-        :disabled-reason="!smartMulti ? (guardReason || (soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : undefined)) : undefined"
-        :add-label="hasUnits ? 'Chọn quy cách' : addLabel"
-        :summary-text="summaryText"
-        :summary-full="summaryFull"
-        :has-units="hasUnits"
-        :smart-multi="smartMulti"
+      <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
+        :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
+        :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded"
+        :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
+        :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
         :unit-badge-count="!smartMulti && hasUnits && inCart > 0 ? inCart : undefined"
-        :for-group="forGroup"
-        :market-pick="Boolean(purchaseGuard)"
-        :expanded="showUnitPicker"
-        variant="card"
-        @add="addOne"
-        @step="stepQuantity"
-        @open-units="openUnitPicker"
-      />
-      <!-- V2/V3 fallback controls -->
-      <template v-else>
-      <div v-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
+        :for-group="forGroup" :market-pick="!!purchaseGuard" :expanded="showUnitPicker"
+        :aria-description="seller.storeId ? 'Gian hàng: '+seller.name : undefined"
+        @add="addOne" @open-units="smartSummary ? openUnitPicker($event) : addOne($event)" @step="stepQuantity" />
+      <div v-else-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
           type="button"
           class="card-qty-btn"
@@ -637,7 +625,6 @@ onBeforeUnmount(() => {
         <span v-if="!smartMulti && hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : catalogCard && noticeClosed ? 'Gian hàng chưa nhận đơn' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : !smartMulti && hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>
-      </template>
       </template>
     </div>
 

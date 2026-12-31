@@ -201,7 +201,7 @@ const mobileMainSurfaces: [string, string, string?][] = [
   ['/my-store', '.customer26-layout'],
   ['/partner-stores', '.market-v1-hero', '.partner-market'],
   ['/rao-vat', '.cf-main'],
-  ['/group-orders', '.v1-group-header'],
+  ['/group-orders', '.v1-group-workspace'],
   ['/group-order/missing', '.gs-v1-load-failure'],
   ['/prepaid', '.prepaid-hero'],
 ];

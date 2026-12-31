@@ -10,13 +10,16 @@ type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; invi
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number;sellerOrders?:{status:string;total:number}[]}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));
+const v1NetworkGuard=__STOREFRONT_DESIGN__==='v1';
+const groupOnline=ref(!v1NetworkGuard||typeof navigator==='undefined'||navigator.onLine);
+let networkEpoch=0;
 let historySequence=0,appliedHistorySequence=0;
 export async function refreshGroupHistory():Promise<boolean>{
- if(!customer.connected.value)return false;
- const session=customer.sessionRevision(),sequence=++historySequence;
+ if(!customer.connected.value||!groupOnline.value)return false;
+ const session=customer.sessionRevision(),sequence=++historySequence,epoch=networkEpoch;
  try{
   const rows=await customer.request<GroupHistory[]>('/commerce/group-orders');
-  if(!customer.connected.value||session!==customer.sessionRevision())return false;
+  if(!customer.connected.value||session!==customer.sessionRevision()||!groupOnline.value||epoch!==networkEpoch)return false;
   if(sequence>appliedHistorySequence){groupHistory.value=rows;appliedHistorySequence=sequence;}
   return true;
  }catch{return false;}
@@ -69,13 +72,13 @@ export function setGroupPageStreamOwner(id:string|null){
  pageOwnedStreamId=id;
  const active=activeGroup.value;
  if(id&&active?.id===id){stopStream();return;}
- if(!id&&active&&!stream&&reconnect===undefined&&customer.connected.value&&['OPEN','LOCKED','ORDERED'].includes(active.status)){
+ if(!id&&groupOnline.value&&active&&!stream&&reconnect===undefined&&customer.connected.value&&['OPEN','LOCKED','ORDERED'].includes(active.status)){
   startStream(active.id);
  }
 }
 function startStream(id:string){
  stopStream();
- if(pageOwnedStreamId===id)return;
+ if(pageOwnedStreamId===id||!groupOnline.value)return;
  const controller=new AbortController();
  stream=controller;
  void customer.streamGroupEvents(id,controller.signal,kind=>{
@@ -96,7 +99,7 @@ function startStream(id:string){
 }
 export const myGroupMember=computed(()=>activeGroup.value?.members.find(m=>m.isMe));
 export const groupCount=computed(()=>myGroupMember.value?.items.reduce((n,i)=>n+i.quantity,0)??0);
-export function canAddGroup(){const g=activeGroup.value;return !!(customer.connected.value&&groupFresh.value&&g?.isMember&&g.status==='OPEN'&&Date.parse(g.expiresAt)>Math.max(browseTime.value,Date.now())&&myGroupMember.value&&!myGroupMember.value.readyAt);}
+export function canAddGroup(){const g=activeGroup.value;return !!(customer.connected.value&&groupOnline.value&&groupFresh.value&&g?.isMember&&g.status==='OPEN'&&Date.parse(g.expiresAt)>Math.max(browseTime.value,Date.now())&&myGroupMember.value&&!myGroupMember.value.readyAt);}
 export const canShopForGroup=computed(()=>!!groupTarget.value&&activeGroup.value?.inviteCode===groupTarget.value&&!groupRestoring.value&&canAddGroup());
 function save(){
  try{
@@ -125,17 +128,17 @@ export function rememberGroup(next:Snapshot,{select=false}:{select?:boolean}={})
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
  if(activeGroup.value?.id!==next.id){if(!select&&activeGroup.value)return;generation++;stopStream();}
  if(isGroupFinished(next)){discardGroup(next.inviteCode);void refreshGroupHistory();return;}
- activeGroup.value=next;groupFresh.value=true;
+ activeGroup.value=next;groupFresh.value=groupOnline.value;
  if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
  if(!stream&&reconnect===undefined&&pageOwnedStreamId!==next.id&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
  if(!['OPEN','LOCKED','ORDERED'].includes(next.status))stopStream();
  save();
 }
 export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCode){
- if(!code||!customer.connected.value)return;
- const version=generation,sequence=++refreshSequence;
+ if(!code||!customer.connected.value||!groupOnline.value)return;
+ const version=generation,sequence=++refreshSequence,epoch=networkEpoch;
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
- if(version!==generation||!customer.connected.value)return;
+ if(version!==generation||!customer.connected.value||!groupOnline.value||epoch!==networkEpoch)return;
  if(next.inviteCode!==code)return;
  // A newer SSE read may still be in flight when a confirmed write's read returns.
  // In V1 accept that authorized snapshot unless a newer read has already settled.
@@ -146,7 +149,7 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
  if(!next.isMember){discardGroup(code);return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
  }catch(error){
-  if(version!==generation||sequence!==refreshSequence)return;
+  if(version!==generation||sequence!==refreshSequence||epoch!==networkEpoch)return;
   settledRefreshSequence=sequence;
   groupFresh.value=false;
   if((error as {status?:number}).status===404)discardGroup(code);
@@ -154,7 +157,7 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
 }
 export function restoreGroup(){
  if(restoreTask)return restoreTask;
- if(!customer.connected.value)return Promise.resolve();
+ if(!customer.connected.value||!groupOnline.value)return Promise.resolve();
  groupRestoring.value=true;
  restoreTask=(async()=>{
   try{
@@ -243,7 +246,7 @@ export async function changeGroupProduct(id:string,delta:number,unitId:string|un
     const plan=groupHomePurchasePlan(product,groupCartLines.value,homeGroupObservations.value,delta,product.units?.find(u=>u.id===requested),homeGroupPurchaseBasket.value);
     if(plan.maxAdd<delta)return false;
   }
-  if(validRoute&&!validRoute())return false;
+  if((v1NetworkGuard&&(!groupOnline.value||!canShopForGroup.value))||(validRoute&&!validRoute()))return false;
   attempted={unitId:row?.unitId??requested,quantity};
   await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old,...(signature?{expectedOfferSignature:signature}:{}),...(saleTerms?{expectedSaleTerms:saleTerms}:{})});
   if(!stillHomeContext())return false;
@@ -279,3 +282,22 @@ watch(customer.connected,(connected,wasConnected)=>{
  if(connected){void restoreGroup();void refreshGroupHistory();}
  else if(wasConnected){groupHistory.value=[];generation++;stopStream();pendingCode='';activeGroup.value=null;groupFresh.value=false;groupTarget.value='';save();}
 },{flush:'sync',immediate:true});
+
+// The selected group is a persistent shopping destination. A connectivity
+// change must pause it immediately, not silently switch writes to personal.
+if(v1NetworkGuard&&typeof window!=='undefined'&&typeof navigator!=='undefined'){
+  window.addEventListener('offline',()=>{
+    networkEpoch++;groupOnline.value=false;groupFresh.value=false;stopStream();
+  });
+  window.addEventListener('online',()=>{
+    networkEpoch++;groupOnline.value=true;
+    if(customer.connected.value){
+      if(activeGroup.value)void refreshGroup();
+      else if(restoreTask)void restoreTask.finally(()=>{
+        if(groupOnline.value&&customer.connected.value&&!activeGroup.value)void restoreGroup();
+      });
+      else void restoreGroup();
+      void refreshGroupHistory();
+    }
+  });
+}
