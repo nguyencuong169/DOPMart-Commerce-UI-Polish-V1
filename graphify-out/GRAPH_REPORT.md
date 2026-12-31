@@ -1,7 +1,7 @@
 # Graph Report - clean-graph  (2027-01-01)
 
 ## Corpus Check
-- 1451 files · ~1,420,788 words
+- 1451 files · ~1,420,819 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 105 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 9)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2b156181`
+- Built from commit: `f9423b26`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1925,7 +1925,7 @@ Nodes (6): run(), back(), click(), go(), shot(), wait()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `Product` connect `storefront/src/types/index.ts` to `CheckoutEntryPage.vue`, `OrdersPage.vue`, `ProductDetailPage.vue`, `SiteHeader.vue`, `GroupOrderPage.vue`, `design-v2/StageHome.vue`, `HomeCommunity.vue`, `stores/catalog.ts`, `customer.ts`, `PartnerMarket.vue`, `design-v3/packTone.ts`, `storefront/src/components/ProductCard.vue`, `GroupOrderBanner.vue`, `HomePage.vue`, `visualFixture.ts`, `ref_node_fs`, `home-v1-freshness.spec.ts`, `design-v3/StageHome.vue`, `ref_node_url`, `ref_playwright_test`, `guest-checkout-recovery-v1.spec.ts`, `home-visible-card-rows.spec.ts`, `promo-banner.spec.ts`, `deal-studio.spec.ts`, `ref_lucide_vue`, `catalog-group2.spec.ts`, `v1-audit-remediation.spec.ts`, `catalog-group3.spec.ts`, `CartPage.vue`, `runtime/storefront.ts`, `v1-deals-sections.spec.ts`, `deals-v1-reliability.spec.ts`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
@@ -1933,7 +1933,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.06711915535444947 - nodes in this community are weakly interconnected._
 - **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `commerce.controller.ts`, `CommerceController`, `partner-store.controller.ts`, `rebuy.ts`, `combo-admin.controller.ts`, `storefront/src/types/index.ts`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `search` be split into smaller, more focused modules?**
