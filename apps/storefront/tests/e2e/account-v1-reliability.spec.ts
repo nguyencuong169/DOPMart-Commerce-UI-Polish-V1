@@ -672,18 +672,19 @@ for (const width of [320,390,430]) {
     const nav=menu.getByRole('navigation',{name:'Điều hướng tài khoản'});
     await expect(nav).toBeVisible();
     const links=nav.getByRole('link');
-    const all=await links.all();
     const labels=await links.allTextContents();
     for(const label of ['Tổng quan','Đơn hàng','Gian hàng của tôi','Yêu thích','Mã ưu đãi','Thẻ trả trước','Hồ sơ & cài đặt']){
       expect(labels.some(s=>s.trim()===label)).toBe(true);
     }
     expect(new Set(labels).size).toEqual(labels.length);
-    const first=await all[0].boundingBox(),second=await all[1].boundingBox(),third=await all[2].boundingBox(),fourth=await all[3].boundingBox();
-    expect(Math.abs(first!.x-second!.x)).toBeLessThanOrEqual(1);
-    expect(second!.y).toBeGreaterThanOrEqual(first!.y+first!.height-1);
-    expect(Math.abs(third!.x-fourth!.x)).toBeLessThanOrEqual(1);
-    expect(fourth!.y).toBeGreaterThanOrEqual(third!.y+third!.height-1);
-    for(const link of all)expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(()=>nav.evaluate(el=>{
+      const rows=[...el.querySelectorAll('a')].map(link=>link.getBoundingClientRect());
+      const grid=el.getBoundingClientRect();
+      return rows.length===7 && rows.every((r,i)=>
+        Math.abs(r.x-grid.x)<=1 && Math.abs(r.width-grid.width)<=1 &&
+        r.height>=44 && (!i || r.y>=rows[i-1]!.bottom-1));
+    })).toBe(true);
+    await expect.poll(()=>menu.evaluate(el=>{const v=getComputedStyle(el).translate;return v==='none'||v.split(' ').every(x=>Number.parseFloat(x)===0);})).toBe(true);
     const current=nav.locator('[aria-current="page"]');
     await semanticColor(current,'background-color','--selection-bg');
     await semanticColor(current,'border-top-color','--selection-border');

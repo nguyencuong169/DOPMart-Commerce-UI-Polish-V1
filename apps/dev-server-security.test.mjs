@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import {resolve} from 'node:path';
 import { devServerSecurity, isTrustedDevHost, frontendSharedFiles } from './dev-server-security.mjs';
 
 test('explicit loopback mode and exact hostname matching', () => {
@@ -25,7 +26,9 @@ test('LAN default retains literal IP and explicitly allowed host only', () => {
 });
 
 test('responsive artwork module is allowed without exposing the API source root', () => {
- const files=frontendSharedFiles('/tmp/dop-apps');
- assert.ok(files.some(file=>file.endsWith('/product-artwork-variants.ts')));
- assert.ok(!files.some(file=>file.endsWith('/api')||file.endsWith('/api/src')));
+ const apps=resolve('fixture-apps');
+ const files=frontendSharedFiles(apps);
+ assert.ok(files.includes(resolve(apps,'product-artwork-variants.ts')));
+ assert.ok(!files.includes(resolve(apps,'api')));
+ assert.ok(!files.includes(resolve(apps,'api','src')));
 });

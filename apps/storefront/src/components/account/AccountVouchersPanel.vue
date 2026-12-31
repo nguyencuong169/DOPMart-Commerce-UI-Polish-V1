@@ -69,7 +69,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <section class="purchase-panel" :class="{ 'customer26-voucher-panel': !v2 }">
+  <section class="purchase-panel account-vouchers-panel" :class="{ 'customer26-voucher-panel': !v2 }">
     <div class="customer26-section-heading">
       <div>
         <DopTaskHeading v-if="!v2" level="h1" class="commerce-page-title" :icon="Ticket" title="Kho mã ưu đãi" />

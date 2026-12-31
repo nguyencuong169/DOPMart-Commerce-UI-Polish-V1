@@ -54,16 +54,21 @@ test('homepage combo shelf and a balanced masthead on all slides at '+width, asy
       const bounds=await page.evaluate(()=>{
         const get=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
         const masthead=get('.header-inner'),copy=get('.campaign-copy'),art=get('.campaign-art'),nav=get('.commerce-primary-nav'),search=get('.commerce-search'),actions=get('.header-actions');
-        // V1 copy stays on the masthead rail, but the approved larger artwork
-        // aligns to the outer hero grid rail instead of the narrower menu.
+        // The approved V1 copy follows the masthead and the art is centered
+        // in its actual reserved 60% track, not right-aligned to its outer edge.
         const banner=document.querySelector('.campaign-banner')!;
-        const outerRight=banner.getBoundingClientRect().right-parseFloat(getComputedStyle(banner).paddingRight);
-        return { left:Math.abs(masthead.left-copy.left),right:Math.abs(outerRight-art.right),
+        const box=banner.getBoundingClientRect(),styles=getComputedStyle(banner);
+        const tracks=styles.gridTemplateColumns.split(' ').map(parseFloat);
+        const outerRight=box.right-parseFloat(styles.paddingRight)-parseFloat(styles.borderRightWidth);
+        const artTrackLeft=outerRight-tracks[1]!;
+        return { left:Math.abs(masthead.left-copy.left),center:Math.abs((art.left+art.right)/2-(artTrackLeft+outerRight)/2),
+          artContained:art.left>=artTrackLeft-2&&art.right<=outerRight+2,
           gap:art.left-copy.right, navOverlap:nav.right-search.left, searchOverlap:search.right-actions.left,
           width:search.width };
       });
       expect(bounds.left).toBeLessThan(2);
-      expect(bounds.right).toBeLessThan(2);
+      expect(bounds.center).toBeLessThan(2);
+      expect(bounds.artContained).toBe(true);
       expect(bounds.gap).toBeGreaterThanOrEqual(10);
       expect(bounds.navOverlap).toBeLessThanOrEqual(0);
       expect(bounds.searchOverlap).toBeLessThanOrEqual(0);
