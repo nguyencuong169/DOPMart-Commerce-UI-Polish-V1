@@ -231,7 +231,8 @@ for (const width of [320,390,430]) {
         }, {message:path+' '+selector+' matching shell edges'}).toBe(true);
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' document width').toBe(true);
       }
-      await expect(page.locator('footer#about-dop')).toBeHidden();
+      if(path==='/') await expect(page.locator('footer#about-dop .v1-mobile-footer-toggle')).toBeVisible();
+      else await expect(page.locator('footer#about-dop')).toBeHidden();
       // The actual route root touches the header and, for a short page, the
       // measured fixed dock. Long pages scroll instead of being stretched.
       await expect.poll(async()=>page.evaluate(()=>{

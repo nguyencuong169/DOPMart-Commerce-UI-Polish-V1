@@ -359,15 +359,15 @@
 
 @media (min-width:768px) {
   #storefront-view.commerce-home #combo-shelf[data-single-combo] > .commerce-grid-rail {
-    display:grid; grid-template-columns:minmax(0,420px) minmax(0,380px); justify-content:center;
-    align-items:center; gap:clamp(24px,5vw,80px); max-inline-size:920px;
+    display:grid; grid-template-columns:minmax(0,280px) minmax(0,260px); justify-content:center;
+    align-items:center; gap:var(--space-6);
   }
   #storefront-view.commerce-home #combo-shelf[data-single-combo] .home-band-head {
     display:flex; flex-direction:column; align-items:start; justify-content:center;
     margin-block:0; gap:18px;
   }
   .storefront-layout #storefront-view.commerce-home #combo-shelf[data-single-combo] .commerce-combo-grid > .product-card {
-    flex-basis:100%; max-inline-size:380px;
+    flex-basis:100%; max-inline-size:260px;
   }
 }
 @media (max-width:767px) {

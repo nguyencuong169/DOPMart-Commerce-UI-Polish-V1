@@ -34,7 +34,7 @@ The files under `tests/fixtures` are isolated unit-test fixtures and are not imp
 ## Storefront page rhythm
 
 Use the shared `.container` for the outer page rail. In
-`src/assets/styles/overrides/commerce-v235.css`, the commerce tokens define
+`src/assets/styles/design-tokens.css`, the commerce tokens define
 page entry/exit space, breadcrumb rhythm, and three heading roles:
 `--commerce-page-title-font`, `--commerce-section-title-font`, and
 `--commerce-panel-title-font`. Shared treatments are wired in

@@ -92,8 +92,11 @@ test('Home visible poll refreshes once per interval and stops after leaving Home
   await expect(shelf.locator('.price-now')).toHaveText('25.000đ');
   expect(calls).toBe(initial+1);
   // Navigate via app router, then count only further background requests.
-  await page.locator('#categories-bar').getByRole('button',{name:'Xem tất cả · DOP Catalog'}).click();
-  await expect(page).toHaveURL(/\/products/);
+  // Catalog owns its own independent 25s poll. Leave for Gift instead
+  // so any later catalogue/cart reads would genuinely originate from Home.
+  await page.locator('#home-voucher-break a[href^="/prepaid"]').first().click();
+  await expect(page).toHaveURL(/\/prepaid/);
+  await expect(page.locator('#storefront-view')).toHaveCount(0);
   await page.waitForTimeout(100);
   const left=calls;
   await page.clock.fastForward(55_000);

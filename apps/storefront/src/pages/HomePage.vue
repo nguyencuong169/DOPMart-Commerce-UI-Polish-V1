@@ -85,7 +85,9 @@ function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPri
   return product.oldPrice != null && product.oldPrice > product.price;
 }
 const editorialShelves = computed(() => {
-  const ordinary = products.filter((p) => p.category !== "combo");
+  // Only remove duplicate IDs from products actually offered in the linked-market rail.
+  const shownInMarket = v1Home ? new Set(marketShownIds.value) : null;
+  const ordinary = products.filter((p) => p.category !== "combo" && !shownInMarket?.has(p.id));
   const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)))
     .sort((a, b) => deepestDiscountFirst(homeUnitDisplay(a), homeUnitDisplay(b)));
   const dealIds = new Set(deals.map(p=>p.id));
@@ -489,6 +491,7 @@ async function clearHomeViewed() {
           description=""
           kind="recent"
           smallest-unit
+          home-swipe
           clearable
           @clear="clearHomeViewed"
         />

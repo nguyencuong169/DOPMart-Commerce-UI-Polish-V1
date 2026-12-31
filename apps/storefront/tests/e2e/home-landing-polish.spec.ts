@@ -54,6 +54,16 @@ test('V1 DOP Catalog matches the editorial typography but uses a distinct navy a
   await expect(category.locator('.section-head')).toBeVisible();
   await expect(category.locator('.cat-card')).toHaveCount(7);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:320,height:844});
+  const header=await category.locator('.section-head').evaluate(el=>{
+    const title=el.querySelector('h2')!, action=el.querySelector('.commerce218-section-action')!, shortcuts=el.querySelector('.catalog-quick-links')!;
+    const t=title.getBoundingClientRect(), a=action.getBoundingClientRect(), s=shortcuts.getBoundingClientRect();
+    return {fits:title.scrollWidth<=title.clientWidth+1, aligned:t.right<=a.left, secondaryBelow:s.top>=Math.max(t.bottom,a.bottom)-1,
+      touch:[...shortcuts.querySelectorAll('a'),action].every(control=>control.getBoundingClientRect().height>=44)};
+  });
+  expect(header).toEqual({fits:true,aligned:true,secondaryBelow:true,touch:true});
+  await page.setViewportSize({width:768,height:1024});
+  expect(await page.locator('#new-shelf .commerce218-section-action').evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   await page.setViewportSize({width:1440,height:900});
   await category.getByRole('button',{name:'Xem tất cả · DOP Catalog'}).click();
   await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
@@ -124,7 +134,7 @@ test('the last shelf leaves room before the footer, and nothing overflows sidewa
     await expect(page.locator('#combo-shelf .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('footer')).toBeAttached();
     if(width<768){
-      await expect(page.locator('footer')).toBeHidden();
+      await expect(page.locator('footer.v1-footer-home .v1-mobile-footer-toggle')).toBeVisible();
       await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
       const dock=page.locator('.mobile-bnav');
       await expect(dock).toBeVisible();
@@ -238,7 +248,13 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   await expect(panel).toBeHidden();
   for (const width of [320, 390]) {
     await page.setViewportSize({width,height:900});
-    await expect(footer).toBeHidden();
+    await expect(toggle).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await toggle.click();
+    await expect(panel.getByText('Miễn phí giao hàng nội bộ')).toBeVisible();
+    await expect(panel.locator('.v1-footer-menu-grid')).toBeHidden();
+    await expect(panel.locator('.v1-footer-meta')).toBeHidden();
+    await toggle.click();
     await expect(page.locator('.mobile-bnav')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
@@ -473,7 +489,8 @@ test('V1 market preview filters real exact-unit offers; board preview reads only
   const market=page.locator('#home-market-community'), board=page.locator('#home-classifieds-community');
   await market.scrollIntoViewIfNeeded();
   await expect(market.locator('.commerce-product-card')).toHaveCount(2);
-  await expect(market.locator('.community-panel--market')).toHaveCount(2);
+  await expect(market.locator('.community-panel--market')).toHaveCount(1);
+  await expect(market.locator('.community-stall-intro h3')).toHaveText('Quầy thực');
   await expect(market.locator('.card-preview-only')).toHaveCount(0);
   await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
   await expect(market.locator('.commerce-product-card')).toHaveCount(1);
@@ -1097,4 +1114,76 @@ test('Connect compact pinned thread keeps one scroller and real idempotent write
   await dialog.getByRole('button',{name:'Đóng chi tiết tin'}).focus();
   await page.keyboard.press('Shift+Tab');await expect(input).toBeFocused();
   await page.keyboard.press('Escape');await expect(card).toBeFocused();
+});
+
+test('V1 Home a single seller retains one real stall and editorial shelves exclude displayed linked SKUs',async({page})=>{
+  const shop='single-store';
+  const listings=Array.from({length:5},(_,index)=>{
+    const id='single-'+index;
+    return product(id,'Món đối tác '+index,{partnerStoreId:shop,homeShelf:'new',inventory:{quantity:10,availableQuantity:10},
+      units:[{id:id+'-unit',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0}]});
+  });
+  await page.route('**/api/products',r=>r.fulfill({json:[...products,...listings]}));
+  await page.route('**/api/partner-stores',r=>r.fulfill({json:[{id:shop,name:'Quầy QA',status:'ACTIVE',isOpenNow:true,availability:'open',previewProducts:listings}]}));
+  for(const width of [320,390,768,1366,1920]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/?ui=v1');
+    const market=page.locator('#home-market-community');
+    await market.scrollIntoViewIfNeeded();
+    await expect(market.locator('.community-panel--market')).toHaveCount(1);
+    await expect(market.locator('.community-stall-intro h3')).toHaveText('Quầy QA');
+    await expect(market.locator('.community-offers > .product-card')).toHaveCount(5);
+    await expect(page.locator('#new-shelf [data-partner-card=true],#sale-shelf [data-partner-card=true],#best-shelf [data-partner-card=true]')).toHaveCount(0);
+    const rail=market.locator('.community-offers');
+    await expect.poll(()=>rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+    const cue=market.getByRole('button',{name:/Xem thêm sản phẩm/});
+    await cue.click();
+    await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<=2)).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+});
+
+test('V1 Home deduplicates exact displayed market IDs, not seller ownership or product names',async({page})=>{
+  const storeId='dedup-shop', sameName='Snack giống tên';
+  const own=product('own-same-name',sameName,{homeShelf:'new',isNew:true,createdAt:'2026-12-30T12:00:00Z'});
+  const listings=Array.from({length:7},(_,i)=>{
+    const id='dedup-'+i, discounted=i===0;
+    return product(id,i===0?sameName:'Món quầy '+i,{
+      partnerStoreId:storeId,homeShelf:discounted?'sale':'new',isNew:!discounted,
+      createdAt:'2026-12-'+(20-i)+'T12:00:00Z',
+      price:9000,oldPrice:discounted?12000:null,inventory:{quantity:10,availableQuantity:10},
+      units:[{id:id+'-unit',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:discounted?12000:null,imagePath:null,isDefault:true,sortOrder:0}],
+    });
+  });
+  await page.route('**/api/products',r=>r.fulfill({json:[own,...listings]}));
+  let release!:()=>void;const delayed=new Promise<void>(resolve=>release=resolve);
+  await page.route('**/api/partner-stores',async r=>{
+    await delayed;
+    return r.fulfill({json:[{id:storeId,name:'Quầy QA',status:'ACTIVE',isOpenNow:true,availability:'open',previewProducts:listings}]});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/?ui=v1');
+  await expect(page.locator('#new-shelf a.product-title[href*="own-same-name"]')).toHaveCount(1);
+  await expect(page.locator('#sale-shelf a.product-title[href*="dedup-0"]')).toHaveCount(1);
+  const market=page.locator('#home-market-community');
+  await market.scrollIntoViewIfNeeded();
+  release();
+  await expect(market.locator('.community-offers > .product-card')).toHaveCount(6);
+  const read=()=>page.evaluate(()=>{
+    const ids=(selector:string)=>[...document.querySelectorAll<HTMLAnchorElement>(selector+' a.product-title')].map(a=>new URL(a.href).searchParams.get('id'));
+    return {market:ids('#home-market-community'),editorial:['#new-shelf','#sale-shelf','#best-shelf'].flatMap(ids)};
+  });
+  await expect.poll(async()=>{const x=await read();return x.editorial.filter(id=>x.market.includes(id));}).toEqual([]);
+  expect((await read()).editorial).toContain('own-same-name');
+  expect((await read()).editorial).toContain('dedup-6');
+  await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
+  await expect(market.locator('.community-offers > .product-card')).toHaveCount(1);
+  await expect.poll(async()=>{const x=await read();return x.editorial.filter(id=>x.market.includes(id));}).toEqual([]);
+  expect((await read()).editorial).toContain('dedup-1');
+  expect((await read()).editorial).toContain('own-same-name');
+  await page.setViewportSize({width:768,height:1024});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await market.getByRole('button',{name:'Mới nhất',exact:true}).click();
+  await expect(market.locator('.community-offers > .product-card')).toHaveCount(6);
+  await expect.poll(async()=>{const x=await read();return x.editorial.filter(id=>x.market.includes(id));}).toEqual([]);
 });

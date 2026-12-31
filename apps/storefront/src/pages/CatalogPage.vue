@@ -213,7 +213,7 @@ const resultsHeading=ref<HTMLElement|null>(null);
 // Same snapshot and purchase contract as HOME-01. The list owns one
 // foreground refresh, including the selected stall, and one trailing read.
 let alive=true, refreshQueued=false, refreshScheduled=false, groupReconcileQueued=false;
-let refreshTask:Promise<unknown>|undefined, refreshTimer:ReturnType<typeof setInterval>|undefined;
+let refreshTask:Promise<unknown>|undefined;
 function trackRefresh(task:Promise<unknown>){
   refreshTask=task.finally(()=>{refreshTask=undefined;drainRefresh();});
 }

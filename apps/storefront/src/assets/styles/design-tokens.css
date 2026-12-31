@@ -67,7 +67,7 @@
   --v1-hero-brand-accent: #ffdc49;
   --v1-hero-brand-light: #ff922e;
   --v1-hero-brand-muted: #fff5e8;
-  --v1-logo-ink: #000000;
+  --v1-logo-ink: black;
 
   /* 2. SEMANTIC SURFACES, TEXT, BORDERS & CTA HIERARCHY */
   --badge-promo-bg: color-mix(in srgb, var(--commerce-promo-gold) 68%, var(--commerce-promo-warm));

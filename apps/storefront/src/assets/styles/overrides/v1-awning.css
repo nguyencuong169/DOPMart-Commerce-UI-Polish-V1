@@ -841,6 +841,14 @@
   .v1-footer-disclosure .v1-switch-pill { min-height:44px; }
 }
 
+/* Homepage alone retains a compact shop/service disclosure on phones;
+   the dock remains the navigation and version switching stays tablet/desktop. */
+@media (max-width:767px) {
+  .site-footer.commerce-footer.v1-footer-disclosure.v1-footer-home { display:block; }
+  .v1-footer-home :is(.v1-footer-menu-grid,.v1-footer-meta) { display:none; }
+  .v1-footer-home .v1-footer-tablet-brand { gap:var(--space-3); }
+}
+
 /* Shared V1 form elements; only local spacing and validation are overridden. */
 #login-view.commerce-login:not(.v2-login) .v1-field-group .commerce-auth-field { margin:0; }
 #login-view.commerce-login:not(.v2-login) .v1-input-wrap { font-weight:650; }

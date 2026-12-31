@@ -117,6 +117,11 @@ describe('V1 market stalls and purchase guard', () => {
     expect(solo.map(row=>row.store?.id??null)).toEqual([null,null]);
     expect(solo.map(row=>row.offers.length)).toEqual([2,2]);
     expect(new Set(solo.flatMap(row=>row.offers.map(offer=>offer.productId))).size).toBe(4);
+    // V1 keeps a single real stall and every preview on one scrollable rail.
+    const compact=selectHomeMarketRows([a], 'new', true);
+    expect(compact.map(row=>row.store?.id)).toEqual(['one']);
+    expect(compact[0]?.offers.map(offer=>offer.productId)).toEqual(['a','b','c','d','e']);
+    expect(selectHomeMarketRows([a,b], 'new', true)).toEqual(multiple);
     const imbalanced=selectHomeMarketRows([
       store('small',[product('a','small')]),
       store('large',['b','c','d'].map(id=>product(id,'large'))),
