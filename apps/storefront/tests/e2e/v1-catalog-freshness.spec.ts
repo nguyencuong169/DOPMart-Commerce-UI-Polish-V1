@@ -539,3 +539,54 @@ test('C05 unavailable first wishlist read recovers without any automatic write '
  await expect(wish).toHaveAttribute('aria-pressed',String(initiallySaved));expect(writes).toBe(0);
  await wish.click();await expect(wish).toHaveAttribute('aria-pressed',String(!initiallySaved));expect(writes).toBe(1);
 });
+
+for (const width of [320,390,768,1366]) test('C06 combo snapshot mismatch has one explicit recovery action '+width, async ({page,context}) => {
+  const a=sku('qa-a','Snack A'),b=sku('qa-b','Snack B');
+  const combo:Product={...sku('combo:qa-audit','Combo QA',22000),category:'combo',comboItems:[{productId:a.id,qty:1},{productId:b.id,qty:1}]};
+  const def={id:'qa-audit',name:combo.name,comboPrice:combo.price,isActive:true,status:'active',items:combo.comboItems};
+  let mode:'ready'|'mismatch'|'failed'|'price'='ready',productsRead=0,combosRead=0,writes=0;
+  let gate:Promise<void>|undefined,release=()=>{};
+  const contract=()=>mode==='price'?{...def,comboPrice:23000}:mode==='mismatch'?{...def,items:[{productId:a.id,qty:2},{productId:b.id,qty:1}]}:def;
+  await page.setViewportSize({width,height:width===390?844:768});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',async r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(r.request().method()!=='GET'){writes++;return r.fulfill({json:{ok:true}});}
+    if(path==='/api/products'){productsRead++;return r.fulfill({json:[a,b,combo]});}
+    if(path==='/api/combos'){combosRead++;if(gate)await gate;return mode==='failed'?r.fulfill({status:503,json:{}}):r.fulfill({json:[contract()]});}
+    return r.fulfill({json:path==='/api/categories'?[{id:'snacks',name:'Snack'},{id:'combo',name:'Combo'}]:[]});
+  });
+  await page.goto('/products?category=combo&ui=v1');
+  const card=page.locator('#catalog-view .smart-combo-card').first(),add=card.locator('.cart-add-btn');
+  const notice=page.locator('#catalog-view .commerce214-stale').filter({hasText:/combo/i});
+  const retry=notice.getByRole('button',{name:'Kiểm tra lại combo',exact:true});
+  await expect(add).toBeEnabled();await expect(card).toHaveAttribute('data-combo-state','ready');
+  const prior=combosRead;mode='mismatch';
+  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'));});
+  await expect.poll(()=>combosRead).toBe(prior+1);
+  await expect(add).toBeDisabled();await expect(card).toHaveAttribute('data-combo-state','content-error');
+  await expect(notice).toContainText('Thành phần combo vừa thay đổi');await expect(retry).toBeEnabled();await expect(retry).toHaveCount(1);
+  await expect(card.getByRole('button',{name:'Thử lại ảnh combo',exact:true})).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  const [toolbarBox,noticeBox]=await Promise.all([page.locator('#catalog-view .v1-catalog-toolbar').boundingBox(),notice.boundingBox()]);
+  expect(noticeBox!.y).toBeGreaterThanOrEqual(toolbarBox!.y+toolbarBox!.height-1);
+  if(process.env.CAPTURE_COMBO_RECOVERY)await page.screenshot({path:process.env.CAPTURE_COMBO_RECOVERY+'/catalog-audit-fixed-'+width+'.png',animations:'disabled'});
+  await context.setOffline(true);await expect(retry).toBeDisabled();await expect(add).toBeDisabled();
+  await context.setOffline(false);await expect(retry).toBeEnabled();
+  await expect(card).toHaveAttribute('data-combo-state','content-error');
+  const before=[productsRead,combosRead];gate=new Promise<void>(resolve=>release=resolve);
+  try {
+    await retry.click();
+    const waiting=notice.getByRole('button',{name:'Đang kiểm tra…',exact:true});
+    await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+    await expect(add).toBeDisabled();await expect(card).toHaveAttribute('data-combo-state','loading-art');
+    await expect.poll(()=>[productsRead,combosRead]).toEqual([before[0]+1,before[1]+1]);
+    await waiting.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});
+    expect([productsRead,combosRead]).toEqual([before[0]+1,before[1]+1]);
+    mode='failed';
+  } finally {release();gate=undefined;}
+  const error=notice.getByRole('button',{name:'Thử lại combo',exact:true});
+  await expect(error).toBeEnabled();await expect(add).toBeDisabled();
+  mode='price';await error.click();await expect(notice).toContainText('Giá combo vừa thay đổi');await expect(retry).toBeEnabled();await expect(add).toBeDisabled();
+  mode='ready';await retry.click();await expect(add).toBeEnabled();await expect(card).toHaveAttribute('data-combo-state','ready');await expect(notice).toHaveCount(0);
+  expect(writes).toBe(0);expect(await basket(page)).toEqual([]);
+});

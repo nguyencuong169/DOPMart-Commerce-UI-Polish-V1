@@ -2,7 +2,7 @@
 import { computed, inject, ref, watch, type ComputedRef } from 'vue';
 import type { Product } from '../../types';
 import type { ShelfBadgeContext } from '../../utils/productCardDisplay';
-import { comboComposition, combosError, combosLoading, hasComboSnapshot, hasCatalogSnapshot, loadCombos, refreshProducts } from '../../stores/catalog';
+import { comboComposition, homeComboPurchaseReason, combosError, combosLoading, hasComboSnapshot, hasCatalogSnapshot, loadCombos, refreshProducts } from '../../stores/catalog';
 import { stockLimit } from '../../utils/guestCart';
 import ProductCard from '../ProductCard.vue';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
@@ -28,7 +28,9 @@ const legacy = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESI
 // V1 CatalogPage already owns the single global combo-refresh CTA. Keep
 // card retry for item-level missing artwork and other designs, not N copies.
 const catalogReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
-const catalogHandlesError = computed(() => (typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1') && !!catalogReason && !!combosError.value);
+const catalogV1 = (typeof __STOREFRONT_DESIGN__ === 'undefined' || __STOREFRONT_DESIGN__ === 'v1') && !!catalogReason;
+const catalogComboReason = computed(() => catalogV1 ? homeComboPurchaseReason(props.combo) : '');
+const catalogHandlesError = computed(() => !!catalogComboReason.value);
 const retrying = ref(false);
 const attempted = ref(false);
 let generation = 0;
@@ -36,9 +38,9 @@ const contents = computed(() => comboComposition.value.get(props.combo.id) ?? []
 const missingCount = computed(() => props.meta?.missingCount ?? (legacy ? 0 : contents.value.filter(line =>
   line.product.inventory != null && stockLimit(line.product) < line.quantity).length));
 const comboState = computed<'loading-art' | 'content-error' | 'sold-out' | 'partial-out' | 'ready'>(() => {
-  if (props.loading || props.meta?.loadingContents || retrying.value || (!legacy && combosLoading.value && !contents.value.length)) return 'loading-art';
+  if (props.loading || props.meta?.loadingContents || retrying.value || (!legacy && combosLoading.value && (catalogV1 || !contents.value.length))) return 'loading-art';
   if (stockLimit(props.combo) <= 0) return 'sold-out';
-  if (props.meta?.contentsError || (!legacy && (combosError.value || ((!contents.value.length) && (attempted.value || hasComboSnapshot.value))))) return 'content-error';
+  if (catalogComboReason.value || props.meta?.contentsError || (!legacy && (combosError.value || ((!contents.value.length) && (attempted.value || hasComboSnapshot.value))))) return 'content-error';
   if (missingCount.value > 0) return 'partial-out';
   return 'ready';
 });
