@@ -44,6 +44,7 @@ import { stockLimit } from "../utils/guestCart";
 import { groupHomePurchasePlan } from "../utils/productPurchase";
 import { discountPercent } from "../utils/discountPercent";
 import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
+import { matchesCatalogSource } from "../utils/v1SellerDisplay";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 const HOME_DEALS_LIMIT = 6;
@@ -84,7 +85,8 @@ function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPri
   return product.oldPrice != null && product.oldPrice > product.price;
 }
 const editorialShelves = computed(() => {
-  const ordinary = products.filter((p) => p.category !== "combo");
+  // DOP-branded shelves showcase DOP items; linked-store products retain their dedicated marketplace and catalogue.
+  const ordinary = products.filter((p) => p.category !== "combo" && (!v1Home || matchesCatalogSource(p, "dop")));
   const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)))
     .sort((a, b) => deepestDiscountFirst(homeUnitDisplay(a), homeUnitDisplay(b)));
   const dealIds = new Set(deals.map(p=>p.id));
@@ -501,6 +503,7 @@ async function clearHomeViewed() {
           description=""
           kind="recent"
           smallest-unit
+          home-swipe
           clearable
           @clear="clearHomeViewed"
         />

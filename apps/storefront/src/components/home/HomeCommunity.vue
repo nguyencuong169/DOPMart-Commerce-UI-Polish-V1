@@ -33,7 +33,7 @@ const hasRequested = ref(false);
 const marketRefreshPending = ref(false);
 const marketAvailabilityUnconfirmed = computed(()=>v1 && (marketRefreshPending.value || partnerStoresLoading.value || !!partnerStoresError.value));
 const marketReady = computed(() => hasRequested.value && hasPartnerStoresSnapshot.value && (v1 || !partnerStoresError.value));
-const marketRows = computed(() => selectHomeMarketRows(marketReady.value ? partnerStores : [], marketFilter.value));
+const marketRows = computed(() => selectHomeMarketRows(marketReady.value ? partnerStores : [], marketFilter.value, v1));
 const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
@@ -712,6 +712,8 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 .community-stall-content .community-offers > .product-card { flex: 0 0 calc((100% - 20px) / 3); max-inline-size: 280px; }
+.home-community--v1 .community-panel--market[data-offer-count]:not([data-offer-count="0"],[data-offer-count="1"],[data-offer-count="2"],[data-offer-count="3"]) .community-offers { justify-content:flex-start; overflow-x:auto; scroll-snap-type:x proximity; }
+.home-community--v1 .community-offers > * { scroll-snap-align:start; }
 .community-panel--one .community-stall-content .community-offers > .product-card { flex-basis: 100%; }
 .community-panel--two .community-stall-content .community-offers > .product-card { flex-basis: calc((100% - 10px) / 2); }
 .community-panel--board {
@@ -989,6 +991,9 @@ onBeforeUnmount(() => {
   .community-stall-intro h3 { font-size: clamp(25px,2.3vw,34px); }
 }
 .community-swipe-cue { display: none; }
+@media (min-width:1024px) {
+  .home-community--v1 .community-panel--market:not([data-offer-count="0"],[data-offer-count="1"],[data-offer-count="2"],[data-offer-count="3"]) .community-swipe-cue { display:inline-flex; align-items:center; justify-content:flex-end; align-self:flex-end; gap:4px; min-block-size:var(--commerce-touch); border:0; background:transparent; color:var(--link-default); font:var(--font-semibold) var(--text-xs)/var(--leading-tight) var(--font-body); }
+}
 @media (max-width: 1023px) {
   .community-panel, .community-panel--board { grid-template-columns: minmax(240px, 1fr) minmax(0, 1.7fr); }
   .community-panel--board .community-banner, .community-panel--board .community-content { grid-column: auto; grid-row: auto; }

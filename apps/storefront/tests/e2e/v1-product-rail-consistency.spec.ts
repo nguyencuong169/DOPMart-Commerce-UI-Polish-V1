@@ -127,14 +127,21 @@ test('V1 full product shelves retain common media, with six wide catalog slots',
   expect(cross.total).toBeGreaterThan(5);
 });
 
-test('V1 recent home shelf keeps one desktop row and two phone rows',async({page})=>{
+test('V1 recent home shelf keeps desktop rows and one swipeable phone rail',async({page})=>{
   await setup(page);
   await page.goto('/');
   const selector='.commerce28-home-recent .commerce28-grid';
-  for(const [width,firstRow,total] of [[1440,5,5],[1280,5,5],[1279,4,4],[768,3,6],[390,2,4]]){
+  for(const [width,firstRow,total] of [[1440,5,5],[1280,5,5],[1279,4,4],[768,3,6],[390,2,6]]){
     await page.setViewportSize({width,height:900});
     expect(await measure(page,selector),String(width)).toMatchObject({firstRow,total});
   }
+  const rail=page.locator(selector);
+  expect(await rail.evaluate(el=>{
+    const cards=[...el.querySelectorAll('.product-card')].map(c=>c.getBoundingClientRect());
+    return el.scrollWidth>el.clientWidth && cards.every(card=>Math.abs(card.top-cards[0]!.top)<2);
+  })).toBe(true);
+  await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  await expect.poll(()=>rail.evaluate(el=>Math.abs(el.scrollWidth-el.clientWidth-el.scrollLeft)<=2)).toBe(true);
   await page.getByRole('button',{name:'Xóa lịch sử xem'}).click();
   await expect(page.locator(selector)).toHaveCount(0);
 });

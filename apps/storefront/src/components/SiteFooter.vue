@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { groupStageEntry, groupCartEntry } from "../utils/groupLifecycle";
-import { computed, onMounted, onBeforeUnmount, ref } from "vue";
+import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   ChevronDown,
@@ -44,6 +44,7 @@ const v1 = design === "v1";
 
 const desktop = ref(false);
 const mobileFooterOpen = ref(false);
+watch(() => route.name, () => { mobileFooterOpen.value = false; });
 let media: MediaQueryList | undefined;
 function syncViewport() {
   desktop.value = media?.matches ?? false;
@@ -60,7 +61,7 @@ onBeforeUnmount(() => media?.removeEventListener("change", syncViewport));
   <footer
     id="about-dop"
     class="site-footer commerce-footer"
-    :class="{ 'v1-footer-compact v1-footer-disclosure': v1 }"
+    :class="{ 'v1-footer-compact v1-footer-disclosure': v1, 'v1-footer-home': v1 && route.name === 'storefront' }"
   >
     <template v-if="v1">
       <!-- Mobile collapsible drawer (collapsed by default) -->

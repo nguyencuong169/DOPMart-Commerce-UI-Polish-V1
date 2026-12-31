@@ -10,7 +10,7 @@ const item = (id: string, name: string, extra: Partial<Product> = {}): Product =
 const group = [
   item('group-a','Snack',{category:'snacks'}),
   item('group-b','Nước',{category:'drinks',price:19000}),
-  item('group-c','Hạt',{category:'dry',price:125000,inventory:{quantity:3,availableQuantity:3}}),
+  item('group-c','Hạt',{category:'dry',price:125000,oldPrice:150000,homeShelf:null,inventory:{quantity:3,availableQuantity:3}}),
 ];
 function stallProducts(shop: string) {
   return Array.from({length:3},(_,i)=>{
@@ -18,9 +18,9 @@ function stallProducts(shop: string) {
     return item(id,name,{
       partnerStoreId:shop, homeShelf:'new', isNew:true,
       createdAt: '2026-12-2'+(6-i)+'T12:00:00Z',
-      price:i===2?125000:12000,
+      price:i===2?125000:12000,oldPrice:i===2?150000:null,
       inventory:{quantity:i===2?3:20,availableQuantity:i===2?3:20},
-      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:i===2?125000:12000,oldPrice:null,
+      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:i===2?125000:12000,oldPrice:i===2?150000:null,
         imagePath:'uploads/products/fixture/snack.webp',isDefault:true,sortOrder:0}],
     });
   });
@@ -30,7 +30,11 @@ const stores=[a,b].map((offers,i)=>({id:'shop-'+(i?'b':'a'),name:'Gian hàng '+(
   isOpenNow:true,availability:'open',activeProductCount:3,inStockProductCount:3,availableProductCount:3,previewProducts:offers}));
 const products=[
   item('fresh-ordinary','Sữa',{homeShelf:'new',isNew:true,createdAt:'2026-12-28T13:00:00Z'}),
-  ...a,...b,...group,
+  // DOP-branded shelves no longer borrow linked-store SKUs. Preserve the
+  // original varied-price/stock alignment fixture with an owned product set.
+  ...a.map((p,i)=>({...p,id:'fresh-dop-'+i,partnerStoreId:undefined,
+    units:p.units?.map(u=>({...u,id:'fresh-dop-'+i+'-single',productId:'fresh-dop-'+i}))})),
+  ...group,...a,...b,
 ];
 
 async function geometry(rail: Locator) {

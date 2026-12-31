@@ -92,7 +92,7 @@ export interface HomeMarketRow {
 /** Two visually balanced, non-overlapping storefront shelves. Use actual
  * store identities when both shelves can be filled; otherwise use generic
  * linked-market introductions and retain each product's seller identity. */
-export function selectHomeMarketRows(stores: readonly PartnerStorePublic[], filter: HomeMarketFilter): HomeMarketRow[] {
+export function selectHomeMarketRows(stores: readonly PartnerStorePublic[], filter: HomeMarketFilter, compactSingleStore = false): HomeMarketRow[] {
   const offers = sortedMarketPreviews(stores, filter);
   const first = offers[0];
   if (!first) return [{ store: null, offers: [] }];
@@ -103,6 +103,7 @@ export function selectHomeMarketRows(stores: readonly PartnerStorePublic[], filt
     store: stores.find(store => store.id === id)!,
     offers: offers.filter(offer => offer.storeId === id),
   }));
+  if (compactSingleStore && byStore.length === 1) return [{store:firstStore, offers:offers.slice(0,6)}];
   // A 1-card stall opposite a 3-card stall wastes the shared canvas. Prefer
   // two genuine stores only if both can support an equally populated shelf.
   const balancedStores = byStore.filter(row => row.offers.length >= 2);
