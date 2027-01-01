@@ -33,7 +33,7 @@ watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redir
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
 const seller = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
 const rulesDialog = ref<InstanceType<typeof SellerRulesDialog>>();
-const { reviewConflict, confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { offline, reviewConflict, confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
@@ -79,7 +79,7 @@ async function selectImage(event:Event,productId?:string){
 }
 const refreshOrigin=ref<'seller'|'orders'|null>(null);
 async function manualRefresh(origin:'seller'|'orders'){
-  if(loading.value||saving.value||refreshOrigin.value)return;
+  if(offline.value||loading.value||saving.value||refreshOrigin.value)return;
   const result=origin==='seller'?reloadSeller():load();
   if(!result)return; // A discard confirmation is not an API request yet.
   refreshOrigin.value=origin;
@@ -280,7 +280,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
   <div v-if="loading&&(!v1||!refreshOrigin)" class="seller-controls" role="status">Đang tải gian hàng…</div>
   <div v-else-if="(needsRefresh||refreshOrigin==='seller') && !desktopEditor" class="seller-controls">
     <DopAsyncButton v-if="v1" id="v1-seller-refresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
-      :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')"/>
+      :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="offline||saving||loading" @click="manualRefresh('seller')"/>
     <button v-else id="v1-seller-refresh" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
   </div>
 
@@ -300,7 +300,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
       <div v-if="shop?.status !== 'ARCHIVED'" class="seller-profile-layout">
         <form class="seller-profile-form" novalidate @submit.prevent="submitProfile">
-          <fieldset class="seller-profile-stack" :disabled="loading || saving || needsRefresh">
+          <fieldset class="seller-profile-stack" :disabled="loading || saving || (!v1 && needsRefresh)">
             <section class="seller-profile-card" aria-labelledby="seller-public-heading">
               <header class="seller-profile-card-head">
                 <span v-if="!v1" class="seller-step-badge" aria-hidden="true">01</span>
@@ -363,7 +363,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
                 Bằng việc {{ shop ? 'cập nhật hồ sơ' : 'gửi đăng ký' }}, bạn đồng ý tuân thủ
                 <template v-if="v1">Bảng nội quy gian hàng (xem ở đầu trang)</template><button v-else type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
               </p>
-              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving&&!imageUploadTarget?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :reserve-labels="['Đang lưu…', 'Đang gửi…', 'Lưu hồ sơ', 'Gửi đăng ký']" :phase="saving&&!imageUploadTarget?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
+              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving&&!imageUploadTarget?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :reserve-labels="['Đang lưu…', 'Đang gửi…', 'Lưu hồ sơ', 'Gửi đăng ký']" :phase="saving&&!imageUploadTarget?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
             </div>
           </fieldset>
         </form>
@@ -471,15 +471,15 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
         </header>
         <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
-        <button v-if="desktop && reviewConflict" type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving" @click="reloadSeller">Tải lại dữ liệu</button>
+        <button v-if="desktop && (reviewConflict||needsRefresh)" type="button" class="purchase-btn purchase-btn-outline" :disabled="offline || loading || saving" @click="reloadSeller">Tải lại dữ liệu</button>
         <form v-if="productDraft" class="seller-editor" novalidate @submit.prevent="submitProduct">
           <DopTaskHeading v-if="v1 && !desktop" level="h3" :icon="Package" :title="productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới'" /><h3 v-else-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
-          <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
+          <fieldset class="seller-fields" :disabled="loading || saving || (!v1 && needsRefresh)">
             <DopTextField v-if="v1" id="seller-product-name" label="Tên sản phẩm" :error="sellerErrors.productName" error-id="seller-err-product-name" :state="saving?'pending':'idle'" v-model="productDraft.name" :maxlength="160" required @change="delete sellerErrors.productName" @blur="productDraft.name=productDraft.name.trim()" />
             <label v-else>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" :aria-invalid="sellerErrors.productName ? 'true' : undefined" :aria-describedby="sellerErrors.productName ? 'seller-err-product-name' : undefined" @input="delete sellerErrors.productName" /><small v-if="sellerErrors.productName" id="seller-err-product-name" class="seller-error" role="alert">{{ sellerErrors.productName }}</small></label>
             <div class="seller-select-field">
               <DopSelect label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
-                :options="categories.map(c=>({value:c.id,label:c.name}))" :disabled="loading || saving || needsRefresh"
+                :options="categories.map(c=>({value:c.id,label:c.name}))" :disabled="loading || saving || (!v1 && needsRefresh)"
                 size="lg" :invalid="categoryInvalid" :described-by="categoryInvalid ? 'seller-product-category-error' : undefined"
                 @change="productDraft.category=String($event)" />
               <small v-if="categoryInvalid" id="seller-product-category-error" class="seller-error" role="alert">Chọn danh mục sản phẩm.</small>
@@ -519,7 +519,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               </div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
             </div>
-            <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :reserve-labels="['Đang lưu…', 'Lưu sản phẩm']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :reserve-labels="['Đang lưu…', 'Lưu sản phẩm']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
         <DopResponsiveFormSheet v-if="v1 && stockProduct" :enabled="!desktop" title-id="v1-seller-stock-heading" :busy="saving||loading" @cancel="requestCloseDraft">
@@ -529,7 +529,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
               <div v-if="error || needsRefresh" class="seller-stock-sheet-error">
                 <p v-if="error" class="seller-error" role="alert">{{error}}</p>
-                <DopAsyncButton v-if="needsRefresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')" />
+                <DopAsyncButton v-if="needsRefresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :reserve-labels="['Đang tải…', 'Tải lại dữ liệu']" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="offline||saving||loading" @click="manualRefresh('seller')" />
               </div>
               <fieldset class="seller-fields" :disabled="loading||saving||needsRefresh">
                 <DopFormField id="seller-stock-delta" label="Số lượng thay đổi" required :error="sellerErrors.stockDelta" error-id="seller-err-stock-delta" hint="Số dương để nhập, số âm để giảm tồn khả dụng." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
@@ -609,10 +609,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       </header>
       <form v-if="voucherDraft" class="seller-editor" novalidate @submit.prevent="submitVoucher">
         <DopTaskHeading v-if="v1" level="h3" :icon="Ticket" :title="voucherDraft.id ? 'Sửa voucher' : 'Voucher mới'" /><h3 v-else>{{ voucherDraft.id ? 'Sửa voucher' : 'Voucher mới' }}</h3>
-        <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
+        <fieldset class="seller-fields" :disabled="loading || saving || (!v1 && needsRefresh)">
           <DopTextField v-if="v1" id="seller-voucher-code" label="Mã voucher" :error="sellerErrors.voucherCode" error-id="seller-err-voucher-code" :state="saving?'pending':voucherDraft.id?'readonly':'idle'" v-model="voucherDraft.code" :maxlength="32" required @change="delete sellerErrors.voucherCode" autocapitalize="none" :spellcheck="false" @blur="voucherDraft.code=voucherDraft.code.trim()" />
           <label v-else>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" :aria-invalid="sellerErrors.voucherCode ? 'true' : undefined" :aria-describedby="sellerErrors.voucherCode ? 'seller-err-voucher-code' : undefined" @input="delete sellerErrors.voucherCode" /><small v-if="sellerErrors.voucherCode" id="seller-err-voucher-code" class="seller-error" role="alert">{{ sellerErrors.voucherCode }}</small></label>
-          <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || needsRefresh"
+          <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || (!v1 && needsRefresh)"
             :options="[{value:'fixed',label:'Giảm tiền (đ)'},{value:'percent',label:'Giảm phần trăm (%)'}]" @change="voucherDraft.kind=$event as 'fixed' | 'percent'" />
           <DopFormField v-if="v1" id="seller-voucher-value" required label="Giá trị giảm" :error="sellerErrors.voucherValue" error-id="seller-err-voucher-value" :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required @input="delete sellerErrors.voucherValue" />
@@ -639,7 +639,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <input v-bind="attrs" v-model="voucherDraft.endsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" />
           </DopFormField>
           <label v-else>Kết thúc (giờ Việt Nam) <input id="seller-voucher-ends" v-model="voucherDraft.endsAt" type="datetime-local" :aria-invalid="sellerErrors.voucherEndsAt ? 'true' : undefined" :aria-describedby="sellerErrors.voucherEndsAt ? 'seller-err-voucher-ends' : undefined" @input="delete sellerErrors.voucherEndsAt" /><small v-if="sellerErrors.voucherEndsAt" id="seller-err-voucher-ends" class="seller-error" role="alert">{{ sellerErrors.voucherEndsAt }}</small></label>
-          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :reserve-labels="['Đang lưu…', 'Lưu voucher']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang lưu…':'Lưu voucher'" :reserve-labels="['Đang lưu…', 'Lưu voucher']" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <EmptyState v-if="v1 && !data.vouchers?.length && !voucherDraft" compact icon="voucher" message="Quầy chưa có voucher." />

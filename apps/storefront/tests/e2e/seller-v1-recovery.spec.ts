@@ -112,3 +112,149 @@ test('V1 seller retains a conflicting profile draft until explicitly discarding 
   await expect(page.getByRole('button',{name:'Lưu hồ sơ',exact:true})).toBeEnabled();
   expect(writes).toBe(1);
 });
+
+// M15: a disconnected seller remains in the same workspace and can retain
+// local edits. An authoritative reread, never a replayed mutation, unlocks it.
+test('M15 offline keeps profile draft, locks write and reconnect rereads before manual save',async({page,context})=>{
+  let current={...store}, writes=0, reads=0, rejectRead=false;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m15-owner'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path==='/api/seller/profile'&&r.request().method()==='PATCH'){
+      writes++;const body=r.request().postDataJSON();current={...current,...body};return r.fulfill({json:{}});
+    }
+    if(path==='/api/seller'){reads++;return r.fulfill(rejectRead?{status:503,json:{}}:{json:{store:current,products:[],vouchers:[]}});}
+    if(path==='/api/commerce/profile')return r.fulfill({json:{id:'m15-owner',name:'QA',email:'qa@example.test'}});
+    if(path==='/api/seller/orders/queue')return r.fulfill({json:{pending:0,open:0}});
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/my-store?ui=v1');
+  await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Hồ sơ/}).click();
+  const name=page.locator('#seller-profile-name'),save=page.getByRole('button',{name:'Lưu hồ sơ',exact:true});
+  await expect(save).toBeEnabled();
+  await name.fill('M15 draft');
+  await context.setOffline(true);
+  await expect(save).toBeDisabled();await expect(name).toHaveValue('M15 draft');
+  await name.fill('M15 draft 2');
+  expect(writes).toBe(0);rejectRead=true;const before=reads;
+  await context.setOffline(false);
+  await expect.poll(()=>reads).toBeGreaterThan(before);
+  await expect(save).toBeDisabled();await expect(name).toHaveValue('M15 draft 2');
+  rejectRead=false;
+  await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+  await expect(save).toBeEnabled();expect(writes).toBe(0);
+  await save.click();await expect.poll(()=>writes).toBe(1);
+  expect(current.name).toBe('M15 draft 2');
+});
+
+const m15Product={id:'m15-product',name:'Snack QA',category:'snacks',price:10000,unit:'Gói',active:true,brand:'',desc:'',oldPrice:null,inventory:{quantity:8,reservedQuantity:0},units:[]};
+for(const outcome of ['not-committed','committed','committed-edited','conflict'] as const)test('M15 '+outcome+' product mutation restores or preserves exactly the edited draft',async({page})=>{
+  let current={...m15Product},writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m15-owner'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path==='/api/seller/products/m15-product'&&r.request().method()==='PATCH'){
+      writes++;const body=r.request().postDataJSON();
+      if(writes===1){
+        if(outcome==='committed'||outcome==='committed-edited')current={...current,name:body.name};
+        if(outcome==='conflict')current={...current,name:'Đổi trên thiết bị khác'};
+        return r.abort('failed');
+      }
+      current={...current,name:body.name};return r.fulfill({json:{}});
+    }
+    if(path==='/api/seller')return r.fulfill({json:{store,products:[current],vouchers:[]}});
+    if(path==='/api/commerce/profile')return r.fulfill({json:{id:'m15-owner',name:'QA',email:'qa@example.test'}});
+    if(path==='/api/seller/orders/queue')return r.fulfill({json:{pending:0,open:0}});
+    if(path==='/api/categories')return r.fulfill({json:[{id:'snacks',name:'Snack'}]});
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/my-store?ui=v1');
+  await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Sản phẩm/}).click();
+  if((page.viewportSize()?.width??1440)<768){
+    await page.locator('summary[aria-label="Thao tác Snack QA"]').click();
+    await page.locator('.seller-action-pop button').filter({hasText:'Sửa'}).click();
+  }else await page.locator('.seller-product-row').getByRole('button',{name:'Sửa',exact:true}).click();
+  const name=page.locator('#seller-product-name'),save=page.getByRole('button',{name:'Lưu sản phẩm',exact:true});
+  await name.fill('Bản nháp sản phẩm M15');
+  await save.click();
+  await expect(save).toBeDisabled();await expect(name).toHaveValue('Bản nháp sản phẩm M15');expect(writes).toBe(1);
+  if(outcome==='committed-edited')await name.fill('Nháp tiếp theo');
+  await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+  if(outcome==='committed'){
+    await expect(name).toHaveCount(0);
+    await expect(page.getByText('Bản nháp sản phẩm M15',{exact:true})).toBeVisible();
+  }else if(outcome==='committed-edited'){
+    await expect(save).toBeEnabled();await expect(name).toHaveValue('Nháp tiếp theo');
+    expect(writes).toBe(1);await save.click();await expect.poll(()=>writes).toBe(2);
+    await expect(name).toHaveCount(0);expect(current.name).toBe('Nháp tiếp theo');
+  }else if(outcome==='conflict'){
+    await expect(save).toBeDisabled();await expect(name).toHaveValue('Bản nháp sản phẩm M15');
+    await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+    await page.getByRole('button',{name:'Tiếp tục chỉnh sửa',exact:true}).click();
+    await expect(name).toHaveValue('Bản nháp sản phẩm M15');
+    await expect(save).toBeDisabled();
+  }else{
+    await expect(save).toBeEnabled();
+    await expect(name).toHaveValue('Bản nháp sản phẩm M15');
+    expect(writes).toBe(1);
+    await save.click();await expect.poll(()=>writes).toBe(2);
+    await expect(name).toHaveCount(0);expect(current.name).toBe('Bản nháp sản phẩm M15');
+  }
+  expect(writes).toBe(outcome==='not-committed'||outcome==='committed-edited'?2:1);
+});
+
+test('M15 voucher edit lost acknowledgement reconciles exact values without a second PATCH',async({page})=>{
+  let voucher={id:'m15-voucher',code:'QA15',kind:'fixed',value:1000,minimum:10000,quantityLimit:4,accountLimit:1,active:true,startsAt:null,endsAt:null,usedCount:0};
+  let writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m15-owner'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path==='/api/seller/vouchers/m15-voucher'&&r.request().method()==='PATCH'){
+      writes++;const body=r.request().postDataJSON();voucher={...voucher,value:body.value};return r.abort('failed');
+    }
+    if(path==='/api/seller')return r.fulfill({json:{store,products:[],vouchers:[voucher]}});
+    if(path==='/api/commerce/profile')return r.fulfill({json:{id:'m15-owner',name:'QA',email:'qa@example.test'}});
+    if(path==='/api/seller/orders/queue')return r.fulfill({json:{pending:0,open:0}});
+    if(path==='/api/seller/vouchers/usage')return r.fulfill({json:{usage:[{id:voucher.id,usedCount:0}]}});
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/my-store?ui=v1');
+  await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Voucher/}).click();
+  await page.getByRole('button',{name:'Sửa voucher QA15'}).click();
+  const value=page.locator('#seller-voucher-value'),save=page.getByRole('button',{name:'Lưu voucher',exact:true});
+  await value.fill('1500');await save.click();await expect(save).toBeDisabled();await expect(value).toHaveValue('1500');
+  expect(writes).toBe(1);
+  await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+  await expect(value).toHaveCount(0);await expect(page.locator('.seller-voucher-value')).toContainText('1.500đ');
+  expect(writes).toBe(1);
+});
+
+test('M15 ambiguous product create keeps draft locked and never replays a second create',async({page})=>{
+  let rows:any[]=[],writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m15-owner'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path==='/api/seller/products'&&r.request().method()==='POST'){
+      writes++;const body=r.request().postDataJSON();rows=[{...m15Product,id:'m15-new',name:body.name,unit:body.unit,price:body.price,active:false}];return r.abort('failed');
+    }
+    if(path==='/api/seller')return r.fulfill({json:{store,products:rows,vouchers:[]}});
+    if(path==='/api/commerce/profile')return r.fulfill({json:{id:'m15-owner',name:'QA',email:'qa@example.test'}});
+    if(path==='/api/seller/orders/queue')return r.fulfill({json:{pending:0,open:0}});
+    if(path==='/api/categories')return r.fulfill({json:[{id:'snacks',name:'Snack'}]});
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/my-store?ui=v1');
+  await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Sản phẩm/}).click();
+  await page.getByRole('button',{name:'Thêm sản phẩm',exact:true}).click();
+  const name=page.locator('#seller-product-name'),save=page.getByRole('button',{name:'Lưu sản phẩm',exact:true});
+  await name.fill('M15 Nháp mới');
+  await page.locator('#seller-product-unit').fill('Gói');
+  await page.locator('#seller-product-price').fill('12000');
+  await save.click();await expect(save).toBeDisabled();await expect(name).toHaveValue('M15 Nháp mới');expect(writes).toBe(1);
+  await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+  await expect(save).toBeDisabled();await expect(name).toHaveValue('M15 Nháp mới');expect(writes).toBe(1);
+  await page.getByRole('button',{name:'Tải lại dữ liệu',exact:true}).click();
+  await page.getByRole('button',{name:'Bỏ thay đổi',exact:true}).click();
+  await expect(name).toHaveCount(0);await expect(page.locator('.seller-product-row').filter({hasText:'M15 Nháp mới'})).toBeVisible();
+  expect(writes).toBe(1);
+});

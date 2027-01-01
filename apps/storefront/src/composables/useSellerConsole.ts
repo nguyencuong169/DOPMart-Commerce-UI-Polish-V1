@@ -91,6 +91,25 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   const loading = ref(true), saving = ref(false), error = ref(''), notice = ref(''), needsRefresh = ref(false);
   const reviewedEdits = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1';
   const reviewConflict = ref(false);
+  const offline = ref(reviewedEdits && typeof navigator !== 'undefined' && navigator.onLine === false);
+  let networkEpoch = 0, reconnectPending = false;
+  let uncertainEdit: { path:string; method:string; body:Record<string,unknown>; draftSnapshot:string; done:string; dismiss?:()=>void } | undefined;
+  const writable = () => !offline.value && !needsRefresh.value && !loading.value && !saving.value;
+  function markOffline() {
+    if(!reviewedEdits)return;
+    offline.value=true;networkEpoch++;needsRefresh.value=true;
+    error.value='Mất kết nối. Bản nháp được giữ lại; chưa thể lưu.';
+  }
+  function resumeConnection() {
+    if(!reviewedEdits || !alive)return;
+    offline.value=false;reconnectPending=true;
+    if(!loading.value&&!saving.value)void recheckConnection();
+  }
+  async function recheckConnection() {
+    if(!reconnectPending||offline.value||loading.value||saving.value||!alive)return;
+    reconnectPending=false;
+    await load(!data.value);
+  }
   const shop = computed(() => data.value?.store ?? null);
   const canOperate = computed(() => ['ACTIVE','PAUSED'].includes(shop.value?.status ?? ''));
   const ownerPaused = ref(false);
@@ -204,11 +223,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   function requestCloseDraft() { withDraftConfirmation(clearDrafts); }
   function reloadSeller() {
+    if(offline.value)return;
     if (!reviewConflict.value) return load(!profileDirty.value);
     // Explicitly discard an obsolete draft only after the existing confirmation
     // and a successful authoritative read. Never silently rebase a conflict.
     withDraftConfirmation(() => {
-      void load(true).then(ok=>{if(ok){clearDrafts();reviewConflict.value=false;}});
+      const prior=uncertainEdit;uncertainEdit=undefined;
+      void load(true).then(ok=>{if(ok){clearDrafts();reviewConflict.value=false;}else uncertainEdit=prior;});
     }, true);
   }
 
@@ -257,6 +278,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     alive=false; revision++; historyRevision++;
     keepDraft();
     if(queueTimer!==undefined) window.clearInterval(queueTimer);
+    window.removeEventListener('offline',markOffline);
+    window.removeEventListener('online',resumeConnection);
     window.removeEventListener('focus',pollQueue);
     window.removeEventListener('focus',onVoucherFocus);
     document.removeEventListener('visibilitychange',onVoucherFocus);
@@ -264,7 +287,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     document.removeEventListener('visibilitychange',pollQueue);
   });
   async function loadHistory(page = historyRequestedPage) {
-    if(!alive||!canSeeOrders.value||tab.value!=='orders')return;
+    if(!alive||offline.value||!canSeeOrders.value||tab.value!=='orders')return;
     historyRequestedPage=page;
     const rev=++historyRevision;
     historyBusy.value=true; historyError.value='';
@@ -290,6 +313,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     void loadHistory(1);
   }
   async function pollQueue(force: boolean|Event=false) {
+    if(offline.value)return;
     if(!alive||!canSeeOrders.value||document.hidden||loading.value||saving.value||polling||orderAction.value) return;
     const snapshot=revision;
     polling=true;
@@ -345,7 +369,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       (canSeeOrders.value && (section === 'orders' || section === 'statistics'));
   }
   async function load(hydrate = false) {
-    const current = ++revision;
+    if(reviewedEdits && offline.value){needsRefresh.value=true;loading.value=false;return false;}
+    const current = ++revision, network = networkEpoch;
     loading.value = true; error.value = '';
     try {
       const view = await request<SellerData>('/seller');
@@ -359,7 +384,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
         newOrders=await request<SellerPart[]>('/seller/orders?scope=open');
         linked=await resolveLinkedOrder(target,newOrders);
       }
-      if (!alive || current !== revision) return false;
+      if (!alive || current !== revision || (reviewedEdits && (offline.value || network !== networkEpoch))) return false;
       data.value = view;
       lastVoucherUsageCheck = Date.now();
       voucherUsageFailed.value = false;
@@ -382,7 +407,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       if (hydrate || (tab.value === 'profile' && view.store &&
         profileSnapshot() === profileSnapshotFor(view.store))) hydrateProfile(view.store);
       needsRefresh.value = false;
-      return true;
+      if(reviewedEdits && uncertainEdit) reconcileUncertainEdit(view);
+      return !needsRefresh.value;
     } catch (e) {
       if (alive && current === revision) { error.value = messageFor(e); needsRefresh.value = true; if(statusOf(e)===401) expire?.(); }
       return false;
@@ -390,10 +416,12 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       if (alive && current === revision) {
         loading.value = false;
         if (revealOnLoad && !needsRefresh.value) void revealLinkedOrder(current);
+        if(reviewedEdits && reconnectPending)queueMicrotask(()=>void recheckConnection());
       }
     }
   }
   onMounted(() => {
+    if(reviewedEdits){window.addEventListener('offline',markOffline);window.addEventListener('online',resumeConnection);if(offline.value)markOffline();}
     void load(true).then(()=>pollQueue(true));
     queueTimer=window.setInterval(()=>{
       void pollQueue(tab.value==='orders');
@@ -455,8 +483,36 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       void load(section === 'profile').then(()=>pollQueue());
     }, true);
   }
+  function reconcileUncertainEdit(view: SellerData) {
+    const attempt=uncertainEdit;if(!attempt)return;
+    const id=decodeURIComponent(attempt.path.split('/').at(-1)??'');
+    const isProduct=attempt.method==='PATCH'&&attempt.path.startsWith('/seller/products/');
+    const isVoucher=attempt.method==='PATCH'&&attempt.path.startsWith('/seller/vouchers/');
+    const row=isProduct?view.products?.find(row=>row.id===id):isVoucher?view.vouchers?.find(row=>row.id===id):undefined;
+    const actual=isProduct&&row?productEditBody(row as Product):isVoucher&&row?voucherReviewBody(row as Voucher):undefined;
+    const {expected,...intended}=attempt.body;
+    const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
+    if(actual&&same(actual,intended)){
+      reviewConflict.value=false;uncertainEdit=undefined;
+      if(editorSnapshot()===attempt.draftSnapshot)attempt.dismiss?.();
+      else {
+        // Do not discard a draft typed after the uncertain request.
+        if(isProduct&&row)productBaseline=productEditBody(row as Product);
+        if(isVoucher&&row)voucherBaseline=voucherReviewBody(row as Voucher);
+      }
+      notice.value=attempt.done;return;
+    }
+    if(actual&&same(actual,expected)){
+      reviewConflict.value=false;uncertainEdit=undefined;notice.value='Chưa thấy thay đổi trên máy chủ. Kiểm tra bản nháp rồi lưu lại.';return;
+    }
+    // A create or another mutation without an exact readback identity must
+    // not be retried using a new key. Retain the draft until explicit review.
+    reviewConflict.value=true;needsRefresh.value=true;
+    error.value='Chưa xác nhận được kết quả giao dịch. Kiểm tra dữ liệu mới trước khi gửi lại.';
+  }
   async function mutate(path: string, method: string, body: unknown, done: string, dismiss?: () => void) {
-    if (!alive || loading.value || saving.value || needsRefresh.value) return;
+    if (!alive || !writable()) return;
+    const draftSnapshot=editorSnapshot();
     saving.value = true; error.value = ''; notice.value = '';
     try {
       const result = await request<{id?: string;imagePath?: string}>(path, method, body);
@@ -479,11 +535,19 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
         reviewConflict.value=true; needsRefresh.value=true;
         return;
       }
+      const status=statusOf(e);
+      if(reviewedEdits && (!status || status===408 || (typeof status==="number" && status>=500)) && body && typeof body==='object' && !(body instanceof FormData) &&
+        (/^\/seller\/(products|vouchers)(\/[^/]+)?$/.test(path) || path.endsWith('/stock') || path==='/seller/products/import/commit')){
+        // Capture the exact pre-submit body; keep the editor and draft alive.
+        uncertainEdit={path,method,body:JSON.parse(JSON.stringify(body)),draftSnapshot,done,dismiss};
+        needsRefresh.value=true;
+        return;
+      }
       if (path.endsWith('/stock') || path.startsWith('/seller/orders/') || String(error.value).includes('Tải lại')) {
         // A lost response could mean the operation has already been recorded. Never resend from stale state.
         clearDrafts(); needsRefresh.value = true;
       }
-    } finally { if (alive) { saving.value = false; void pollQueue(); } }
+    } finally { if (alive) { saving.value = false; if(reviewedEdits && reconnectPending)void recheckConnection(); else void pollQueue(); } }
   }
   function saveProfile() {
     const { id, logoPath: _image, ...fields } = profile;
@@ -651,7 +715,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  return { reviewConflict, confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+  return { offline, reviewConflict, confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };
