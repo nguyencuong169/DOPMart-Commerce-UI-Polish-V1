@@ -137,4 +137,36 @@ try {
   await missing.reload();await expect(missing.locator('[data-404-design]')).toHaveAttribute('data-404-design','smart-recovery');
   assert.deepEqual(await publicState(),{notFoundDesign:'smart-recovery',giftConcept:'break-club'});
   console.log('PASS wrong 200 after real commit: readback, reload, DB, both routes and audit');
+
+  // Leave two actual V1 404 pages open while Admin publishes a different
+  // design. A reconnect and a tab return must observe the same stored choice,
+  // without reloading the page or clearing the search field.
+  const desktop = await browser.newContext({viewport:{width:1440,height:900}});
+  const desktopMissing = await desktop.newPage();
+  await desktopMissing.goto(storefrontOrigin+'/qa-404-desktop');
+  await expect(desktopMissing.locator('[data-404-design]')).toHaveAttribute('data-404-design','smart-recovery');
+  await desktopMissing.locator('#v1-not-found-input').fill('Red Bull');
+  await missing.bringToFront();
+  await missing.locator('#v1-not-found-input').fill('Snack');
+  await customer.setOffline(true);
+  await a.bringToFront();
+  await design(a,'lac-quay').check(); await save(a).click(); await synced(a);
+  assert.deepEqual(await state(),{notFoundDesign:'lac-quay',giftConcept:'break-club',revision:5});
+  assert.equal(await audits(),startAudit+4);
+  await expect(missing.locator('[data-404-design]')).toHaveAttribute('data-404-design','smart-recovery');
+  await desktopMissing.bringToFront();
+  await desktopMissing.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(desktopMissing.locator('[data-404-design]')).toHaveAttribute('data-404-design','lac-quay');
+  await expect(desktopMissing.locator('#v1-not-found-input')).toHaveValue('Red Bull');
+  await customer.setOffline(false);
+  await missing.bringToFront();
+  await missing.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(missing.locator('[data-404-design]')).toHaveAttribute('data-404-design','lac-quay');
+  await expect(missing.locator('#v1-not-found-input')).toHaveValue('Snack');
+  assert.equal(new URL(missing.url()).pathname,'/gift-settings-qa-missing');
+  assert.equal(new URL(desktopMissing.url()).pathname,'/qa-404-desktop');
+  assert.deepEqual(await publicState(),{notFoundDesign:'lac-quay',giftConcept:'break-club'});
+  assert.equal(await audits(),startAudit+4);
+  await desktop.close();
+  console.log('PASS M16 real Admin change + offline/mobile reconnect + desktop tab return; preserved input, no duplicate write');
 } finally {await browser?.close();await db.end();}

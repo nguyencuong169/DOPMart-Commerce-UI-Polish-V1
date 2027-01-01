@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowRight, House, Link2Off, Search, ShoppingBag } from '@lucide/vue';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import { defaultNotFoundDesign, isNotFoundDesign, notFoundDesigns, type NotFoundDesign } from '../../../storefront-404-designs';
 import { apiUrl } from '../services/customer';
+import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 
 const route = useRoute();
 const router = useRouter();
@@ -21,8 +22,12 @@ const theme = shallowRef<NotFoundDesign>(cachedDesign());
 const design = computed(() => notFoundDesigns.find(item => item.id === theme.value)!);
 const original = computed(() => theme.value === 'ai-snack-finder');
 let controller: AbortController | undefined;
+let resumeTimer: ReturnType<typeof setTimeout> | undefined;
+let alive = true;
+const canRead = () => alive && navigator.onLine !== false && document.visibilityState !== 'hidden';
+
 async function refreshDesign() {
-  controller?.abort();
+  if (!canRead() || controller) return;
   const current = new AbortController();
   controller = current;
   const timeout = setTimeout(() => current.abort(), 3000);
@@ -30,13 +35,40 @@ async function refreshDesign() {
     const response = await fetch(apiUrl('/storefront/settings'), { signal: current.signal, cache: 'no-store' });
     if (!response.ok) return;
     const data = await response.json();
-    if (current.signal.aborted || controller !== current || !isNotFoundDesign(data?.notFoundDesign)) return;
+    if (!alive || current.signal.aborted || controller !== current || !isNotFoundDesign(data?.notFoundDesign)) return;
     theme.value = data.notFoundDesign;
     try { localStorage.setItem(cacheKey, theme.value); } catch { /* Only a recovery cache. */ }
   } catch { /* The 404 must remain usable without API/network access. */ }
-  finally { clearTimeout(timeout); }
+  finally {
+    clearTimeout(timeout);
+    if (controller === current) controller = undefined;
+  }
 }
-onBeforeUnmount(() => controller?.abort());
+
+function cancelDesignRead() {
+  clearTimeout(resumeTimer);
+  resumeTimer = undefined;
+  controller?.abort();
+  controller = undefined;
+}
+
+// A tab return can emit focus and visibilitychange alongside online. Coalesce
+// that burst, reuse the current read, and never poll or replay a write.
+function resumeDesign() {
+  if (!canRead() || controller || resumeTimer !== undefined) return;
+  resumeTimer = setTimeout(() => {
+    resumeTimer = undefined;
+    void refreshDesign();
+  }, 100);
+}
+
+useVisibleRefresh(resumeDesign);
+onMounted(() => window.addEventListener('offline', cancelDesignRead));
+onBeforeUnmount(() => {
+  alive = false;
+  cancelDesignRead();
+  window.removeEventListener('offline', cancelDesignRead);
+});
 watch(() => route.path, refreshDesign, { immediate: true });
 
 const pathExpanded = shallowRef(false);
@@ -262,6 +294,9 @@ function submitSearch() {
   background: var(--commerce-neutral);
   color: var(--v1-ink);
 }
+
+/* Swap foreground and background atomically during a state or theme change. */
+#not-found-view .v1-not-found-submit { transition-property: transform, box-shadow; }
 
 #not-found-view .v1-not-found-submit:is(:hover,:active,:focus-visible),
 #not-found-view .v1-not-found-input:not(:placeholder-shown) + button {
