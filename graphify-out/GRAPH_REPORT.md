@@ -1,7 +1,7 @@
 # Graph Report - repo  (2027-01-02)
 
 ## Corpus Check
-- 1477 files · ~1,472,234 words
+- 1477 files · ~1,472,769 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d1a35450`
+- Built from commit: `2783b5ce`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2068,7 +2068,7 @@ Cohesion: 0.33
 Nodes (4): address, product, profile, store
 
 ## Knowledge Gaps
-- **21 isolated node(s):** `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE` (+16 more)
+- **21 isolated node(s):** `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_GUEST_API` (+16 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6889 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **55 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -2076,15 +2076,15 @@ Nodes (4): address, product, profile, store
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `@prisma/client`, `commerce.controller.ts`, `CommerceController`, `partner-store.controller.ts`, `useSellerConsole.ts`, `storefront/src/types/index.ts`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
+- **What connects `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.06429070580013976 - nodes in this community are weakly interconnected._
 - **Why does `Product` connect `storefront/src/types/index.ts` to `design-v3/StageHome.vue`, `stores/catalog.ts`, `ProductDetailPage.vue`, `SiteHeader.vue`, `design-v2/StageHome.vue`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `ref_vue`, `groupShopping.ts`, `ref_node_url`, `runtime/storefront.ts`, `CatalogPage.vue`, `storefront/src/components/ProductCard.vue`, `PartnerMarket.vue`, `GroupOrderBanner.vue`, `formatMoney`, `customerOrders.ts`, `groupShopping.ts`, `design-v3/packTone.ts`, `customer.ts`, `home-v1-freshness.spec.ts`, `ref_node_fs`, `ref_playwright_test`, `guest-checkout-recovery-v1.spec.ts`, `storefront-404-designs.ts`, `home-visible-card-rows.spec.ts`, `v1-mobile-layout.spec.ts`, `catalog-group2.spec.ts`, `useScrollReveal`, `v1-audit-remediation.spec.ts`, `deal-studio.spec.ts`, `v1-deals-sections.spec.ts`, `catalog-group3.spec.ts`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+  _High betweenness centrality (0.023) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `formatMoney` be split into smaller, more focused modules?**
