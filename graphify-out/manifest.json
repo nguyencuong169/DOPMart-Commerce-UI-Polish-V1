@@ -4572,9 +4572,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
-    "mtime": 1798801602.9535763,
-    "seen": 1798827168.65563,
-    "ast_hash": "304372411f2b712dc5b762bb496a363e",
+    "mtime": 1798827952.8037596,
+    "seen": 1798828071.7817879,
+    "ast_hash": "714bc325834c4f255c67d9c1a7188ed7",
     "semantic_hash": ""
   },
   "apps/storefront/tests/groupPicks.test.ts": {
@@ -9366,9 +9366,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HomeRewardsStage.vue": {
-    "mtime": 1798774366.3963869,
-    "seen": 1798827168.653553,
-    "ast_hash": "6f16488334b648feef4835eb0f153b12",
+    "mtime": 1798828015.3302436,
+    "seen": 1798828071.7805908,
+    "ast_hash": "bc9dc42c0f353d82063c92099c56a649",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HomeConnectPostDialog.vue": {
