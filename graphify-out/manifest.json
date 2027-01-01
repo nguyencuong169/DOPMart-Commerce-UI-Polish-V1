@@ -7320,9 +7320,9 @@
     "semantic_hash": ""
   },
   "scripts/commerce-integration.sh": {
-    "mtime": 1798783222.1362455,
-    "seen": 1798787846.359449,
-    "ast_hash": "823b8641296868f8da86488b1e89e0bf",
+    "mtime": 1798787951.4964724,
+    "seen": 1798787996.8649187,
+    "ast_hash": "b4db238f49ec0a9e8f7b469ae0c69a57",
     "semantic_hash": ""
   },
   "docs/audit-v1-remediation.md": {
@@ -7566,9 +7566,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/checkout-v1-workspace.spec.ts": {
-    "mtime": 1798783222.0662181,
-    "seen": 1798787846.3585691,
-    "ast_hash": "54b2e7f342d57617e8975ce96b300a09",
+    "mtime": 1798788108.3479922,
+    "seen": 1798788138.4954906,
+    "ast_hash": "e8da9611e2892ed29773afd65804704a",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/pendingCheckout.ts": {
@@ -9066,9 +9066,9 @@
     "semantic_hash": "539f1cdb4e6578728f96cc920b05826e"
   },
   "apps/admin/src/pages/StorefrontSettings.vue": {
-    "mtime": 1798787728.5241253,
-    "seen": 1798787846.3573632,
-    "ast_hash": "0b729ad69b81727fc98af60821e769da",
+    "mtime": 1798787951.395952,
+    "seen": 1798787996.8627036,
+    "ast_hash": "1f16fad21081a09f3b0c9190bca8f429",
     "semantic_hash": ""
   },
   "apps/api/src/storefront-settings.controller.ts": {
@@ -9537,6 +9537,12 @@
     "mtime": 1798746736.402562,
     "seen": 1798787846.3581815,
     "ast_hash": "264c1596ca4c7cb40ef6ea393ca15ac9",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/storefront-settings.browser.mjs": {
+    "mtime": 1798787951.3969598,
+    "seen": 1798787996.863217,
+    "ast_hash": "a7c4cac50f08c07a31453580a8af342e",
     "semantic_hash": ""
   },
   "package-lock.json": {

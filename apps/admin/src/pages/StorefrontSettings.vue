@@ -26,7 +26,7 @@ const needsReload = ref(false);
 const controller = new AbortController();
 const dirty = computed(() => !!confirmed.value && (selected.value !== confirmed.value.notFoundDesign || gift.value !== confirmed.value.giftConcept));
 const currentLabel = computed(() => notFoundDesigns.find(item => item.id === confirmed.value?.notFoundDesign)?.label);
-const valid = (value: Settings) => isNotFoundDesign(value?.notFoundDesign) && giftConcepts.some(c => c.id === value?.giftConcept) && Number.isInteger(value.revision) && value.revision >= 1;
+const valid = (value: Settings) => isNotFoundDesign(value?.notFoundDesign) && giftConcepts.some(c => c.id === value?.giftConcept) && Number.isSafeInteger(value.revision) && value.revision >= 1;
 function accept(value: Settings) {
   if (!valid(value)) throw new Error('Invalid settings');
   confirmed.value = value;
@@ -53,10 +53,15 @@ async function save() {
   const desired = selected.value;
   const desiredGift = gift.value;
   const revision = confirmed.value.revision;
+  const confirmsIntent = (value: Settings) => valid(value) && value.notFoundDesign === desired &&
+    value.giftConcept === desiredGift && value.revision > revision;
   saving.value = true;
   error.value = '';
   try {
-    accept(await adminRequest<Settings>(endpoint, 'PATCH', { notFoundDesign: desired, giftConcept: desiredGift, revision }, controller.signal));
+    const saved = await adminRequest<Settings>(endpoint, 'PATCH', { notFoundDesign: desired, giftConcept: desiredGift, revision }, controller.signal);
+    if (!confirmsIntent(saved)) throw new Error('Unverified settings response');
+    if (controller.signal.aborted) return;
+    accept(saved);
     if (!controller.signal.aborted) showToast('Đã lưu cài đặt Storefront V1', 'neon');
   } catch (failure) {
     if (controller.signal.aborted) return;
@@ -68,7 +73,8 @@ async function save() {
       // reporting the outcome; never automatically send another PATCH.
       try {
         const server = await adminRequest<Settings>(endpoint, 'GET', undefined, controller.signal);
-        if (valid(server) && server.notFoundDesign === desired && server.giftConcept === desiredGift) {
+        if (controller.signal.aborted) return;
+        if (confirmsIntent(server)) {
           accept(server);
           showToast('Đã xác nhận cài đặt được lưu', 'neon');
         } else {

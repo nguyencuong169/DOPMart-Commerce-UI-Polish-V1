@@ -295,8 +295,10 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
 test('V1 limited voucher is a suggestion until clicked, then can be removed without silently reapplying',async({page})=>{
  const req=await setup(page,100000,true);
  await page.goto('/checkout?ui=v1');
+ await expandCheckoutPanel(page,'checkout-payment-panel');
  await expect(page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'})).toBeChecked();
  await page.getByRole('radio',{name:'COD và voucher'}).check();
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  await expect(page.getByText('Tự động áp dụng DOP5K')).toBeVisible();
  await expect(page.getByRole('button',{name:'Dùng mã này'})).toBeVisible();
  expect(req.some(r=>r.code==='ONCE12K')).toBe(false);
