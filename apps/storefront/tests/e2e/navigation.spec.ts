@@ -50,17 +50,15 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('box-shadow', 'none');
     await expect(header).toHaveCSS('backdrop-filter', 'none');
-    const surfaceBox = (await surface.boundingBox())!;
-    const heroEnd = (await hero.boundingBox())!;
-    const mastheadBox = (await header.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - mastheadBox.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
-    const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
-    const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
-    for(const key of ['x','y','width','height'] as const) expect(Math.abs(sharedGlow[key] - stageGlow[key])).toBeLessThanOrEqual(1);
-    const headerBox = (await header.boundingBox())!;
-    const heroBox = (await hero.boundingBox())!;
-    expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
+    // ResizeObserver updates the shared surface after slide geometry changes.
+    // Measure all boxes in the same rendered frame and retain the 1px oracle.
+    await expect.poll(()=>page.evaluate(()=>{
+      const rect=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const surface=rect('.campaign-surface'), hero=rect('#hero-section'), masthead=rect('.commerce-header');
+      const stageGlow=rect('#hero-section .campaign-glow'), sharedGlow=rect('.campaign-surface-glow');
+      return Math.max(Math.abs(surface.top-masthead.top),Math.abs(surface.bottom-hero.bottom),
+        Math.abs(hero.top-masthead.bottom),...(['x','y','width','height'] as const).map(key=>Math.abs(sharedGlow[key]-stageGlow[key])));
+    })).toBeLessThanOrEqual(1);
   }
   expect(new Set(colors).size).toBe(3);
   const rail=hero.locator('.campaign-navigation-v1');
