@@ -29,7 +29,7 @@ function copyFixture(root) {
   const cwd = join(root, 'apps/api');
   for (const dir of ['src', 'prisma', 'node_modules/@prisma']) mkdirSync(join(cwd, dir), { recursive: true });
   for (const file of ['package.json', 'tsconfig.json', 'src/security.ts', 'src/database-profile.ts', 'src/media-roots.ts', 'prisma/production-media.ts',
-    'prisma/db-setup-production.ts', 'prisma/demo-opening-offers.ts', 'prisma/db-switch.ts', 'prisma/profile-update.ts', 'prisma/setup-client.ts',
+    'prisma/db-setup-production.ts', 'prisma/demo-opening-offers.ts', 'prisma/db-switch.ts', 'prisma/demo-target.ts', 'prisma/profile-update.ts', 'prisma/setup-client.ts',
     'prisma/production-schema.ts', 'prisma/production-schema.json',
     'prisma/production-backup.ts', 'prisma/production-reconcile.ts',
     'prisma/db-smoke-check.ts', 'prisma/schema.prisma', 'prisma/ddl.sql', 'prisma/dml.production.sql']) {
