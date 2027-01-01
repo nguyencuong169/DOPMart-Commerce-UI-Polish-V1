@@ -72,7 +72,7 @@ for(const {route,width,kind} of cases)test(route+' '+width+' '+kind,async({page}
    try{new PerformanceObserver(list=>{for(const e of list.getEntries() as any)W.__layoutShifts.push({t:Date.now(),value:e.value,recent:e.hadRecentInput,sources:e.sources?.map((x:any)=>({node:x.node?.id||x.node?.className||x.node?.tagName,prev:x.previousRect?.y,now:x.currentRect?.y}))})}).observe({type:'layout-shift',buffered:false})}catch{}
    const selectors=['.site-header','.storefront-content','#storefront-view','#catalog-view','#categories-bar','#home-mood','#new-shelf','#new-shelf .commerce-grid-rail','#catalog-results','.catalog213-results','.catalog-heading-group','.commerce214-stale','.product-grid','.site-footer','footer'];
    const shelf=route==='home'?'#new-shelf':'#catalog-results';
-   selectors.push(shelf+' .commerce-product-card',shelf+' .commerce-product-card .product-bottom',shelf+' .commerce-product-card .price-col',shelf+' .commerce-product-card .smart-cart-control');
+   selectors.push(shelf+' .commerce-product-card',shelf+' .commerce-product-card .product-bottom',shelf+' .commerce-product-card .price-col',shelf+' .commerce-product-card .smart-cart-control:not(.card-unit-popover .smart-cart-control)',shelf+' .card-unit-popover .smart-cart-control');
    const rect=(el:Element)=>{
     const r=el.getBoundingClientRect();
     // Only the acted-on card has an intentional hover lift of up to 2px.
@@ -95,7 +95,8 @@ for(const {route,width,kind} of cases)test(route+' '+width+' '+kind,async({page}
  eventLog.push({t:Date.now(),type:'click'})
  await page.mouse.click(handle.x+handle.width/2,handle.y+handle.height/2)
  if(kind==='focus'){await page.evaluate(()=>window.dispatchEvent(new Event('focus')));eventLog.push({t:Date.now(),type:'focus'})}
- await expect(card.locator('.smart-cart-control output')).toHaveText('1',{timeout:20000});
+ await expect(card.locator('.smart-cart-control:not(.card-unit-popover .smart-cart-control) output')).toHaveText('1',{timeout:20000});
+ if(kind==='multi')await expect(page.locator('.card-unit-popover .card-unit-option').filter({hasText:'Lon 250ml'}).locator('output')).toHaveText('1');
  // Acknowledge the own write, allow queued SSE/refresh read-back, and keep
  // recording until the controlled API requests have all completed.
  await wait(800);
@@ -114,7 +115,7 @@ for(const {route,width,kind} of cases)test(route+' '+width+' '+kind,async({page}
  for(const f of data.frames){if(f.t<eventLog[0].t)continue;for(const [tag,v] of Object.entries(f.dims) as any){if(!first.dims[tag])continue;const b=first.dims[tag];if(Math.abs(v[0]-b[0])>1||Math.abs(v[1]-b[1])>1){const d=changed[tag]??={y:0,h:0,t:f.t-eventLog[0].t};d.y=Math.max(d.y,Math.abs(v[0]-b[0]));d.h=Math.max(d.h,Math.abs(v[1]-b[1]))}}}
  const scrollDelta=Math.max(...data.frames.map((f:any)=>Math.abs(f.scrollY-first.scrollY)));
  const revisionRead=eventLog.some(e=>e.type==='request' && e.method==='GET' && e.p==='/api/products');
- await expect(card.locator('.smart-cart-control output')).toHaveText('1');
+ await expect(card.locator('.smart-cart-control:not(.card-unit-popover .smart-cart-control) output')).toHaveText('1');
  expect(writes).toBe(kind==='guest'?0:1);
  if(kind==='guest'&&route==='list'){
   expect(revisionRead,'Guest increase must still re-read the catalogue').toBe(true);

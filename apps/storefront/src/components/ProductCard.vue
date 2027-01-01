@@ -38,7 +38,7 @@ import ComboArtwork from './common/ComboArtwork.vue';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; quiet?: boolean; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; priceUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; quiet?: boolean; networkLocked?: boolean; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; priceUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -539,7 +539,7 @@ onBeforeUnmount(() => {
           :aria-pressed="catalogWishlistUnread ? undefined : favorite"
           :aria-label="withCardSpec('Yêu thích ' + product.name, displayed) + (catalogWishlistUnknown ? ' — chưa xác nhận' : '')"
           :title="catalogWishlistUnknown ? 'Kiểm tra trạng thái yêu thích' : undefined"
-          :disabled="loading || wishlistPending !== null"
+          :disabled="loading || wishlistPending !== null || purchaseGuard?.networkLocked"
           :aria-busy="wishing || (catalogWishlistUnknown && wishlistStatus==='loading') || undefined"
           @click="emit('wish', product.id)"
         >

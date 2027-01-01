@@ -206,3 +206,74 @@ test('V1 subsequent wallet debit replaces the old claim success notice',async({p
  await expect(page.locator('#prepaid-card-qa-card .prepaid-v1-owned-balance')).toHaveText('175.000đ');
  await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toHaveCount(0);
 });
+
+test('V1 Gift offline blocks buy, claim and pending cancellation, then revalidates without replay',async({page,context})=>{
+ const f=await fixture(page);
+ await page.goto('/prepaid?ui=v1');
+ await expect(buy(page)).toBeEnabled();
+ const tabs=page.getByRole('navigation',{name:'Tác vụ thẻ trả trước'});
+ await context.setOffline(true);
+ try{
+  await expect(buy(page)).toBeDisabled({timeout:3000});
+  await expect(page.getByRole('status').filter({hasText:'Mất kết nối'})).toBeVisible();
+  await tabs.getByRole('button',{name:'Nhận quà'}).click();
+  await page.locator('#prepaid-claim-code').fill(code);
+  await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'})).toBeDisabled();
+  expect(f.writes).toHaveLength(0);expect(f.claims()).toBe(0);
+  await tabs.getByRole('button',{name:'Mua thẻ'}).click();
+ } finally {
+  let release=()=>{};
+  const gate=new Promise<void>(r=>release=r);
+  const held=async(route:import('@playwright/test').Route)=>{await gate;await route.fallback();};
+  await page.route('**/api/commerce/prepaid',held);
+  try{
+   await context.setOffline(false);
+   await expect(page.getByRole('status').filter({hasText:'Đang kiểm tra lại gói thẻ và ví'})).toBeVisible();
+   await expect(buy(page)).toBeDisabled();
+   expect(f.writes).toHaveLength(0);expect(f.claims()).toBe(0);
+  }finally{release();await page.unroute('**/api/commerce/prepaid',held);}
+ }
+ await expect(buy(page)).toBeEnabled();
+ expect(f.writes).toHaveLength(0);expect(f.claims()).toBe(0);
+ await buy(page).click();
+ await expect(page.locator('.prepaid-request-state')).toHaveText('Chờ xác nhận thanh toán');
+ const cancel=page.getByRole('button',{name:'Hủy yêu cầu',exact:true});
+ await cancel.click();
+ const dialog=page.getByRole('dialog',{name:'Hủy yêu cầu mua thẻ?'});
+ await expect(dialog).toBeVisible();
+ await context.setOffline(true);
+ try {
+  await expect(dialog.getByRole('button',{name:'Xác nhận hủy yêu cầu'})).toBeDisabled();
+  expect(f.cancels()).toBe(0);
+ } finally {await context.setOffline(false);}
+ await expect(dialog.getByRole('button',{name:'Xác nhận hủy yêu cầu'})).toBeEnabled();
+ expect(f.cancels()).toBe(0);
+});
+
+test('V1 Gift disconnect during price verification never resumes the old purchase click',async({page,context})=>{
+ const f=await fixture(page);
+ await page.goto('/prepaid?ui=v1');
+ await expect(buy(page)).toBeEnabled();
+ let release=()=>{};
+ const gate=new Promise<void>(r=>release=r);
+ let reads=0;
+ const held=async(route:import('@playwright/test').Route)=>{reads++;await gate;await route.fallback();};
+ await page.route('**/api/commerce/prepaid/plans',held);
+ try{
+  await buy(page).click();
+  await expect.poll(()=>reads).toBeGreaterThan(0);
+  await expect(buy(page)).toBeDisabled();
+  await context.setOffline(true);
+  await expect(page.getByRole('status').filter({hasText:'Mất kết nối'})).toBeVisible();
+  await context.setOffline(false);
+  await expect(buy(page)).toBeDisabled();
+ }finally{
+  release();await page.unroute('**/api/commerce/prepaid/plans',held);
+  await context.setOffline(false);
+ }
+ await expect(buy(page)).toBeEnabled();
+ expect(f.writes).toHaveLength(0);
+ await buy(page).click();
+ await expect(page.locator('.prepaid-request-state')).toHaveText('Chờ xác nhận thanh toán');
+ expect(f.writes).toHaveLength(1);
+});

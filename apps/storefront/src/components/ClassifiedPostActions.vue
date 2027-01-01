@@ -9,7 +9,7 @@ import { contactAction } from '../utils/classifiedContact';
 import { copyText } from '../../../clipboard-copy';
 import DopAsyncButton from './common/DopAsyncButton.vue';
 
-const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean; pendingAction?: "finish"|"renew"|"delete"|"report"|""; reactionPhase?: 'idle'|'pending'|'checking'|'recovery' }>();
+const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean; networkLocked?: boolean; pendingAction?: "finish"|"renew"|"delete"|"report"|""; reactionPhase?: 'idle'|'pending'|'checking'|'recovery' }>();
 const emit = defineEmits<{
   react: [kind: ClassifiedReactionKind]; thread: []; ask: []; reactors: []; report: [];
   edit: []; finish: []; renew: []; remove: [];
@@ -38,7 +38,7 @@ const copyValue = computed(() => new URL(router.resolve({ path: '/rao-vat', quer
 /** The menu opens upwards near the bottom of the screen, where the phone navigation would cover it. */
 const menuUp = ref(false);
 function toggle(which: 'react' | 'menu') {
-  if (which === 'react' && (reactionBusy.value || reactionRecovery.value)) return;
+  if (which === 'react' && (props.networkLocked || reactionBusy.value || reactionRecovery.value)) return;
   open.value = open.value === which ? '' : which;
   copied.value = '';
   menuUp.value = (root.value?.getBoundingClientRect().bottom ?? 0) > window.innerHeight - 280;
@@ -65,12 +65,12 @@ watch(open, (now, was) => {
   if (now) void nextTick(() => root.value?.querySelector<HTMLElement>('.cf-pop button')?.focus({ preventScroll: true }));
 });
 onUnmounted(() => listen(false));
-watch(() => props.reactionPhase, () => {
-  if ((reactionBusy.value || reactionRecovery.value) && open.value === 'react') open.value = '';
+watch(() => [props.reactionPhase, props.networkLocked], () => {
+  if ((props.networkLocked || reactionBusy.value || reactionRecovery.value) && open.value === 'react') open.value = '';
 });
 
 function pick(kind: ClassifiedReactionKind) {
-  if (reactionBusy.value || reactionRecovery.value) return;
+  if (props.networkLocked || reactionBusy.value || reactionRecovery.value) return;
   emit('react', kind);
   open.value = '';
   root.value?.querySelector<HTMLElement>('.cf-like-main')?.focus();
@@ -99,15 +99,15 @@ async function copyLink(event: MouseEvent) {
 <template>
   <div ref="root" class="cf-actions">
     <div v-if="active" class="cf-like" role="group" aria-label="Cảm xúc">
-      <button type="button" class="cf-act cf-like-main" :class="{ 'is-on': !!chosen && !reactionBusy && !reactionRecovery, 'dop-inline-action': reactionPhase !== undefined }" :data-phase="reactionPhase" :disabled="reactionBusy" :aria-busy="reactionBusy||undefined" :aria-pressed="reactionRecovery?undefined:!!chosen" :aria-label="likeLabel" :title="reactionRecovery?'Kiểm tra lại cảm xúc, không gửi thêm':undefined" @click="emit('react', post.reaction ?? 'heart')">
+      <button type="button" class="cf-act cf-like-main" :class="{ 'is-on': !!chosen && !reactionBusy && !reactionRecovery, 'dop-inline-action': reactionPhase !== undefined }" :data-phase="reactionPhase" :disabled="networkLocked||reactionBusy" :aria-busy="reactionBusy||undefined" :aria-pressed="reactionRecovery?undefined:!!chosen" :aria-label="likeLabel" :title="reactionRecovery?'Kiểm tra lại cảm xúc, không gửi thêm':undefined" @click="emit('react', post.reaction ?? 'heart')">
         <LoaderCircle v-if="reactionBusy" :size="18" aria-hidden="true" class="dop-action-icon"/>
         <span v-else-if="!reactionRecovery && shownReactions.length" class="cf-like-emoji" aria-hidden="true"><span v-for="r in shownReactions" :key="r.kind">{{ r.emoji }}</span></span>
         <Heart v-else-if="!reactionRecovery" :size="18" aria-hidden="true" />
         <span aria-hidden="true">{{ reactionRecovery?'Kiểm tra':post.likeCount || 'Thích' }}</span>
       </button>
-      <button type="button" class="cf-act cf-like-pick" aria-label="Chọn cảm xúc khác" title="Chọn cảm xúc khác" :aria-expanded="open === 'react'" :disabled="reactionBusy||reactionRecovery" @click="toggle('react')"><SmilePlus :size="18" aria-hidden="true" /></button>
+      <button type="button" class="cf-act cf-like-pick" aria-label="Chọn cảm xúc khác" title="Chọn cảm xúc khác" :aria-expanded="open === 'react'" :disabled="networkLocked||reactionBusy||reactionRecovery" @click="toggle('react')"><SmilePlus :size="18" aria-hidden="true" /></button>
       <div v-if="open === 'react'" class="cf-pop cf-picker" role="group" aria-label="Thả cảm xúc">
-        <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': post.reaction === r.kind }" :aria-pressed="post.reaction === r.kind" :aria-label="r.label" :title="r.label" :disabled="reactionBusy||reactionRecovery" @click="pick(r.kind)"><span aria-hidden="true">{{ r.emoji }}</span></button>
+        <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': post.reaction === r.kind }" :aria-pressed="post.reaction === r.kind" :aria-label="r.label" :title="r.label" :disabled="networkLocked||reactionBusy||reactionRecovery" @click="pick(r.kind)"><span aria-hidden="true">{{ r.emoji }}</span></button>
       </div>
     </div>
     <!-- A closed post takes no reactions, so its totals are read-only. -->
@@ -128,8 +128,8 @@ async function copyLink(event: MouseEvent) {
         <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='finish'?'pending':undefined" :disabled="busy" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
         <DopAsyncButton v-else-if="v1Board && post.own" class="cf-step cf-step--own" variant="outline" icon="none" icon-position="start"
           :label="pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'" :reserve-labels="['Đang gia hạn…', 'Gia hạn 7 ngày']"
-          :phase="pendingAction==='renew'?'pending':'idle'" :disabled="busy" @click="emit('renew')"><template #icon><Repeat :size="18" aria-hidden="true"/></template></DopAsyncButton>
-        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" :disabled="busy" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
+          :phase="pendingAction==='renew'?'pending':'idle'" :disabled="busy||networkLocked" @click="emit('renew')"><template #icon><Repeat :size="18" aria-hidden="true"/></template></DopAsyncButton>
+        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" :disabled="busy||networkLocked" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
         <div class="cf-overflow">
           <button type="button" class="cf-act" aria-label="Thêm thao tác" title="Thêm thao tác" :aria-expanded="open === 'menu'" @click="toggle('menu')"><Ellipsis :size="20" aria-hidden="true" /></button>
           <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">
@@ -141,10 +141,10 @@ async function copyLink(event: MouseEvent) {
             <input v-if="v1Board && copied==='failed'" :value="copyValue" readonly size="20" aria-label="Liên kết đầy đủ của bài viết" @focus="($event.currentTarget as HTMLInputElement).select()"/>
             <button v-if="post.likeCount" type="button" :aria-expanded="reactorsOpen" @click="choose(() => emit('reactors'))"><UsersRound :size="18" aria-hidden="true" />{{ reactorsOpen ? 'Ẩn' : 'Xem' }} ai đã thả cảm xúc</button>
             <template v-if="post.own">
-              <button v-if="active" type="button" :disabled="busy" @click="choose(() => emit('finish'))"><Handshake :size="18" aria-hidden="true" />Kết thúc bài</button>
-              <button type="button" class="is-danger" :disabled="busy" @click="choose(() => emit('remove'))"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
+              <button v-if="active" type="button" :disabled="busy||networkLocked" @click="choose(() => emit('finish'))"><Handshake :size="18" aria-hidden="true" />Kết thúc bài</button>
+              <button type="button" class="is-danger" :disabled="busy||networkLocked" @click="choose(() => emit('remove'))"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
             </template>
-            <button v-else type="button" :disabled="v1Board && busy" @click="choose(() => emit('report'))"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
+            <button v-else type="button" :disabled="v1Board && (busy||networkLocked)" @click="choose(() => emit('report'))"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
           </div>
         </div>
       </template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import DopSearchField from "./common/DopSearchField.vue";
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
@@ -12,8 +12,10 @@ import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
 import SmartCartButton from './common/SmartCartButton.vue';
 import { actions, personalCartSession } from '../runtime/storefront';
+import { useCheckoutConnectivity } from '../composables/useCheckoutConnectivity';
+import { reviewedSaleTerms } from '../utils/reviewedSaleTerms';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
-import { hasPartnerStoresSnapshot, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
+import { hasPartnerStoresSnapshot, hasCatalogSnapshot, error as catalogError, loading as catalogLoading, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
 import { connected, sessionRevision } from '../services/customer';
 import type { PartnerStorePublic, Product, ProductUnit } from '../types';
 import { formatMoney } from '../utils/formatMoney';
@@ -22,41 +24,66 @@ import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBasketState, stageOfferId, stageUnit } from '../utils/stageSalePresentation';
 
 defineProps<{ stage?: boolean }>();
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const online = useCheckoutConnectivity(v1);
+const marketReady = ref(!v1), voucherReady = ref(!v1);
+const networkEpoch = ref(0);
 let active = false;
+const marketLocked = computed(() => v1 && (!online.value || !marketReady.value || !!partnerStoresError.value || !!catalogError.value));
+const voucherLocked = computed(() => v1 && (marketLocked.value || !voucherReady.value || !!dealsState.partnerError));
+const networkMessage = computed(() => !online.value ? (hasPartnerStoresSnapshot.value ? 'Mất kết nối mạng. Bạn vẫn có thể xem kệ đã tải.' : 'Mất kết nối mạng. Chưa tải được gian hàng.') :
+  !marketReady.value && !partnerStoresError.value && !catalogError.value ? 'Đang đối chiếu gian hàng, giá và tồn kho…' :
+  'Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn.');
+watch(online, value => {
+  if (!value) { ++networkEpoch.value; marketReady.value = false; voucherReady.value = false; }
+}, {flush:'sync'});
 function refreshVisibleMarket() {
-  if (!document.hidden) {void loadPartnerStores();if(__STOREFRONT_DESIGN__==='v1')void loadPartnerVouchers();}
+  if (document.hidden || (v1 && !online.value)) return;
+  if (v1 && (!marketReady.value || !voucherReady.value)) { resumeVisibleMarket(); return; }
+  void loadPartnerStores();
+  if (v1) void loadPartnerVouchers();
 }
 let resumeTask: Promise<void> | undefined;
 let resumeAgain = false;
 function resumeVisibleMarket() {
-  if (__STOREFRONT_DESIGN__ !== 'v1') return refreshVisibleMarket();
-  if (document.hidden) return;
+  if (!v1) return refreshVisibleMarket();
+  if (document.hidden || !online.value) return;
+  marketReady.value = false; voucherReady.value = false;
   if (resumeTask) { resumeAgain = true; return; }
-  // A return/reconnect must not reuse a five-second-old booth snapshot.
-  // If a read was already running, follow it with a fresh snapshot.
-  const pending = partnerStoresLoading.value;
-  resumeTask = loadPartnerStores(true).then(async () => {
-    if (pending && active && !document.hidden) await loadPartnerStores(true);
-  }).finally(() => {
+  const epoch = networkEpoch.value;
+  // Catalog/booth reads share an existing request; follow an earlier request
+  // with a fresh one instead of trusting a snapshot begun before reconnect.
+  const readStores = async () => {
+    const pending = partnerStoresLoading.value;
+    await loadPartnerStores(true);
+    if (pending && active && online.value && epoch === networkEpoch.value) await loadPartnerStores(true);
+  };
+  const readProducts = async () => {
+    const pending = catalogLoading.value;
+    await refreshProducts();
+    if (pending && active && online.value && epoch === networkEpoch.value) await refreshProducts();
+  };
+  const current = () => active && online.value && epoch === networkEpoch.value && !resumeAgain;
+  const marketRead = Promise.all([readStores(), readProducts()]).then(() => {
+    if (current()) marketReady.value = hasPartnerStoresSnapshot.value && hasCatalogSnapshot.value && !partnerStoresError.value && !catalogError.value;
+  });
+  const voucherRead = loadPartnerVouchers(true).then(ok => {
+    if (current()) voucherReady.value = ok && !dealsState.partnerError;
+  });
+  resumeTask = Promise.all([marketRead, voucherRead]).then(() => {}).finally(() => {
     resumeTask = undefined;
     const again = resumeAgain;
     resumeAgain = false;
-    if (again && active && !document.hidden) resumeVisibleMarket();
+    if (again && active && online.value && !document.hidden) resumeVisibleMarket();
   });
-  void loadPartnerVouchers(true);
 }
+function retryMarket() { if (v1) resumeVisibleMarket(); else void loadPartnerStores(true); }
 useVisibleRefresh(resumeVisibleMarket, {
-  focus: __STOREFRONT_DESIGN__ === 'v1',
-  intervalMs: 25_000,
-  onInterval: refreshVisibleMarket,
+  focus: v1, intervalMs: 25_000, onInterval: refreshVisibleMarket,
 });
-onMounted(() => {
-  active = true;
-  resumeVisibleMarket();
-});
-onUnmounted(() => {
-  active = false;
-});
+watch(connected, () => { if(v1 && active) resumeVisibleMarket(); });
+onMounted(() => { active = true; resumeVisibleMarket(); });
+onUnmounted(() => { active = false; ++networkEpoch.value; });
 const boothFilter = ref<'all' | 'open' | 'closed'>('all');
 const shopQuery = ref('');
 const route = useRoute();
@@ -66,10 +93,9 @@ const requestedShop = computed(() => (__STOREFRONT_DESIGN__ === 'v3' && route.na
 
 const addingSku = ref<string | null>(null);
 const addFeedback = ref<{ storeId: string; message: string } | null>(null);
-const { add, step, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
+const { add, step, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket(v1 ? {available:()=>!marketLocked.value && active,epoch:()=>networkEpoch.value}:undefined);
 
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const stagePreviewLimit = 4;
 function visiblePreviewProducts(store: PartnerStorePublic) {
   return v1 ? store.previewProducts : store.previewProducts.slice(0, stagePreviewLimit);
@@ -128,6 +154,7 @@ function dishBasket(product: Product) {
 function selectedOffer(product: Product, unit?: ProductUnit): Product { return unit ? {...product, units: [unit]} : product; }
 function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: ProductUnit) {
   const offer = selectedOffer(product, unit);
+  if (marketLocked.value) return !online.value ? 'Mất kết nối mạng' : 'Chưa xác nhận';
   if (!store.isOpenNow) return store.availability === 'outside_hours' ? 'Ngoài giờ' : 'Tạm nghỉ';
   if (partnerStoresError.value) return 'Chưa xác nhận';
   if (stageOfferId(offer, v1) === undefined) return 'Chưa có quy cách';
@@ -138,7 +165,7 @@ function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: Pro
 }
 
 async function decrementDish(product: Product, unit?: ProductUnit) {
-  if (addingSku.value || groupBlocked.value) return;
+  if (addingSku.value || groupBlocked.value || marketLocked.value) return;
   const line = stageBasketLine(product,basketLines.value,unit,v1);
   if (!line) return;
   // Closing a booth blocks increases, not removal of an existing exact unit.
@@ -149,6 +176,8 @@ async function decrementDish(product: Product, unit?: ProductUnit) {
 async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: ProductUnit) {
   if (addingSku.value || dishUnavailable(store, product, unit)) return false;
   const offer = selectedOffer(product, unit);
+  const epoch = networkEpoch.value, path = route.fullPath;
+  const stillCurrent = () => active && (!v1 || (!marketLocked.value && epoch === networkEpoch.value && path === route.fullPath));
   const destination = target.value;
   const wasSignedIn = connected.value;
   const session = sessionRevision(), cartSession = personalCartSession();
@@ -157,7 +186,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
   const report = (message: string) => { addFeedback.value = { storeId: store.id, message }; };
   try {
     await loadPartnerStores(true);
-    if (!active) return false;
+    if (!stillCurrent()) return false;
     if (partnerStoresError.value) {
       report('Chưa xác nhận được tình trạng của quầy. Vui lòng thử lại.');
       return false;
@@ -169,7 +198,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
     }
     const freshDish = freshStore.previewProducts.find(dish => dish.id === product.id);
     const freshUnit = unit ? freshDish?.units?.find(u=>u.id===unit.id) : undefined;
-    if (!freshDish || (unit && !freshUnit) || !sameStageOffer(offer, selectedOffer(freshDish, freshUnit), v1)) {
+    if (!freshDish || (unit && !freshUnit) || !sameStageOffer(offer, selectedOffer(freshDish, freshUnit), v1) || (v1 && reviewedSaleTerms(offer, stageOfferId(offer,true)) !== reviewedSaleTerms(freshDish, stageOfferId(selectedOffer(freshDish,freshUnit),true)))) {
       report('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
       return false;
     }
@@ -182,10 +211,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
     const catalogHasOffer = () => {
       const current = products.find(dish => dish.id === freshDish.id);
       const currentUnit = unit ? current?.units?.find(u=>u.id===unit.id) : undefined;
-      return current && (!unit || currentUnit) && sameStageOffer(selectedOffer(freshDish, freshUnit), selectedOffer(current, currentUnit), v1) && stageAvailable(selectedOffer(current, currentUnit));
+      return current && (!unit || currentUnit) && sameStageOffer(selectedOffer(freshDish, freshUnit), selectedOffer(current, currentUnit), v1) && stageAvailable(selectedOffer(current, currentUnit)) && (!v1 || reviewedSaleTerms(current,stageOfferId(selectedOffer(current,currentUnit),true)) === reviewedSaleTerms(freshDish,stageOfferId(selectedOffer(freshDish,freshUnit),true)));
     };
     if (!catalogHasOffer()) await refreshProducts();
-    if (!active) return false;
+    if (!stillCurrent()) return false;
     if (destination !== target.value || wasSignedIn !== connected.value || session !== sessionRevision() || cartSession !== personalCartSession() || groupBlocked.value) {
       report('Giỏ đang chọn đã thay đổi. Vui lòng thử lại.');
       return false;
@@ -258,27 +287,30 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
         <p v-if="partnerStores.length && !requestedShop && (!v3 || boothFilter !== 'all' || searchTerms.length)"
           class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
         <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
-        <p v-if="partnerStoresError && partnerStores.length" class="market-stale" role="status">
+        <p v-if="v1 && marketLocked && (hasPartnerStoresSnapshot || !online || partnerStoresError || catalogError)" class="dop-offline-banner market-stale" :data-tone="online?'info':'warning'" role="status">{{ networkMessage }}
+          <button v-if="online && (partnerStoresError || catalogError) && partnerStores.length" type="button" class="purchase-text-link" @click="retryMarket">Thử lại</button>
+        </p>
+        <p v-if="!v1 && partnerStoresError && partnerStores.length" class="market-stale" role="status">
           Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" :class="v1 ? 'purchase-text-link' : undefined" @click="loadPartnerStores(true)">Thử lại</button>
         </p>
 
         <p v-if="v1 && dealsState.partnerError && filteredBooths.some(st => st.voucherEligible !== false)" class="purchase-note" role="status">
-          {{ dealsState.partnerError }} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button>
+          {{ dealsState.partnerError }} <button type="button" class="purchase-text-link" :disabled="!online || dealsState.partnerLoading" @click="retryMarket">Thử lại</button>
         </p>
-        <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'info' : undefined" role="status">
+        <div v-if="(partnerStoresLoading || (v1 && online && !marketReady && !partnerStoresError && !catalogError)) && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'info' : undefined" role="status">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Đang tải danh sách gian hàng liên kết…</p>
         </div>
-        <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'danger' : undefined">
+        <div v-else-if="(partnerStoresError || (v1 && (!online || catalogError))) && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'danger' : undefined">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Chưa tải được danh sách gian hàng. Vui lòng thử lại.</p>
-          <button type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" @click="loadPartnerStores(true)">Thử lại</button>
+          <button type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" :disabled="v1 && (!online || partnerStoresLoading)" @click="retryMarket">Thử lại</button>
         </div>
-        <div v-else-if="!partnerStores.length" class="v2-office-box v2-office-shop-empty">
+        <div v-else-if="!partnerStores.length && (!v1 || marketReady)" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>{{ (v1 || v3) && requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Hiện chưa có gian hàng liên kết nào mở kệ.' }}</p>
           <RouterLink
-            v-if="(v1 || v3) && hasPartnerStoresSnapshot && !requestedShop"
+            v-if="(v1 || v3) && hasPartnerStoresSnapshot && !requestedShop && !marketLocked"
             :to="{ name: 'seller' }"
             class="market-register"
             :class="v1 ? 'purchase-btn purchase-btn-primary' : 'v2-office-action'"
@@ -286,7 +318,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
             Đăng ký gian hàng <ArrowRight :size="16" aria-hidden="true" />
           </RouterLink>
         </div>
-        <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
+        <div v-else-if="!filteredBooths.length && (!v1 || marketReady || !!partnerStores.length)" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>{{ requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.' }}</p>
           <button v-if="!requestedShop" type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" @click="resetFilters">Xóa bộ lọc</button>
@@ -318,7 +350,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
               <p v-if="!st.isOpenNow" class="pm1-note" role="status">
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
-              <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" hide-load-error />
+              <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" :market-locked="voucherLocked" :market-epoch="networkEpoch" hide-load-error />
               <template v-for="limit in [3, 4, 5]" :key="limit">
                 <p v-if="st.previewProducts.length && Math.min(limit, st.previewProducts.length) < st.activeProductCount"
                   class="market-preview-label pm1-preview-count" :data-preview-limit="limit">Xem trước {{ Math.min(limit, st.previewProducts.length) }} / {{ st.activeProductCount }} món</p>
@@ -327,8 +359,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
                 <ProductCard
                   v-for="prod in visiblePreviewProducts(st)" :key="prod.id"
                   data-market-dish :product="{ ...prod, partnerStoreId: st.id, partnerStore: st }" :detail-unit="stageUnit(prod)"
-                  :purchase-guard="{ reason: dishUnavailable(st, prod), pending: addingSku !== null, busy: addingSku === prod.id, quantity: dishBasket(prod).quantity, add: () => quickAddDish(st, prod), remove: () => decrementDish(prod), addUnit: (unit) => quickAddDish(st, prod, unit), removeUnit: (unit) => decrementDish(prod, unit), unitReason: (unit) => dishUnavailable(st, prod, unit) }"
-                  @wish="actions.toggleWish"
+                  :purchase-guard="{ reason: dishUnavailable(st, prod), pending: addingSku !== null || marketLocked, networkLocked: marketLocked, busy: addingSku === prod.id, quantity: dishBasket(prod).quantity, add: () => quickAddDish(st, prod), remove: () => decrementDish(prod), addUnit: (unit) => quickAddDish(st, prod, unit), removeUnit: (unit) => decrementDish(prod, unit), unitReason: (unit) => dishUnavailable(st, prod, unit) }"
+                  @wish="id => !marketLocked && actions.toggleWish(id)"
                 />
               </div>
               <div v-else class="v2-booth-empty-menu">

@@ -7,7 +7,9 @@ test.beforeEach(({ page }) => mockVisualApi(page));
 async function expectStandardHeader(page: import('@playwright/test').Page){
   const header=page.locator('.commerce-header');
   const mobile=(page.viewportSize()?.width??1440)<768;
-  const color=mobile?await page.locator('.mobile-bnav').evaluate(el=>getComputedStyle(el).backgroundColor):'rgb(255, 255, 255)';
+  // The approved split dock's wrapper is transparent; the separate cart
+  // carries the same solid navigation accent as the standard masthead.
+  const color=mobile?await page.locator('.mobile-bnav .bnav-item--cart').evaluate(el=>getComputedStyle(el).backgroundColor):'rgb(255, 255, 255)';
   await expect(header).toHaveCSS('background-color',color);
   await expect(header).toHaveCSS('backdrop-filter',mobile?'none':/blur/);
 }
@@ -48,17 +50,15 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('box-shadow', 'none');
     await expect(header).toHaveCSS('backdrop-filter', 'none');
-    const surfaceBox = (await surface.boundingBox())!;
-    const heroEnd = (await hero.boundingBox())!;
-    const mastheadBox = (await header.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - mastheadBox.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
-    const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
-    const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
-    for(const key of ['x','y','width','height'] as const) expect(Math.abs(sharedGlow[key] - stageGlow[key])).toBeLessThanOrEqual(1);
-    const headerBox = (await header.boundingBox())!;
-    const heroBox = (await hero.boundingBox())!;
-    expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
+    // ResizeObserver updates the shared surface after slide geometry changes.
+    // Measure all boxes in the same rendered frame and retain the 1px oracle.
+    await expect.poll(()=>page.evaluate(()=>{
+      const rect=(selector:string)=>document.querySelector(selector)!.getBoundingClientRect();
+      const surface=rect('.campaign-surface'), hero=rect('#hero-section'), masthead=rect('.commerce-header');
+      const stageGlow=rect('#hero-section .campaign-glow'), sharedGlow=rect('.campaign-surface-glow');
+      return Math.max(Math.abs(surface.top-masthead.top),Math.abs(surface.bottom-hero.bottom),
+        Math.abs(hero.top-masthead.bottom),...(['x','y','width','height'] as const).map(key=>Math.abs(sharedGlow[key]-stageGlow[key])));
+    })).toBeLessThanOrEqual(1);
   }
   expect(new Set(colors).size).toBe(3);
   const rail=hero.locator('.campaign-navigation-v1');
@@ -433,9 +433,9 @@ for (const viewport of [{width:320,height:568},{width:390,height:640}]) {
 }
 
 
-test('V1 Catalog shortcuts share one heading row, reach live sections and retain every category', async ({page}) => {
+test('V1 Catalog shortcuts fit responsive heading rows, reach live sections and retain every category', async ({page}) => {
   await page.route('**/api/products', route => route.fulfill({json:[product, {
-    ...product, id:'combo:visual', name:'Combo kiểm thử', category:'combo',
+    ...product, id:'combo:visual', name:'Combo kiểm thử', category:'combo', units:[],
     comboItems:[{productId:product.id,qty:2}],
   }]}));
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -455,11 +455,15 @@ test('V1 Catalog shortcuts share one heading row, reach live sections and retain
       const bounds=el.getBoundingClientRect();
       const controls=[...el.querySelectorAll<HTMLAnchorElement|HTMLButtonElement>('a,button')].filter(control=>control.getClientRects().length>0);
       const boxes=[el.querySelector('h2')!.getBoundingClientRect(),...controls.map(control=>control.getBoundingClientRect())];
-      return {fit:boxes.every((b,i)=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&(!i||b.left>=boxes[i-1].right-1))&&el.querySelector('h2')!.scrollWidth<=el.querySelector('h2')!.clientWidth,
+      const title=boxes[0]!, primary=boxes.at(-1)!, shortcuts=boxes.slice(1,-1);
+      const noOverlap=boxes.every((b,i)=>boxes.slice(0,i).every(a=>b.left>=a.right-1||a.left>=b.right-1||b.top>=a.bottom-1||a.top>=b.bottom-1));
+      const sameRow=(a:DOMRect,b:DOMRect)=>a.top<b.bottom&&a.bottom>b.top;
+      return {fit:boxes.every(b=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1)&&noOverlap&&el.querySelector('h2')!.scrollWidth<=el.querySelector('h2')!.clientWidth,
         targets:controls.map(control=>({label:control.textContent?.trim(),width:control.getBoundingClientRect().width,height:control.getBoundingClientRect().height})),
-        oneLine:boxes.every(b=>b.top<boxes[0]!.bottom&&b.bottom>boxes[0]!.top)};
+        oneLine:boxes.every(b=>sameRow(b,title)),
+        compactRows:sameRow(primary,title)&&primary.left>=title.right-1&&shortcuts.every(b=>b.top>=Math.max(title.bottom,primary.bottom)-1&&sameRow(b,shortcuts[0]!))};
     });
-    expect(geometry.fit && geometry.oneLine,JSON.stringify(geometry)).toBe(true);
+    expect(geometry.fit && (width<360?geometry.compactRows:geometry.oneLine),JSON.stringify(geometry)).toBe(true);
     for(const control of geometry.targets){
       expect(control.width, JSON.stringify(control)).toBeGreaterThanOrEqual(44);
       expect(control.height,JSON.stringify(control)).toBeGreaterThanOrEqual(44);

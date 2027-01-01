@@ -46,7 +46,7 @@ test('V1 mixed discounts retain all products, align trailing row, and exclude co
     expect(Math.abs(rows.at(-1)!.width-rows[0].width)).toBeLessThan(2);
     expect(grid!.width).toBeGreaterThan(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-    if (width >= 1280) expect(rows.filter(r => Math.abs(r.y-rows[0].y)<2)).toHaveLength(5);
+    if (width >= 1280) expect(rows.filter(r => Math.abs(r.y-rows[0].y)<2)).toHaveLength(width>=1440 && grid!.width>=1280 ? 6 : 5);
   }
   await page.locator('#deals-hot-shelf').getByRole('button', {name:/^Danh mục ưu đãi:/}).click();
   await expect(page.getByRole('option', {name:'Combo',exact:true})).toHaveCount(0);
@@ -80,12 +80,19 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
     {code:'SHIPFREE',kind:'shipping',value:20000,minimum:0},
     {code:'MAUUDAIDAICHOHETHONGDOPMART',kind:'fixed',value:1000000,minimum:2500000},
     {code:'DOP20',kind:'percent',value:20,minimum:100000},
+    {code:'MAXVALUE',kind:'fixed',value:100000000,minimum:100000000},
   ];
   await page.route('**/api/promotions', r => r.fulfill({json:offers}));
+  await page.route('**/api/commerce/partner-voucher-catalog', r => r.fulfill({json:[{
+    id:'partner-max',code:'PARTNERMAX',kind:'fixed',value:100000000,minimum:100000000,
+    accountLimit:1,startsAt:null,endsAt:null,status:'available',partnerStoreId:'shop-qa',
+    issuerName:'Gian hàng QA',storeOpen:true,saved:false,ownUses:0,
+  }]}));
   await page.goto('/deals?ui=v1');
   const wallet=page.locator('#deals-vouchers');
   const tickets=wallet.locator('.voucher-ticket');
-  await expect(tickets).toHaveCount(5);
+  await expect(tickets).toHaveCount(7);
+  await expect(wallet.locator('[data-voucher-issuer="partner"].voucher-ticket')).toContainText('100.000.000đ');
   await expect(tickets.nth(0)).toContainText('10%');
   await expect(tickets.nth(1)).toContainText('10.000đ');
   await expect(tickets.nth(2)).toContainText('Giảm phí giao');
@@ -105,11 +112,16 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
     }
     for(const ticket of await tickets.all()){
       expect(await ticket.evaluate(el=>{
-        const val=el.querySelector('.v1-voucher-value')!.getBoundingClientRect();
+        const value=el.querySelector('.v1-voucher-value')!;
+        const val=value.getBoundingClientRect();
+        const amount=value.querySelector('strong')!;
+        const range=document.createRange();range.selectNodeContents(amount);
+        const amountRects=[...range.getClientRects()].filter(r=>r.width>0);
+        const amountFits=amountRects.length===1 && amountRects[0].left>=val.left-1 && amountRects[0].right<=val.right+1;
         const summary=el.querySelector('.v1-voucher-summary')!.getBoundingClientRect();
         const button=el.querySelector('button')!.getBoundingClientRect();
         const separated=innerWidth<768 ? summary.bottom<=button.top+1 : summary.right<=button.left+1;
-        return val.right<=summary.left+1 && separated && el.scrollWidth<=el.clientWidth+1;
+        return amountFits && val.right<=summary.left+1 && separated && el.scrollWidth<=el.clientWidth+1;
       }), 'ticket columns at '+width).toBe(true);
     }
   }

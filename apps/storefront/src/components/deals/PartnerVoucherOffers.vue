@@ -11,12 +11,14 @@ import {connected,sessionRevision} from '../../services/customer';
 import {actions} from '../../runtime/storefront';
 import {formatMoney} from '../../utils/formatMoney';
 import {viDateTimeShort} from '../../utils/formatDate';
-const props=defineProps<{storeId?:string;hideLoadError?:boolean}>();
+const props=defineProps<{storeId?:string;hideLoadError?:boolean;marketLocked?:boolean;marketEpoch?:number}>();
 const router=useRouter(),route=useRoute();
-const v1=__STOREFRONT_DESIGN__==='v1', action=useVoucherCardAction();
+const v1=__STOREFRONT_DESIGN__==='v1';
+const market=()=>v1&&route.name==='partner-market';
+const action=useVoucherCardAction({blocked:()=>market()&&!!props.marketLocked,epoch:()=>market()?props.marketEpoch:undefined});
 const offers=computed(()=>availablePartnerVouchers(props.storeId));
 const saving=ref('');
-const offline=computed(()=>v1&&route.name==='deals'&&dealsOffline.value);
+const offline=computed(()=>v1&&((route.name==='deals'&&dealsOffline.value)||(market()&&!!props.marketLocked)));
 const retrying=ref(false);
 const retryMessage=ref('');
 async function retryPartner(){
@@ -59,7 +61,7 @@ onMounted(()=>{if(!offline.value&&!dealsState.partnerOffers.length)void loadPart
     </p>
     <div v-if="offers.length" class="voucher-strip" role="region" :tabindex="offers.length>1?0:undefined" aria-label="Danh sách voucher gian hàng liên kết">
       <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved" :target-id="offer.id" :for-group="shoppingForGroup"
-        :busy="offline||(v1&&route.name==='deals'&&!!dealsState.partnerError)||dealsState.walletBusy||dealsState.partnerLoading||(v1&&(!!action.active.value||!!action.checking.value))"
+        :busy="offline||(v1&&(route.name==='deals'||market())&&!!dealsState.partnerError)||dealsState.walletBusy||dealsState.partnerLoading||(v1&&(!!action.active.value||!!action.checking.value))"
         :saving="v1?action.active.value===action.key(offer):saving===offer.id"
         :checking="v1&&action.checking.value===action.key(offer)"
         :problem="v1?action.problem(offer):undefined"

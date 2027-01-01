@@ -2,18 +2,10 @@ name: DOP Mart QA
 on: [push, pull_request]
 jobs:
   verify:
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: dopmart
-          POSTGRES_PASSWORD: dopmart_local
-          POSTGRES_DB: dopmart_qa
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
+    runs-on: ubuntu-24.04
     env:
-      DATABASE_URL: postgresql://dopmart:dopmart_local@localhost:5432/dopmart_qa?schema=public
+      DATABASE_URL: postgresql://dopmart:dopmart_local@127.0.0.1:55432/dopmart_qa?schema=public
+      DOPMART_DB_PROFILE: environment
       PG_ADMIN_USER: dopmart
       PG_ADMIN_PASSWORD: dopmart_local
       JWT_SECRET: ci-only-not-for-production-123456789
@@ -40,6 +32,13 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - name: Audit all dependencies including development tools
         run: npm audit --include=dev --audit-level=high
+      - name: Provision loopback PostgreSQL 16
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          bash scripts/start-qa-postgres.sh dopmart_qa C
       - name: Recreate disposable database from canonical SQL
         run: npm run db:setup
       - run: npm run typecheck
@@ -49,26 +48,23 @@ jobs:
       - name: Graphify sync check
         run: node scripts/graphify-sync-check.mjs
 
+      - name: Stop disposable PostgreSQL
+        if: always() && env.QA_POSTGRES_DATA != ''
+        run: pg_ctl -D "$QA_POSTGRES_DATA" -m fast -w stop
+
   commerce-integration:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Both locale matrices provision multiple disposable databases and run real API/browser flows.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         locale: [C, C.utf8]
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: dopmart
-          POSTGRES_PASSWORD: dopmart_local
-          POSTGRES_DB: dopmart_qa_seller
-          POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=${{ matrix.locale }}
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgresql://dopmart:dopmart_local@127.0.0.1:5432/dopmart_qa_seller
+      DATABASE_URL: postgresql://dopmart:dopmart_local@127.0.0.1:55432/dopmart_qa_seller
+      DOPMART_DB_PROFILE: environment
+      PG_ADMIN_USER: dopmart
+      PG_ADMIN_PASSWORD: dopmart_local
       JWT_SECRET: ci-only-not-for-production-123456789
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +73,13 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Provision loopback PostgreSQL 16
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          export PATH="/usr/lib/postgresql/16/bin:$PATH"
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          bash scripts/start-qa-postgres.sh dopmart_qa_seller "${{ matrix.locale }}"
       - run: npm run db:generate
       - run: npm run build -w @dopmart/api
       - name: Prepare V1 browser regressions (Passkey and commerce)
@@ -89,6 +92,10 @@ jobs:
         env:
           DOP_PASSKEY_QA: ${{ matrix.locale == 'C' && '1' || '0' }}
           DOP_V1_JOURNEY_QA: ${{ matrix.locale == 'C' && '1' || '0' }}
+
+      - name: Stop disposable PostgreSQL
+        if: always() && env.QA_POSTGRES_DATA != ''
+        run: pg_ctl -D "$QA_POSTGRES_DATA" -m fast -w stop
 
   production-sync-fixture:
     # This suite creates and destroys its own loopback cluster and never uses a deployment DB.
@@ -107,5 +114,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
           echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
       - run: npm ci
+      - name: Generate Prisma client for isolated fixture
+        run: npm run db:generate
       - name: Exercise preflight, migration, verified backup and restore
         run: node --experimental-strip-types --test apps/api/tests/production-reset.integration.mjs

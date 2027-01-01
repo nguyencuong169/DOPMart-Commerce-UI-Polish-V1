@@ -770,20 +770,27 @@ for (const width of [320,390,767]) test('V1 mobile checkout voucher gives the fi
   await page.goto('/checkout?ui=v1');
   const input=page.locator('#checkout-voucher');
   await expect(input).toBeVisible();
-  const action=input.locator('..').locator('button.dop-async-button');
+  const action=page.locator('.checkout25-voucher').filter({has:input}).locator('button.dop-async-button');
   await expect(action).toBeVisible();
   await page.evaluate(()=>document.fonts.ready);
   for(const scale of ['100%','125%']){
     await page.evaluate(value=>{document.documentElement.style.fontSize=value;},scale);
-    expect(await input.evaluate(e=>{
-      const input=e as HTMLInputElement, button=e.parentElement!.querySelector('button')!;
+    const metrics=await input.evaluate(e=>{
+      const input=e as HTMLInputElement, button=e.closest('.checkout25-voucher')!.querySelector('button.dop-async-button')!;
       const field=input.getBoundingClientRect(),control=button.getBoundingClientRect(),style=getComputedStyle(input);
       const ctx=document.createElement('canvas').getContext('2d')!;
       ctx.font=style.font;
       const inner=input.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-      return field.width>control.width && field.right<=control.left+1 && control.right<=innerWidth+1 &&
-        field.height>=44 && control.height>=44 && Math.abs(field.height-control.height)<=1 && ctx.measureText(input.placeholder).width<=inner+1 &&
-        document.documentElement.scrollWidth<=innerWidth+1;
-    }),scale).toBe(true);
+      return {fieldWidth:field.width,buttonWidth:control.width,fieldRight:field.right,buttonLeft:control.left,buttonRight:control.right,width:innerWidth,
+        fieldHeight:field.height,buttonHeight:control.height,placeholderWidth:ctx.measureText(input.placeholder).width,inner,docWidth:document.documentElement.scrollWidth};
+    });
+    const diagnosis=scale+' '+JSON.stringify(metrics);
+    expect(metrics.fieldWidth,diagnosis).toBeGreaterThan(metrics.buttonWidth);
+    expect(metrics.fieldRight,diagnosis).toBeLessThanOrEqual(metrics.buttonLeft+1);
+    expect(metrics.buttonRight,diagnosis).toBeLessThanOrEqual(metrics.width+1);
+    expect(Math.min(metrics.fieldHeight,metrics.buttonHeight),diagnosis).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(metrics.fieldHeight-metrics.buttonHeight),diagnosis).toBeLessThanOrEqual(1);
+    expect(metrics.placeholderWidth,diagnosis).toBeLessThanOrEqual(metrics.inner+1);
+    expect(metrics.docWidth,diagnosis).toBeLessThanOrEqual(metrics.width+1);
   }
 });

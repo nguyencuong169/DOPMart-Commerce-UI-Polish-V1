@@ -621,6 +621,20 @@ body:has(.cf-page .cf) {
 .cf-page .cf-story-ring { box-shadow:inset 0 0 0 1px var(--commerce-line); }
 .cf-page .cf-more { margin-block-start:20px; }
 .cf-page .cf-notice, .cf-page .cf-hidden, .cf-page .cf-thread-note { margin-block:10px; }
+/* Keep the common connectivity panel inside the V1 timeline and editor;
+   status ink must never inherit the light hero text or the paragraph reset. */
+.cf-page .cf .dop-offline-banner {
+  inline-size:auto; min-inline-size:0; align-items:center; flex-wrap:wrap;
+  margin-block:var(--space-3); padding:var(--space-2-5) var(--space-3);
+  color:var(--status-warning-text); background:var(--status-warning-bg); border-color:var(--status-warning-border);
+}
+.cf-page .cf .dop-offline-banner[data-tone="info"] {
+  color:var(--status-info-text); background:var(--status-info-bg); border-color:var(--status-info-border);
+}
+.cf-page .cf-main > .dop-offline-banner { margin-inline:max(var(--cf-gutter), var(--space-3)); }
+.cf-page .cf-form > .dop-offline-banner { margin:0; }
+.cf-page .dop-offline-banner > span { flex:1 1 12rem; min-inline-size:0; }
+
 
 /* Góc DOP: ruled sections on the ivory instead of boxed cards. */
 .cf-page .cf-rail { gap:0; }

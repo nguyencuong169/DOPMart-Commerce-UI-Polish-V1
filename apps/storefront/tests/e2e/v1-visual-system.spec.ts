@@ -135,7 +135,22 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     await enter('/prepaid');
     await titleRole(page.locator('.prepaid-hero h1'),h1);
     await titleRole(page.locator('#prepaid-plans-title'),panel,800);
-    await card(page.locator('.prepaid-v1-task-frame'));
+    const giftHero=page.locator('.prepaid-hero'), giftFrame=page.locator('.prepaid-v1-task-frame');
+    await expect(page.locator('#prepaid-view')).toHaveAttribute('data-v1-showroom','true');
+    if(width<768){
+      await continuousSurface(giftHero,width);
+      await continuousSurface(giftFrame,width);
+    }else{
+      // The approved showroom joins the header and workspace into one card.
+      // Assert both outer corners and the seam, rather than forcing an inner radius.
+      await card(giftHero);
+      await expect(giftHero).toHaveCSS('border-bottom-left-radius','0px');
+      await expect(giftFrame).toHaveCSS('background-color','rgb(255, 255, 255)');
+      await expect(giftFrame).toHaveCSS('border-top-left-radius','0px');
+      expect(await giftFrame.evaluate(e=>parseFloat(getComputedStyle(e).borderBottomLeftRadius))).toBeGreaterThanOrEqual(15);
+      await expect(giftFrame).toHaveCSS('border-top-width','0px');
+      await expect.poll(async()=>Math.abs((await giftHero.boundingBox())!.y+(await giftHero.boundingBox())!.height-(await giftFrame.boundingBox())!.y)).toBeLessThanOrEqual(1);
+    }
     await alignedSurface(page, '.prepaid-hero', width);
     await alignedSurface(page, '.prepaid-v1-task-frame', width);
     await noOverflow();

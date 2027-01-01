@@ -101,7 +101,7 @@ html[data-storefront-design="v1"] .storefront-content :is(
   #orders-view .customer26-order,
   #account-view .customer26-content > :is(section.purchase-panel,.commerce28-shelf),
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame .prepaid-panel
-) {
+):not(:where(#prepaid-view[data-v1-showroom] .prepaid-shop)) {
   padding-inline: var(--v1-task-inset);
 }
 

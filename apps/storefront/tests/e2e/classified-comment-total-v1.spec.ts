@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {captureButtonSize,expectButtonSize} from './visualFixture';
+import {captureButtonSize,expectButtonSize,mockVisualApi} from './visualFixture';
 import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
 
 for(const width of [320,390])test('V1 classified owner reviews destructive choices in one modal before writing '+width,async({page})=>{
@@ -418,4 +418,155 @@ for (const width of [320,390,639,640]) test('V1 enlarged board tabs stay inside 
     await expect(categories.locator('button').last()).toBeInViewport();
   }
   await expect(page.getByRole('button',{name:'Đăng bài',exact:true})).toBeVisible();
+});
+
+
+const m12Now=Date.now();
+const offlinePost:Classified={id:'m12-probe',title:'Tin kết nối kiểm thử',type:'Chia sẻ',body:'Nội dung thử trên môi trường QA.',contact:'Nhắn trong bình luận',detail:null,own:false,created:m12Now,until:m12Now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:0,liked:false,reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+for(const width of [320,390,768,1440])test('M12 offline immediately locks reaction and comment write '+width,async({page,context},info)=>{
+ await mockVisualApi(page);await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m12-probe'));
+ await page.route('**/api/commerce/classifieds*',r=>r.fulfill({json:{entries:[offlinePost],mine:[],hiddenCount:0}}));
+ await page.route('**/api/**/classifieds/m12-probe/comments*',r=>r.fulfill({json:{comments:[],commentCount:0}}));
+ await page.setViewportSize({width,height:900});await page.goto('/rao-vat?ui=v1');
+ const card=page.locator('#cf-post-'+offlinePost.id);await expect(card).toBeVisible();
+ const react=card.getByRole('button',{name:'Thả tim',exact:true});await expect(react).toBeEnabled();
+ await card.getByRole('button',{name:/^Bình luận/}).click();
+ await card.locator('.cf-reply input').fill('Bình luận bản nháp QA');
+ const send=card.getByRole('button',{name:'Gửi bình luận',exact:true});await expect(send).toBeEnabled();
+ await context.setOffline(true);
+ await expect(react).toBeDisabled({timeout:1200});await expect(send).toBeDisabled({timeout:1200});
+ await expect(card.locator('.cf-reply input')).toHaveValue('Bình luận bản nháp QA');
+ await expect(page.getByText('Đang mất kết nối. Bạn có thể đọc tin đã tải và tiếp tục soạn nháp.',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ const banner=page.locator('.cf-main > .dop-offline-banner');
+ const geometry=await banner.evaluate(e=>{
+   const style=getComputedStyle(e);
+   const luminance=(color:string)=>{
+     const channels=color.match(/[\d.]+/g)!.slice(0,3).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;});
+     return channels[0]!*.2126+channels[1]!*.7152+channels[2]!*.0722;
+   };
+   const fg=luminance(getComputedStyle(e.querySelector('span')!).color),bg=luminance(style.backgroundColor);
+   return {contrast:(Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05),padding:parseFloat(style.paddingInlineStart)};
+ });
+ expect(geometry.contrast).toBeGreaterThanOrEqual(4.5);expect(geometry.padding).toBeGreaterThanOrEqual(8);
+ await page.screenshot({path:info.outputPath('M12-offline-'+width+'.png'),animations:'disabled',fullPage:true});
+
+ let release!:()=>void;const fresh=new Promise<void>(resolve=>release=resolve);
+ let reads=0,writes=0;
+ await page.route('**/api/commerce/classifieds*',async r=>{
+   if(r.request().method()!=='GET'){writes++;return r.abort();}
+   reads++; await fresh;return r.fulfill({json:{entries:[offlinePost],mine:[],hiddenCount:0}});
+ });
+ try{
+   await context.setOffline(false);
+   await expect.poll(()=>reads).toBeGreaterThan(0);
+   await expect(react).toBeDisabled();await expect(send).toBeDisabled();
+ }finally{release();}
+ await expect(react).toBeEnabled();await expect(send).toBeEnabled();
+ await expect(card.locator('.cf-reply input')).toHaveValue('Bình luận bản nháp QA');
+ expect(writes).toBe(0);
+
+});
+test('M12 offline lets writing continue locally but disables valid publish',async({page,context},info)=>{
+ await mockVisualApi(page);await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','m12-probe'));
+ await page.route('**/api/commerce/classifieds*',r=>r.fulfill({json:{entries:[offlinePost],mine:[],hiddenCount:0}}));
+ await page.setViewportSize({width:390,height:900});await page.goto('/rao-vat?ui=v1');
+ await expect(page.locator('#cf-post-'+offlinePost.id)).toBeVisible();
+ await page.getByRole('button',{name:'Đăng bài',exact:true}).click();
+ const form=page.locator('.cf-form');await form.getByRole('button',{name:'Chia sẻ',exact:true}).click();
+ await form.getByLabel('Tiêu đề').fill('Bản nháp QA hợp lệ');
+ await form.getByLabel('Nội dung').fill('Đây là nội dung đang lưu nháp, không gửi ra server.');
+ const submit=form.getByRole('button',{name:'Đăng bài',exact:true});await expect(submit).toBeEnabled();
+ await context.setOffline(true);await page.screenshot({path:info.outputPath('M12-offline-form-390.png'),animations:'disabled',fullPage:true});
+ await expect(submit).toBeDisabled({timeout:1200});
+ await expect(form.getByLabel('Tiêu đề')).toBeEditable();
+ await expect(form.getByLabel('Tiêu đề')).toHaveValue('Bản nháp QA hợp lệ');
+ await expect(form.getByText('Đang mất kết nối. Bạn có thể đọc tin đã tải và tiếp tục soạn nháp.',{exact:true})).toBeVisible();
+ await form.getByLabel('Tiêu đề').fill('Bản nháp đã sửa offline');
+ await context.setOffline(false);
+ await expect(submit).toBeEnabled();
+ await expect(form.getByLabel('Tiêu đề')).toHaveValue('Bản nháp đã sửa offline');
+});
+
+test('M12 reconnect waits for fresh thread data, and a failed read keeps writes locked',async({page,context})=>{
+  const item:ClassifiedComment={id:'reply-stale',body:'Bình luận QA',parentId:null,author:'QA',own:true,created:m12Now,likeCount:0,liked:false};
+  let fail=false,hold=false,threadReads=0,writes=0,release=()=>{};
+  const gate=new Promise<void>(resolve=>release=resolve);
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.includes('/classifieds')&&r.request().method()!=='GET'){writes++;return r.abort();}
+    if(path.endsWith('/m12-probe/comments')){
+      threadReads++;if(hold)await gate;
+      return r.fulfill({json:{comments:[item],commentCount:1}});
+    }
+    if(path.endsWith('/classifieds')){
+      if(fail)return r.abort('failed');
+      return r.fulfill({json:{entries:[{...offlinePost,commentCount:1}],mine:[],hiddenCount:1}});
+    }
+    return r.fulfill({json:path.endsWith('/profile')?{id:'qa',name:'QA'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  const card=page.locator('#cf-post-m12-probe');
+  await card.locator('.cf-act--comment').click();
+  await expect(card.locator('#cf-comment-reply-stale')).toBeVisible();
+  await card.getByRole('button',{name:'Thêm thao tác'}).click();
+  await card.getByRole('button',{name:'Báo cáo',exact:true}).click();
+  const sendReport=card.getByRole('button',{name:'Gửi báo cáo',exact:true});
+  await expect(sendReport).toBeEnabled();
+  const restore=page.getByRole('button',{name:'Hiện lại',exact:true});
+  const reaction=card.locator('.cf-like-main'),picker=card.locator('.cf-like-pick');
+  const commentLike=card.locator('#cf-comment-reply-stale .cf-clike button, #cf-comment-reply-stale button.cf-clike');
+  const commentDelete=card.locator('#cf-comment-reply-stale').getByRole('button',{name:'Xóa',exact:true});
+  await commentDelete.click();
+  const confirm=page.getByRole('dialog',{name:'Xóa bình luận?'});
+  await expect(confirm).toBeVisible();
+  await context.setOffline(true);
+  await expect(confirm.getByRole('button',{name:'Xóa',exact:true})).toBeDisabled();
+  await confirm.getByRole('button',{name:'Hủy',exact:true}).click();
+  await expect(reaction).toBeDisabled();await expect(picker).toBeDisabled();await expect(restore).toBeDisabled();await expect(sendReport).toBeDisabled();
+  await expect(commentLike).toBeDisabled();
+  fail=true;
+  await context.setOffline(false);
+  const retry=page.getByRole('alert').filter({hasText:'Chưa tải được bảng tin'}).getByRole('button',{name:'Tải lại'});
+  await expect(retry).toBeVisible();
+  await expect(reaction).toBeDisabled();
+  fail=false;hold=true;
+  const before=threadReads;
+  try{
+    await retry.click();
+    await expect.poll(()=>threadReads).toBeGreaterThan(before);
+    await expect(reaction).toBeDisabled();
+  }finally{hold=false;release();}
+  await expect(reaction).toBeEnabled();await expect(picker).toBeEnabled();await expect(restore).toBeEnabled();await expect(sendReport).toBeEnabled();
+  expect(writes).toBe(0);
+});
+
+test('M12 owner close, renew and delete are locked offline while cancel remains available',async({page,context})=>{
+  const own={...offlinePost,own:true,id:'own-board',title:'Tin của tôi'};
+  const expired={...own,id:'own-expired',title:'Tin đã hết hạn',expired:true,until:m12Now-1000};
+  let writes=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.includes('/classifieds')&&r.request().method()!=='GET'){writes++;return r.abort();}
+    return r.fulfill({json:path.endsWith('/classifieds')?{entries:[own],mine:[own,expired],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  await page.getByRole('group',{name:'Chế độ xem'}).getByRole('button',{name:/Của tôi/}).click();
+  const card=page.locator('#cf-post-own-board'),renew=page.locator('#cf-post-own-expired').getByRole('button',{name:'Gia hạn 7 ngày'});
+  await expect(renew).toBeEnabled();
+  await card.getByRole('button',{name:'Thêm thao tác'}).click();
+  await card.getByRole('button',{name:'Xóa bài',exact:true}).click();
+  const confirm=page.getByRole('dialog',{name:'Xóa bài này?'});
+  await context.setOffline(true);
+  await expect(confirm.getByRole('button',{name:'Xóa bài',exact:true})).toBeDisabled();
+  await confirm.getByRole('button',{name:'Giữ lại'}).click();
+  await expect(renew).toBeDisabled();
+  await card.getByRole('button',{name:'Thêm thao tác'}).click();
+  await expect(card.getByRole('button',{name:'Kết thúc bài'})).toBeDisabled();
+  await expect(card.getByRole('button',{name:'Xóa bài',exact:true})).toBeDisabled();
+  await expect(card.getByRole('button',{name:'Sao chép liên kết'})).toBeEnabled();
+  expect(writes).toBe(0);
 });

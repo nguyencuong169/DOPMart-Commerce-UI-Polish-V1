@@ -384,7 +384,7 @@ onBeforeUnmount(()=>{
                       <li v-for="(person,idx) in mentionOptions(post)" :id="mentionOptionId(post,idx)" :key="person.key" role="option" :aria-selected="idx===mentionIndex(post)" @mousedown.prevent @click="pickMention(post,person,composer)">{{person.name}}</li>
                     </ul>
                   </div>
-                  <DopAsyncButton class="projector-send" type="submit" icon="none" :label="writeBusy==='comment'?'Đang gửi…':commentPending?'Gửi lại':'Gửi bình luận'" :phase="writeBusy==='comment'?'pending':'idle'" :disabled="!canWrite||!!writeBusy||!commentText.trim()||commentsPhase==='loading'" :lock-width="false" icon-position="end"><template #icon><Send :size="17" aria-hidden="true"/></template></DopAsyncButton>
+                  <DopAsyncButton class="projector-send" type="submit" icon="none" :label="writeBusy==='comment'?'Đang gửi…':commentPending?'Gửi lại':'Gửi bình luận'" :phase="writeBusy==='comment'?'pending':'idle'" :disabled="!canWrite||!!writeBusy||!commentText.trim()||commentsPhase==='loading'" :reserve-labels="['Đang gửi…','Gửi lại','Gửi bình luận']" icon-position="end"><template #icon><Send :size="17" aria-hidden="true"/></template></DopAsyncButton>
                 </form>
               </template>
             </footer>

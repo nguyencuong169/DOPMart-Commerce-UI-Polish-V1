@@ -48,6 +48,12 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
    const before=!!process.env.CHECKOUT_BASELINE;
    if(!before){await expandCheckoutPanel(page,'checkout-payment-panel');await expandCheckoutPanel(page,'checkout-voucher-panel');}
    const gift=page.getByRole(before?'checkbox':'radio',{name:'Dùng số dư Thẻ DOP Mart'});
+   if(!before){
+     await expect(gift).toBeChecked();
+     await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+     await expect(page.locator('#checkout-voucher')).toHaveCount(0);
+     await page.getByRole('radio',{name:'COD và voucher'}).check();
+   }
    await expect(gift).not.toBeChecked();
    const snapshot=async(name:string)=>{
      if(!process.env.CHECKOUT_SHOTS||![390,1440].includes(width))return;
@@ -278,8 +284,10 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
   await page.locator('#chk-street').blur();
   if(await retry.isVisible()&&await retry.isEnabled())await retry.click();
   await expect(summary.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
-  await expect(rail.locator('strong')).toHaveText('59.500đ');
+  await expect(rail.locator('strong')).toHaveText('0đ');
   await expect(rail.locator('.purchase-rail-amount')).not.toContainText('Tạm tính');
+  await page.getByRole('radio',{name:'COD và voucher'}).check();
+  await expect(rail.locator('strong')).toHaveText('59.500đ');
   await page.evaluate(()=>scrollTo(0,0));
   await expect.poll(visibleInViewport).toBe(true);
 });
@@ -287,6 +295,8 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
 test('V1 limited voucher is a suggestion until clicked, then can be removed without silently reapplying',async({page})=>{
  const req=await setup(page,100000,true);
  await page.goto('/checkout?ui=v1');
+ await expect(page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'})).toBeChecked();
+ await page.getByRole('radio',{name:'COD và voucher'}).check();
  await expect(page.getByText('Tự động áp dụng DOP5K')).toBeVisible();
  await expect(page.getByRole('button',{name:'Dùng mã này'})).toBeVisible();
  expect(req.some(r=>r.code==='ONCE12K')).toBe(false);
@@ -329,6 +339,9 @@ for(const width of [320,390]) test('V1 mobile compact order review keeps a singl
   quoteAvailable=true;
   if(await retry.isEnabled())await retry.click();
   await expect(cta).toBeEnabled();
+  await expect(review).toHaveAccessibleName(/Không thu COD: 0đ/);
+  await expandCheckoutPanel(page,'checkout-payment-panel');
+  await page.getByRole('radio',{name:'COD và voucher'}).check();
   await expect(review).toHaveAccessibleName(/Tổng thanh toán: 59.500đ/);
   const reviewMoney = await review.locator('strong').boundingBox();
   const reviewCount = await review.locator('.checkout-v1-rail-count').boundingBox();

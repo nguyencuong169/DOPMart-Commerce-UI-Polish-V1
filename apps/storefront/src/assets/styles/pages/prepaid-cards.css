@@ -454,6 +454,12 @@
 }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-art > svg { color:var(--commerce-action); }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame { box-shadow:none; }
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame > .dop-offline-banner {
+  inline-size:auto; margin:var(--space-3) var(--gift-space);
+}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame > .dop-offline-banner[data-tone="info"] {
+  background:var(--status-info-bg); color:var(--status-info-text); border-color:var(--status-info-border);
+}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-tabs {
   position:static; display:flex; align-items:stretch; gap:1.5rem;
   margin:0; padding:0 var(--gift-space); border-block-end:1px solid var(--commerce-line);
@@ -656,9 +662,9 @@
 #prepaid-view[data-prepaid-design="v1"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=ruby] {--hero-deep:var(--v1-hero-ruby-deep);--hero-light:var(--v1-hero-ruby-light);--hero-rim:var(--v1-gift-gold-light)}
 #prepaid-view[data-prepaid-design="v1"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=gold] {--hero-deep:var(--v1-hero-gold-deep);--hero-light:var(--v1-hero-gold-light);--hero-on:var(--v1-gift-gold-ink);--hero-scene:color-mix(in srgb,var(--hero-deep) 37%,var(--v1-logo-ink))}
 #prepaid-view[data-prepaid-design="v1"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=amethyst] {--hero-deep:var(--v1-hero-amethyst-deep);--hero-light:var(--v1-hero-amethyst-light)}
-#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);gap:0;align-items:stretch;background:var(--hero-scene);border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);padding:0}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-rows:minmax(auto,1fr) auto;gap:0;align-items:stretch;background:var(--hero-scene);border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);padding:0;flex:1 0 auto}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase-column{min-width:0;display:flex;flex-direction:column}
-#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase {position:relative;min-width:0;display:grid;grid-template-rows:auto 1fr auto;flex:1;gap:.55rem;padding:1rem 1rem .9rem;border-radius:0 0 0 var(--commerce-panel-radius);color:var(--commerce-paper);isolation:isolate;background:var(--hero-scene)}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase {position:relative;min-width:0;display:grid;grid-template-rows:auto 1fr auto;flex:1;gap:.55rem;padding:1rem 1rem .9rem;border-radius:0;color:var(--commerce-paper);isolation:isolate;background:var(--hero-scene)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-rim-def{position:absolute;pointer-events:none}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-arena-scene{position:absolute;inset:0;border-radius:inherit;overflow:hidden;z-index:-1;pointer-events:none}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-arena-layer{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 18% 36%,color-mix(in srgb,var(--hero-light) 75%,var(--hero-deep)),var(--hero-scene) 76%);isolation:isolate}
@@ -750,17 +756,17 @@
 @media(hover:hover){#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-chips button:hover:not([data-vacant=true]){transform:translateY(-1px);border-color:var(--commerce-paper)}}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-chips button:active:not([data-vacant=true]){transform:scale(.975)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-unselected{position:absolute;inset:35% 0 auto;text-align:center;color:var(--commerce-paper);font-size:var(--commerce-body-size);margin:0}
-#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower{display:grid;grid-template-columns:minmax(0,1fr);padding:clamp(1rem,2vw,1.75rem);background:var(--commerce-paper);border:0;border-radius:var(--commerce-panel-radius);margin:.75rem;gap:.85rem;align-content:center}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower{display:grid;grid-template-columns:minmax(0,1fr);padding:clamp(1rem,2vw,1.75rem);background:var(--commerce-paper);border:0;border-radius:0;margin:0;gap:.85rem;align-content:center}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-benefits{background:var(--commerce-paper);border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);padding:1rem clamp(1rem,2vw,1.65rem);margin:0;border-block-start:1px solid var(--commerce-line)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-change-amount[data-hero-extra-picker]{display:flex;margin-top:.4rem;justify-content:space-between;align-items:center;background:var(--commerce-paper);padding:.5rem;border-radius:.4rem}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase-column>.prepaid-error{background:var(--commerce-paper);padding:.5rem;border-radius:.4rem;margin:.4rem 0 0}
 @media(min-width:768px) and (max-width:960px){
- #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase){grid-template-columns:minmax(0,1fr)}
+ #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase){grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(auto,1fr) auto}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-offer-head{grid-column:1/-1}
 }
 @media(max-width:767px){
- #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase){display:block;padding:0;background:none}
+ #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase){display:flex;flex-direction:column;padding:0;background:none;border-radius:0}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase{padding:.65rem .35rem;gap:.45rem}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showcase-head>span:last-child{margin-inline-end:0}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-fan{--stage-x:60%;--stage-y:30%;--stage-width:min(76%,19rem);min-height:clamp(20rem,89vw,22rem);margin-top:.5rem}
@@ -778,7 +784,7 @@
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-flip{top:calc(var(--stage-y) + var(--ticket-height,10rem)/2 + .45rem);left:auto;right:.35rem;transform:none;min-height:44px;padding:.3rem .6rem;font-size:.73rem}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-arrow{display:none}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-chips button{min-height:44px}
- #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower{padding:.85rem var(--gift-space) 0;margin:0}
+ #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-lower{padding:.85rem var(--gift-space) 1rem;margin:0}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-benefits{grid-template-columns:minmax(0,1fr);gap:.65rem;margin-block-start:1rem}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-offer-head>small{display:none}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-offer-head{padding-block:.1rem .35rem}
@@ -790,13 +796,17 @@
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-hero-terms{font-size:.48rem}
 }
 
-/* Hero showroom layout: one connected surface; task rail stays reachable. */
+/* Hero showroom layout: the main surface grows with the route; the benefit
+   strip occupies its own final row, never under either stage or payment panel. */
+#prepaid-view[data-prepaid-design="v1"][data-v1-showroom] {display:flex;flex-direction:column;padding-block:0}
+#prepaid-view[data-prepaid-design="v1"][data-v1-showroom] :is(.prepaid-shell,.prepaid-v1-task-frame,.prepaid-workspace,.prepaid-shop) {display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto;min-inline-size:0}
 #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-hero {margin-block-end:0;border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;min-height:7rem;background:var(--commerce-paper);align-items:center}
 #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-task-frame {border-block-start:0;border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius)}
-#prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-task-frame .prepaid-panel.prepaid-shop {padding:0;gap:0}
+#prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-task-frame .prepaid-panel.prepaid-shop {padding:0;gap:0;border-radius:0}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav{flex:none;min-width:0}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav .prepaid-v1-task-tabs {padding:0;gap:.4rem;border:0}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav .prepaid-v1-task-tabs button {border:1px solid var(--commerce-line);border-radius:var(--commerce-control-radius);padding:.5rem .75rem;min-inline-size:0;min-block-size:44px;color:var(--commerce-ink)}
+#prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav .prepaid-v1-task-tabs button[aria-pressed=true] {border-color:var(--selection-border)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav .prepaid-v1-task-tabs button[aria-pressed=true]::after {display:none}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-heading {position:absolute;clip-path:inset(50%);width:1px;height:1px;min-block-size:0!important;overflow:hidden;white-space:nowrap;padding:0!important;margin:0!important}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-heading:focus-within {position:static;clip-path:none;width:auto;height:auto;padding:.6rem var(--gift-space)!important;white-space:normal}
@@ -826,11 +836,14 @@
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-flip-compact{display:none}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-stage-ticket:focus-visible{outline:2px solid var(--commerce-paper);outline-offset:4px}
 @media(min-width:768px){
+ #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-shell {padding-block-end:var(--space-4)}
  #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-summary{position:static;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.5rem;border:0;border-block-start:1px solid var(--commerce-line);border-radius:0;background:none;padding:.8rem 0 0;box-shadow:none}
  #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-summary .purchase-btn{width:fit-content;max-inline-size:100%;justify-self:end}
  #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-summary-note{grid-column:1/-1}
 }
 @media(max-width:767px){
+ #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-task-frame{border-radius:0}
+ #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-v1-form:has(.prepaid-v1-showcase) .prepaid-v1-benefits{border-radius:0}
  #prepaid-view[data-prepaid-design="v1"][data-v1-showroom] .prepaid-hero{align-items:stretch;gap:.65rem;min-height:0;margin-block:0;padding:.8rem var(--gift-space);border-radius:0}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav{width:100%}
  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-showroom-nav .prepaid-v1-task-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
