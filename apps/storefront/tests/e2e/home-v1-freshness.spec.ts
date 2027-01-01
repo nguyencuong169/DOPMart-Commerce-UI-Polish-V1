@@ -663,15 +663,15 @@ for (const width of [320,390,430,1440]) {
     await expect(voucher).not.toContainText('Q10');
     expect(counts).toEqual({products:baseline.products+2,promotions:baseline.promotions+2});
   });
-  test('H11-05 corrupted create success keeps original room key until explicit Home retry at '+width,async({page})=>{
-    await page.setViewportSize({width,height:900});
+  test('H11-05 corrupted create success keeps original room key until explicit Home retry at '+width,async({page},testInfo)=>{
+    await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'no-preference'});
     await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-token'));
-    const posts:unknown[]=[];
-    await page.route('**/api/**',route=>{
+    const posts:unknown[]=[];let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+    await page.route('**/api/**',async route=>{
       const path=new URL(route.request().url()).pathname;
       if(path==='/api/commerce/profile')return route.fulfill({json:{id:'fixture-owner',name:'QA',email:'fixture@example.test'}});
       if(path==='/api/commerce/group-orders'&&route.request().method()==='POST'){
-        posts.push(route.request().postDataJSON());
+        posts.push(route.request().postDataJSON());if(posts.length===1)await gate;
         return route.fulfill({json:posts.length===1?{}:{inviteCode:'same-room'}});
       }
       return route.fulfill({json:path==='/api/products'?[product]:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
@@ -679,11 +679,21 @@ for (const width of [320,390,430,1440]) {
     await page.goto('/?ui=v1');
     const banner=page.locator('#group-order-banner'),name=banner.locator('#home-group-name');
     await name.fill('Team QA');
-    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    const create=banner.locator('.group-banner-cta');await expect(create).toBeEnabled();await create.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
+    const before=(await create.boundingBox())!.width;
+    try{
+      await create.click();await expect(create).toHaveAttribute('data-phase','pending');await expect(create).toBeDisabled();
+      await expect.poll(()=>posts.length).toBe(1);await create.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click()});
+      expect(posts).toHaveLength(1);expect(Math.abs((await create.boundingBox())!.width-before)).toBeLessThanOrEqual(1);
+      await page.screenshot({path:testInfo.outputPath('home-group-pending-'+width+'.png')});
+    }finally{release()}
     // Smart button uses the compact recovery label; assert the real semantic state as well.
     const retry=banner.getByRole('button',{name:'Kiểm tra',exact:true});
     await expect(retry).toHaveAttribute('data-phase','recovery');
     await expect(retry).toBeVisible();await expect(name).toBeDisabled();expect(posts).toHaveLength(1);
+    await expect.poll(()=>retry.locator('.dop-action-copy').evaluate((el:HTMLElement)=>el.style.transform||el.style.opacity||el.style.visibility)).toBe('');
+    expect(Math.abs((await retry.boundingBox())!.width-before)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:testInfo.outputPath('home-group-recovery-'+width+'.png')});
     await page.reload();await expect(retry).toBeVisible();await expect(name).toHaveValue('Team QA');expect(posts).toHaveLength(1);
     await retry.click();await expect(page).toHaveURL(/group-order\/same-room/);
     expect(posts).toHaveLength(2);expect(posts[1]).toEqual(posts[0]);

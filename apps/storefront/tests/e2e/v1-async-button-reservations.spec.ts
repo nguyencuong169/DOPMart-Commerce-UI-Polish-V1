@@ -4,6 +4,7 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import ts from 'typescript';
+import { CLASSIFIED_IMAGE_MAX } from '../../src/utils/classifiedImages';
 
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const tags=/<DopAsyncButton\b(?:[^>"']|"[^"]*"|'[^']*')*>/g;
@@ -24,8 +25,16 @@ function labels(expression:string|undefined,vueSource=''):string[]{
    for(const stmt of script.statements)if(ts.isVariableStatement(stmt)&&stmt.declarationList.flags&ts.NodeFlags.Const)
     for(const decl of stmt.declarationList.declarations)if(ts.isIdentifier(decl.name)&&decl.name.text===name)declarations.push(decl);
   }
-  if(declarations.length===1&&declarations[0]!.initializer&&ts.isArrayLiteralExpression(declarations[0]!.initializer))
-   array=declarations[0]!.initializer;
+  if(declarations.length===1&&declarations[0]!.initializer){
+   const initializer=declarations[0]!.initializer;
+   if(ts.isArrayLiteralExpression(initializer))array=initializer;
+   // A getter-only computed can contain the same explicit array of labels.
+   // Read its literal body, never evaluate arbitrary component code.
+   else if(ts.isCallExpression(initializer)&&ts.isIdentifier(initializer.expression)&&initializer.expression.text==='computed'&&initializer.arguments.length===1){
+    const getter=initializer.arguments[0]!;
+    if(ts.isArrowFunction(getter)&&getter.parameters.length===0&&ts.isArrayLiteralExpression(getter.body))array=getter.body;
+   }
+  }
  }
  if(!ts.isArrayLiteralExpression(array))throw Error('Expected explicit candidate array: '+expression);
  const result:string[]=[];
@@ -35,10 +44,13 @@ function labels(expression:string|undefined,vueSource=''):string[]{
    // Contextual props are stable within an active operation. Exercise
    // representative long values and bounded progress/amount alternatives.
    const value=node.getText();
-   if(value==='actionLabel')result.push('Tải lại danh sách sản phẩm');
-   else if(value==='confirmLabel')result.push('Xác nhận hủy yêu cầu');
-   else if(value==='visibleLabel')result.push('Đổi logo gian hàng');
-   else if(value.startsWith("'Đang tải ảnh '+CLASSIFIED_IMAGE_MAX"))result.push('Đang tải ảnh 4/4…');
+   if(value==='actionLabel'||value==='props.actionLabel')result.push('Tải lại danh sách sản phẩm');
+   else if(value==='confirmLabel'||value==='props.confirmLabel')result.push('Xác nhận hủy yêu cầu');
+   else if(value==='visibleLabel'||value==='props.visibleLabel')result.push('Đổi logo gian hàng');
+   else if(value==="'Đang tải ảnh '+CLASSIFIED_IMAGE_MAX+'/'+CLASSIFIED_IMAGE_MAX+'…'" ||
+    (ts.isTemplateExpression(node) && node.head.text==='Đang tải ảnh ' && node.templateSpans.length===2 &&
+      node.templateSpans.every((span,index)=>ts.isIdentifier(span.expression) && span.expression.text==='CLASSIFIED_IMAGE_MAX' && span.literal.text===(index===0?'/':'…'))))
+    result.push(`Đang tải ảnh ${CLASSIFIED_IMAGE_MAX}/${CLASSIFIED_IMAGE_MAX}…`);
    else if(value.startsWith('currentPlan ?'))result.push('Tạo yêu cầu mua · 1.000.000đ','Tạo yêu cầu mua');
    else throw Error('Unreviewed dynamic width candidate: '+value);
   }
@@ -164,4 +176,193 @@ test('V1 all declared state candidates retain button and peer geometry at each v
   expect(results.map(r=>({width:r.width,failures:r.failures.length,overflow:r.overflow}))).toEqual([320,390,768,1440].map(width=>({width,failures:0,overflow:false})));
   console.log(JSON.stringify(results.map(({width,rows,attempts})=>({width,rows,attempts}))));
  }finally{await server.close();}
+});
+
+test('V1 GSAP normal motion retains native button geometry, accessible names, latest phase and reduced-motion cleanup',async({browser},testInfo)=>{
+ test.setTimeout(120000);
+ const server=await createServer({root,mode:'storefront-v1',server:{host:'127.0.0.1',port:5934,strictPort:true,hmr:false},configFile:root+'vite.config.ts'});
+ await server.listen();
+ try {
+  const results=[];
+  for(const width of [320,390,768,1440]){
+   const context=await browser.newContext({viewport:{width,height:900},reducedMotion:'no-preference'});
+   try {
+    const page=await context.newPage();
+    await page.goto('http://127.0.0.1:5934/tests/e2e/fixtures/async-button-motion.html');
+    await page.waitForFunction(()=>!!(window as any).motionAudit);
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(()=>document.fonts.ready);
+    const button=page.locator('[data-motion-row=async] .dop-async-button');
+    const auth=page.locator('[data-motion-row=auth] .dop-async-button');
+    const voucher=page.locator('[data-motion-row=voucher] .dop-async-button');
+    await expect(button).toHaveAccessibleName('Thực hiện');
+    const result=await page.evaluate(async()=>{
+     const audit=(window as any).motionAudit;
+     const row=document.querySelector('[data-motion-row=async]')!,own=row.querySelector<HTMLButtonElement>('.dop-async-button')!,peer=row.querySelector('button:not(.dop-async-button)') as HTMLButtonElement;
+     const copy=own.querySelector<HTMLElement>('.dop-action-copy')!;
+     const rect=(el:Element)=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+     const base=rect(own),other=rect(peer),frames:Record<string,unknown>[]=[];
+     const same=(a:number[],b:number[])=>a.every((v,i)=>Math.abs(v-b[i]!)<=1);
+     let geometryErrors=0,guards=0,hiddenFrames=0,minOpacity=1,observedFade=false,observedShake=false;
+     const frame=()=>new Promise<void>(r=>requestAnimationFrame(()=>r()));
+     for(const phase of audit.phases.slice(1)){
+      audit.phase.value=phase;await audit.nextTick();
+      minOpacity=Math.min(minOpacity,Number(getComputedStyle(copy).opacity));
+      // Validate immediately, before a tween has had time to settle.
+      const locked=['pending','waiting','checking','redirecting','success'].includes(phase);
+      const original=audit.events.button;own.click();own.click();if(own.disabled!==locked||audit.events.button!==original+(locked?0:2))guards++;
+      for(let i=0;i<5;i++){
+       await frame();const style=getComputedStyle(copy);const t=new DOMMatrixReadOnly(style.transform==='none'?undefined:style.transform);
+       if(!same(base,rect(own))||!same(other,rect(peer))||!own.isConnected)geometryErrors++;
+       if(style.visibility==='hidden')hiddenFrames++;
+       minOpacity=Math.min(minOpacity,Number(style.opacity));
+       if(Number(style.opacity)<.95&&t.m42>0)observedFade=true;
+       if((phase==='error'||phase==='retry')&&Math.abs(t.m41)>.5)observedShake=true;
+       frames.push({phase,opacity:Number(style.opacity),x:t.m41,y:t.m42});
+      }
+      // Intentionally interrupt most 220ms timelines with newer phases.
+     }
+     audit.phase.value='next';await audit.nextTick();await new Promise(r=>setTimeout(r,300));
+     const final=getComputedStyle(copy);const t=new DOMMatrixReadOnly(final.transform==='none'?undefined:final.transform);
+     return {width:innerWidth,geometryErrors,guards,hiddenFrames,minOpacity,observedFade,observedShake,finalOpacity:Number(final.opacity),finalX:t.m41,finalY:t.m42,frames};
+    });
+    expect(result.geometryErrors).toBe(0);expect(result.guards).toBe(0);expect(result.hiddenFrames).toBe(0);
+    expect(result.minOpacity).toBeGreaterThanOrEqual(.599);expect(result.observedFade).toBe(true);expect(result.observedShake).toBe(true);expect(result.finalOpacity).toBe(1);
+    expect(Math.abs(result.finalX)).toBeLessThan(.1);expect(Math.abs(result.finalY)).toBeLessThan(.1);
+    await expect(button).toHaveAccessibleName('Tiếp tục');
+    // Check actual AuthSubmitButton and VoucherActionButton wrappers without
+    // replacing their state mapping, submit or confirmation behavior.
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.auth.value='submitting';a.voucher.saving=true;await a.nextTick()});
+    await expect(auth).toHaveAccessibleName('Đang xác thực…');await expect(auth).toBeDisabled();
+    await expect(voucher).toHaveAccessibleName('Đang lưu… TEST5');await expect(voucher).toBeDisabled();
+    await auth.evaluate(e=>(e as HTMLButtonElement).click());await voucher.evaluate(e=>(e as HTMLButtonElement).click());
+    expect(await page.evaluate(()=>({...((window as any).motionAudit.events)}))).toMatchObject({auth:0,submit:0,save:0});
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.auth.value='retry';a.voucher.saving=false;a.voucher.isSaved=true;await a.nextTick()});
+    await expect(auth).toHaveAccessibleName('Thử lại');await expect(voucher).toHaveAccessibleName('Đã lưu TEST5');
+    await expect(voucher).toBeDisabled();
+    await expect(voucher).toHaveAccessibleName('Sử dụng TEST5',{timeout:2000});
+    await voucher.click();expect(await page.evaluate(()=>((window as any).motionAudit.events.use))).toBe(1);
+    // Exercise the wrapper fragment's real error/recovery states, including
+    // inline status insertion, not just its isolated native button.
+    const voucherRow=page.locator('[data-motion-row=voucher]');
+    const peer=voucherRow.locator('[data-motion-peer]');
+    const voucherGeometry=await page.evaluate(async()=>{
+     const a=(window as any).motionAudit;
+     const row=document.querySelector('[data-motion-row=voucher]')!;
+     const own=row.querySelector<HTMLButtonElement>('.dop-async-button')!;
+     const peer=row.querySelector<HTMLButtonElement>('[data-motion-peer]')!;
+     const rect=(el:Element)=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]};
+     const same=(x:number[],y:number[])=>x.every((v,i)=>Math.abs(v-y[i]!)<=1);
+     a.voucher.isSaved=false;a.voucher.problem=undefined;await a.nextTick();
+     const base=rect(own),other=rect(peer);
+     let errors=0,minOpacity=1;
+     const copy=own.querySelector<HTMLElement>('.dop-action-copy')!;
+     for(const state of [
+      {saving:true,checking:false,problem:undefined},
+      {saving:false,checking:false,problem:{message:'Không lưu được mã. Vui lòng thử lại.',uncertain:false}},
+      {saving:false,checking:false,problem:{message:'Chưa xác nhận được kết quả. Kiểm tra lại.',uncertain:true}},
+      {saving:false,checking:true,problem:{message:'Chưa xác nhận được kết quả. Kiểm tra lại.',uncertain:true}},
+      {saving:false,checking:false,problem:undefined},
+     ]){
+      Object.assign(a.voucher,state);await a.nextTick();
+      minOpacity=Math.min(minOpacity,Number(getComputedStyle(copy).opacity));
+      for(let i=0;i<15;i++){
+       await new Promise<void>(r=>requestAnimationFrame(()=>r()));
+       if(!same(base,rect(own))||!same(other,rect(peer))||!own.isConnected||!peer.isConnected)errors++;
+       minOpacity=Math.min(minOpacity,Number(getComputedStyle(copy).opacity));
+       const message=row.querySelector('.voucher-action-error');
+       if(message&&message.getBoundingClientRect().top<own.getBoundingClientRect().bottom)errors++;
+      }
+     }
+     return {errors,minOpacity};
+    });
+    expect(voucherGeometry.errors).toBe(0);expect(voucherGeometry.minOpacity).toBeGreaterThanOrEqual(.599);
+    await peer.click();expect(await page.evaluate(()=>((window as any).motionAudit.events.peer))).toBe(1);
+    // Changing the OS accessibility preference mid-animation must cancel and
+    // restore styles immediately, not only on the next page load.
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.phase.value='retry';await a.nextTick()});
+    await context.pages()[0]!.emulateMedia({reducedMotion:'reduce'});
+    await expect.poll(()=>button.locator('.dop-action-copy').evaluate(el=>({opacity:getComputedStyle(el).opacity,transform:getComputedStyle(el).transform,visibility:getComputedStyle(el).visibility}))).toEqual({opacity:'1',transform:'none',visibility:'visible'});
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.phase.value='pending';await a.nextTick()});
+    await expect(button).toHaveAccessibleName('Đang xử lý…');await expect(button).toBeDisabled();
+    await expect(button.locator('.dop-action-copy')).toHaveCSS('transform','none');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.mounted.value=false;await a.nextTick();a.mounted.value=true;await a.nextTick()});
+    await expect(button).toHaveCSS('opacity','1');await expect(button.locator('.dop-action-copy')).toHaveCSS('transform','none');
+    await expect(button).toHaveAccessibleName('Đang xử lý…');
+    results.push(result);
+    if(width===390||width===1440)await page.screenshot({path:testInfo.outputPath('motion-'+width+'.png')});
+   }finally{await context.close();}
+  }
+  const file=testInfo.outputPath('gsap-motion-frames.json');writeFileSync(file,JSON.stringify(results));await testInfo.attach('motion-frames',{path:file,contentType:'application/json'});
+ }finally{await server.close();}
+});
+
+
+test('V1 GSAP shares media and lazy loading, clears inline transform, and does not replay pending progress',async({browser},testInfo)=>{
+ test.setTimeout(120000);
+ const server=await createServer({root,mode:'storefront-v1',server:{host:'127.0.0.1',port:5937,strictPort:true,hmr:false},configFile:root+'vite.config.ts'});
+ await server.listen();
+ try{
+  const results=[];
+  for(const preference of ['no-preference','reduce'] as const){
+   const context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:preference});
+   try{
+    await context.addInitScript(()=>{
+     const original=window.matchMedia.bind(window);
+     const active=new Map<MediaQueryList,Set<unknown>>();
+     (window as any).motionMediaAudit=()=>[...active.values()].reduce((n,set)=>n+set.size,0);
+     window.matchMedia=(q:string)=>{
+      const mq=original(q);if(!q.includes('prefers-reduced-motion'))return mq;
+      const listeners=new Set<unknown>();
+      active.set(mq,listeners);
+      const add=mq.addListener.bind(mq),remove=mq.removeListener.bind(mq);
+      mq.addListener=fn=>{if(fn)listeners.add(fn);add(fn)};
+      mq.removeListener=fn=>{if(fn)listeners.delete(fn);remove(fn)};
+      const addEvent=mq.addEventListener.bind(mq),removeEvent=mq.removeEventListener.bind(mq);
+      mq.addEventListener=((type:string,fn:EventListenerOrEventListenerObject,opts?:AddEventListenerOptions|boolean)=>{if(type==='change')listeners.add(fn);addEvent(type,fn,opts)}) as typeof mq.addEventListener;
+      mq.removeEventListener=((type:string,fn:EventListenerOrEventListenerObject,opts?:EventListenerOptions|boolean)=>{if(type==='change')listeners.delete(fn);removeEvent(type,fn,opts)}) as typeof mq.removeEventListener;
+      return mq;
+     };
+    });
+    const page=await context.newPage();await page.goto('http://127.0.0.1:5937/tests/e2e/fixtures/async-button-motion.html?stress');
+    await page.waitForFunction(()=>!!(window as any).motionAudit);
+    const snapshot=()=>page.evaluate(()=>{
+     const copies=[...document.querySelectorAll<HTMLElement>('.dop-action-copy')];
+     return {listeners:(window as any).motionMediaAudit(),gsapResources:performance.getEntriesByType('resource').filter(e=>/\/gsap(?:\.js|\/)/.test(e.name)).length,transform:copies.filter(c=>getComputedStyle(c).transform!=='none').length,inline:copies.filter(c=>c.style.transform||c.style.opacity||c.style.visibility).length};
+    });
+    const apply=async(phase:string,progress='')=>page.evaluate(async({phase,progress})=>{const a=(window as any).motionAudit;a.phase.value=phase;a.progress.value=progress;await a.nextTick();return [...document.querySelectorAll<HTMLElement>('.dop-action-copy')].filter(c=>c.style.transform||c.style.opacity||c.style.visibility).length}, {phase,progress});
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.count.value=98;await a.nextTick()});
+    await expect(page.locator('.dop-async-button')).toHaveCount(98);
+    await page.waitForLoadState('networkidle');
+    const mounted=await snapshot();expect(mounted.listeners).toBe(1);expect(mounted.gsapResources).toBe(preference==='reduce'?0:1);
+    if(preference==='reduce'){
+     await apply('pending');expect((await snapshot()).inline).toBe(0);
+     await page.emulateMedia({reducedMotion:'no-preference'});
+     await expect.poll(async()=>(await snapshot()).gsapResources).toBe(1);
+     await page.waitForLoadState('networkidle');
+     await expect.poll(async()=>(await snapshot()).listeners).toBe(1);
+    }
+    // Apply a fresh phase, then wait for real GSAP cleanup (not an explicit reset).
+    expect(await apply('retry')).toBeGreaterThan(0);
+    await expect.poll(async()=>(await snapshot()).inline).toBe(0);
+    expect(await apply('pending','Đang tải ảnh 1/4…')).toBeGreaterThan(0);
+    await expect.poll(async()=>(await snapshot()).inline).toBe(0);
+    for(let i=2;i<=4;i++){
+     await apply('pending',`Đang tải ảnh ${i}/4…`);
+     const progress=await snapshot();expect(progress.inline).toBe(0);expect(progress.transform).toBe(0);
+     await expect(page.locator('.dop-async-button').first()).toHaveAccessibleName(`Đang tải ảnh ${i}/4…`);
+    }
+    expect(await apply('success')).toBeGreaterThan(0);
+    await expect.poll(async()=>(await snapshot()).inline).toBe(0);
+    const completed=await snapshot();expect(completed.transform).toBe(0);expect(completed.listeners).toBe(1);
+    await apply('retry');await page.emulateMedia({reducedMotion:'reduce'});
+    await expect.poll(async()=>(await snapshot()).inline).toBe(0);
+    await page.evaluate(async()=>{const a=(window as any).motionAudit;a.count.value=0;await a.nextTick()});
+    const removed=await snapshot();expect(removed.listeners).toBe(0);expect(removed.inline).toBe(0);
+    results.push({preference,mounted,completed,removed});
+   }finally{await context.close()}
+  }
+  const file=testInfo.outputPath('gsap-runtime-audit.json');writeFileSync(file,JSON.stringify(results));await testInfo.attach('gsap-runtime-audit',{path:file,contentType:'application/json'});
+ }finally{await server.close()}
 });

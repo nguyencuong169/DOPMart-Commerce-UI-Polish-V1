@@ -1,0 +1,28 @@
+<!doctype html><html lang="vi" data-storefront-design="v1"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Smart Button motion fixture</title><style>
+/* The peer belongs to the action row, independent of inline status nodes.
+   VoucherActionButton renders a fragment (button + optional error). */
+[data-motion-row] > .dop-async-button { grid-column:1; grid-row:1; }
+[data-motion-row] > button[data-motion-peer] { grid-column:2; grid-row:1; }
+[data-motion-row] > .voucher-action-error { grid-column:1/-1; grid-row:2; margin:0; }
+</style></head><body><main id="app" class="storefront-layout"></main>
+<script type="module">
+import {createApp,h,reactive,ref,nextTick} from 'vue';
+import DopAsyncButton from '../../../src/components/common/DopAsyncButton.vue';
+import AuthSubmitButton from '../../../src/components/common/AuthSubmitButton.vue';
+import VoucherActionButton from '../../../src/components/deals/VoucherActionButton.vue';
+import '@storefront-design.css';
+const phases=['idle','pending','waiting','checking','success','redirecting','next','retry','recovery','error'];
+const labels={idle:'Thực hiện',pending:'Đang xử lý…',waiting:'Chờ xác nhận…',checking:'Đang kiểm tra…',success:'Hoàn tất',redirecting:'Đang chuyển hướng…',next:'Tiếp tục',retry:'Thử lại',recovery:'Kiểm tra lại',error:'Có lỗi'};
+const phase=ref('idle'),auth=ref('idle'),mounted=ref(true),count=ref(0),progress=ref('');
+const stress=new URLSearchParams(location.search).has('stress');
+const voucher=reactive({saving:false,checking:false,isSaved:false,problem:undefined});
+const events=reactive({button:0,auth:0,submit:0,save:0,use:0,check:0,peer:0});
+window.motionAudit={phase,auth,voucher,mounted,events,phases,labels,count,progress,nextTick};
+const row=(key,child)=>h('section',{'data-motion-row':key,style:{display:'grid',gridTemplateColumns:'minmax(0,1fr) 44px',alignItems:'center',gap:'8px',minWidth:0,padding:'12px'}},
+ [child,h('button',{type:'button',class:'btn-secondary',style:{width:'44px',height:'44px'},'data-motion-peer':key,'aria-label':'Peer '+key,onClick:()=>events.peer++},'·')]);
+createApp({render:()=>stress?h('div',{style:{display:'grid',gridTemplateColumns:'repeat(4,minmax(0,1fr))',gap:'4px'}},Array.from({length:count.value},(_,i)=>h(DopAsyncButton,{key:i,label:progress.value||labels[phase.value],phase:phase.value,phaseLabels:labels,reserveLabels:['Đang tải ảnh 1/4…','Đang tải ảnh 4/4…'],live:true,icon:'arrow',class:'btn-primary'}))):h('div',{style:{width:'min(100%,560px)',margin:'24px auto'}},[
+ mounted.value?row('async',h(DopAsyncButton,{label:labels[phase.value],phase:phase.value,phaseLabels:labels,lockWidth:true,live:true,icon:'arrow',class:'btn-primary',onClick:()=>events.button++})):null,
+ row('auth',h('form',{onSubmit:e=>{e.preventDefault();events.submit++}},[h(AuthSubmitButton,{mode:'login',state:auth.value,class:'commerce-auth-submit',onClick:()=>events.auth++})])),
+ row('voucher',h(VoucherActionButton,{target:{code:'TEST5'},issuer:'DOP Mart',isSaved:voucher.isSaved,saving:voucher.saving,checking:voucher.checking,problem:voucher.problem,onSave:()=>events.save++,onUse:()=>events.use++,onCheck:()=>events.check++}))
+])}).mount('#app');
+</script></body></html>

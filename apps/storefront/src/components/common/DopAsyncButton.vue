@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, type FunctionalComponent } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, type FunctionalComponent } from 'vue';
+import type { gsap } from 'gsap';
 import { AlertCircle, ArrowRight, Check, KeyRound, LoaderCircle, RotateCw, Search, ShoppingCart, Plus, Trash2, Copy } from '@lucide/vue';
 import type { AsyncActionPhase } from '../../composables/useAsyncAction';
+import { subscribeAsyncButtonMotion } from '../../composables/asyncButtonMotion';
 
 defineOptions({ inheritAttrs: false });
 // Preserve a direct button (and the existing direct-child CSS) unless a live
@@ -35,6 +37,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ click: [event: MouseEvent] }>();
 const slots = defineSlots<{ default?(): unknown; icon?(): unknown }>();
 const button = ref<HTMLButtonElement>();
+const motionCopy = ref<HTMLElement>();
 defineExpose({ focus: (options?: FocusOptions) => button.value?.focus(options) });
 
 const isBusy = computed(() => ['pending', 'waiting', 'checking', 'redirecting'].includes(props.phase));
@@ -64,6 +67,63 @@ const candidates = computed(() => reserveWidth.value ? uniqueLabels([
 ]) : []);
 const mobileCandidates = computed(() => separateMobile.value && reserveWidth.value
   ? uniqueLabels([props.mobileLabel, ...(props.reserveMobileLabels ?? [])]) : []);
+// Scope motion to the visual copy. Native button state, measuring grid,
+// accessible name and live region update synchronously, independent of GSAP.
+let unsubscribeMotion: (() => void) | undefined;
+let stopMotionWatch: (() => void) | undefined;
+let transition: gsap.Context | undefined;
+function stopTransition() {
+  const previous = transition;
+  transition = undefined;
+  previous?.revert();
+}
+onMounted(() => {
+  if (!v1 || !button.value) return;
+  unsubscribeMotion = subscribeAsyncButtonMotion(engine => {
+    stopMotionWatch?.();
+    stopMotionWatch = undefined;
+    stopTransition();
+    if (!engine) return;
+    stopMotionWatch = watch(
+      [() => props.phase, () => props.label, () => props.mobileLabel],
+      ([phase], [previousPhase]) => {
+        // Progress copy (e.g. "Đang tải ảnh 2/4…") should not restart a
+        // transition while the same request is already in flight.
+        if (phase === previousPhase && isBusy.value) return;
+        stopTransition();
+        const copy = motionCopy.value;
+        if (!copy || !button.value) return;
+        const context = engine.context(() => {
+          const timeline = engine.timeline({ defaults: { duration: 0.22, ease: 'power2.out' } });
+          timeline.fromTo(copy, { autoAlpha: 0.6, y: 6 }, { autoAlpha: 1, y: 0 }, 0);
+          if (phase !== previousPhase && (phase === 'error' || phase === 'retry')) {
+            timeline.to(copy, { keyframes: [
+              { x: -3, duration: 0.045 },
+              { x: 4, duration: 0.055 },
+              { x: -2, duration: 0.05 },
+              { x: 0, duration: 0.07 },
+            ], ease: 'power2.out' }, 0);
+          }
+          // The copy has no authored inline motion values. Clear just these
+          // GSAP properties at the end, without replaying a completed tween
+          // through context.revert() in the ticker's completion callback.
+          timeline.set(copy, { clearProps: 'transform,opacity,visibility' }, 0.22);
+          timeline.eventCallback('onComplete', () => {
+            if (transition === context) transition = undefined;
+          });
+        }, button.value);
+        transition = context;
+      },
+      { flush: 'post' },
+    );
+  });
+});
+onUnmounted(() => {
+  unsubscribeMotion?.();
+  stopMotionWatch?.();
+  stopTransition();
+});
+
 function onClick(event: MouseEvent) {
   if (locked.value) { event.preventDefault(); return; }
   emit('click', event);
@@ -84,7 +144,7 @@ function onClick(event: MouseEvent) {
         <span v-for="candidate in mobileCandidates" :key="'mobile:'+candidate" class="dop-action-ghost dop-action-mobile-ghost" :data-label="candidate" aria-hidden="true">
           <span v-if="hasGhostIcon" class="dop-action-ghost-icon" />
         </span>
-        <span class="dop-action-copy dop-action-active">
+        <span ref="motionCopy" class="dop-action-copy">
           <template v-if="iconAtStart">
             <slot v-if="customIcon" name="icon" />
             <component v-else-if="iconComponent" :is="iconComponent" :size="18" aria-hidden="true" class="dop-action-icon" />

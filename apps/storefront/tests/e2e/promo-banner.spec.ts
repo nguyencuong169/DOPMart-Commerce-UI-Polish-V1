@@ -303,3 +303,37 @@ for(const lostResponse of [false,true]) test('Home Reward voucher saves via shar
   await expect(band.getByRole('button',{name:'Sử dụng DOP10'})).toBeVisible();
   expect(writes).toBe(1);
 });
+
+for(const width of [390,1440])test('Home Reward GSAP save keeps CTA geometry and locks a slow request '+width,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','reward-fixture'));
+  let writes=0,saved=false,release!:()=>void;
+  const gate=new Promise<void>(r=>release=r);
+  await page.route('**/api/commerce/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/saved-vouchers/DOP10')&&route.request().method()==='PUT'){writes++;await gate;saved=true;return route.fulfill({json:{ok:true}});}
+    if(path.endsWith('/saved-vouchers'))return route.fulfill({json:saved?[{promotionCode:'DOP10'}]:[]});
+    if(path.endsWith('/voucher-catalog'))return route.fulfill({json:{offers:[{...promotions[3],status:'available',endsAt:null,saved}]}});
+    if(path.endsWith('/profile'))return route.fulfill({json:{id:'reward-qa',name:'QA',email:'qa@example.test'}});
+    if(path.endsWith('/notifications'))return route.fulfill({json:{items:[],unreadCount:0}});
+    if(path.endsWith('/prepaid/plans'))return route.fulfill({json:giftPlans});
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/?ui=v1');const button=page.locator('#home-voucher-break .reward-save');
+  await expect(button).toBeEnabled();await button.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
+  await page.waitForTimeout(400);
+  const widthBefore=(await button.boundingBox())!.width;
+  await page.screenshot({path:testInfo.outputPath('home-reward-before-'+width+'.png')});
+  try{
+    await button.click();await expect(button).toHaveAttribute('data-phase','pending');await expect(button).toBeDisabled();
+    await expect.poll(()=>writes).toBe(1);await button.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click()});
+    expect(writes).toBe(1);expect(Math.abs((await button.boundingBox())!.width-widthBefore)).toBeLessThanOrEqual(1);
+    await page.screenshot({path:testInfo.outputPath('home-reward-pending-'+width+'.png')});
+  }finally{release()}
+  await expect(button).toHaveAttribute('data-phase','success');await expect(button).toBeDisabled();
+  await page.screenshot({path:testInfo.outputPath('home-reward-success-'+width+'.png')});
+  await expect(button).toHaveAttribute('data-phase','next');await expect(button).toBeEnabled();
+  await expect.poll(()=>button.locator('.dop-action-copy').evaluate((el:HTMLElement)=>el.style.transform||el.style.opacity||el.style.visibility)).toBe('');
+  expect(Math.abs((await button.boundingBox())!.width-widthBefore)).toBeLessThanOrEqual(1);expect(writes).toBe(1);
+  await page.screenshot({path:testInfo.outputPath('home-reward-next-'+width+'.png')});
+});

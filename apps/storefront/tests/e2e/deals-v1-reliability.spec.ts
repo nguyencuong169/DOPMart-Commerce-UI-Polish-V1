@@ -80,6 +80,25 @@ test('V1 lost voucher request never claims success and only explicit retry write
   await expect(page.getByRole('button',{name:'Đã lưu GOOD',exact:true})).toBeDisabled();
   expect(f.writes()).toBe(2);
 });
+for(const width of [390,1366])test('V1 voucher error occupies its own row without displacing action controls '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'no-preference'});
+  await fixture(page,{signedIn:true,dropFirstRequest:true});await page.goto('/deals?ui=v1');
+  const button=save(page,'GOOD'),peer=save(page,'SOON');
+  await expect(button).toBeEnabled();await expect(peer).toBeEnabled();await page.evaluate(()=>document.fonts.ready);
+  const before=await button.boundingBox(),peerBefore=await peer.boundingBox();
+  await button.click();
+  const check=page.getByRole('button',{name:'Kiểm tra lại GOOD',exact:true});
+  // The card locator uses a phase-independent selector after the label changes.
+  const affected=page.locator('.voucher-ticket').filter({has:check});
+  const alert=affected.locator('.voucher-action-error');
+  await expect(alert).toBeVisible();await expect(check).toBeEnabled();await expect(peer).toBeEnabled();
+  const after=await check.boundingBox(),peerAfter=await peer.boundingBox(),error=await alert.boundingBox();
+  expect(before&&after&&peerBefore&&peerAfter&&error).toBeTruthy();
+  expect(Math.abs(before!.width-after!.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(peerBefore!.width-peerAfter!.width)).toBeLessThanOrEqual(1);
+  expect(error!.y).toBeGreaterThanOrEqual(after!.y+after!.height-1);
+  await expect(peer).toHaveAttribute('data-phase','idle');
+});
 test('V1 local expiry removes stale voucher even when server refresh fails',async({page})=>{
   const now=Date.now(),end=new Date(now+60000).toISOString();
   await page.clock.install({time:new Date(now)});

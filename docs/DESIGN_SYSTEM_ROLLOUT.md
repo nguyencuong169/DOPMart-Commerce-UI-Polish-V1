@@ -12,7 +12,7 @@
 | Design System & Structure Rules | `docs/DESIGN_SYSTEM_RULES.md` | `DONE` | Migration Map 1-1, Max 1 `btn-primary`, Single Main Card Layout, Breadcrumbs Placement, Form UI Kit & Validation |
 | Async State Machine Core | `apps/storefront/src/composables/useAsyncAction.ts` | `DONE` | Synchronous latch chống double-click, `contextKey` guard, `success -> redirecting`, phân loại `recovery` / `retry` |
 | Cart Optimistic Preview Core | `apps/storefront/src/composables/useCartActionScope.ts` | `DONE` | Preview `optimisticQty` & `pendingSide` theo `lineKey` không ghi đè sớm `commerce.cart`, tự rollback khi lỗi |
-| Base Smart Async Button | `apps/storefront/src/components/common/DopAsyncButton.vue` | `DONE` | CSS Grid Label Stack (`lockWidth` cả Desktop & Mobile), external `aria-live`, không remount `:key` |
+| Base Smart Async Button | `apps/storefront/src/components/common/DopAsyncButton.vue` | `DONE` | CSS Grid Label Stack (`lockWidth` cả Desktop & Mobile), external `aria-live`, không remount `:key`; GSAP 220ms, opacity 60–100% cho copy V1, giữ nguyên phase/geometry, shared media/loader và dọn inline khi kết thúc, giảm motion theo OS |
 | Base Smart Stepper | `apps/storefront/src/components/common/QuantitySelector.vue` | `DONE` | `pendingSide` spinner đúng phía vừa bấm, `displayValue`, `tabular-nums`, giữ focus bàn phím |
 | Cart Read Recovery Notice | `apps/storefront/src/components/common/CartReadNotice.vue` | `DONE` | Nâng cấp sang `DopAsyncButton` khóa `lockWidth` (`Tải lại giỏ hàng` ↔ `Đang tải lại…`) |
 | Smart Add-to-Cart Button (Giai đoạn 2) | `apps/storefront/src/components/common/SmartCartButton.vue` | `DONE` | Morph `Thêm vào giỏ` ↔ stepper `[- 1 +]` / `summary`, khóa `--v1-cart-slot-width` & focus continuity |

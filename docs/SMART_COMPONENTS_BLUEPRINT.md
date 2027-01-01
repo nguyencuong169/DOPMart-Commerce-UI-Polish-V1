@@ -17,7 +17,7 @@
     - Bề mặt & viền: `--commerce-paper`, `--commerce-neutral`, `--commerce-line`, `--commerce-control-line`, `--commerce-field-line`, `--commerce-ink`, `--commerce-muted`, `--v1-surface`, `--v1-border-strong`, `--v1-ink`, `--v1-muted`.
     - Ngữ nghĩa trạng thái: `--success`, `--commerce-success`, `--commerce-success-bg`, `--commerce-success-line`, `--error`, `--v1-error-ink`.
     - Hình học & motion: `--commerce-touch` (`44px`), `--commerce-control-radius`, `--commerce-card-radius`, `--commerce-caption-size`, `--radius-pill`, `--space-1`..`--space-6`, `--v1-quantity-hit`, `--v1-quantity-dot`, `--v1-quantity-track`, `--v1-quantity-count`, `--motion-fast` (`100ms`), `--motion-base` (`150ms`), `--motion-normal` (`200ms`), `--motion-slow` (`300ms`), `--ease-out`.
-  - Mọi animation bắt buộc có `@media (prefers-reduced-motion: reduce) { ... animation: none !important; transition: none !important; }`.
+  - Mọi animation CSS bắt buộc có `@media (prefers-reduced-motion: reduce) { ... animation: none !important; transition: none !important; }`; motion JavaScript phải có `matchMedia` và dọn animation khi preference thay đổi/unmount.
   - **Seller CSS isolation:** Cấm `<style>` block và `.css` import trong `apps/storefront/src/components/seller/*.vue`.
   - **Touch target:** Mọi nút tương tác trên mobile `<768px` (và các nút `QuantitySelector` / `SmartCartButton` V1 ở mọi breakpoint) phải đạt `>= 44×44px`.
   - **Multi-design guard:** Bảo vệ hành vi riêng V1/V2/V3 bằng `__STOREFRONT_DESIGN__` (`'v1' | 'v2' | 'v3'`). Không làm hỏng giao diện V2/V3 hay `prototypes/storefront-v43/`.
@@ -167,6 +167,8 @@ export function useCartActionScope(): CartActionScope;
 ---
 
 #### 1.3 `MODIFY` `apps/storefront/src/components/common/DopAsyncButton.vue`
+
+> **Motion V1 (GSAP):** Giữ nguyên native button, phase/business guards, measuring grid và live region. Chỉ animate lớp `.dop-action-copy` bằng timeline 220ms, `power2.out`, `y: 6 → 0`, `autoAlpha: 0.60 → 1` để label vẫn đọc được và tránh nhấp nháy khi request nhanh; tên accessible không biến mất ở frame đầu; lỗi/retry rung ngang 3–4px một lần. CSS spinner/pulse/sweep độc lập vẫn biểu thị trạng thái chờ. Không thêm transition vào copy, không animate width/height/position hoặc trì hoãn cập nhật phase. GSAP tải chunk riêng sau mount V1 chỉ khi cho phép motion; dùng chung một matchMedia/loader, mỗi phase mới revert tween cũ và timeline hoàn tất tự clearProps transform/opacity/visibility; tiến độ cùng phase đang chạy không restart. Cleanup khi unmount hoặc chuyển reduced motion. V2/V3 không kích hoạt GSAP.
 - **Files cần đọc kèm:**
   - `apps/storefront/src/components/common/DopAsyncButton.vue`
   - `apps/storefront/src/assets/styles/theme/v1-form-controls.css` (dòng 31–78)
@@ -211,7 +213,7 @@ defineExpose({ focus: (options?: FocusOptions) => button.value?.focus(options) }
   - `locked = computed(() => props.disabled || ['pending', 'waiting', 'checking', 'success', 'redirecting'].includes(props.phase))`.
   - `isBusy = computed(() => ['pending', 'waiting', 'checking', 'redirecting'].includes(props.phase))`.
   - Icon mapping: `pending | checking | redirecting` → `LoaderCircle`; `success` → `Check`; `waiting` → `KeyRound`; `retry` → `RotateCw` (trừ `icon === 'key'`); `recovery` → `Search`; `error` → `AlertCircle`.
-  - **Sửa lỗi remount DOM gây mất nhịp screen reader:** **BỎ** `:key="phase+label"` trên `.dop-action-copy`. Giữ ổn định node `.dop-action-stack > .dop-action-active` và dùng class/data-attribute transition (`data-phase`).
+  - **Sửa lỗi remount DOM gây mất nhịp screen reader:** **BỎ** `:key="phase+label"` trên `.dop-action-copy`. Giữ ổn định node `.dop-action-stack > .dop-action-copy` và dùng class/data-attribute transition (`data-phase`).
   - **Click guard:** Trong handler `onClick(event: MouseEvent)`, nếu `locked.value` thì `event.preventDefault(); return;`; ngược lại `emit('click', event)`.
   - **`live` announcement:** Khi `props.live === true`, bọc button trong `<span class="dop-async-wrap">` (dùng `display: contents` để không ảnh hưởng layout flex/grid của parent!) kèm `<span class="dop-field-sr-only" role="status" aria-live="polite">{{ liveText ?? (isBusy || phase === 'success' || phase === 'error' ? label : '') }}</span>` đặt **bên ngoài** `<button>` (nhiều screen reader bỏ qua cập nhật bên trong button đang `disabled`).
   - **`phaseLabels` + `lockWidth`:** Khi `lockWidth && !iconOnly && phaseLabels` có giá trị, render danh sách `<span class="dop-action-ghost" aria-hidden="true">` chứa mỗi nhãn duy nhất (cộng thêm slot icon placeholder cùng chiều rộng `18px + gap: 8px`) cùng `grid-area: stack` để khóa cứng width ở cả desktop lẫn mobile.
@@ -225,7 +227,7 @@ defineExpose({ focus: (options?: FocusOptions) => button.value?.focus(options) }
 - **Pure CSS Spec (chỉ sửa/bổ sung block `.dop-async-button` dòng 31–74, giữ nguyên `.dop-field` và `.dop-search-field`):**
   - `.dop-async-wrap { display: contents; }`
   - `.dop-action-stack { display: inline-grid; grid-template: "stack" / minmax(0, 1fr); align-items: center; justify-items: center; min-width: 0; }`
-  - `.dop-action-copy { grid-area: stack; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; transition: opacity var(--motion-base) var(--ease-out); }`
+  - `.dop-action-copy { grid-area: stack; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; white-space: nowrap; }`
   - `.dop-action-ghost { grid-area: stack; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; pointer-events: none; }`
   - `.dop-action-ghost-icon { width: 18px; flex: none; }`
   - Trạng thái mới `redirecting` và `error`:
