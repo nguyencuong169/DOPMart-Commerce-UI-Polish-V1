@@ -95,8 +95,8 @@ export default defineConfig({
     },
     {
       name: 'v1-confirmation-regression',
-      testMatch: ['seller-desktop-workspace.spec.ts','cart-v1-reliability.spec.ts','v1-pro-max-wave45.spec.ts'],
-      grep: /V1 lost address create, edit and delete|V1 acknowledged address mutations|V1 address reviewed edit|V1 committed cancellation lost response|V1.*desktop keeps the filtered row|V1.*desktop stock writes once|V1 mobile stock sheet|V1.*seller decision modal|V1 Wave 4-5: Classifieds confirms comment deletion|V1 cart group entry duration|V1 cart remove shows pending|V1 account common fields|V1 account highlights one next action|V1 seller dropdowns match common controls|V1 invalid gift code|V1 seller import preview\/commit|homepage group creation can recover|GRP-02 homepage pending create|V3 homepage links to the shared hub/,
+      testMatch: ['seller-desktop-workspace.spec.ts','cart-v1-reliability.spec.ts','v1-pro-max-wave45.spec.ts','v1-pro-max-wave123.spec.ts'],
+      grep: /V[13] Classifieds route-leave confirmation|V1 lost address create, edit and delete|V1 acknowledged address mutations|V1 address reviewed edit|V1 committed cancellation lost response|V1.*desktop keeps the filtered row|V1.*desktop stock writes once|V1 mobile stock sheet|V1.*seller decision modal|V1 Wave 4-5: Classifieds confirms comment deletion|V1 cart group entry duration|V1 cart remove shows pending|V1 account common fields|V1 account highlights one next action|V1 seller dropdowns match common controls|V1 invalid gift code|V1 seller import preview\/commit|homepage group creation can recover|GRP-02 homepage pending create|V3 homepage links to the shared hub/,
       grepInvert: /V3.*seller decision modal/,
     },
     ...[1440,390,320].map(width => ({

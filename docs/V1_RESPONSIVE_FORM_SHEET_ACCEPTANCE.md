@@ -38,7 +38,7 @@ Baseline: master `a4b01f44`. Phạm vi: 17 page Vue, kể cả route đăng ký/
 
 ## Biên giới của component
 
-Modal hiện còn trực tiếp trong `MobileBnav`, `CustomerNav`, `MobileDrawer`, `NotificationInbox`: menu/read-only inbox; `V1ConfirmationDialog`, `GroupReadyDialog`, `SellerDiscardDialog`, `SellerRulesDialog`: xác nhận/hướng dẫn; `HomeConnectPostDialog`: hologram có hover mode; `ClassifiedFeed`, `ProductDetailPage`: lightbox/leave; `ProductCard`: anchored unit picker. SellerConsolePage còn nhánh legacy native riêng V2/V3, không dùng V1. Các component AccountModal/CartModal legacy không được import trong route/app hiện hành; runtime openCouponModal chuyển đến account vouchers. Không ép dùng form sheet để thay đổi UX đã duyệt.
+Modal hiện còn trực tiếp trong `MobileBnav`, `CustomerNav`, `MobileDrawer`, `NotificationInbox`: menu/read-only inbox; `V1ConfirmationDialog`, `GroupReadyDialog`, `SellerDiscardDialog`, `SellerRulesDialog`: xác nhận/hướng dẫn; `HomeConnectPostDialog`: hologram có hover mode; `ClassifiedFeed`, `ProductDetailPage`: lightbox; route-leave V1 uses V1ConfirmationDialog and legacy V3 stays separate; `ProductCard`: anchored unit picker. SellerConsolePage còn nhánh legacy native riêng V2/V3, không dùng V1. Các component AccountModal/CartModal legacy không được import trong route/app hiện hành; runtime openCouponModal chuyển đến account vouchers. Không ép dùng form sheet để thay đổi UX đã duyệt.
 
 Tổng nhóm đủ điều kiện: **5 page** (Catalog, Orders, Gift, Seller, Account); **7 host dùng component chung**; **12 page** còn lại không có form-sheet tương đương. Runtime status phải dựa vào log thực tế, không coi kiểm kê mã nguồn là kiểm thử.
 
@@ -57,3 +57,21 @@ Tổng nhóm đủ điều kiện: **5 page** (Catalog, Orders, Gift, Seller, Ac
 - [x] Acceptance: cancel/Escape/backdrop, busy and offline guards, authoritative success/error, rapid reopen, release of native top layer, focus restoration, reduced motion, mobile/desktop, no stale GSAP inline styles or extra API writes; verify group V3 is unchanged.
 
 - Verification: Chromium 390/1440 and responsive cases; 181 initial regression passes, 7 version-specific skips, 2 failed cases resolved by final retest (13/13); 760 storefront unit tests. Frame sample observed 46 frames in 750 ms, max gap 17 ms in one run; concurrent-load samples varied. No real-device or production DB test.
+
+
+### Kiểm kê dùng chung popup xác nhận Storefront V1 (2027-01-02)
+
+| Bề mặt | Popup xác nhận | Common |
+| --- | --- | --- |
+| Account | Xóa địa chỉ | V1ConfirmationDialog |
+| GroupOrder | Hủy/rời nhóm, xác nhận đã hủy, xóa thành viên | V1ConfirmationDialog (3) |
+| GroupOrder | Chốt món | GroupReadyDialog (1) |
+| Gift | Hủy yêu cầu / đổi liên kết nhận quà | V1ConfirmationDialog (1 host) |
+| Seller | Bỏ nháp; cập nhật trạng thái phần đơn | V1ConfirmationDialog (2) |
+| Rao vặt | Bỏ sửa bài; xóa bài; xóa bình luận; rời trang có nháp/ảnh chưa lưu | V1ConfirmationDialog (4) |
+
+12/12 vị trí popup xác nhận trên 17 page và 97 component dùng hai common native dialogs. Bảo toàn hệ điều hành browser beforeunload cho reload/đóng tab; không thay modal form, menu, chọn quy cách, lightbox, hologram, inbox và quy định gian hàng. V2/V3 dùng pattern hiện hành. Route leave giải quyết đúng một Promise, yêu cầu điều hướng mới hủy yêu cầu cũ, giữ nguyên nháp khi cancel/Escape/backdrop và không ghi API. Confirm rời trang có thể tháo modal ngay khi route unmount; không giữ top layer trên trang đích chỉ để hoàn tất hiệu ứng.
+
+Đối chiếu V3 baseline: popup cũ không dismiss khi click backdrop ở desktop; hành vi này có sẵn trước bản V1 và không được thay đổi trong phạm vi này. V3 được kiểm chứng riêng bằng Hủy/Escape/Xác nhận. V1 phải dismiss backdrop, kể cả khi mất mạng, và không còn popup route-leave legacy.
+
+Kết quả đợt đồng bộ cuối: 3/3 ca route-leave (V1 390/1280, V3 1280), 77/77 regression Rao vặt + nhóm V1/V3, 761 unit. Route-leave test nằm trong project Visual QA v1-confirmation-regression (3 ca được phát hiện khi --list). Xác minh bỏ/sửa nháp, ảnh local, hủy/Escape/backdrop ngoại tuyến, focus trap, điều hướng thay thế và đúng một lần xác nhận; không phát sinh ghi API. Browser dùng fixture, không phải production.

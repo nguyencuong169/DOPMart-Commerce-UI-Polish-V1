@@ -607,10 +607,12 @@ const wouldLose = () => redesignedBoard && formOpen.value && (editing.value ? ed
 watch(draft, () => { if (redesignedBoard && formOpen.value && !editing.value && !saving.value) saveDraft(draftOwner(), draft); });
 const leaveDialogEl = ref<HTMLDialogElement | null>(null);
 const leavePrompt = ref('');
+const leaveOpen = ref(false);
 let resolveLeave: ((allow: boolean) => void) | null = null;
 function answerLeave(allow: boolean) {
   const done = resolveLeave;
   resolveLeave = null;
+  leaveOpen.value = false;
   if (leaveDialogEl.value?.open) leaveDialogEl.value.close();
   done?.(allow);
 }
@@ -621,11 +623,22 @@ onUnmounted(() => {
   answerLeave(false);
 });
 onBeforeRouteLeave(() => {
-  if (!wouldLose()) return true;
+  if (!wouldLose()) {
+    if (v1Board && resolveLeave) answerLeave(false);
+    return true;
+  }
   leavePrompt.value = editing.value
     ? 'Bài đang sửa chưa lưu. Thay đổi sẽ mất nếu bạn rời trang.'
     : 'Ảnh đã chọn sẽ không được giữ trong nháp nếu bạn rời trang.';
   return new Promise<boolean>(resolve => {
+    if (v1Board) {
+      // A second navigation (including browser Back) supersedes the first
+      // guard. Never leave an earlier promise unresolved or confirm twice.
+      resolveLeave?.(false);
+      resolveLeave = resolve;
+      leaveOpen.value = true;
+      return;
+    }
     resolveLeave = resolve;
     void nextTick(() => {
       if (leaveDialogEl.value && !leaveDialogEl.value.open) leaveDialogEl.value.showModal();
@@ -2078,7 +2091,10 @@ function askDeleteComment(postId: string, id: string) {
         </template>
       </template>
     </dialog>
-    <dialog ref="leaveDialogEl" class="cf-leave-dialog" aria-labelledby="cf-leave-title" aria-describedby="cf-leave-desc"
+    <V1ConfirmationDialog v-if="v1Board" :open="leaveOpen" title="Rời trang khi chưa lưu?"
+      :message="leavePrompt" tone="danger" confirm-label="Rời trang" cancel-label="Ở lại chỉnh sửa"
+      @confirm="answerLeave(true)" @cancel="answerLeave(false)" />
+    <dialog v-else ref="leaveDialogEl" class="cf-leave-dialog" aria-labelledby="cf-leave-title" aria-describedby="cf-leave-desc"
       @cancel.prevent="answerLeave(false)" @click.self="answerLeave(false)">
       <div class="cf-leave-panel">
         <h2 id="cf-leave-title">Rời trang khi chưa lưu?</h2>

@@ -177,7 +177,7 @@ test('V1 Guest Checkout delays phone error until blur and surfaces missing deliv
   await expect(page.locator('#guest-phone-error')).toBeVisible();
 });
 
-test('V1 Classifieds uses native <dialog> instead of window.confirm on unsaved edit route leave', async ({ page }) => {
+for(const {design,width} of [{design:'v1',width:390},{design:'v1',width:1280},{design:'v3',width:1280}]) test(`${design.toUpperCase()} Classifieds route-leave confirmation ${width}`, async ({ page, context }) => {
   const now = Date.now();
   const ownPost = {
     id: 'post-own-1',
@@ -201,7 +201,7 @@ test('V1 Classifieds uses native <dialog> instead of window.confirm on unsaved e
     images: [],
   };
 
-  let nativeDialogTriggered = false;
+  let nativeDialogTriggered = false, writes = 0;
   page.on('dialog', d => {
     nativeDialogTriggered = true;
     void d.dismiss();
@@ -210,14 +210,16 @@ test('V1 Classifieds uses native <dialog> instead of window.confirm on unsaved e
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'qa-v1-cf'));
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if(path.includes('/classifieds') && ['POST','PUT','PATCH','DELETE'].includes(route.request().method())) writes++;
     if (path.endsWith('/classifieds')) return route.fulfill({ json: { entries: [ownPost], mine: [ownPost], hiddenCount: 0 } });
     if (path === '/api/commerce/profile') return route.fulfill({ json: { id: 'u1', name: 'Trần Minh', email: 'minh@example.test' } });
     if (path.endsWith('/notifications')) return route.fulfill({ json: { items: [], unreadCount: 0 } });
     return route.fulfill({ json: [] });
   });
 
-  await page.setViewportSize({ width: 1280, height: 844 });
-  await page.goto('/rao-vat?ui=v1');
+  await page.setViewportSize({ width, height: 844 });
+  await page.emulateMedia({reducedMotion:width<768?'reduce':'no-preference'});
+  await page.goto('/rao-vat?ui='+design);
   const post = page.locator('#cf-post-post-own-1');
   await expect(post).toBeVisible();
   const overflow = post.locator('.cf-overflow > button');
@@ -225,17 +227,86 @@ test('V1 Classifieds uses native <dialog> instead of window.confirm on unsaved e
   await post.getByRole('button', { name: /Sửa/ }).click();
   await page.getByLabel('Tiêu đề').fill('Bàn phím cơ mini đã sửa tiêu đề');
 
-  await page.locator('header.commerce-header').getByRole('link', { name: 'Sản phẩm', exact: true }).click();
-  const leaveDialog = page.getByRole('dialog', { name: 'Rời trang khi chưa lưu?' });
-  await expect(leaveDialog).toBeVisible();
+  const draftTitle=page.getByLabel('Tiêu đề');
+  const nav=width<768 ? page.locator('.mobile-bnav').getByRole('link',{name:'Sản phẩm',exact:true})
+    : page.getByRole('link',{name:'Sản phẩm',exact:true}).first();
+  const leaveDialog=page.getByRole('dialog',{name:'Rời trang khi chưa lưu?'});
+  const physical=page.locator(design==='v1'?'.v1-confirmation-dialog':'.cf-leave-dialog');
+  async function openLeave(){
+    await nav.focus();await nav.click();
+    await expect(leaveDialog).toBeVisible();
+    await expect(leaveDialog.getByRole('button',{name:'Ở lại chỉnh sửa'})).toBeFocused();
+    await expect(leaveDialog).toHaveClass(design==='v1'?/v1-confirmation-dialog/:/cf-leave-dialog/);
+    expect(nativeDialogTriggered||writes>0).toBe(false);
+  }
+  async function verifyStayed(){
+    if(design==='v1')await expect(physical).toHaveCount(0);
+    else await expect(physical).not.toBeVisible();
+    await expect(page).toHaveURL(/rao-vat/);
+    await expect(draftTitle).toHaveValue('Bàn phím cơ mini đã sửa tiêu đề');
+    if(design==='v1')await expect(nav).toBeFocused();
+    expect(writes).toBe(0);
+  }
+  await openLeave();
+  if(design==='v1'){
+    await expect(leaveDialog).not.toHaveAttribute('data-dialog-preparing',/./);
+    await expect(leaveDialog).not.toHaveAttribute('data-dialog-motion',/./);
+    if(process.env.ROUTE_LEAVE_SHOTS)await page.screenshot({path:process.env.ROUTE_LEAVE_SHOTS+'/after-'+width+'.png'});
+    // Both actions remain reachable via the common focus trap.
+    await page.keyboard.press('Shift+Tab');
+    await expect(leaveDialog.getByRole('button',{name:'Rời trang'})).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(leaveDialog.getByRole('button',{name:'Ở lại chỉnh sửa'})).toBeFocused();
+  }
+  await leaveDialog.getByRole('button',{name:'Ở lại chỉnh sửa'}).click();await verifyStayed();
+  await openLeave();
+  await page.keyboard.press('Escape');await verifyStayed();
+  if(design==='v1'){
+    await openLeave();
+    if(width<768)await context.setOffline(true);
+    await page.mouse.click(3,3);await verifyStayed();
+    if(width<768)await context.setOffline(false);
+  }
+  // V3's legacy backdrop is not dismissible on the original master.
+  // Keep its existing button/Escape/confirm behavior; this task is V1 only.
+  await openLeave();
+  if(design==='v1' && width>=768){
+    // Programmatic navigation can supersede a pending route guard even while
+    // the native top layer blocks physical clicks behind the dialog.
+    await page.getByRole('link',{name:'Ưu đãi',exact:true}).first().evaluate((link:HTMLElement)=>link.click());
+    await expect(physical).toHaveCount(1);
+  }
+  const historyBefore=await page.evaluate(()=>history.length);
+  await leaveDialog.getByRole('button',{name:'Rời trang',exact:true}).click();
+  await expect(page).toHaveURL(design==='v1'&&width>=768?/deals/:/products/);
+  await expect(page.locator('.cf-leave-dialog[open], .v1-confirmation-dialog[open]')).toHaveCount(0);
+  expect(await page.evaluate(()=>history.length)).toBe(historyBefore+1);
+  expect(writes).toBe(0);
   expect(nativeDialogTriggered).toBe(false);
-
-  await leaveDialog.getByRole('button', { name: 'Ở lại chỉnh sửa' }).click();
-  await expect(leaveDialog).toBeHidden();
-  await expect(page).toHaveURL(/\/rao-vat/);
-
-  await page.locator('header.commerce-header').getByRole('link', { name: 'Sản phẩm', exact: true }).click();
-  await expect(leaveDialog).toBeVisible();
-  await leaveDialog.getByRole('button', { name: 'Rời trang' }).click();
-  await expect(page).toHaveURL(/\/products/);
+  if(design==='v1' && width>=768){
+    // New-post text is auto-saved; an unuploaded local image still needs a
+    // warning. Cancel preserves both, confirm discards only the local image.
+    await page.goBack();await expect(page).toHaveURL(/rao-vat/);
+    await page.getByRole('button',{name:'Đăng bài',exact:true}).first().click();
+    await draftTitle.fill('Nháp mới có ảnh');
+    await page.locator('input.cf-file').setInputFiles({
+      name:'qa.png',mimeType:'image/png',
+      buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64'),
+    });
+    const thumb=page.getByRole('button',{name:'Bỏ ảnh 1'});
+    await expect(thumb).toBeVisible();
+    await openLeave();await expect(leaveDialog).toContainText('Ảnh đã chọn sẽ không được giữ trong nháp');
+    await leaveDialog.getByRole('button',{name:'Ở lại chỉnh sửa'}).click();
+    await expect(physical).toHaveCount(0);
+    await expect(thumb).toBeVisible();await expect(draftTitle).toHaveValue('Nháp mới có ảnh');
+    await openLeave();await leaveDialog.getByRole('button',{name:'Rời trang',exact:true}).click();
+    await expect(page).toHaveURL(/products/);
+    await page.goBack();await expect(page).toHaveURL(/rao-vat/);
+    await page.getByRole('button',{name:'Đăng bài',exact:true}).first().click();
+    await expect(draftTitle).toHaveValue('Nháp mới có ảnh');
+    await expect(thumb).toHaveCount(0);
+    // Text-only draft can now leave without a misleading discard warning.
+    await nav.click();await expect(page).toHaveURL(/products/);
+    await expect(physical).toHaveCount(0);expect(writes).toBe(0);
+  }
 });

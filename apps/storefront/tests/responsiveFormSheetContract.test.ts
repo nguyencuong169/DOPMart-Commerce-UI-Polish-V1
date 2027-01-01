@@ -37,4 +37,25 @@ describe('Storefront V1 responsive form sheet contract', () => {
     ].sort());
   });
 
+  it('keeps the twelve reviewed V1 confirmation hosts on the native common lifecycle', () => {
+    const hostSources = [
+      ['AccountPage.vue', source('AccountPage.vue'), 1],
+      ['GroupOrderPage.vue', source('GroupOrderPage.vue'), 4],
+      ['PrepaidCardsPage.vue', source('PrepaidCardsPage.vue'), 1],
+      ['SellerConsolePage.vue', source('SellerConsolePage.vue'), 2],
+      ['ClassifiedFeed.vue', readFileSync(new URL('../src/components/ClassifiedFeed.vue', import.meta.url),'utf8'), 4],
+    ] as const;
+    for (const [name, text, count] of hostSources) {
+      const uses = [...text.matchAll(/<(?:V1ConfirmationDialog|GroupReadyDialog)\b[^>]*>/g)];
+      expect(uses.length, name).toBe(count);
+      expect(uses.every(match=>match[0].includes(':open=')),name).toBe(true);
+    }
+    const board = hostSources[4][1];
+    expect(board).toMatch(/<V1ConfirmationDialog v-if="v1Board" :open="leaveOpen"/);
+    // V3 retains its original visual contract; the native beforeunload prompt
+    // also remains necessary for an actual browser reload or window close.
+    expect(board).toMatch(/<dialog v-else ref="leaveDialogEl"/);
+    expect(board).toContain("addEventListener('beforeunload', warnUnload)");
+  });
+
 });
