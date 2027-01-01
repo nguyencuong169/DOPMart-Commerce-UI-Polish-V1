@@ -75,3 +75,4 @@ Tổng nhóm đủ điều kiện: **5 page** (Catalog, Orders, Gift, Seller, Ac
 Đối chiếu V3 baseline: popup cũ không dismiss khi click backdrop ở desktop; hành vi này có sẵn trước bản V1 và không được thay đổi trong phạm vi này. V3 được kiểm chứng riêng bằng Hủy/Escape/Xác nhận. V1 phải dismiss backdrop, kể cả khi mất mạng, và không còn popup route-leave legacy.
 
 Kết quả đợt đồng bộ cuối: 3/3 ca route-leave (V1 390/1280, V3 1280), 77/77 regression Rao vặt + nhóm V1/V3, 761 unit. Route-leave test nằm trong project Visual QA v1-confirmation-regression (3 ca được phát hiện khi --list). Xác minh bỏ/sửa nháp, ảnh local, hủy/Escape/backdrop ngoại tuyến, focus trap, điều hướng thay thế và đúng một lần xác nhận; không phát sinh ghi API. Browser dùng fixture, không phải production.
+Dọn 41 dòng CSS legacy route-leave chỉ từng được bundle V1; stylesheet V2/V3 độc lập không chứa selector này. Contract test khóa không tái tạo CSS đó trong V1.

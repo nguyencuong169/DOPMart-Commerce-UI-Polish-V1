@@ -56,6 +56,8 @@ describe('Storefront V1 responsive form sheet contract', () => {
     // also remains necessary for an actual browser reload or window close.
     expect(board).toMatch(/<dialog v-else ref="leaveDialogEl"/);
     expect(board).toContain("addEventListener('beforeunload', warnUnload)");
+    const v1Styles = readFileSync(new URL('../src/assets/styles/pages/classified-feed.css', import.meta.url),'utf8');
+    expect(v1Styles).not.toMatch(/\.cf-leave-(dialog|panel|actions)\b/);
   });
 
 });

@@ -1,7 +1,7 @@
 # Graph Report - repo  (2027-01-02)
 
 ## Corpus Check
-- 1477 files · ~1,471,618 words
+- 1477 files · ~1,471,561 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bf7b53e0`
+- Built from commit: `8bb75446`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -2032,8 +2032,8 @@ Nodes (3): products, Scenario, Write
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `startStorefront()` connect `startStorefront` to `animate`, `ProductPack.vue`, `createNativeCommerce`, `ProductDetailTemplate.vue`, `common/NotificationInbox.vue`, `shelfNavigation.ts`, `storefront/src/services/classifieds.ts`, `session.ts`, `CustomerAuthMethodsController`, `createClassifiedsApi`, `AuthPage.vue`, `ref_node_assert`, `storefront/routes.ts`, `render`, `ref_node_assert`, `classifiedImages.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `Product` connect `storefront/src/types/index.ts` to `design-v3/StageHome.vue`, `stores/catalog.ts`, `OrdersPage.vue`, `ProductDetailPage.vue`, `SiteHeader.vue`, `sessionRevision`, `design-v2/StageHome.vue`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `formatMoney`, `groupShopping.ts`, `runtime/storefront.ts`, `storefront/src/components/ProductCard.vue`, `PartnerMarket.vue`, `useHomeShelves.ts`, `ref_vue`, `GroupOrdersPage.vue`, `groupShopping.ts`, `design-v3/packTone.ts`, `customer.ts`, `home-v1-freshness.spec.ts`, `SmartCartItemCard.vue`, `catalogSnapshot.ts`, `ref_playwright_test`, `guest-checkout-recovery-v1.spec.ts`, `ref_node_url`, `storefront-404-designs.ts`, `ref_node_fs`, `home-visible-card-rows.spec.ts`, `catalog-group2.spec.ts`, `useScrollReveal`, `CartPage.vue`, `deal-studio.spec.ts`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
