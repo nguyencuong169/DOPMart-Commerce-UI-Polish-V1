@@ -535,3 +535,43 @@ test('V1 dialog completes when reduced-motion changes mid-enter',async({page})=>
   await expect(trigger).toBeFocused();
   expect(state.requests).toBe(0);
 });
+
+test('V1 Chốt món is keyboard actionable during entrance and locks a pending request',async({page})=>{
+  const state=await roomFixture(page,true,false);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const trigger=page.getByRole('button',{name:'Xác nhận chọn xong',exact:true});
+  const dialog=page.locator('.group-ready-dialog');
+  // Warm lazy GSAP, then submit before the decorative sequence has finished.
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  let release!:()=>void, attempts=0;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/group-orders/ready-room/ready',async route=>{
+    attempts++;
+    await pending;
+    await route.fallback();
+  });
+  try{
+    await trigger.click();
+    await expect(dialog).toHaveAttribute('data-dialog-motion','enter');
+    const confirm=dialog.getByRole('button',{name:'Chốt món',exact:true});
+    // Focus and activate inside one browser task, so the test does not wait
+    // for a moving ancestor to become stable as locator.click() would.
+    await confirm.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(()=>attempts).toBe(1);
+    await expect(dialog.getByRole('button',{name:'Đang chốt…',exact:true})).toBeDisabled();
+    await expect(dialog.getByRole('button',{name:'Tiếp tục chọn món'})).toBeDisabled();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    expect(attempts).toBe(1);
+  }finally{release();}
+  await expect(dialog).toHaveCount(0);
+  expect(attempts).toBe(1);
+  expect(state.requests).toBe(1);
+});
