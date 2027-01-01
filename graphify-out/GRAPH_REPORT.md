@@ -1,7 +1,7 @@
 # Graph Report - dopmart-snack-arena  (2027-01-01)
 
 ## Corpus Check
-- 1470 files · ~1,454,351 words
+- 1470 files · ~1,454,388 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `28d2c97e`
+- Built from commit: `48f9ec90`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -450,8 +450,8 @@
 2. `createNativeCommerce()` - 154 edges
 3. `sessionRevision()` - 106 edges
 4. `Product` - 97 edges
-5. `go()` - 83 edges
-6. `RequireRoles()` - 83 edges
+5. `RequireRoles()` - 83 edges
+6. `go()` - 83 edges
 7. `search()` - 78 edges
 8. `useSellerConsole()` - 76 edges
 9. `CommerceController` - 71 edges
@@ -2046,7 +2046,7 @@ Cohesion: 0.50
 Nodes (3): bounds, labels, Metric
 
 ## Knowledge Gaps
-- **21 isolated node(s):** `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST`, `DOP_SELLER_CHECKOUT_FIXTURE`, `DOP_PREPAID_FIXTURE` (+16 more)
+- **21 isolated node(s):** `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE` (+16 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6835 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **66 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -2054,15 +2054,15 @@ Nodes (3): bounds, labels, Metric
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `resolveSaleUnit()` connect `@nestjs/common` to `commerce.controller.ts`, `CommerceController`, `PartnerStoreAdminController`, `combo.controller.ts`, `smallestHomeUnit`, `rebuy.ts`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST` to the rest of the system?**
+- **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.0632996632996633 - nodes in this community are weakly interconnected._
 - **Why does `Product` connect `storefront/src/types/index.ts` to `formatMoney`, `customer.ts`, `ProductDetailPage.vue`, `SiteHeader.vue`, `groupShopping.ts`, `CheckoutEntryPage.vue`, `stores/catalog.ts`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `design-v2/StageHome.vue`, `GroupOrderBanner.vue`, `PartnerMarket.vue`, `storefront/src/components/ProductCard.vue`, `customerOrders.ts`, `HomeMoodBlock.vue`, `smallestHomeUnit`, `design-v3/packTone.ts`, `runtime/storefront.ts`, `design-v3/StageHome.vue`, `guest-checkout-recovery-v1.spec.ts`, `v1-mobile-layout.spec.ts`, `promo-banner.spec.ts`, `ref_node_fs`, `home-visible-card-rows.spec.ts`, `v1-audit-remediation.spec.ts`, `home-v1-freshness.spec.ts`, `deals-v1-reliability.spec.ts`, `CartPage.vue`, `deal-studio.spec.ts`, `home-mood.spec.ts`, `catalog-polish.spec.ts`, `catalog-group2.spec.ts`, `ref_vue`, `v1-deals-sections.spec.ts`, `catalog-group3.spec.ts`, `masthead-polish.spec.ts`, `v1-home-category-recovery.spec.ts`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `Combos.vue` be split into smaller, more focused modules?**
