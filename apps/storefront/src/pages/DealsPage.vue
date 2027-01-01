@@ -37,6 +37,7 @@ import { selectDealSpotlight } from "../utils/dealSpotlight";
 import DopSelect from "../components/common/DopSelect.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { validPromotionSnapshot } from "../utils/promoSpotlight";
+import { voucherStatus, type VoucherStatus as StageVoucherStatus } from "../utils/savedVouchers";
 import * as customer from "../services/customer";
 
 const router = useRouter();
@@ -60,7 +61,14 @@ if (!v2 && dealsState.category === 'combo') dealsState.category = 'all';
 const DealSpotlight = __STOREFRONT_DESIGN__ === "v3" ? defineAsyncComponent(() => import("../design-v3/DealSpotlight.vue")) : null;
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
-import { voucherStatus, type VoucherStatus as StageVoucherStatus } from "../utils/savedVouchers";
+const snackHeroSrcset = responsiveHeroSrcset(snackArtwork, snackCompact);
+const reserveRetryLabels = ['Thử lại', 'Đang tải…'];
+const v3DealSortOptions = [
+  { value: 'default', label: 'Sắp xếp' },
+  { value: 'discount', label: 'Giảm nhiều nhất' },
+  { value: 'price-asc', label: 'Giá thấp đến cao' },
+  { value: 'price-desc', label: 'Giá cao đến thấp' },
+];
 type StageVoucher = {
   id?:string; issuerName?:string;
   code: string;
@@ -97,8 +105,9 @@ const voucherDate = viDateTimeShort;
 function formatVoucherDate(value: string) {
   return voucherDate.format(new Date(value));
 }
+const savedVoucherSet = computed(() => new Set(dealsState.saved));
 function isVoucherSaved(offer: StageVoucher) {
-  return offer.saved || (!offer.id && dealsState.saved.includes(offer.code));
+  return offer.saved || (!offer.id && savedVoucherSet.value.has(offer.code));
 }
 let voucherLoadSequence = 0;
 const voucherError = ref(false);
@@ -107,7 +116,6 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 let mounted = false;
 const vouchersLoading = ref(true);
 const voucherRevalidating = ref(false);
-const savingVoucherCode = ref('');
 const comboDeals = computed(() =>
   products
     .filter(
@@ -133,6 +141,7 @@ const sortedDeals = computed(() => {
   if (dealSort.value === 'price-desc') return result.sort((a,b) => listingPrices(b).price-listingPrices(a).price);
   return result;
 });
+const activeDealCategoryName = computed(() => dealsState.category !== 'all' ? categories.find(c => c.id === dealsState.category)?.name ?? '' : '');
 const filteredDealProducts = computed(() => sortedDeals.value.filter(p => p.category !== 'combo'));
 const filteredDealCombos = computed(() => sortedDeals.value.filter(p => p.category === 'combo'));
 const comboOnlyDeals = computed(() => v2 && (dealsState.category === 'combo'
@@ -275,13 +284,7 @@ async function saveVoucher(code: string, partnerId?:string) {
     return;
   }
   const revision = customer.sessionRevision();
-  savingVoucherCode.value = code;
-  let ok = false;
-  try {
-    ok = partnerId ? await savePartnerVoucher(partnerId) : await storeVoucher(code);
-  } finally {
-    savingVoucherCode.value = '';
-  }
+  const ok = partnerId ? await savePartnerVoucher(partnerId) : await storeVoucher(code);
   if (revision !== customer.sessionRevision()) return;
   if (!ok) {
     actions.showToast(dealsState.mutationError || (v2 ? "Chưa lưu được mã. Kiểm tra hiệu lực và thử lại." : "Chưa xác nhận được mã đã lưu. Kiểm tra hiệu lực và thử lại."), "error");
@@ -385,7 +388,7 @@ function pick(id: string) {
             <div class="deals-hero-visual">
               <img
                 :src="snackArtwork"
-                :srcset="responsiveHeroSrcset(snackArtwork, snackCompact)"
+                :srcset="snackHeroSrcset"
                 sizes="(max-width: 767px) min(280px, calc(100vw - 60px)), (min-width: 1500px) 570px, 38vw"
                 alt=""
                 width="1448"
@@ -495,7 +498,7 @@ function pick(id: string) {
           <div>
             <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
             <h2 id="deals-hot-heading" class="section-heading" tabindex="-1">Sản phẩm đang giảm giá</h2>
-            <p v-if="dealsState.category !== 'all'" class="v1-deals-category-label">{{ categories.find(c=>c.id===dealsState.category)?.name }}</p>
+            <p v-if="activeDealCategoryName" class="v1-deals-category-label">{{ activeDealCategoryName }}</p>
           </div>
           <div class="v1-deals-list-tools">
             <DealsFilter v-model="dealsState.category" compact />
@@ -521,7 +524,7 @@ function pick(id: string) {
         </div>
         <div v-if="v3" class="v3-deals-filter-bar">
           <DealsFilter v-model="dealsState.category" />
-          <DopSelect :model-value="dealSort" label="Sắp xếp" :show-label="false" :options="[{value:'default',label:'Sắp xếp'}, {value:'discount',label:'Giảm nhiều nhất'}, {value:'price-asc',label:'Giá thấp đến cao'}, {value:'price-desc',label:'Giá cao đến thấp'}]" @change="dealSort = String($event)" />
+          <DopSelect :model-value="dealSort" label="Sắp xếp" :show-label="false" :options="v3DealSortOptions" @change="dealSort = String($event)" />
         </div>
         <DealsFilter v-else-if="v2" v-model="dealsState.category" />
 
@@ -529,7 +532,7 @@ function pick(id: string) {
         <p v-if="!v2 && (dealsOffline || (hasCatalogSnapshot && (error || loading))) && !quietDealsProductRead" class="commerce214-stale" role="status">
           {{ dealsOffline ? 'Mất kết nối. Bạn đang xem dữ liệu gần nhất.' : loading ? 'Đang cập nhật giá và tồn kho…' : 'Chưa cập nhật được sản phẩm mới.' }}
           <DopAsyncButton variant="ghost" class="purchase-text-link" icon="refresh" lock-width
-            :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"
+            :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels"
             :disabled="dealsOffline||loading" @click="retryProducts"/>
         </p>
         <div
@@ -585,7 +588,7 @@ function pick(id: string) {
           <p v-if="dealsOffline || (voucherStale && !voucherError)" class="commerce214-stale" role="status">
             {{ dealsOffline ? 'Mất kết nối. Chưa thể kiểm tra mã ưu đãi.' : 'Chưa cập nhật được mã ưu đãi.' }}
             <DopAsyncButton variant="ghost" class="purchase-text-link" icon="refresh" lock-width
-              :phase="voucherRevalidating?'checking':'retry'" :label="voucherRevalidating?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"
+              :phase="voucherRevalidating?'checking':'retry'" :label="voucherRevalidating?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels"
               :disabled="dealsOffline||voucherRevalidating" @click="loadVouchers(true)"/>
           </p>
           <div
@@ -610,7 +613,7 @@ function pick(id: string) {
               v-for="v in eligibleDopVouchers"
               :key="v.code"
               :v="v"
-              :is-saved="dealsState.saved.includes(v.code)"
+              :is-saved="savedVoucherSet.has(v.code)"
               :busy="dealsOffline || voucherStale || dealsState.walletBusy || voucherRevalidating || !!voucherAction.active.value || !!voucherAction.checking.value"
               :saving="voucherAction.active.value===voucherAction.key(v)"
               :checking="voucherAction.checking.value===voucherAction.key(v)"
