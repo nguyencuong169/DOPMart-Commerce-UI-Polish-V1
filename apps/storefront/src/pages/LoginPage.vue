@@ -121,10 +121,23 @@ const passkeyButtonLabel = computed(
       redirecting: redirectDestinationLabel.value,
     })[passkeyPhase.value],
 );
+const passwordSucceeded = computed(
+  () =>
+    passwordPhase.value === "success" || passwordPhase.value === "redirecting",
+);
+const passkeySucceeded = computed(
+  () =>
+    passkeyPhase.value === "success" || passkeyPhase.value === "redirecting",
+);
 const liveStatus = computed(() =>
-  ["preparing", "waiting", "checking", "success", "redirecting"].includes(passkeyPhase.value)
+  passkeyPhase.value === "preparing" ||
+  passkeyPhase.value === "waiting" ||
+  passkeyPhase.value === "checking" ||
+  passkeySucceeded.value
     ? passkeyButtonLabel.value
-    : ["submitting", "created", "success", "redirecting"].includes(passwordPhase.value)
+    : passwordPhase.value === "submitting" ||
+        passwordPhase.value === "created" ||
+        passwordSucceeded.value
       ? passwordButtonLabel.value
       : "",
 );
@@ -773,9 +786,10 @@ function changeMode(register = !isReg.value) {
                   stageForms[mode.key].visible = !stageForms[mode.key].visible
                 "
               >
-                <EyeOff v-if="stageForms[mode.key].visible" :size="18" /><Eye
+                <EyeOff v-if="stageForms[mode.key].visible" :size="18" aria-hidden="true" /><Eye
                   v-else
                   :size="18"
+                  aria-hidden="true"
                 />
               </button>
             </div>
@@ -1052,26 +1066,26 @@ function changeMode(register = !isReg.value) {
                     :redirect-label="redirectDestinationLabel" :label-override="passwordButtonLabel"
                     :disabled="uiLocked"
                     :described-by="
-                      failure || passwordPhase === 'success' || passwordPhase === 'redirecting'
+                      failure || passwordSucceeded
                         ? 'v1-auth-action-message'
                         : undefined
                     "
                   />
                   <p
-                    v-if="failure || passwordPhase === 'success' || passwordPhase === 'redirecting'"
+                    v-if="failure || passwordSucceeded"
                     id="v1-auth-action-message"
                     class="commerce-auth-error dop-action-status"
                     :data-tone="
-                      ['success','redirecting'].includes(passwordPhase) ? 'success' : failureTone
+                      passwordSucceeded ? 'success' : failureTone
                     "
                     :role="
-                      !['success','redirecting'].includes(passwordPhase) && failureTone !== 'success'
+                      !passwordSucceeded && failureTone !== 'success'
                         ? 'alert'
                         : 'status'
                     "
                   >
                     {{
-                      ["success","redirecting"].includes(passwordPhase)
+                      passwordSucceeded
                         ? redirectDestinationLabel
                         : failure
                     }}
@@ -1088,7 +1102,7 @@ function changeMode(register = !isReg.value) {
                       :described-by="
                         passkeyMessage ||
                         passkeyPhase === 'waiting' ||
-                        passkeyPhase === 'success' || passkeyPhase === 'redirecting'
+                        passkeySucceeded
                           ? 'v1-passkey-message'
                           : undefined
                       "
@@ -1098,12 +1112,12 @@ function changeMode(register = !isReg.value) {
                       v-if="
                         passkeyMessage ||
                         passkeyPhase === 'waiting' ||
-                        passkeyPhase === 'success' || passkeyPhase === 'redirecting'
+                        passkeySucceeded
                       "
                       id="v1-passkey-message"
                       class="dop-action-status"
                       :data-tone="
-                        ['success','redirecting'].includes(passkeyPhase)
+                        passkeySucceeded
                           ? 'success'
                           : passkeyPhase === 'waiting'
                             ? 'info'
@@ -1117,7 +1131,7 @@ function changeMode(register = !isReg.value) {
                       "
                     >
                       {{
-                        ["success","redirecting"].includes(passkeyPhase)
+                        passkeySucceeded
                           ? redirectDestinationLabel
                           : passkeyPhase === "waiting"
                             ? "Tiếp tục trên cửa sổ xác thực của thiết bị."
