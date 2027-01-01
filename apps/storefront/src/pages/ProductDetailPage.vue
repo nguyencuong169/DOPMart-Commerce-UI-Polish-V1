@@ -12,6 +12,7 @@ import SmartCartButton from "../components/common/SmartCartButton.vue";
 import { useCartActionScope } from "../composables/useCartActionScope";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted, provide } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { RadioGroupRoot, RadioGroupItem, RadioGroupIndicator } from "reka-ui";
 import {
   ArrowRight,
   ChevronRight,
@@ -1398,10 +1399,10 @@ void refreshComboContents();
                 </div>
               </div>
             </div>
-            <div
-              class="pdp211-pair-choices"
-              role="group"
-              aria-label="Chọn món mua cùng"
+            <RadioGroupRoot
+              class="pdp211-pair-choices" orientation="vertical"
+              aria-label="Chọn món mua cùng" :model-value="companion?.id ?? ''"
+              @update:model-value="value => selectedPairId = String(value)"
             >
               <p class="pdp211-pair-label">Chọn 1 món đi kèm</p>
               <div
@@ -1413,17 +1414,11 @@ void refreshComboContents();
                   unavailable: !entry.canAdd,
                 }"
               >
-                <label>
-                  <input
-                    type="radio"
-                    name="pdp-pair"
-                    :value="entry.option.id"
-                    :checked="companion?.id === entry.option.id"
-                    :disabled="
-                      busy || !!pairAttempt || !entry.canAdd
-                    "
-                    @change="selectedPairId = entry.option.id"
-                  />
+                <RadioGroupItem class="pdp211-pair-choice"
+                  :value="entry.option.id" :disabled="busy || !!pairAttempt || !entry.canAdd">
+                  <span class="pdp211-pair-radio" aria-hidden="true">
+                    <RadioGroupIndicator class="pdp211-pair-radio-dot" />
+                  </span>
                   <ProductArtworkImage :product="entry.artwork" alt="" /><span
                     ><strong>{{ entry.option.name }}</strong
                     ><small class="pdp211-pair-unit">{{ entry.unit?.name ?? entry.option.unit }}</small
@@ -1432,15 +1427,15 @@ void refreshComboContents();
                       v-if="!entry.canAdd"
                       >Không thể thêm</small
                     ></span
-                  > </label
-                ><RouterLink
+                  ></RadioGroupItem>
+                <RouterLink
                   :to="{ name: 'pdp', query: { id: entry.option.id } }"
                   class="pdp211-pair-link"
                   :aria-label="'Xem ' + entry.option.name"
                   ><ChevronRight :size="18" aria-hidden="true"
                 /></RouterLink>
               </div>
-            </div>
+            </RadioGroupRoot>
             </template>
             <div class="pdp211-bundle-summary">
               <span>{{ pairAttempt ? 'Tổng lần thêm trước' : 'Tổng 2 sản phẩm' }}</span>

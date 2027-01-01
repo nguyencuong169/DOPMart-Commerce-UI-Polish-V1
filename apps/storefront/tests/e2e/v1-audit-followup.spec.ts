@@ -531,3 +531,47 @@ for(const width of [390,1440])test('V1 filtered catalog page two Back retains ex
   await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12);
   await expect(link).toBeInViewport();
 });
+
+// D03 design rollout: keep the exact offer and native keyboard semantics, but
+// put the V1 companion choices into the shared accessible UI primitive.
+for (const width of [320,390,768,1440]) test('V1 PDP companion choice uses a radio group and preserves subtotal '+width,async({page})=>{
+  const snack={...pack,id:'snack',category:'snacks',name:'Bánh QA',unit:'Gói',price:12510,units:[]};
+  const other={...snack,id:'other',name:'Bánh thứ hai QA',price:15000};
+  await page.route('**/api/products',r=>r.fulfill({json:[pack,snack,other]}));
+  await page.setViewportSize({width,height:844});
+  await page.goto('/product?id=red&ui=v1');
+  await page.getByRole('radio',{name:/Lốc 6 lon/}).click();
+  const pair=page.getByRole('region',{name:'Gợi ý mua cùng'});
+  const group=pair.getByRole('radiogroup',{name:'Chọn món mua cùng'});
+  await expect(group.getByRole('radio')).toHaveCount(2);
+  await expect(group.locator('input')).toHaveCount(0);
+  const first=group.getByRole('radio',{name:/Bánh QA/}),second=group.getByRole('radio',{name:/Bánh thứ hai QA/});
+  await first.click();await expect(first).toHaveAttribute('aria-checked','true');
+  await expect(pair.locator('.pdp211-bundle-total')).toHaveText('83.210đ');
+  await first.press('ArrowDown');await expect(second).toBeFocused();await expect(second).toHaveAttribute('aria-checked','true');
+  await expect(pair.locator('.pdp211-bundle-total')).toHaveText('85.700đ');
+  await second.press('ArrowUp');await expect(first).toBeFocused();await expect(first).toHaveAttribute('aria-checked','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+for(const width of [768,1440])test('V1 PDP desktop main card has one semantic column divider '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});await page.goto('/product?id=red&ui=v1');
+  const gallery=page.locator('.pdp211-gallery');await expect(gallery).toBeVisible();
+  const d=await gallery.evaluate(el=>{const s=getComputedStyle(el,'::after');return {content:s.content,width:s.borderInlineEndWidth,style:s.borderInlineEndStyle,color:s.borderInlineEndColor,token:getComputedStyle(el).getPropertyValue('--border-subtle').trim()}});
+  expect(d.content).not.toBe('none');expect(d.width).toBe('1px');expect(d.style).toBe('solid');
+  // CSS variables may compute to different serialized representations;
+  // resolve via an actual temporary element on the same surface.
+  const token=await gallery.evaluate(el=>{const p=document.createElement('span');p.style.color='var(--border-subtle)';el.append(p);const value=getComputedStyle(p).color;p.remove();return value;});
+  expect(d.color).toBe(token);
+});
+
+test('V1 PDP companion keyboard skips a fully allocated sale unit',async({page})=>{
+  const make=(id:string,name:string,price:number)=>({...pack,id,name,price,category:'snacks',unit:'Gói',units:[],inventory:{quantity:40}});
+  const first=make('first','Bánh A QA',12000),blocked=make('blocked','Bánh B QA',13000),last=make('last','Bánh C QA',14000);
+  await page.route('**/api/products',r=>r.fulfill({json:[pack,first,blocked,last]}));
+  await page.route('**/api/commerce/cart',r=>r.fulfill({json:[{productId:blocked.id,unitId:'',quantity:40,unitPrice:blocked.price,product:blocked}]}));
+  await page.setViewportSize({width:390,height:844});await page.goto('/product?id=red&ui=v1');
+  const group=page.getByRole('radiogroup',{name:'Chọn món mua cùng'});
+  const a=group.getByRole('radio',{name:/Bánh A QA/}),b=group.getByRole('radio',{name:/Bánh B QA/}),c=group.getByRole('radio',{name:/Bánh C QA/});
+  await expect(b).toBeDisabled();await a.click();await expect(a).toHaveAttribute('aria-checked','true');
+  await a.press('ArrowDown');await expect(c).toBeFocused();await expect(c).toHaveAttribute('aria-checked','true');await expect(b).toHaveAttribute('aria-checked','false');
+});

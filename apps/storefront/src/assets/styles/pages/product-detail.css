@@ -490,12 +490,28 @@ button.pdp25-bundle-item:hover {
   grid-template-columns: minmax(0,1.02fr) minmax(0,1fr);
   align-items: start;
   padding: clamp(16px,3vw,36px);
-  gap: clamp(24px,3.5vw,52px);
+  --pdp25-column-gap: clamp(24px,3.5vw,52px);
+  gap: var(--pdp25-column-gap);
   border-radius: 16px;
 }
 
 #pdp-view .pdp211-gallery {
   min-width: 0;
+}
+
+@media (min-width: 768px) {
+  html[data-storefront-design="v1"] #pdp-view .pdp211-gallery {
+    position: relative;
+    align-self: stretch;
+  }
+  html[data-storefront-design="v1"] #pdp-view .pdp211-gallery::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: calc(var(--pdp25-column-gap) / -2);
+    border-inline-end: 1px solid var(--border-subtle);
+    pointer-events: none;
+  }
 }
 
 #pdp-view .pdp25-stage {
@@ -756,8 +772,16 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   cursor: not-allowed;
 }
 
-.pdp211-pair-option label {
+.pdp211-pair-option .pdp211-pair-choice {
   display: grid;
+  width: 100%;
+  min-height: var(--btn-height-md);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  text-align: start;
   grid-template-columns: 18px 52px minmax(0,1fr);
   align-items: center;
   gap: 10px;
@@ -765,10 +789,30 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   cursor: pointer;
 }
 
-.pdp211-pair-option input {
-  width: 17px;
-  height: 17px;
-  accent-color: var(--commerce-action);
+.pdp211-pair-choice:disabled { cursor: not-allowed; }
+.pdp211-pair-choice:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.pdp211-pair-radio {
+  display: grid;
+  place-items: center;
+  inline-size: 17px;
+  block-size: 17px;
+  border: 1px solid var(--text-muted);
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--bg-surface);
+}
+.pdp211-pair-choice[aria-checked="true"] .pdp211-pair-radio {
+  border-color: var(--cta-primary-bg);
+}
+.pdp211-pair-radio-dot {
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: 50%;
+  background: var(--cta-primary-bg);
 }
 
 .pdp211-pair-option img {
@@ -779,7 +823,7 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
   border-radius: 7px;
 }
 
-.pdp211-pair-option label > span {
+.pdp211-pair-choice > span:not(.pdp211-pair-radio) {
   min-width: 0;
   display: grid;
   gap: 3px;
@@ -952,7 +996,7 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
     grid-template-columns: minmax(0,1fr) 44px;
     gap: 6px;
   }
-  .pdp211-pair-option label {
+  .pdp211-pair-option .pdp211-pair-choice {
     grid-template-columns: 17px 48px minmax(0,1fr);
     gap: 8px;
   }

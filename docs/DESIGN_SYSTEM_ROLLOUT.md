@@ -28,8 +28,8 @@
 | # | View / Page File | Route chính | Nhóm cuốn chiếu | Hạng mục trọng tâm (Design System + Smart Components) | Trạng thái |
 |---:|---|---|---|---|---|
 | 1 | `apps/storefront/src/pages/HomePage.vue` | `/` | Đợt A — Khám phá & Kệ hàng | Token v2.0, `ProductCard` + `SmartCartButton` (`--v1-cart-slot-width`), `SmartComboCard`, phân cấp CTA `GroupOrderBanner` | `VERIFIED` |
-| 2 | `apps/storefront/src/pages/CatalogPage.vue` | `/products`, `/combos` | Đợt A — Khám phá & Kệ hàng | Single Main Card, Breadcrumbs ngoài card trên Desktop, Form UI Kit cho bộ lọc, `SmartCartButton` & `SmartComboCard` | `PENDING` |
-| 3 | `apps/storefront/src/pages/ProductDetailPage.vue` | `/product?id=...` | Đợt A — Khám phá & Kệ hàng | Single Main Card (ảnh + thông tin chia bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartButton` rail & `useCartActionScope` | `PENDING` |
+| 2 | `apps/storefront/src/pages/CatalogPage.vue` | `/products`, `/combos` | Đợt A — Khám phá & Kệ hàng | Single Main Card, Breadcrumbs ngoài card trên Desktop, Form UI Kit cho bộ lọc, `SmartCartButton` & `SmartComboCard` | `VERIFIED` |
+| 3 | `apps/storefront/src/pages/ProductDetailPage.vue` | `/product?id=...` | Đợt A — Khám phá & Kệ hàng | Single Main Card (ảnh + thông tin chia bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartButton` rail & `useCartActionScope` | `VERIFIED` |
 | 4 | `apps/storefront/src/pages/DealsPage.vue` | `/deals` | Đợt A — Khám phá & Kệ hàng | Single Main Card / Section tokens, `VoucherCard` + `VoucherActionButton` (`Lưu mã → Đang lưu… → Đã lưu → Sử dụng`, `lockWidth`) | `PENDING` |
 | 5 | `apps/storefront/src/pages/CartPage.vue` | `/cart` | Đợt B — Giỏ hàng & Thanh toán | Single Main Card (cột món + cột tổng kết ngăn bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartItemCard`, `VoucherProgressMeter`, 1 `btn-primary` | `PENDING` |
 | 6 | `apps/storefront/src/pages/CheckoutEntryPage.vue` | `/checkout` *(entry)* | Đợt B — Giỏ hàng & Thanh toán | Điều phối luồng khách / thành viên đồng bộ token nền `--bg-canvas` / `--bg-surface` & Breadcrumbs ngoài Main Card | `PENDING` |
@@ -46,6 +46,9 @@
 | 17 | `apps/storefront/src/pages/NotFoundPage.vue` | `/:pathMatch(.*)*` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card (`--container-sm`), 1 `btn-primary` dẫn khách quay lại kệ hàng chính + Secondary/Link hỗ trợ | `PENDING` |
 
 ---
+
+> QA evidence (01/01/2027): Catalog was verified on `514b49b`; PDP fix candidate based on `7633986` closes the desktop divider and companion radio-group gap. PDP regression and real-browser disposable database checks were rerun after the fix. This is a local candidate sign-off, not a production deployment or a native Windows gate.
+
 
 ## 3. Checklist Gate Bắt buộc cho Mỗi Màn hình trước khi Đánh dấu `VERIFIED`
 

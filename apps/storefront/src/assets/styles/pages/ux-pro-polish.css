@@ -66,7 +66,7 @@ html[data-storefront-design="v1"] .checkout-v1-summary-body:focus-visible {
 @media (min-width:768px) and (max-width:959px) {
   html[data-storefront-design="v1"] #pdp-view .pdp25-hero {
     grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
-    padding:20px;gap:18px;
+    padding:20px;--pdp25-column-gap:18px;gap:var(--pdp25-column-gap);
   }
   html[data-storefront-design="v1"] #pdp-view .pdp211-price-panel { padding:10px 14px; }
   html[data-storefront-design="v1"] #pdp-view .pdp25-selector-section { gap:6px;margin-top:10px; }

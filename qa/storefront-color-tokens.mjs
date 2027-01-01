@@ -80,7 +80,60 @@ const v1GiftTokens = new Map([
 const v1HeroTokens = new Map([
   ['--v1-hero-brand-light','#ff922e'], ['--v1-hero-brand-accent','#ffdc49'], ['--v1-hero-brand-muted','#fff5e8'],
 ]);
+// Existing campaign artwork moved verbatim out of HeroBanner.vue into the
+// three independently built token sheets. Only each exact declaration once
+// per sheet is grandfathered; other names, values, paths and duplicates fail.
+const heroCampaignTokens = new Map([
+  ['--hero-campaign-brand-deep', '#78090e'],
+  ['--hero-campaign-brand-mid', '#c51019'],
+  ['--hero-campaign-brand-light', '#ff922e'],
+  ['--hero-campaign-brand-accent', '#ffdc49'],
+  ['--hero-campaign-brand-muted', '#fff5e8'],
+  ['--hero-campaign-value-deep', '#821c17'],
+  ['--hero-campaign-value-mid', '#c93613'],
+  ['--hero-campaign-value-light', '#ff9e32'],
+  ['--hero-campaign-value-accent', '#ffe393'],
+  ['--hero-campaign-value-muted', '#fff0da'],
+  ['--hero-campaign-break-deep', '#a73b08'],
+  ['--hero-campaign-break-stop', '#c34c0a'],
+  ['--hero-campaign-break-stop-mobile', '#bb480a'],
+  ['--hero-campaign-break-mid', '#f39b13'],
+  ['--hero-campaign-break-end', '#ffb62a'],
+  ['--hero-campaign-break-light', '#fff0ad'],
+  ['--hero-campaign-break-accent', '#fff0a3'],
+  ['--hero-campaign-break-muted', '#fff8e7'],
+  ['--hero-campaign-ink-white', '#ffffff'],
+  ['--hero-campaign-mask-opaque', '#000000'],
+  ['--hero-campaign-title-shadow', '#0002'],
+  ['--hero-campaign-cta-shadow', '#22112129'],
+  ['--hero-campaign-floor-shadow', '#0005'],
+  ['--hero-campaign-pack-shadow', '#0003'],
+  ['--hero-campaign-ice-shadow', '#072c2755'],
+  ['--hero-campaign-drop-highlight', '#ffffffda'],
+  ['--hero-campaign-drop-tint', '#dffffa9e'],
+  ['--hero-campaign-drop-mid', '#ffffff32'],
+  ['--hero-campaign-drop-edge', '#162d363b'],
+  ['--hero-campaign-drop-inset', '#fff8'],
+  ['--hero-campaign-drop-shadow', '#05272c8c'],
+  ['--hero-campaign-drop-trail-mid', '#ffffff52'],
+  ['--hero-campaign-drop-trail-end', '#ffffffa0'],
+  ['--hero-campaign-nav-bg', '#00193255'],
+  ['--hero-campaign-nav-border', '#fff4'],
+  ['--hero-campaign-dot-border', '#fffc'],
+  ['--hero-campaign-nav-hover', '#ffffff2b'],
+]);
+const heroCampaignSheets = new Set([v1UnifiedTokens,v2Root+'tokens/design-tokens.css',v3Root+'tokens/design-tokens.css']);
+function removeApprovedHeroCampaignDeclarations(path, source){
+  if(!heroCampaignSheets.has(path))return source;
+  const remaining=new Map(heroCampaignTokens);
+  return source.replace(/^([ \t]*)(--hero-campaign-[\w-]+):\s*(#[\da-f]{3,8});[ \t]*$/gim,(line,indent,name,value)=>{
+    if(remaining.get(name)!==value.toLowerCase())return line;
+    remaining.delete(name);
+    return indent+name+': var(--approved-hero-campaign-color);';
+  });
+}
 function removeApprovedStageDeclarations(path, source){
+  source=removeApprovedHeroCampaignDeclarations(path,source);
   if(path===root+'assets/styles/tokens/design-tokens.css')return source.replace(/^([ \t]*)(--v1-(?:gift|hero)-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
     (line,indent,name,value)=>(v1GiftTokens.get(name)??v1HeroTokens.get(name))===value.toLowerCase()?indent+name+': var(--approved-v1-gift-color);':line);
   if(path!==v2Root+'tokens/stage-v2.css'&&path!==v3Root+'tokens/stage-v2.css')return source;
@@ -127,7 +180,15 @@ function main(){
   assert.deepEqual(colors(removeMigratedV1Declarations(old,'--other:#def;')),['#def']);
   assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#def;\n--brand:#def;')),['#def']);
   assert.deepEqual(colors(removeMigratedV1Declarations(old,'--brand:#def;\na{color:#def}')),['#def']);
-  console.log('Color guard self-tests passed (13).');return;
+  const hero='--hero-campaign-brand-deep:#78090e;';
+  for(const path of [v1UnifiedTokens,v2Root+'tokens/design-tokens.css',v3Root+'tokens/design-tokens.css']){
+    assert.deepEqual(colors(removeApprovedStageDeclarations(path,hero)),[]);
+    assert.deepEqual(colors(removeApprovedStageDeclarations(path,hero+'\n'+hero)),['#78090e']);
+    assert.deepEqual(colors(removeApprovedStageDeclarations(path,'--hero-campaign-brand-deep:#78090f;')),['#78090f']);
+    assert.deepEqual(colors(removeApprovedStageDeclarations(path,'--other-token:#78090e;')),['#78090e']);
+  }
+  assert.deepEqual(colors(removeApprovedStageDeclarations(root+'components/home/HeroBanner.vue',hero)),['#78090e']);
+  console.log('Color guard self-tests passed (26).');return;
  }
  const [base,head='HEAD']=process.argv.slice(2);if(!base)throw new Error('Usage: lint:colors -- <base> <head>');
  const paths=git('diff','--no-renames','--name-only','--diff-filter=AM','-z',base,head,'--',root).split('\0').filter(p=>/\.(css|scss|vue|ts|tsx|js|jsx|html|svg)$/.test(p));
