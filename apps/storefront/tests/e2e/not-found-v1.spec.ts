@@ -228,3 +228,50 @@ for (const width of [390,1440]) {
     await expect(page.locator('.v1-not-found-submit')).toBeEnabled();
   });
 }
+
+for (const width of [390,1440]) {
+  test(`V1 404 abandons stale settings on tab and window departure at ${width}px`, async ({page})=>{
+    let selected='lac-quay', reads=0, holdNext=false;
+    let releaseOld:()=>void=()=>{};
+    let oldResponse=Promise.resolve();
+    await page.setViewportSize({width,height:844});
+    await page.route('**/api/**',route=>route.fulfill({json:[]}));
+    await page.route('**/api/storefront/settings',async route=>{
+      reads++;
+      const response=selected;
+      if(holdNext){holdNext=false;await oldResponse;}
+      await route.fulfill({json:{notFoundDesign:response}}).catch(()=>{/* The departed tab's request is cancelled. */});
+    });
+    await page.goto('/missing/tab-change?ui=v1');
+    const card=page.locator('.v1-not-found-card');
+    await expect(card).toHaveAttribute('data-404-design','lac-quay');
+    await expect.poll(()=>reads).toBe(1);
+    await page.waitForTimeout(150);
+    for (const departure of ['hidden','blur'] as const) {
+      const before=reads;
+      oldResponse=new Promise<void>(resolve=>{releaseOld=resolve;});
+      holdNext=true;selected='ai-snack-finder';
+      await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+      await expect.poll(()=>reads).toBe(before+1);
+      await page.evaluate(mode=>{
+        if(mode==='hidden'){
+          Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'});
+          document.dispatchEvent(new Event('visibilitychange'));
+        } else window.dispatchEvent(new Event('blur'));
+      },departure);
+      selected=departure==='hidden'?'smart-recovery':'missing-snack';
+      await page.evaluate(mode=>{
+        if(mode==='hidden'){
+          Object.defineProperty(document,'visibilityState',{configurable:true,value:'visible'});
+          document.dispatchEvent(new Event('visibilitychange'));
+        }
+        window.dispatchEvent(new Event('focus'));
+      },departure);
+      await expect(card).toHaveAttribute('data-404-design',selected);
+      releaseOld();
+      await page.waitForTimeout(150);
+      await expect(card).toHaveAttribute('data-404-design',selected);
+      expect(reads).toBe(before+2);
+    }
+  });
+}

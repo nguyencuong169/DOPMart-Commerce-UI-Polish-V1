@@ -28,6 +28,8 @@ const canRead = () => alive && navigator.onLine !== false && document.visibility
 
 async function refreshDesign() {
   if (!canRead() || controller) return;
+  clearTimeout(resumeTimer);
+  resumeTimer = undefined;
   const current = new AbortController();
   controller = current;
   const timeout = setTimeout(() => current.abort(), 3000);
@@ -55,6 +57,10 @@ function cancelDesignRead() {
 // A tab return can emit focus and visibilitychange alongside online. Coalesce
 // that burst, reuse the current read, and never poll or replay a write.
 function resumeDesign() {
+  if (document.visibilityState === 'hidden') {
+    cancelDesignRead();
+    return;
+  }
   if (!canRead() || controller || resumeTimer !== undefined) return;
   resumeTimer = setTimeout(() => {
     resumeTimer = undefined;
@@ -63,11 +69,15 @@ function resumeDesign() {
 }
 
 useVisibleRefresh(resumeDesign);
-onMounted(() => window.addEventListener('offline', cancelDesignRead));
+onMounted(() => {
+  window.addEventListener('offline', cancelDesignRead);
+  window.addEventListener('blur', cancelDesignRead);
+});
 onBeforeUnmount(() => {
   alive = false;
   cancelDesignRead();
   window.removeEventListener('offline', cancelDesignRead);
+  window.removeEventListener('blur', cancelDesignRead);
 });
 watch(() => route.path, refreshDesign, { immediate: true });
 
