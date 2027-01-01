@@ -479,7 +479,7 @@ onUnmounted(settleRewardMotion);
   .reward-voucher,.reward-gift {gap:var(--space-2);}
   .reward-voucher-heading {align-items:center;}
   .reward-voucher-heading .reward-title {text-wrap:pretty;font-size:var(--text-xs);}
-  .reward-voucher-heading .reward-all,.reward-gift-heading .reward-all {font-size:var(--text-sm);gap:var(--space-1);min-height:2rem;}
+  .reward-voucher-heading .reward-all,.reward-gift-heading .reward-all {font-size:var(--text-sm);gap:var(--space-1);}
   .reward-voucher-heading .reward-all-label {display:none;}
   .reward-voucher-heading .reward-all-short {display:inline;}
   /* 1. Compact mobile voucher proportions (~2.6:1 horizontal ticket) */
@@ -489,8 +489,9 @@ onUnmounted(settleRewardMotion);
   .reward-stage .reward-stub span {font-size:0.6875rem;}
   .reward-stage .reward-voucher-copy {padding:var(--space-2) var(--space-3);gap:var(--space-1);}
   .reward-voucher-copy h3 {font-size:var(--text-sm);line-height:var(--leading-snug);}
-  .reward-stage .reward-voucher-copy p {font-size:var(--text-xs);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
-  .reward-stage :is(.reward-cta,.reward-retry,.reward-save),.reward-stage :deep(.reward-save) {min-height:2rem;padding:0.25rem var(--space-3-5,0.875rem);font-size:var(--text-xs);}
+  .reward-voucher-summary {gap:var(--space-1);}
+  .reward-stage .reward-voucher-copy p {font-size:var(--text-xs);line-height:1.35;}
+  .reward-stage :is(.reward-cta,.reward-retry,.reward-save),.reward-stage :deep(.reward-save) {padding:0.25rem var(--space-3-5,0.875rem);font-size:var(--text-xs);}
   /* 3. Keep master kicker style, sync gold ink & 1-line subtitle with DOP Voucher */
   .reward-gift-heading {align-items:center;}
   .reward-gift-copy {gap:var(--space-1);max-width:none;}

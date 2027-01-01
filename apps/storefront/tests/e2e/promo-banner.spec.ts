@@ -278,10 +278,17 @@ test('Home Reward rainbow carousel shows five real plans and exact buy link at s
     }
     const bounds=await band.evaluate(root=>{
       const r=root.getBoundingClientRect();
-      const controls=[...root.querySelectorAll('button,a')].filter(el=>el.getBoundingClientRect().height>0).map(el=>el.getBoundingClientRect());
-      return {fits:controls.every(x=>x.left>=r.left-2&&x.right<=r.right+2&&x.height>=44),page:document.documentElement.scrollWidth<=innerWidth};
+      const visible=(el:Element)=>el.getBoundingClientRect().height>0&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';
+      const controls=[...root.querySelectorAll('button,a')].filter(visible).map(el=>el.getBoundingClientRect());
+      const cards=[...root.querySelectorAll('.reward-gift-card')];
+      const policy=root.querySelector('.reward-voucher-description')!;
+      return {fits:controls.every(x=>x.left>=r.left-2&&x.right<=r.right+2&&x.height>=44&&x.width>=44),page:document.documentElement.scrollWidth<=innerWidth,
+        cards:cards.length,visibleCards:cards.filter(visible).length,policyVisible:policy.scrollHeight<=policy.clientHeight+1};
     });
-    expect(bounds.fits&&bounds.page,'reward controls at '+width).toBe(true);
+    expect(bounds.fits&&bounds.page,'reward controls at '+width+' '+JSON.stringify(bounds)).toBe(true);
+    expect(bounds.cards,'all real plans remain available '+width).toBe(5);
+    expect(bounds.visibleCards,'master fan spotlight count '+width).toBe(width<768?3:5);
+    expect(bounds.policyVisible,'billing restrictions must not be visually clipped '+width).toBe(true);
   }
   await gift.getByRole('link',{name:'Khám phá',exact:true}).click();
   await expect(page).toHaveURL(/\/prepaid\?plan=plan1000/);
