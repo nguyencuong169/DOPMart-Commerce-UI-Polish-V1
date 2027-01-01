@@ -4,11 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
-import { assertDemoTarget } from './demo-target';
+import { assertDemoTarget, assertExperienceTarget } from './demo-target';
 import { verifyDemoCatalog } from './demo-catalog-check';
 import { createDemoLoginReport } from './demo-login-report';
 import { ensureSetupClient } from './setup-client';
 import { syncDemoOpeningOffers } from './demo-opening-offers';
+import { seedExperience, verifyExperience, experienceMarker } from './demo-experience';
 
 const marker = 'DOP Mart disposable demo database';
 const loopback = `inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)`;
@@ -61,6 +62,7 @@ async function prepareReset(db: Client, name: string, explicitlyConfirmed: boole
     FROM pg_database d WHERE d.datname=current_database()`);
   if (target.name !== name || target.local !== true || !target.owned || !target.utf8)
     throw new Error('Use a UTF-8 demo DB on loopback owned by the role in DATABASE_URL. Nothing was reset.');
+  if (target.marker===experienceMarker) throw new Error('DB experience được bảo vệ. Dùng db:setup -- --experience để kiểm tra đồng bộ, không reset.');
   if (target.custom_schemas || target.extensions)
     throw new Error('Unexpected schemas or public extensions. Use a separate demo database; nothing was reset.');
 
@@ -88,7 +90,7 @@ async function main() {
   if (process.env.NODE_ENV === 'production') throw new Error('db:setup is disabled in production.');
   const databaseUrl = process.env.DATABASE_URL;
   const args = process.argv.slice(2);
-  if (args.length && (args.length!==1 || args[0]!=='--opening-offers')) throw new Error('Tham số db:setup không hợp lệ; không reset DB.');
+  if (args.length && (args.length!==1 || !['--opening-offers','--experience'].includes(args[0]!))) throw new Error('Tham số db:setup không hợp lệ; không reset DB.');
   const openingOnly = args[0]==='--opening-offers';
   if (openingOnly) {
     const name = assertDemoTarget(databaseUrl); // No reset confirmation accepted in sync-only mode.
@@ -106,7 +108,48 @@ async function main() {
     finally { await db.end(); }
     return;
   }
-  const name = assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);
+  const experience = args[0]==='--experience';
+  const name = experience ? assertExperienceTarget(databaseUrl) : assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);
+  if (experience) {
+    ensureSetupClient();
+    const db=await connectDemo(databaseUrl!,name);
+    try {
+      await db.query('BEGIN');
+      await db.query("SET LOCAL search_path TO public; SET LOCAL lock_timeout='5s'; SET LOCAL TIME ZONE 'UTC'");
+      const {rows:[target]}=await db.query(`SELECT current_database() name, ${loopback} AS local,
+        pg_get_userbyid(d.datdba)=current_user AS owned, pg_encoding_to_char(d.encoding)='UTF8' AS utf8,
+        obj_description(to_regnamespace('public'),'pg_namespace') AS marker,
+        EXISTS(SELECT FROM pg_class c WHERE c.relnamespace=to_regnamespace('public')) AS populated,
+        pg_try_advisory_xact_lock(742019,30) AS locked FROM pg_database d WHERE d.datname=current_database()`);
+      if(target.name!==name || !target.local || !target.owned || !target.utf8 || !target.locked)
+        throw new Error('Sai DB test/local hoặc đang setup. Không ghi dữ liệu.');
+      if(target.marker===experienceMarker) {
+        // Rerun is intentionally non-destructive: keep purchases, edited data and credentials.
+        console.table(await verifyExperience(db,false));
+        await db.query('COMMIT');
+        console.log('Experience dataset already initialized; existing data preserved.');
+        return;
+      }
+      if(target.populated || (target.marker!==null && target.marker!=='standard public schema'))
+        throw new Error('DB đã có dữ liệu; không reset. Chọn DB experience mới, giữ DB cũ nguyên vẹn.');
+      const report=createDemoLoginReport(name);
+      try {
+        await db.query(readFileSync(resolve('prisma/ddl.sql'),'utf8'));
+        await db.query("COMMENT ON SCHEMA public IS 'DOP Mart disposable experience database v1'");
+        await db.query("SELECT set_config('dopmart.demo_password_hashes',$1,true)",[JSON.stringify(report.hashes)]);
+        await db.query("SELECT set_config('dopmart.experience_seed','v1',true)");
+        await seedExperience(db);
+        console.table(await verifyExperience(db,true));
+        report.stage();
+        await db.query('COMMIT');
+      } catch(error) { report.discard(); throw error; }
+      report.publish();
+      console.log('Experience DB ready: '+name);
+      execFileSync(process.execPath,['--import','tsx','prisma/db-smoke-check.ts'],{cwd:process.cwd(),stdio:'inherit'});
+    } catch(error) { await db.query('ROLLBACK').catch(()=>undefined); throw error; }
+    finally { await db.end(); }
+    return;
+  }
   ensureSetupClient();
   const explicitlyConfirmed = name === 'dopmart';
   const root = process.cwd();

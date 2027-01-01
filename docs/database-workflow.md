@@ -7,9 +7,19 @@ Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không 
 | Mở API, Admin và Storefront trên máy phát triển đã cài đặt | `npm run dev` |
 | Khởi tạo DB cửa hàng mới hoặc nâng cấp, giữ dữ liệu | `npm run db:production` |
 | Nâng cấp và bật ưu đãi khai trương 28–30/12/2026 (giờ VN) | `npm run db:production:opening-offers` |
+| Mở môi trường trải nghiệm 6 tháng riêng, không xóa dữ liệu cũ | `npm run db:local -- --experience` |
 | Dựng lại dữ liệu demo, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
 
 Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:generate` phục vụ QA/build, không phải bước nâng cấp production riêng. Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
+
+## Dữ liệu trải nghiệm local/test (6 tháng)
+
+- DDL chung: `apps/api/prisma/ddl.sql` và `schema.prisma`. DML production: `dml.production.sql` (không thay đổi). `dml.sql` giữ fixture nhỏ cho CI. `dml.local.sql` bổ sung bộ trải nghiệm có định danh riêng.
+- Local: dừng API, bảo đảm `DATABASE_URL_LOCAL` trỏ PostgreSQL local. Chạy **`npm run db:local -- --experience`**. Lệnh tạo DB riêng `dopmart_demo_experience`, dùng cùng role/cổng local, kiểm tra đối soát và Prisma, rồi chọn profile local. DB local cũ vẫn giữ nguyên. Không chuyển sang production. Khởi động lại API bằng `npm run dev`.
+- Test: cấu hình `DOPMART_DB_PROFILE=environment` và `DATABASE_URL` trỏ DB riêng `dopmart_test_experience`, owner đúng, localhost; chạy **`npm run db:setup -- --experience`**. Có thể tạo DB tự động nếu role có CREATEDB.
+- Dùng production DML đã commit làm nguồn catalog/mệnh giá/ưu đãi khai trương (không đọc DB production thực); SKU bổ sung từ catalog local sẵn có. Giá và quy cách SKU trùng giữ của production. Ngày, tồn, giao dịch và người dùng bổ sung đều giả lập; ảnh đặc sản là ảnh minh họa AI.
+- Lần chạy lại kiểm tra dữ liệu và không tạo trùng/xóa/ghi đè đơn, khách, tồn hoặc mật khẩu. Dữ liệu mô phỏng có mốc tương đối tại lần khởi tạo, không tự dời ngày hoặc tái kích hoạt voucher hết hạn sau thời gian trải nghiệm. Nếu cần bộ dữ liệu mới, chọn DB test/experience mới được phép (không reset DB có dữ liệu).
+- Tài khoản đăng nhập riêng được xuất vào `TEST_LOGIN_ACCOUNTS.generated.md`; bảo vệ file, không commit. Các đồng nghiệp bổ sung chỉ là nhân vật giả lập, không có thông tin đăng nhập. Không gửi thông báo tới người thật.
 
 <a id="kiem-tra"></a>
 ## Khởi tạo hoặc nâng cấp DB cửa hàng

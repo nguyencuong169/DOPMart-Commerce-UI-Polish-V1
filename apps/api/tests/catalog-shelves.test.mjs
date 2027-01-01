@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { assignCatalogShelves, catalogShelf } from '../src/catalog-shelves.ts';
-import { assertDemoTarget } from '../prisma/demo-target.ts';
+import { assertDemoTarget, assertExperienceTarget } from '../prisma/demo-target.ts';
 
 const ranks=new Map([['p',2]]);
 const OLD=new Date(Date.now()-90*864e5),FRESH=new Date(Date.now()-3*864e5);
@@ -106,4 +106,15 @@ test('only an exact, explicitly confirmed local dopmart can bypass the demo name
   local.replace('/dopmart?','/dopmart_demo?'),local.replace('/dopmart?','/dopmart_backup?')]) {
   assert.throws(()=>assertDemoTarget(unsafe,'dopmart'));
  }
+});
+
+test('experience seed only accepts isolated loopback names, never production or an ordinary QA database', () => {
+ for (const db of ['dopmart_test_experience','dopmart_demo_experience','dopmart_qa_experience','dopmart-local']) {
+  assert.equal(assertExperienceTarget('postgres://u:p@127.0.0.1:5432/'+db+'?schema=public'),db);
+ }
+ for (const db of ['dopmart-production','dopmart','dopmart_qa','dopmart_demo','dopmart_test_experience_backup']) {
+  assert.throws(()=>assertExperienceTarget('postgres://u:p@localhost/'+db));
+ }
+ assert.throws(()=>assertExperienceTarget('postgres://u:p@remote.example/dopmart_demo_experience'));
+ assert.throws(()=>assertExperienceTarget('postgres://u:p@localhost/dopmart_demo_experience?host=remote.example'));
 });

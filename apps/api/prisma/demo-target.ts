@@ -24,3 +24,11 @@ export function assertDemoTarget(value: string | undefined, confirmLocalReset?: 
     throw new Error('Use a local demo database name such as dopmart_demo.');
   return name;
 }
+
+/** A populated generic QA database is never a target for the experience campaign. */
+export function assertExperienceTarget(value: string | undefined) {
+  const name = assertDemoTarget(value);
+  if (name !== 'dopmart-local' && !/^dopmart_(test|demo|qa)_experience$/.test(name))
+    throw new Error('Chọn DB riêng dopmart_test_experience hoặc dopmart_demo_experience; không ghi đè DB đang dùng.');
+  return name;
+}

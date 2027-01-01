@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import { Client } from 'pg';
+import { execFileSync } from 'node:child_process';
+import { assertExperienceTarget } from './demo-target';
 import { ENV_CANDIDATES, prepareProfile } from './profile-update';
 import { databaseName as getDbName, selectDatabase } from '../src/database-profile';
 
@@ -90,7 +92,25 @@ async function main() {
     return;
   }
 
-  const update = prepareProfile(target);
+  const options=process.argv.slice(3);
+  if(options.length && (target!=='local'||options.length!==1||options[0]!=='--experience'))
+    throw new Error('Tham số profile không hợp lệ.');
+  let experienceUrl:string|undefined;
+  if(options[0]==='--experience') {
+    // Explicit command: derive an independent database from the local
+    // connection, not the production profile. Never overwrite the prior DB.
+    const local=env.DATABASE_URL_LOCAL || (getDbName(env.DATABASE_URL)!==PROD_DB_NAME ? env.DATABASE_URL : undefined);
+    if(!local || getDbName(local)===PROD_DB_NAME) throw new Error('Cấu hình DATABASE_URL_LOCAL trước khi khởi tạo DB trải nghiệm.');
+    const url=new URL(local);
+    url.pathname='/dopmart_demo_experience';
+    experienceUrl=url.href;
+    assertExperienceTarget(experienceUrl);
+    // Only select the profile after creation, reconciliation and smoke pass.
+    execFileSync(process.execPath,['--import','tsx','prisma/db-setup.ts','--experience'],{
+      stdio:'inherit',env:{...process.env,DATABASE_URL:experienceUrl,DOPMART_DB_PROFILE:'environment'}
+    });
+  }
+  const update = prepareProfile(target,undefined,experienceUrl);
   const { nextDb, writePaths } = update;
   try { update.publish(); } finally { update.discard(); }
 

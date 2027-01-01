@@ -42,7 +42,7 @@ function snapshot(path: string) {
 
 // Stage both destinations before touching the database. Keep the previous
 // contents private and on the same filesystem for compensating renames.
-export function prepareProfile(target: 'production' | 'local', validatedProductionUrl?: string) {
+export function prepareProfile(target: 'production' | 'local', validatedProductionUrl?: string, validatedLocalUrl?: string) {
   const originals = ENV_CANDIDATES.map(snapshot);
   const primaryContent = originals[0] ?? originals[1] ?? '';
   const env = parse(primaryContent);
@@ -54,7 +54,7 @@ export function prepareProfile(target: 'production' | 'local', validatedProducti
     || 'postgresql://dopmart:dopmart_local@127.0.0.1:5432/dopmart-local?schema=public';
 
   // Preserve current local URL the first time user switches away from local
-  const savedLocalUrl = env.DATABASE_URL_LOCAL
+  const savedLocalUrl = validatedLocalUrl || env.DATABASE_URL_LOCAL
     || (currentUrl && currentDb !== PROD_DB_NAME ? currentUrl : swapDbName(baseUrl, DEFAULT_LOCAL_DB_NAME));
   const pinned = env[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
   const savedProdUrl = validatedProductionUrl || (pinned ? env.DATABASE_URL_PRODUCTION : process.env.DATABASE_URL_PRODUCTION?.trim() || env.DATABASE_URL_PRODUCTION) || swapDbName(baseUrl, PROD_DB_NAME);
