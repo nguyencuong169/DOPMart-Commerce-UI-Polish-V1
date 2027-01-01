@@ -1,7 +1,7 @@
 # Graph Report - repo  (2027-01-02)
 
 ## Corpus Check
-- 1476 files · ~1,468,771 words
+- 1476 files · ~1,468,798 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `50d3278b`
+- Built from commit: `11f8817c`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -447,8 +447,8 @@
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `save()` --indirect_call--> `currentOwner()`  [INFERRED]
-  apps/storefront/src/stores/discovery.ts → prototypes/storefront-v43/src/pages/PrepaidPage.vue
+- `reconcile()` --indirect_call--> `prepaid()`  [INFERRED]
+  apps/api/prisma/production-reconcile.ts → prototypes/storefront-v43/src/storefront/nativeCommerce.js
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1978,16 +1978,16 @@ Nodes (3): products, Scenario, Write
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `useHomeShelves.ts`, `commerce.controller.ts`, `CommerceController`, `combo-admin.controller.ts`, `PartnerStoreAdminController`, `useSellerConsole.ts`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Why does `Product` connect `storefront/src/types/index.ts` to `design-v2/StageCard.vue`, `GuestCheckoutPanel.vue`, `useHomeShelves.ts`, `design-v3/StageHome.vue`, `refreshProducts`, `OrdersPage.vue`, `ProductDetailPage.vue`, `SiteHeader.vue`, `ref_vue`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `ref_lucide_vue`, `ref_node_url`, `PartnerMarket.vue`, `CatalogPage.vue`, `ProductPack.vue`, `formatMoney`, `storefront/src/components/ProductCard.vue`, `groupShopping.ts`, `GroupOrdersPage.vue`, `packCardDesign.ts`, `v1-mobile-layout.spec.ts`, `ProductArtworkImage.vue`, `customer.ts`, `runtime/storefront.ts`, `resolveApiBaseUrl`, `stores/catalog.ts`, `guest-checkout-recovery-v1.spec.ts`, `storefront-404-designs.ts`, `ref_node_fs`, `home-visible-card-rows.spec.ts`, `v1-deals-sections.spec.ts`, `useScrollReveal`?**
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.07142857142857142 - nodes in this community are weakly interconnected._
-- **Why does `Product` connect `storefront/src/types/index.ts` to `design-v2/StageCard.vue`, `GuestCheckoutPanel.vue`, `useHomeShelves.ts`, `design-v3/StageHome.vue`, `refreshProducts`, `OrdersPage.vue`, `ProductDetailPage.vue`, `SiteHeader.vue`, `ref_vue`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `ref_lucide_vue`, `ref_node_url`, `PartnerMarket.vue`, `CatalogPage.vue`, `ProductPack.vue`, `formatMoney`, `storefront/src/components/ProductCard.vue`, `groupShopping.ts`, `GroupOrdersPage.vue`, `packCardDesign.ts`, `v1-mobile-layout.spec.ts`, `ProductArtworkImage.vue`, `customer.ts`, `runtime/storefront.ts`, `resolveApiBaseUrl`, `stores/catalog.ts`, `guest-checkout-recovery-v1.spec.ts`, `storefront-404-designs.ts`, `ref_node_fs`, `home-visible-card-rows.spec.ts`, `v1-deals-sections.spec.ts`, `useScrollReveal`?**
-  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `useHomeShelves.ts`, `commerce.controller.ts`, `CommerceController`, `combo-admin.controller.ts`, `PartnerStoreAdminController`, `useSellerConsole.ts`?**
+  _High betweenness centrality (0.018) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `formatMoney` be split into smaller, more focused modules?**
