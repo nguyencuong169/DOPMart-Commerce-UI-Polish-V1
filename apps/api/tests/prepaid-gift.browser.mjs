@@ -183,10 +183,18 @@ try {
   if(!await gift.isVisible()){await q.locator('#checkout-payment-panel-toggle').click();}
   await expect(gift).toBeChecked();
   await expect(q.locator('.purchase-rail-amount strong')).toHaveText('0đ');
-  await q.getByRole('radio',{name:'COD và voucher'}).check();
-  const voucherToggle=q.locator('#checkout-voucher-panel-toggle');
-  if(await voucherToggle.getAttribute('aria-expanded')==='false')await voucherToggle.click();
-  await q.locator('#checkout-voucher').fill('GIFTQA10');await q.locator('#checkout-voucher').press('Enter');
+  const cod=q.getByRole('radio',{name:'COD và voucher'});
+  await cod.check();
+  // The authoritative quote can reveal a voucher recommendation and open
+  // the disclosure itself. Wait for that read before toggling its panel.
+  await expect(cod).toBeEnabled();
+  const voucherToggle=q.locator('#checkout-voucher-panel-toggle'), voucherInput=q.locator('#checkout-voucher');
+  await expect(async()=>{
+    if(!await voucherInput.isVisible() && await voucherToggle.getAttribute('aria-expanded')==='false')
+      await voucherToggle.click();
+    await expect(voucherInput).toBeVisible({timeout:1500});
+  }).toPass({timeout:10000});
+  await voucherInput.fill('GIFTQA10');await voucherInput.press('Enter');
   await expect(q.locator('.purchase-rail-amount strong')).toHaveText('10.800đ');
   await gift.check();await expect(q.locator('.purchase-rail-amount strong')).toHaveText('0đ');
   let orderWrites=0;q.on('request',r=>{if(r.url().endsWith('/commerce/checkout')&&r.method()==='POST')orderWrites++});
