@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/MobileBnav.vue": {
-    "mtime": 1798826688.5897515,
-    "seen": 1798827168.6534235,
-    "ast_hash": "5421a2d9d4d0498e3b29527b29ba760d",
+    "mtime": 1798827493.41356,
+    "seen": 1798827531.6630702,
+    "ast_hash": "9e24b6f6a28549142550e6618eb7ea3e",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/MobileDrawer.vue": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/groupShopping.ts": {
-    "mtime": 1798826688.5937514,
-    "seen": 1798827168.6548762,
-    "ast_hash": "0280d66dbb570c53731691c330e1090a",
+    "mtime": 1798827493.4185247,
+    "seen": 1798827531.6634648,
+    "ast_hash": "483d4c0208c6166c06cc4bbfee39155c",
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/home.ts": {
@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798826726.553207,
-    "seen": 1798827168.6611605,
-    "ast_hash": "a110d5b7b2e066d43e6891ed9657d163",
+    "mtime": 1798827497.6773481,
+    "seen": 1798827531.6644163,
+    "ast_hash": "2c13e3f506d270ba71cb0d3c11fe845e",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -4614,9 +4614,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-cart-continue.spec.ts": {
-    "mtime": 1798826688.5937514,
-    "seen": 1798827168.65516,
-    "ast_hash": "765b0dbf06d1174d4ae72f8c543ae1fa",
+    "mtime": 1798827493.4185247,
+    "seen": 1798827531.6636512,
+    "ast_hash": "b47725b84773ce367463eca8bcf1ae4a",
     "semantic_hash": ""
   },
   "qa/storefront-group-catalog.py": {
@@ -7452,9 +7452,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-member-tracking.spec.ts": {
-    "mtime": 1798826688.5977511,
-    "seen": 1798827168.6551678,
-    "ast_hash": "2552f5fe4c7643e396fab965736a2139",
+    "mtime": 1798827493.4186215,
+    "seen": 1798827531.663657,
+    "ast_hash": "4bd64774e56d27082e9fd2fcd07c15d9",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-ready-dialog.spec.ts": {
