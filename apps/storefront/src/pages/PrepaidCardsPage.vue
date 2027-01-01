@@ -19,10 +19,10 @@ import { formatMoney } from "../utils/formatMoney";
 import { formatViDateTime } from "../utils/formatDate";
 import EmptyState from "../components/common/EmptyState.vue";
 import { createId } from "../utils/createId";
-import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, type PendingPrepaid } from "../utils/pendingPrepaid";
+import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, readPendingClaim, markPendingClaim, finishPendingClaim, type PendingPrepaid } from "../utils/pendingPrepaid";
 import {
   parsePrepaidGiftFragment, prepaidClaimAnchor, prepaidGiftPath, prepaidRoute, featuredV1GiftPlans, v1GiftHeroName, v1BreakName, isV1GiftConcept, type V1GiftConcept, v1GiftDenomination as v1Denomination,
-  type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
+  type PrepaidCard, type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
 } from "../utils/prepaidCards";
 
 import { prepaidPageDestination } from '../utils/notificationDestination';
@@ -215,6 +215,9 @@ const openHistoryIds = new Set<string>();
 const claimBusy = ref(false), claimError = ref(""), claimNotice = ref("");
 const giftKey = "dop.prepaid.gift.v1";
 const claimCode = ref("");
+const pendingClaimId = ref<string | null>(null), pendingClaimMissing = ref(false);
+const pendingClaimActive = computed(() => v1 && !!verifiedOwner.value && !!pendingClaimId.value &&
+  task.value === 'claim' && (!claimCode.value.trim() || giftInput(claimCode.value)?.split('.')[0] === pendingClaimId.value));
 const invalidClaimMessage = 'Mã nhận quà không hợp lệ. Mã yêu cầu hoặc mã đối soát không dùng để nhận thẻ. Hãy xin mã nhận quà hoặc liên kết từ người gửi.';
 const claimValidation = useFieldValidation(['code'] as const, () => giftInput(claimCode.value) ? "" : invalidClaimMessage,
   () => document.getElementById('prepaid-claim-code'));
@@ -254,7 +257,7 @@ const authPath = (destination: string, intent: string, register = false) => ({
 });
 const claimLogin = computed(() => authPath(prepaidRoute + prepaidClaimAnchor, "prepaid-claim"));
 
-let epoch = 0, claimEpoch = 0, alive = true;
+let epoch = 0, claimEpoch = 0, alive = true, walletSession = -1;
 const requestKeys = new Map<string, string>();
 function sameSession(revision: number) { return alive && connected.value && revision === customer.sessionRevision(); }
 function reconcilePurchase(fresh: PrepaidWallet) {
@@ -269,6 +272,19 @@ function reconcilePurchase(fresh: PrepaidWallet) {
   recentPurchaseId.value = row.id;
   newPurchase.value = false;
   purchaseError.value = '';
+}
+function clearClaimIntent(owner: string, purchaseId: string) {
+  finishPendingClaim(owner, purchaseId);
+  if (verifiedOwner.value === owner && pendingClaimId.value === purchaseId) { pendingClaimId.value = null; pendingClaimMissing.value = false; }
+}
+function reconcileClaim(fresh: PrepaidWallet, revision: number) {
+  if (!pendingClaimActive.value || !sameSession(revision) || !customer.profileReady.value) return false;
+  const purchaseId = pendingClaimId.value!;
+  const card = fresh.cards.find(row => row.purchaseId === purchaseId);
+  if (!card) { pendingClaimMissing.value = true; return false; }
+  clearClaimIntent(verifiedOwner.value, purchaseId);
+  finishClaim(card);
+  return true;
 }
 function storeClaim(code: string) {
   try { sessionStorage.setItem(giftKey, code); } catch { /* manual input remains available */ }
@@ -362,15 +378,16 @@ async function readPlans(silent:boolean):Promise<boolean> {
 }
 async function loadWallet(onFailureCleared = false) {
   if (!connected.value) return null;
-  const requestEpoch = ++epoch;
+  const requestEpoch = ++epoch, revision = customer.sessionRevision();
   if (!v1) walletError.value = "";
   loadingWallet.value = true;
   try {
     const fresh = await customer.request<PrepaidWallet>("/commerce/prepaid");
-    if (alive && requestEpoch === epoch) {
+    if (alive && requestEpoch === epoch && (!v1 || sameSession(revision))) {
       const before = wallet.value;
       walletError.value = "";
       wallet.value = fresh;
+      walletSession = revision;
       if(v1&&claimNotice.value){
         const fingerprint=JSON.stringify(fresh.cards.map(card=>[card.id,card.balance,card.status]).sort());
         if(claimNoticeSnapshot!==undefined&&claimNoticeSnapshot!==fingerprint){
@@ -397,6 +414,7 @@ async function loadWallet(onFailureCleared = false) {
         }
       }
       if (visibleGift.value && !fresh.purchases.some(row => row.id === visibleGift.value && row.claimCode)) visibleGift.value = '';
+      if (v1 && !claimBusy.value) reconcileClaim(fresh, revision);
       if (targetPending) await focusTarget();
       return fresh;
     }
@@ -486,6 +504,7 @@ watch(connected, value => {
     ++epoch;
     requestKeys.clear();
     pendingPurchase.value = null;
+    pendingClaimId.value = null; walletSession = -1;
     purchaseBusy.value = false;purchaseChecking.value=false;
     claimBusy.value = false;
     managing.value = false;
@@ -516,6 +535,13 @@ if (v1) watch(verifiedOwner, owner => {
   pendingPurchase.value = readPendingPrepaid(owner);
   if (wallet.value && owner) reconcilePurchase(wallet.value);
 }, { immediate: true, flush: "sync" });
+if (v1) {
+  watch(verifiedOwner, owner => { pendingClaimId.value = readPendingClaim(owner); pendingClaimMissing.value = false; }, { immediate: true, flush: 'sync' });
+  watch([verifiedOwner, customer.profileReady], () => {
+    if (!claimBusy.value && wallet.value && !walletError.value && walletSession === customer.sessionRevision())
+      reconcileClaim(wallet.value, walletSession);
+  }, { immediate: true, flush: 'post' });
+}
 void loadPlans();
 watch([online, reconnecting, reconnectRead, purchaseBusy, claimBusy, managing, loadingWallet], async () => {
   if (!v1 || !alive || !online.value || !reconnecting.value || reconnectRead.value ||
@@ -605,8 +631,22 @@ async function buyCard() {
 }
 async function retryPurchase() {
   const attempt = pendingPurchase.value;
-  if (!v1 || !attempt || !verifiedOwner.value || !customer.profileReady.value || purchaseBusy.value || networkLocked.value) return;
-  await sendPurchase(attempt, JSON.stringify([attempt.planId,attempt.mode,attempt.recipientEmail]),true);
+  if (!v1 || !attempt || !verifiedOwner.value || !customer.profileReady.value || purchaseBusy.value || networkLocked.value || !wallet.value || walletError.value) return;
+  const revision = customer.sessionRevision(), connectivityRevision = networkEpoch;
+  purchaseBusy.value = true;
+  purchaseChecking.value = true;
+  try {
+    // A background GET must not disable the button between pointer-down
+    // and click. This explicit retry owns a newer authoritative read.
+    const fresh = await loadWallet();
+    if (!fresh || !sameSession(revision) || networkLocked.value || connectivityRevision !== networkEpoch ||
+        pendingPurchase.value?.key !== attempt.key) return;
+    // If readback already found the exact request, reconcilePurchase cleared
+    // the intent above; otherwise the explicit retry uses the same key.
+    await sendPurchase(attempt, JSON.stringify([attempt.planId,attempt.mode,attempt.recipientEmail]),true);
+  } finally {
+    if (sameSession(revision)) { purchaseBusy.value = false; purchaseChecking.value = false; }
+  }
 }
 async function sendPurchase(attempt: PendingPrepaid, action: string, checking=false) {
   const revision = customer.sessionRevision(), owner = verifiedOwner.value;
@@ -690,8 +730,9 @@ function purchaseStatus(purchase: PrepaidPurchase) {
   if (purchase.mode === "self") return "Thẻ đã vào tài khoản của bạn";
   return purchase.claimed ? "Người nhận đã lưu thẻ" : "Đã xác nhận · Chờ nhận thẻ";
 }
-function finishClaim() {
+function finishClaim(card?: PrepaidCard) {
   forgetClaim();
+  claimError.value = "";
   claimCode.value = "";
   claimValidation.reset();
   hasGiftLink.value = false;
@@ -699,12 +740,12 @@ function finishClaim() {
   giftFullPriceOnly.value=false;
   giftPreview.value='idle';giftPreviewError.value='';claimPreviewAbort?.abort();
   ++claimEpoch;
-  showUsed.value = false;
+  showUsed.value = card ? card.balance === 0 : false;
   claimNoticeSnapshot=undefined;
   claimNotice.value = "Thẻ đã được lưu vào tài khoản của bạn.";
   clearTimeout(claimNoticeTimer);
   claimNoticeTimer=setTimeout(()=>{claimNotice.value='';},8000);
-  if (v1) { task.value = "wallet"; void router.replace({name:"prepaid-wallet"}); }
+  if (v1) { task.value = "wallet"; void router.replace({name:"prepaid-wallet", ...(card ? {query:{card:card.id}} : {})}); }
 }
 async function claimCard() {
   const connectivityRevision = networkEpoch;
@@ -728,23 +769,48 @@ async function claimCard() {
     return;
   }
   if (v1 && (!verifiedOwner.value || !customer.profileReady.value)) return;
-  const revision = customer.sessionRevision();
+  const revision = customer.sessionRevision(), owner = verifiedOwner.value, purchaseId = code.split('.')[0]!;
   claimBusy.value = true;
   try {
+    if (v1) {
+      // Persist only the non-secret intent and make manual claim navigation
+      // reloadable. An old account or network epoch must never resume a click.
+      if (!hasGiftLink.value && route.query.view !== 'claim') {
+        await router.replace({name:'prepaid',query:{...route.query,view:'claim'}});
+      }
+      const fresh = await loadWallet();
+      if (!sameSession(revision) || owner !== verifiedOwner.value || connectivityRevision !== networkEpoch ||
+          networkLocked.value || task.value !== 'claim' || giftInput(claimCode.value) !== code) return;
+      if (!fresh) {
+        claimError.value = 'Chưa kiểm tra được ví thẻ. Vui lòng thử lại khi có kết nối.';
+        return;
+      }
+      if (reconcileClaim(fresh, revision)) return;
+      // An existing card is not evidence a new (possibly invalid) code was
+      // accepted. Only track a new claim after the exact wallet confirms absence.
+      if (!fresh.cards.some(card => card.purchaseId === purchaseId)) {
+        markPendingClaim(owner, purchaseId);
+        pendingClaimId.value = purchaseId; pendingClaimMissing.value = false;
+      }
+    }
     await customer.request("/commerce/prepaid/claim", "POST", { code });
     if (!sameSession(revision)) return;
+    if (v1) clearClaimIntent(owner, purchaseId);
     finishClaim();
     await loadWallet();
   } catch (error) {
     if (!sameSession(revision)) return;
     const status = (error as { status?: number })?.status;
-    if (v1 && (status === undefined || status >= 500)) {
-      const fresh = await loadWallet();
-      if (!sameSession(revision)) return;
-      if (fresh?.cards.some(card => card.purchaseId === code.split('.')[0])) {
-        finishClaim();
+    if (v1 && pendingClaimId.value === purchaseId && owner === verifiedOwner.value) {
+      if (status === undefined || status >= 500) {
+        const fresh = await loadWallet();
+        if (!sameSession(revision)) return;
+        if (fresh && reconcileClaim(fresh, revision)) return;
+        // Keep the exact pending intent for subsequent authoritative reads.
+        // No reconnect, timer or reload issues a claim POST.
         return;
       }
+      clearClaimIntent(owner, purchaseId);
     }
     claimError.value = getMessage(error, v1 ? "Chưa xác nhận được việc nhận thẻ. Kiểm tra mã hoặc thử lại." : "Chưa nhận được thẻ. Kiểm tra mã hoặc thử lại.");
   } finally {
@@ -752,6 +818,7 @@ async function claimCard() {
   }
 }
 function cancelGift() {
+  if (v1 && pendingClaimActive.value) clearClaimIntent(verifiedOwner.value, pendingClaimId.value!);
   forgetClaim();
   hasGiftLink.value = false;
   claimCode.value = "";
@@ -861,7 +928,7 @@ function shareLink(code: string) {
             <strong>{{purchaseBusy?'Yêu cầu mua thẻ':'Yêu cầu mua thẻ chưa được xác nhận.'}}</strong>
             <p>{{ plans.find(p=>p.id===pendingPurchase?.planId)?.name || 'Gói đã chọn' }} · {{ pendingPurchase.mode === 'gift' ? 'Gửi tặng' : 'Mua cho mình' }}<span v-if="pendingPurchase.recipientEmail"> · {{ pendingPurchase.recipientEmail }}</span></p>
             <p v-if="!purchaseBusy">Thử lại đúng yêu cầu để tránh tạo thêm yêu cầu mua.</p>
-            <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="purchaseBusy?(purchaseChecking?'Đang kiểm tra…':'Đang ghi nhận…'):'Thử lại yêu cầu'" :reserve-labels="['Đang kiểm tra…', 'Đang ghi nhận…', 'Thử lại yêu cầu']" :phase="purchaseBusy?(purchaseChecking?'checking':'pending'):'recovery'" :disabled="purchaseBusy||loadingWallet||networkLocked" @click="retryPurchase"/>
+            <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="purchaseBusy?(purchaseChecking?'Đang kiểm tra…':'Đang ghi nhận…'):'Thử lại yêu cầu'" :reserve-labels="['Đang kiểm tra…', 'Đang ghi nhận…', 'Thử lại yêu cầu']" :phase="purchaseBusy?(purchaseChecking?'checking':'pending'):'recovery'" :disabled="purchaseBusy||!wallet||networkLocked" @click="retryPurchase"/>
           </div>
           <p v-else-if="connected && loadingWallet && !wallet" role="status">Đang kiểm tra yêu cầu…</p>
           <div v-else-if="displayedRequest && (!v1 || !walletError)" :id="'prepaid-purchase-' + displayedRequest.id" ref="recentRequestEl" tabindex="-1" class="prepaid-notice prepaid-request-card" :data-status="v1?displayedRequest.status:undefined">
@@ -1045,9 +1112,17 @@ function shareLink(code: string) {
             <template v-else><span>Chưa xác nhận được tài khoản nhận.</span><DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="profileChecking?'Đang kiểm tra…':'Kiểm tra lại tài khoản'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra lại tài khoản']" :phase="profileChecking?'checking':'retry'" :disabled="!online" @click="retryProfile"/></template>
             <small><LockKeyhole :size="14" aria-hidden="true"/> Thẻ sẽ vào ví của tài khoản này.</small>
           </aside>
-          <p v-if="v1 && hasGiftLink && giftPreview==='checking'" class="prepaid-muted" role="status">Đang kiểm tra thẻ…</p>
-          <p v-if="v1 && hasGiftLink && giftPreviewError" class="prepaid-error" role="alert">{{ giftPreviewError }} <button v-if="giftPreview==='error'" type="button" class="purchase-text-link" @click="readGiftValue(claimCode)">Thử lại</button></p>
-          <p v-if="giftValue != null" class="prepaid-gift-value" :data-denomination="v1 ? v1Denomination(giftValue) : undefined"><span v-if="v1" class="prepaid-v1-gift-mark"><component v-if="V1GiftTicket" :is="V1GiftTicket" :plan="{name:'DOP Gift',faceValue:giftValue}" :concept="giftConcept" compact front-only/></span><span v-if="v1">Mệnh giá</span><template v-else>Mệnh giá </template> <strong>{{ formatMoney(giftValue) }}</strong></p>
+          <div v-if="pendingClaimActive && !claimBusy" class="prepaid-notice" data-tone="warning" role="status">
+            <p>{{ pendingClaimMissing && giftPreview==='invalid' && !walletError && !networkLocked
+              ? 'Chưa thấy thẻ trong ví của tài khoản này. Mã không còn khả dụng; kiểm tra lại ví hoặc dùng mã khác.'
+              : 'Chưa xác nhận được việc nhận thẻ. Kiểm tra lại ví trước khi gửi lại.' }}</p>
+            <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh"
+              :label="loadingWallet?'Đang kiểm tra…':'Kiểm tra lại ví'" :reserve-labels="['Đang kiểm tra…','Kiểm tra lại ví']"
+              :phase="loadingWallet?'checking':'retry'" :disabled="networkLocked||loadingWallet" @click="readWalletAction('retry')"/>
+          </div>
+          <p v-if="v1 && hasGiftLink && giftPreview==='checking' && !pendingClaimActive" class="prepaid-muted" role="status">Đang kiểm tra thẻ…</p>
+          <p v-if="v1 && hasGiftLink && giftPreviewError && !pendingClaimActive" class="prepaid-error" role="alert">{{ giftPreviewError }} <button v-if="giftPreview==='error'" type="button" class="purchase-text-link" @click="readGiftValue(claimCode)">Thử lại</button></p>
+          <p v-if="giftValue != null" class="prepaid-gift-value" :data-denomination="v1 ? v1Denomination(giftValue) : undefined"><span v-if="v1" class="prepaid-v1-gift-mark"><component v-if="V1GiftTicket" :is="V1GiftTicket" :plan="{name:'DOP Gift',faceValue:giftValue}"  :concept="giftConcept" compact front-only/></span><span v-if="v1">Mệnh giá</span><template v-else>Mệnh giá </template> <strong>{{ formatMoney(giftValue) }}</strong></p>
           <p v-if="v1 && giftValue!=null && giftFullPriceOnly" class="purchase-note">Chỉ dùng cho món lẻ nguyên giá DOP Mart.</p>
           <p v-if="giftPreviewAllowsAction" :class="['prepaid-muted', { 'sr-only': v1 && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
           <form v-if="(connected || !hasGiftLink) && giftPreviewAllowsAction" class="prepaid-claim-form" :novalidate="v1" @submit.prevent="claimCard">
@@ -1062,7 +1137,7 @@ function shareLink(code: string) {
             </template>
             <small v-if="!v1&&!hasGiftLink" id="prepaid-claim-help" class="prepaid-claim-help">Không nhập mã yêu cầu hoặc mã đối soát thanh toán.</small>
             <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" @pointerdown.prevent :label="claimBusy?'Đang nhận…':claimFormLabel" :reserve-labels="['Đang nhận…', 'Nhận thẻ vào tài khoản này', 'Lưu mã và đăng nhập']" :phase="claimBusy?'pending':'idle'"
-              :disabled="claimBusy||networkLocked||!claimCode.trim()||(connected&&(!customer.profileReady.value||!verifiedOwner))"/>
+              :disabled="claimBusy||networkLocked||!claimCode.trim()||(pendingClaimActive && !!walletError)||(connected&&(!customer.profileReady.value||!verifiedOwner))"/>
             <button v-else class="purchase-btn purchase-btn-primary" type="submit" :disabled="claimBusy || !claimCode || (v1 && connected && (!customer.profileReady.value || !verifiedOwner))">{{ claimBusy ? "Đang nhận…" : claimFormLabel }}</button>
           </form>
           <nav v-if="!connected && hasGiftLink && giftPreviewAllowsAction" class="prepaid-actions" aria-label="Đăng nhập để nhận thẻ">
@@ -1071,7 +1146,7 @@ function shareLink(code: string) {
             <RouterLink v-if="!v1" class="purchase-btn purchase-btn-outline" :to="claimLogin">Đã có tài khoản? Đăng nhập</RouterLink>
           </nav>
           <button v-if="hasGiftLink" type="button" class="purchase-text-link prepaid-back" :disabled="claimBusy" @click="cancelGift">Dùng mã khác</button>
-          <p v-if="claimError&&(!v1||hasGiftLink)" id="prepaid-claim-error" class="prepaid-error" role="alert">{{ claimError }}</p>
+          <p v-if="claimError&&(!v1||hasGiftLink)&&!pendingClaimActive" id="prepaid-claim-error" class="prepaid-error" role="alert">{{ claimError }}</p>
           <p v-if="claimNotice" class="prepaid-notice" role="status">{{ claimNotice }}</p>
         </section>
       </div>
