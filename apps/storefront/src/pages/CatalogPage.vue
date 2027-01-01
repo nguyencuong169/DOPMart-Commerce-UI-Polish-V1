@@ -498,6 +498,11 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
   await nextTick();
   filterToggle.value?.focus({ preventScroll: true });
 }
+const retryPersonalCartPhaseLabels = { checking: 'Đang tải…', retry: 'Thử lại giỏ hàng' };
+const retryStorePhaseLabels = { checking: 'Đang tải…', retry: 'Thử lại gian hàng' };
+const retrySimplePhaseLabels = { checking: 'Đang tải…', retry: 'Thử lại' };
+const retryCatalogPhaseLabels = { checking: 'Đang tải…', retry: 'Thử lại', recovery: 'Thử lại' };
+const reserveComboRetryLabels = ['Thử lại combo', 'Kiểm tra lại combo', 'Đang kiểm tra…'];
 </script>
 <template>
   <main
@@ -571,12 +576,12 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             <RouterLink :to="{name:'group-order',params:{code:shoppingGroupCode}}" class="purchase-text-link">Kiểm tra giỏ nhóm</RouterLink>
           </p>
           <p v-if="!v2 && connected && !shoppingForGroup && (personalCartStatus==='stale'||personalCartStatus==='error')" class="commerce214-stale" role="status">
-            Chưa xác nhận được giỏ hàng cá nhân. <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="customerBusy ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại giỏ hàng' }" label="Thử lại giỏ hàng" :disabled="customerBusy" @click="retryPersonalCart" />
+            Chưa xác nhận được giỏ hàng cá nhân. <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="customerBusy ? 'checking' : 'retry'" :phase-labels="retryPersonalCartPhaseLabels" label="Thử lại giỏ hàng" :disabled="customerBusy" @click="retryPersonalCart" />
           </p>
-          <p v-if="!v2 && catalog.store && (partnerStoresError || catalogSelectedStoreState.conflict)" class="commerce214-stale" role="status">{{ catalogSelectedStoreState.conflict ? 'Đang đối chiếu trạng thái gian hàng.' : 'Chưa cập nhật được gian hàng.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="refreshing ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại gian hàng' }" label="Thử lại gian hàng" :disabled="refreshing || loading" @click="retryCatalog" /></p>
+          <p v-if="!v2 && catalog.store && (partnerStoresError || catalogSelectedStoreState.conflict)" class="commerce214-stale" role="status">{{ catalogSelectedStoreState.conflict ? 'Đang đối chiếu trạng thái gian hàng.' : 'Chưa cập nhật được gian hàng.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="refreshing ? 'checking' : 'retry'" :phase-labels="retryStorePhaseLabels" label="Thử lại gian hàng" :disabled="refreshing || loading" @click="retryCatalog" /></p>
           <p v-if="!v2 && categoriesError" class="commerce214-stale" :role="categories.length ? 'status' : 'alert'">
             {{ categories.length ? 'Chưa cập nhật được danh mục. Bạn đang xem dữ liệu gần nhất.' : 'Chưa tải được danh mục.' }}
-            <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="categoriesLoading ? 'checking' : 'retry'" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại' }" label="Thử lại" :disabled="categoriesLoading" @click="loadCategories()" />
+            <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="categoriesLoading ? 'checking' : 'retry'" :phase-labels="retrySimplePhaseLabels" label="Thử lại" :disabled="categoriesLoading" @click="loadCategories()" />
           </p>
           <div v-if="!v2" class="v1-catalog-tools">
             <div class="v1-catalog-categories" role="group" aria-label="Danh mục sản phẩm">
@@ -754,12 +759,12 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&catalogOffline))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="!v2&&refreshing?'checking':(!v2&&catalogOffline?'recovery':'retry')" :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại', recovery: 'Thử lại' }" :label="!v2&&refreshing?'Đang tải…':'Thử lại'" :disabled="!v2&&(catalogOffline||refreshing)" @click="retryCatalog" /></p>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&catalogOffline))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" :phase="!v2&&refreshing?'checking':(!v2&&catalogOffline?'recovery':'retry')" :phase-labels="retryCatalogPhaseLabels" :label="!v2&&refreshing?'Đang tải…':'Thử lại'" :disabled="!v2&&(catalogOffline||refreshing)" @click="retryCatalog" /></p>
               <p v-if="comboRecoveryReason" class="commerce214-stale" role="status" :data-tone="refreshBatchBusy && !catalogOffline ? 'info' : 'warning'">
                 {{ comboRecoveryReason }}.
                 <DopAsyncButton variant="ghost" lock-width class="purchase-text-link" icon="refresh"
                   :phase="refreshBatchBusy || loading || combosLoading ? 'checking' : 'retry'"
-                  :reserve-labels="['Thử lại combo', 'Kiểm tra lại combo', 'Đang kiểm tra…']"
+                  :reserve-labels="reserveComboRetryLabels"
                   :label="refreshBatchBusy || loading || combosLoading ? 'Đang kiểm tra…' : comboRecoveryLabel"
                   :disabled="catalogOffline || refreshBatchBusy || loading || combosLoading" @click="retryCombo" />
               </p>
@@ -768,7 +773,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
               <template v-if="!v2" #actions>
                 <DopAsyncButton variant="primary" icon="refresh" lock-width live
                   :phase="refreshing || loading ? 'checking' : 'retry'"
-                  :phase-labels="{ checking: 'Đang tải…', retry: 'Thử lại' }"
+                  :phase-labels="retrySimplePhaseLabels"
                   :label="refreshing || loading ? 'Đang tải…' : 'Thử lại'"
                   :disabled="refreshing || loading"
                   @click="retryCatalog" />

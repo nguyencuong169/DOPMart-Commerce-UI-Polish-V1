@@ -432,6 +432,9 @@ async function runPair() {
     else if (durable && !mutationStarted) recover();
   }
 }
+const reserveAddPairLabels = ['Đang thêm…', 'Thêm 2 món'];
+const reserveRetryMoodLabels = ['Đang kiểm tra…', 'Thử lại'];
+const reserveRestartMoodLabels = ['Đang kiểm tra…', 'Đã xem giỏ, chọn lại'];
 </script>
 
 <template>
@@ -499,16 +502,16 @@ async function runPair() {
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="btn-primary mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' && !completedChanged ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
-            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :data-basket-lock="durable && writing && pairReady || undefined" :label="pending?'Đang thêm…':'Thêm 2 món'" :reserve-labels="['Đang thêm…', 'Thêm 2 món']" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
+            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :data-basket-lock="durable && writing && pairReady || undefined" :label="pending?'Đang thêm…':'Thêm 2 món'" :reserve-labels="reserveAddPairLabels" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}
             <DopAsyncButton v-if="durable && result==='idle' && (recoveryError || (!forGroup && personalCartStatus!=='ready') || blocked)" variant="ghost" icon="none" class="purchase-text-link" :disabled="checking"
-              :label="checking?'Đang kiểm tra…':'Thử lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lại']"
+              :label="checking?'Đang kiểm tra…':'Thử lại'" :reserve-labels="reserveRetryMoodLabels"
               :phase="checking?'checking':'retry'" @click="retryMoodBasket"/>
             <button v-if="durable && result==='added' && completedChanged" type="button" class="purchase-text-link" @click="resetResult">Chọn lại gợi ý</button>
             <DopAsyncButton v-if="durable && result==='review' && attemptRoute && attemptBasket?.code===target" variant="ghost" icon="none" class="purchase-text-link" :disabled="checking"
-              :label="checking?'Đang kiểm tra…':'Đã xem giỏ, chọn lại'" :reserve-labels="['Đang kiểm tra…', 'Đã xem giỏ, chọn lại']"
+              :label="checking?'Đang kiểm tra…':'Đã xem giỏ, chọn lại'" :reserve-labels="reserveRestartMoodLabels"
               :phase="checking?'checking':'retry'" @click="reviewAndRestart()"/>
             <button v-if="durable && result==='review' && attemptSessionMatches && attemptBasket?.code && attemptBasket.code!==target" type="button"
               class="purchase-text-link" :disabled="checking" @click="deferReview">Giữ lần thử cũ, chọn cho giỏ khác</button>

@@ -66,6 +66,8 @@ watch(() => props.combo.id, async () => {
   await loadCombos();
   if (current === generation) attempted.value = true;
 }, { immediate: true });
+const retryPhaseLabels = { retry: 'Thử lại', checking: 'Đang tải…' };
+const retryImagePhaseLabels = { retry: 'Thử lại ảnh combo', checking: 'Đang tải…' };
 </script>
 
 <template>
@@ -79,7 +81,7 @@ watch(() => props.combo.id, async () => {
     <div v-else-if="comboState === 'content-error'" class="smart-combo-note smart-combo-note--error" role="alert">
       <span>Chưa tải đủ ảnh combo</span>
       <DopAsyncButton variant="ghost" icon="refresh" label="Thử lại" phase="retry"
-        :phase-labels="{ retry: 'Thử lại', checking: 'Đang tải…' }" lock-width @click="emit('retryContents')" />
+        :phase-labels="retryPhaseLabels" lock-width @click="emit('retryContents')" />
     </div>
   </div>
   <!-- The single existing card stays the grid item; V3 retains its pack-count geometry. -->
@@ -89,7 +91,7 @@ watch(() => props.combo.id, async () => {
     <template #combo-status>
       <div v-if="(comboState === 'content-error' || retrying) && !catalogHandlesError" class="smart-combo-note smart-combo-note--error" :role="retrying ? 'status' : 'alert'">
         <DopAsyncButton variant="ghost" icon="refresh" :label="retrying ? 'Đang tải…' : 'Thử lại ảnh combo'"
-          :phase="retrying ? 'checking' : 'retry'" :phase-labels="{ retry: 'Thử lại ảnh combo', checking: 'Đang tải…' }"
+          :phase="retrying ? 'checking' : 'retry'" :phase-labels="retryImagePhaseLabels"
           lock-width @click="retryContents" />
       </div>
       <p v-else-if="comboState === 'partial-out'" class="smart-combo-note smart-combo-note--warn" role="status">

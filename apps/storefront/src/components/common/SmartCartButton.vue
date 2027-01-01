@@ -95,6 +95,7 @@ watch([() => props.mode, () => props.quantity, () => props.busy, () => props.dis
   const target = availableButton(keyboardIntent !== 'dec');
   if (target) { target.focus({ preventScroll: true }); keyboardIntent = null; }
 }, { flush: 'post' });
+const inlinePhaseLabels = computed(() => ({ idle: props.addCaption || props.addLabel, pending: 'Đang thêm…', success: 'Đã thêm' }));
 </script>
 
 <template>
@@ -113,7 +114,7 @@ watch([() => props.mode, () => props.quantity, () => props.busy, () => props.dis
       :pending-side="side" :basket-lock="basketLock" :quiet-increase-lock="quietGuard" :disabled="disabled || (busy && !side)" :increase-disabled="increaseDisabled"
       :market-pick="marketPick" :aria-busy="busy || undefined" @step="step" />
     <DopAsyncButton v-else-if="variant === 'inline'" v-bind="$attrs" class="purchase-btn purchase-btn-primary btn-primary"
-      icon="cart" :label="caption" :phase="inlinePhase" :phase-labels="{ idle:addCaption || addLabel, pending:'Đang thêm…', success:'Đã thêm' }"
+      icon="cart" :label="caption" :phase="inlinePhase" :phase-labels="inlinePhaseLabels"
       :disabled="locked" lock-width live @click="add" />
     <button v-else v-bind="$attrs" type="button" class="cart-add-btn smart-cart-slot"
       :class="{ 'btn-primary': v1 && (variant !== 'rail' || forGroup), 'btn-secondary': v1 && variant === 'rail' && !forGroup, added:confirmed, 'has-units':hasUnits, 'has-unit-cart':!smartMulti&&hasUnits&&quantity>0, 'market-card-add':marketPick,

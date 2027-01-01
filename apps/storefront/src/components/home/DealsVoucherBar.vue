@@ -89,6 +89,7 @@ useVisibleRefresh(refreshVisible, { enabled: v1, intervalMs: 25_000 });
 onMounted(()=>{
   void refreshOffers();
 });
+const retryPhaseLabels = { checking: 'Đang tải lại…', retry: 'Thử lại' };
 onBeforeUnmount(()=>{
   alive=false;pending?.abort();clearTimeout(expiryTimer);
 });
@@ -119,7 +120,7 @@ onBeforeUnmount(()=>{
           live
           class="btn-secondary home-banner-button"
           :phase="busy ? 'checking' : 'retry'"
-          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :phase-labels="retryPhaseLabels"
           :label="busy ? 'Đang tải lại…' : 'Thử lại'"
           :disabled="busy"
           @click="refreshOffers"

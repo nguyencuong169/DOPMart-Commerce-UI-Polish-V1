@@ -11,6 +11,7 @@ defineProps<{
 }>();
 
 defineEmits<{ retry: [] }>();
+const reloadPhaseLabels = { checking: 'Đang tải lại…', recovery: 'Tải lại giỏ hàng' };
 </script>
 
 <template>
@@ -28,7 +29,7 @@ defineEmits<{ retry: [] }>();
     </div>
     <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary btn-primary" variant="primary" icon="refresh" lock-width live
       :phase="phase === 'loading' ? 'checking' : 'recovery'"
-      :phase-labels="{ checking: 'Đang tải lại…', recovery: 'Tải lại giỏ hàng' }"
+      :phase-labels="reloadPhaseLabels"
       :label="phase === 'loading' ? 'Đang tải lại…' : 'Tải lại giỏ hàng'"
       :disabled="disabled" @click="$emit('retry')" />
     <button v-else-if="phase !== 'loading'" type="button" class="purchase-btn purchase-btn-primary"

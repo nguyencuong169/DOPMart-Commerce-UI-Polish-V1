@@ -72,6 +72,8 @@ const walletIssuerOptions = [
   { value: 'dop', label: 'DOP Mart' },
   { value: 'partner', label: 'Gian hàng liên kết' },
 ];
+const removeWalletPhaseLabels = { idle: 'Bỏ lưu', pending: 'Đang bỏ lưu…', checking: 'Đang kiểm tra…', recovery: 'Kiểm tra lại', retry: 'Bỏ lưu' };
+const chooseWalletPhaseLabels = { next: 'Chọn mã', checking: 'Đang kiểm tra…', recovery: 'Kiểm tra lại' };
 </script>
 
 <template>
@@ -215,7 +217,7 @@ const walletIssuerOptions = [
               :disabled="walletBlocked"
               icon="none"
               lock-width
-              :phase-labels="{ idle: 'Bỏ lưu', pending: 'Đang bỏ lưu…', checking: 'Đang kiểm tra…', recovery: 'Kiểm tra lại', retry: 'Bỏ lưu' }"
+              :phase-labels="removeWalletPhaseLabels"
               @click="emit('change-row', row)"
             />
             <DopAsyncButton
@@ -227,7 +229,7 @@ const walletIssuerOptions = [
               :disabled="walletBlocked || !!removalProblems[row.key]?.uncertain"
               icon="none"
               lock-width
-              :phase-labels="{ next: 'Chọn mã', checking: 'Đang kiểm tra…', recovery: 'Kiểm tra lại' }"
+              :phase-labels="chooseWalletPhaseLabels"
               @click="emit('choose-row', row)"
             />
             <small v-if="removalProblems[row.key] || walletChoiceProblem(row)" role="alert">

@@ -179,6 +179,7 @@ if (isV1) {
   watch(groupPicks, picks => emit('shown-products', picks.map(product => product.id)), { immediate: true });
   onBeforeUnmount(() => emit('shown-products', []));
 }
+const createGroupPhaseLabels = { idle: 'Tạo nhóm', pending: 'Đang tạo…', checking: 'Kiểm tra…', recovery: 'Kiểm tra' };
 </script>
 
 <template>
@@ -240,7 +241,7 @@ if (isV1) {
               variant="primary"
               lock-width
               live
-              :phase-labels="{ idle: 'Tạo nhóm', pending: 'Đang tạo…', checking: 'Kiểm tra…', recovery: 'Kiểm tra' }"
+              :phase-labels="createGroupPhaseLabels"
               :label="busy ? (pendingCreate ? 'Kiểm tra…' : 'Đang tạo…') : pendingCreate ? 'Kiểm tra' : 'Tạo nhóm'"
               :phase="busy ? (pendingCreate ? 'checking' : 'pending') : pendingCreate ? 'recovery' : 'idle'"
               :disabled="busy"

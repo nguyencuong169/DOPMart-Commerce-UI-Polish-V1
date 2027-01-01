@@ -28,6 +28,7 @@ watch(()=>feedback.visible,visible=>{
   if(!visible){resumeFeedback('toast-hover');resumeFeedback('toast-focus');returnFocus=null;}
 });
 onMounted(()=>{onVisibility();document.addEventListener('visibilitychange',onVisibility);});
+const reserveUndoLabels=['Đang hoàn tác…','Hoàn tác'];
 onBeforeUnmount(()=>{
   document.removeEventListener('visibilitychange',onVisibility);
   for(const reason of ['toast-hover','toast-focus','document-hidden'])resumeFeedback(reason);
@@ -48,7 +49,7 @@ onBeforeUnmount(()=>{
       </template>
     </div>
     <DopAsyncButton v-if="v1&&feedback.visible&&feedback.undo" class="commerce215-toast-action" variant="ghost" icon="none"
-      :label="feedback.undoBusy?'Đang hoàn tác…':'Hoàn tác'" :reserve-labels="['Đang hoàn tác…', 'Hoàn tác']" :phase="feedback.undoBusy?'pending':'idle'"
+      :label="feedback.undoBusy?'Đang hoàn tác…':'Hoàn tác'" :reserve-labels="reserveUndoLabels" :phase="feedback.undoBusy?'pending':'idle'"
       @click="undoFeedback(true)"/>
     <button v-else-if="feedback.visible && feedback.undo" type="button" class="commerce215-toast-action" @click="undoFeedback()">Hoàn tác</button>
     <RouterLink v-else-if="feedback.visible && feedback.action" :to="target" class="commerce215-toast-action" @click="dismissFeedback">{{actionLabel}}</RouterLink>

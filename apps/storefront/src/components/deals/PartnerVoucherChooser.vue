@@ -21,6 +21,10 @@ function offerLabel(offer: (typeof offers.value)[number]): string {
   if (offer.accountLimit) parts.push(`${offer.accountLimit} lượt`);
   return parts.join(' · ');
 }
+const clearPhaseLabels = { idle: 'Bỏ mã gian hàng này', pending: 'Đang gỡ mã…' };
+const offerPhaseLabelsById = computed(() => new Map(
+  offers.value.map(offer => [offer.id, { idle: offerLabel(offer), checking: `${offer.code} · Đang kiểm tra…` }]),
+));
 </script>
 <template>
   <div>
@@ -33,7 +37,7 @@ function offerLabel(offer: (typeof offers.value)[number]): string {
       class="purchase-text-link"
       :phase="checkingCode === '' ? 'pending' : 'idle'"
       :label="checkingCode === '' ? 'Đang gỡ mã…' : 'Bỏ mã gian hàng này'"
-      :phase-labels="{ idle: 'Bỏ mã gian hàng này', pending: 'Đang gỡ mã…' }"
+      :phase-labels="clearPhaseLabels"
       :disabled="disabled"
       @click="emit('clear')"
     />
@@ -49,7 +53,7 @@ function offerLabel(offer: (typeof offers.value)[number]): string {
           class="purchase-btn purchase-btn-outline"
           :phase="checkingCode === offer.code ? 'checking' : 'idle'"
           :label="checkingCode === offer.code ? `${offer.code} · Đang kiểm tra…` : offerLabel(offer)"
-          :phase-labels="{ idle: offerLabel(offer), checking: `${offer.code} · Đang kiểm tra…` }"
+          :phase-labels="offerPhaseLabelsById.get(offer.id)"
           :aria-pressed="code === offer.code && checkingCode !== offer.code"
           :disabled="disabled || code === offer.code"
           @click="emit('pick', offer.code)"

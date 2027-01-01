@@ -106,6 +106,8 @@ async function clearHomeViewed() {
   // focus a stable destination on this screen, never the document body.
   if (document.activeElement === document.body) homeRoot.value?.focus({ preventScroll: true });
 }
+const retryCartPhaseLabels = { checking: 'Đang tải lại…', retry: 'Thử lại giỏ hàng' };
+const retryPhaseLabels = { checking: 'Đang tải lại…', retry: 'Thử lại' };
 </script>
 <template>
   <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
@@ -122,7 +124,7 @@ async function clearHomeViewed() {
           live
           class="purchase-text-link"
           :phase="customerBusy ? 'checking' : 'retry'"
-          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại giỏ hàng' }"
+          :phase-labels="retryCartPhaseLabels"
           :label="customerBusy ? 'Đang tải lại…' : 'Thử lại giỏ hàng'"
           :disabled="customerBusy"
           @click="retryPersonalCart"
@@ -163,7 +165,7 @@ async function clearHomeViewed() {
           live
           class="btn-ghost purchase-text-link"
           :phase="retrying ? 'checking' : 'retry'"
-          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :phase-labels="retryPhaseLabels"
           :label="retrying ? 'Đang tải lại…' : 'Thử lại'"
           :disabled="Boolean(retrying) || loading"
           @click="retryHome"
@@ -264,7 +266,7 @@ async function clearHomeViewed() {
           live
           class="purchase-text-link"
           :phase="combosLoading ? 'checking' : 'retry'"
-          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :phase-labels="retryPhaseLabels"
           :label="combosLoading ? 'Đang tải lại…' : 'Thử lại'"
           :disabled="combosLoading"
           @click="retryComboSnapshot"
@@ -471,7 +473,7 @@ async function clearHomeViewed() {
           live
           class="purchase-text-link"
           :phase="combosLoading ? 'checking' : 'retry'"
-          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :phase-labels="retryPhaseLabels"
           :label="combosLoading ? 'Đang tải lại…' : 'Thử lại'"
           :disabled="combosLoading"
           @click="retryComboSnapshot"

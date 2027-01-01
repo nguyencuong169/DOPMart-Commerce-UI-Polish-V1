@@ -448,6 +448,11 @@ async function removeLines(ids: string[], bulk=false) {
 }
 const remove = (id: string) => removeLines([id]);
 const removeSelected = () => removeLines(selected.value.map((item) => item.id),true);
+const retryGuestPhaseLabels = { idle: 'Thử lại', pending: 'Đang tải…', retry: 'Thử lại', recovery: 'Thử lại' };
+const reloadCartPhaseLabels = { idle: 'Tải lại giỏ hàng', pending: 'Đang tải lại…', retry: 'Tải lại giỏ hàng' };
+const removeSelectedPhaseLabels = { idle: 'Xóa đã chọn', pending: 'Đang xóa…' };
+const checkStockPhaseLabels = { idle: 'Kiểm tra lại tồn kho', pending: 'Đang kiểm tra…', retry: 'Kiểm tra lại tồn kho' };
+const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
 </script>
 <template>
   <main
@@ -496,7 +501,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
         <DopAsyncButton variant="ghost" icon="none" lock-width class="purchase-text-link"
           :phase="offerReadPending || catalogLoading ? 'pending' : (catalogError ? 'retry' : 'recovery')"
           :label="offerReadPending || catalogLoading ? 'Đang tải…' : 'Thử lại'"
-          :phase-labels="{ idle: 'Thử lại', pending: 'Đang tải…', retry: 'Thử lại', recovery: 'Thử lại' }"
+          :phase-labels="retryGuestPhaseLabels"
           :disabled="cartOffline || offerReadPending || catalogLoading"
           @click="refreshGuestCatalog()" />
       </div>
@@ -522,7 +527,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             <DopAsyncButton v-if="personalCartRead !== 'ready'" variant="primary" icon="refresh" lock-width class="purchase-btn purchase-btn-primary"
               :phase="personalCartStatus === 'loading' || customer.busy.value ? 'pending' : 'retry'"
               :label="personalCartStatus === 'loading' || customer.busy.value ? 'Đang tải lại…' : 'Tải lại giỏ hàng'"
-              :phase-labels="{ idle: 'Tải lại giỏ hàng', pending: 'Đang tải lại…', retry: 'Tải lại giỏ hàng' }"
+              :phase-labels="reloadCartPhaseLabels"
               :disabled="cartOffline"
               @click="retryPersonalCart" />
             <template v-else>
@@ -563,7 +568,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               <DopAsyncButton v-if="!v2" type="button" class="purchase-text-link cart25-remove-selected"
                 icon="trash" variant="ghost" lock-width :phase="removing?.bulk ? 'pending' : 'idle'"
                 :label="removing?.bulk ? 'Đang xóa…' : 'Xóa đã chọn'"
-                :phase-labels="{ idle: 'Xóa đã chọn', pending: 'Đang xóa…' }" aria-label="Xóa đã chọn"
+                :phase-labels="removeSelectedPhaseLabels" aria-label="Xóa đã chọn"
                 :disabled="!selected.length || busy" @click="removeSelected" />
               <button v-else
                 type="button"
@@ -654,7 +659,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" lock-width class="purchase-text-link"
                 :phase="offerReadPending || catalogLoading || personalCartStatus === 'loading' ? 'pending' : 'retry'"
                 :label="offerReadPending || catalogLoading || personalCartStatus === 'loading' ? 'Đang kiểm tra…' : 'Kiểm tra lại tồn kho'"
-                :phase-labels="{ idle: 'Kiểm tra lại tồn kho', pending: 'Đang kiểm tra…', retry: 'Kiểm tra lại tồn kho' }"
+                :phase-labels="checkStockPhaseLabels"
                 :disabled="busy || cartOffline || offerReadPending || catalogLoading"
                 @click="customer.connected.value ? retryPersonalCart() : refreshGuestCatalog()" />
             </div>
@@ -675,7 +680,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               <span v-else>{{ unavailableItemName(item) }}</span>
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" lock-width class="purchase-text-link cart25-remove-unavailable"
                 :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'"
-                :phase-labels="{ idle: 'Xóa', pending: 'Đang xóa…' }"
+                :phase-labels="removeItemPhaseLabels"
                 :phase="removing?.id===item.id ? 'pending' : 'idle'"
                 :disabled="busy" @click="remove(item.id)" />
               <button v-else
