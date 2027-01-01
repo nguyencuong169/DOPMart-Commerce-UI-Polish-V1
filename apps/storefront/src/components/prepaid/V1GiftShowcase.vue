@@ -2,15 +2,16 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, RotateCcw } from '@lucide/vue'
 import { formatMoney } from '../../utils/formatMoney'
-import { v1GiftDenomination, type PrepaidPlan } from '../../utils/prepaidCards'
+import { v1GiftDenomination, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
 import V1GiftTicket from './V1GiftTicket.vue'
+import V1GiftBreakArtwork from './V1GiftBreakArtwork.vue'
 import mint from '../../assets/images/gift/DOP-mint.webp'
 import fizz from '../../assets/images/gift/DOP-fizz.webp'
 import boost from '../../assets/images/gift/DOP-boost.webp'
 import crunch from '../../assets/images/gift/DOP-crunch.webp'
 import nova from '../../assets/images/gift/DOP-nova.webp'
 
-const props=defineProps<{plans:PrepaidPlan[];modelValue:string;disabled:boolean}>()
+const props=defineProps<{plans:PrepaidPlan[];modelValue:string;disabled:boolean;concept:V1GiftConcept}>()
 const emit=defineEmits<{'update:modelValue':[id:string];'exchange-busy':[busy:boolean]}>()
 const heroByValue:Record<number,{name:string;src:string}> = {
   100000:{name:'MINT',src:mint},200000:{name:'FIZZ',src:fizz},300000:{name:'BOOST',src:boost},
@@ -18,7 +19,7 @@ const heroByValue:Record<number,{name:string;src:string}> = {
 }
 const selected=computed(()=>props.plans.find(p=>p.id===props.modelValue))
 const index=computed(()=>props.plans.findIndex(p=>p.id===props.modelValue))
-const hero=computed(()=>selected.value?heroByValue[selected.value.faceValue]:undefined)
+const hero=computed(()=>props.concept==='hero-arena'&&selected.value?heroByValue[selected.value.faceValue]:undefined)
 const amountLabel=(p:PrepaidPlan)=>p.faceValue%1000000===0?p.faceValue/1000000+'M':p.faceValue%1000===0?p.faceValue/1000+'K':formatMoney(p.faceValue)
 const cardLabel=(p:PrepaidPlan)=>p.name+' · Giá mua '+formatMoney(p.price)
 const root=ref<HTMLElement>(),fan=ref<HTMLElement>(),gauge=ref<HTMLElement>(),stage=ref<HTMLButtonElement>(),controls=ref<HTMLElement>()
@@ -36,6 +37,7 @@ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const findThumb=(id:string)=>Array.from(root.value?.querySelectorAll<HTMLElement>('.prepaid-v1-mini-window')??[]).find(el=>el.dataset.plan===id)
 const exists=(id:string)=>props.plans.some(p=>p.id===id)
 function preloadHeroes(){
+  if(props.concept !== 'hero-arena')return
   // Only the featured offers are prefetched; the active image stays the highest priority.
   for(const p of props.plans){
     const src=heroByValue[p.faceValue]?.src
@@ -196,6 +198,7 @@ watch(()=>JSON.stringify(props.plans.map(p=>[p.id,p.name,p.faceValue,p.price])),
   if(busy.value&&(!expected||!exists(expected)||!exists(requested??'')))stopExchange()
   flipped.value=false;void nextTick(syncThumbs);if(mounted)preloadHeroes()
 })
+watch(()=>props.concept,()=>{void nextTick(resizeStage);preloadHeroes()})
 watch(()=>props.disabled,disabled=>{if(disabled&&busy.value)stopExchange()})
 onMounted(async()=>{
   mounted=true;await nextTick();if(!mounted)return
@@ -218,7 +221,8 @@ onBeforeUnmount(()=>{
     <svg width="0" height="0" class="prepaid-v1-rim-def" aria-hidden="true"><defs><filter id="prepaid-v1-hero-rim" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="dilate" radius="2" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="white" result="shine"/><feComposite in="shine" in2="edge" operator="in" result="lit"/><feGaussianBlur in="lit" stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="lit"/></feMerge></filter></defs></svg>
     <div class="prepaid-v1-arena-scene" aria-hidden="true">
       <Transition name="prepaid-v1-arena">
-        <div :key="selected?.id??'empty'" class="prepaid-v1-arena-layer" :data-denomination="selected?v1GiftDenomination(selected.faceValue):'neutral'">
+        <div :key="concept+':'+(selected?.id??'empty')" class="prepaid-v1-arena-layer" :data-denomination="selected?v1GiftDenomination(selected.faceValue):'neutral'">
+          <V1GiftBreakArtwork v-if="concept==='break-club'" :face-value="selected?.faceValue??0" stage/>
           <div v-if="hero" class="prepaid-v1-actor-portal"></div>
           <div v-if="hero" class="prepaid-v1-actor-shell">
             <div class="prepaid-v1-actor-float">
@@ -229,12 +233,12 @@ onBeforeUnmount(()=>{
         </div>
       </Transition>
     </div>
-    <div class="prepaid-v1-showcase-head"><span>HERO COLLECTION</span><span aria-live="polite">{{ index<0?'—':String(index+1).padStart(2,'0') }} / {{ String(plans.length).padStart(2,'0') }}</span></div>
+    <div class="prepaid-v1-showcase-head"><span>{{concept==='break-club'?'DOP BREAK CLUB':'HERO COLLECTION'}}</span><span aria-live="polite">{{ index<0?'—':String(index+1).padStart(2,'0') }} / {{ String(plans.length).padStart(2,'0') }}</span></div>
     <div ref="fan" class="prepaid-v1-fan" @pointerdown="pointerDown" @pointerup="pointerUp" @pointercancel="startX=null">
       <span ref="gauge" class="prepaid-v1-stage-gauge" aria-hidden="true"></span>
       <div v-if="hero" class="prepaid-v1-hero-class" aria-hidden="true"><small>DOP HERO CLASS</small><b>{{hero.name}}</b></div>
       <button v-if="selected" ref="stage" type="button" class="prepaid-v1-hero-ticket prepaid-v1-stage-ticket" data-current="true" :data-denomination="v1GiftDenomination(selected.faceValue)" :data-flipped="flipped" :disabled="disabled||busy" :aria-label="(flipped?'Lật về mặt trước ':'Lật thẻ ')+selected.name" @click="cardClick">
-        <span class="prepaid-v1-spotlight-float"><V1GiftTicket :plan="selected" :flipped="flipped"/></span>
+        <span class="prepaid-v1-spotlight-float"><V1GiftTicket :plan="selected" :concept="concept" :flipped="flipped"/></span>
       </button>
       <p v-else class="prepaid-v1-hero-unselected" role="status">Chọn mệnh giá để tiếp tục</p>
       <button type="button" class="prepaid-v1-flip purchase-text-link" :disabled="disabled||!selected||busy" :aria-pressed="flipped" :aria-label="flipped?'Lật về mặt trước':'Lật thẻ · Cách sử dụng'" :title="flipped?'Lật về mặt trước':'Lật thẻ · Cách sử dụng'" @click="turn"><RotateCcw :size="16" aria-hidden="true"/><span class="prepaid-v1-flip-label">{{flipped?'Lật về mặt trước':'Lật thẻ · Xem cách sử dụng'}}</span><span class="prepaid-v1-flip-compact" aria-hidden="true">{{flipped?'Mặt trước':'Lật thẻ'}}</span></button>
@@ -243,7 +247,7 @@ onBeforeUnmount(()=>{
       <button type="button" class="prepaid-v1-hero-arrow" aria-label="Mệnh giá trước" :disabled="disabled||plans.length<2" @click="step(-1)"><ChevronLeft :size="18" aria-hidden="true"/></button>
       <div class="prepaid-v1-hero-chips" role="group" aria-label="Chọn mệnh giá thẻ">
         <button v-for="plan in plans" :key="plan.id" type="button" :aria-label="cardLabel(plan)" :aria-pressed="plan.id===modelValue" :data-denomination="v1GiftDenomination(plan.faceValue)" :data-vacant="plan.id===modelValue||plan.id===departingId||plan.id===incomingId" :disabled="disabled" @click="select(plan.id)">
-          <span class="prepaid-v1-mini-window" :data-plan="plan.id" aria-hidden="true"><span class="prepaid-v1-hero-ticket prepaid-v1-mini-ticket" :data-denomination="v1GiftDenomination(plan.faceValue)"><V1GiftTicket :plan="plan" front-only/></span></span>
+          <span class="prepaid-v1-mini-window" :data-plan="plan.id" aria-hidden="true"><span class="prepaid-v1-hero-ticket prepaid-v1-mini-ticket" :data-denomination="v1GiftDenomination(plan.faceValue)"><V1GiftTicket :plan="plan" :concept="concept" front-only/></span></span>
           <span class="prepaid-v1-mini-empty" aria-hidden="true"><strong>{{amountLabel(plan)}}</strong><small>SPOTLIGHT</small></span>
           <span v-if="plans.filter(p=>p.faceValue===plan.faceValue).length>1" class="prepaid-v1-legacy-price">{{formatMoney(plan.price)}}</span>
         </button>

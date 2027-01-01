@@ -7,6 +7,10 @@ export const v1GiftDenomination = (face:number) => ({100000:'jade',200000:'sapph
 
 export const v1GiftHeroName=(face:number)=>({100000:'Hulk',200000:'Captain America',300000:'Iron Man',500000:'Wolverine',1000000:'Black Panther'} as Record<number,string>)[face];
 
+export type V1GiftConcept = 'break-club' | 'hero-arena';
+export const isV1GiftConcept = (value: unknown): value is V1GiftConcept => value === 'break-club' || value === 'hero-arena';
+export const v1BreakName = (face:number) => ({100000:'Fresh Break',200000:'Good Break',300000:'Happy Break',500000:'Golden Break',1000000:'VIP Break'} as Record<number,string>)[face] ?? 'DOP Break';
+
 export const featuredV1GiftPlans=(plans:PrepaidPlan[],exactId="")=>plans.filter(p=>p.active&&(p.faceValue!==100000||p.id===exactId)).sort((a,b)=>a.faceValue-b.faceValue||a.id.localeCompare(b.id));
 
 export function readPrepaidPlans(rows: unknown): PrepaidPlan[] {

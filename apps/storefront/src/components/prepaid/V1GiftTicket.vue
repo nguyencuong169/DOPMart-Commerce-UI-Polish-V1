@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { type CSSProperties } from 'vue'
 import { formatMoney } from '../../utils/formatMoney'
-import { v1GiftHeroName, type PrepaidPlan } from '../../utils/prepaidCards'
+import { v1GiftHeroName, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
+import V1GiftBreakArtwork from './V1GiftBreakArtwork.vue'
 import artwork from '../../assets/images/gift/hero-reference.webp'
-defineProps<{plan:Pick<PrepaidPlan,"name"|"faceValue"> & Partial<Pick<PrepaidPlan,"price">>; flipped?:boolean; frontOnly?:boolean; compact?:boolean}>()
+defineProps<{plan:Pick<PrepaidPlan,"name"|"faceValue"> & Partial<Pick<PrepaidPlan,"price">>; flipped?:boolean; frontOnly?:boolean; compact?:boolean; concept:V1GiftConcept}>()
 const art:Record<number,{edition:string;x:number;y:number;w:number}> = {
   100000:{edition:'01',x:259,y:151,w:150},
   200000:{edition:'02',x:280,y:362,w:128},
@@ -20,18 +21,21 @@ function sprite(p:Pick<PrepaidPlan,"name"|"faceValue">):CSSProperties{
 </script>
 <template>
         <span v-if="compact" class="prepaid-v1-compact-ticket" aria-hidden="true">
-          <span v-if="art[plan.faceValue]" class="prepaid-v1-hero-emblem" :style="sprite(plan)"><img :src="artwork" alt="" draggable="false" /></span>
+          <V1GiftBreakArtwork v-if="concept==='break-club'" :face-value="plan.faceValue" :compact="compact"/>
+          <span v-else-if="art[plan.faceValue]" class="prepaid-v1-hero-emblem" :style="sprite(plan)"><img :src="artwork" alt="" draggable="false" /></span>
           <small>DOP Gift</small><b>{{amountLabel(plan)}}</b>
         </span>
         <span v-else class="prepaid-v1-hero-inner">
           <span class="prepaid-v1-hero-face prepaid-v1-hero-front" :aria-hidden="flipped">
-            <span v-if="art[plan.faceValue]" class="prepaid-v1-hero-emblem" :style="sprite(plan)"><img :src="artwork" alt="" draggable="false" /></span>
-            <span class="prepaid-v1-hero-brand">DOP Mart<span>✦</span><small>HERO COLLECTION</small></span>
+            <V1GiftBreakArtwork v-if="concept==='break-club'" :face-value="plan.faceValue" :compact="compact"/>
+          <span v-else-if="art[plan.faceValue]" class="prepaid-v1-hero-emblem" :style="sprite(plan)"><img :src="artwork" alt="" draggable="false" /></span>
+            <span class="prepaid-v1-hero-brand">DOP Mart<span>✦</span><small>{{concept==='break-club'?'SMALL MONEY. BIG HAPPINESS.':'HERO COLLECTION'}}</small></span>
             <span v-if="plan.faceValue===1000000" class="prepaid-v1-hero-vip">VIP</span>
-            <strong class="prepaid-v1-hero-name">{{ title(plan) }}</strong>
-            <span class="prepaid-v1-hero-amount">{{ amountLabel(plan) }}<small>{{ plan.faceValue===1000000?'VIP':'HERO' }} EDITION · {{ art[plan.faceValue]?.edition??'GIFT' }}</small></span>
+            <strong class="prepaid-v1-hero-name">{{ concept==='break-club'?'THẺ TRẢ TRƯỚC':title(plan) }}</strong>
+            <span class="prepaid-v1-hero-amount">{{ amountLabel(plan) }}<small>{{ plan.faceValue===1000000?'VIP EDITION':concept==='break-club'?'BREAK CLUB':'HERO EDITION' }} · {{ art[plan.faceValue]?.edition??'GIFT' }}</small></span>
           </span>
           <span v-if="!frontOnly" class="prepaid-v1-hero-face prepaid-v1-hero-back" :aria-hidden="!flipped">
+            <V1GiftBreakArtwork v-if="concept==='break-club'" :face-value="plan.faceValue" stage/>
             <span class="prepaid-v1-hero-brand">DOP Mart<span>✦</span></span>
             <span class="prepaid-v1-hero-real"><span>Giá trị thực tế của thẻ</span><b>{{formatMoney(plan.faceValue)}}</b></span>
             <span class="prepaid-v1-hero-terms"><b>SỬ DỤNG</b><span>Chờ đối soát, lưu ví hoặc tặng thẻ. Trừ dần số dư tại DOP Mart.</span></span>

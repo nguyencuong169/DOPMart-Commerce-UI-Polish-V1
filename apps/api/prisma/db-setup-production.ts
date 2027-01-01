@@ -774,7 +774,8 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
   if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
   if (shape.missing.includes('Promotion.column.dailyAccountGroup')) steps.push('Thêm chính sách voucher theo tài khoản/ngày và snapshot đơn hàng');
-  if(shape.missing.includes('StorefrontSettings.table.StorefrontSettings'))steps.push('Thêm cài đặt giao diện V1, mặc định 404 Lạc quầy');
+  if(shape.missing.includes('StorefrontSettings.table.StorefrontSettings'))steps.push('Thêm cài đặt giao diện V1, mặc định 404 Lạc quầy và DOP Break Club');
+  else if(shape.missing.includes('StorefrontSettings.column.giftConcept'))steps.push('Thêm tùy chọn concept Gift V1, mặc định DOP Break Club');
   if(shape.missing.includes('CustomerPasskey.table.CustomerPasskey'))steps.push('Thêm bảng Passkey và challenge; không đổi tài khoản/phiên hiện có');
   if(shape.missing.includes('CartRebuy.table.CartRebuy'))steps.push('Thêm sổ chống ghi trùng Mua lại, không thay đổi giỏ cũ');
   if(shape.missing.includes('SavedPartnerVoucher.table.SavedPartnerVoucher'))steps.push('Thêm kho voucher gian hàng liên kết, không đổi mã đã lưu DOP');
@@ -892,8 +893,8 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
   )
     throw new Error('Phát sinh giao dịch thẻ khi khởi tạo.');
   if(before.shape.missing.includes('StorefrontSettings.table.StorefrontSettings')) {
-    const { rows: settings } = await db.query('SELECT id, "notFoundDesign", revision FROM public."StorefrontSettings"');
-    if(settings.length!==1 || settings[0].id!==1 || settings[0].notFoundDesign!=='lac-quay' || settings[0].revision!==1)
+    const { rows: settings } = await db.query('SELECT id, "notFoundDesign", "giftConcept", revision FROM public."StorefrontSettings"');
+    if(settings.length!==1 || settings[0].id!==1 || settings[0].notFoundDesign!=='lac-quay' || settings[0].giftConcept!=='break-club' || settings[0].revision!==1)
       throw new Error('Sai cài đặt giao diện 404 mặc định.');
   }
   if(before.shape.missing.includes('CustomerPasskey.table.CustomerPasskey')&&['CustomerPasskey','CustomerAuthChallenge'].some(t=>!rows[t].startsWith('0:')))
@@ -1038,7 +1039,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   additiveColumnSql(ddl);
   const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
     '60883d670e81f91a1f00f811bfcae9d8aaf12a55bd67f8b6d1d7f099656a9195');
-  const storefrontSettingsDdl = block(ddl,'STOREFRONT_SETTINGS_DDL','bf0f2d0c942582a3f9c44c1d24368233a284dfbd8b6effb9ce7d7abe255bd20a');
+  const storefrontSettingsDdl = block(ddl,'STOREFRONT_SETTINGS_DDL','95f130f641a509f79007e244f1546e7ffac1bac61c1995d7de48267f03237c9b');
   const customerAuthDdl = block(ddl,'CUSTOMER_AUTH_DDL','074ee1bf1ff2c45f48cd557d0960874d68452f87cb5914bfbb445bd50d6ac80f');
   const cartRebuyDdl = block(ddl,'CART_REBUY_DDL','a77dc1b94668dae8934da56408ee173dd0fde3017b3e88a294604e8bc9274837');
   const partnerWalletDdl = block(ddl,'PARTNER_VOUCHER_WALLET_DDL','05cd4e34f9bbbfa0f5dc4c0209df4a0da01d9845d186ba8f9ca3893856819908');

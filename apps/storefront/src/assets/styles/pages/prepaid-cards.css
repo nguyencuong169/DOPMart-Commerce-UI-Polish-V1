@@ -875,3 +875,69 @@
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-request-art .prepaid-v1-compact-ticket>b {font-size:var(--commerce-title-size,1.25rem)}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-gift-mark .prepaid-v1-compact-ticket {inline-size:7.25rem}
 #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-legacy-price {position:absolute;bottom:2px;left:2px;right:2px;z-index:6;background:var(--hero-deep);color:var(--hero-on);font-size:.66rem;line-height:1.15;white-space:nowrap}
+
+/* DOP Break Club: an optional V1 artwork theme, sharing the existing stage and motion. */
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value) {
+  --break-deep:var(--commerce-ink);--break-bright:var(--commerce-muted);
+  --break-ink:var(--v1-hero-brand-muted);--break-accent:var(--accent);
+  --break-accent-ink:var(--commerce-ink);--break-tape:var(--commerce-promo-warm);
+  --break-edge:color-mix(in srgb,var(--break-bright) 55%,var(--commerce-paper));
+  --break-stage:color-mix(in srgb,var(--break-bright) 10%,var(--commerce-paper));
+  --hero-scene:var(--break-stage);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=jade] {
+  --break-deep:var(--commerce-success);--break-bright:var(--v1-gift-jade-light);
+  --break-accent:color-mix(in srgb,var(--v1-gift-jade-light) 16%,var(--v1-hero-brand-accent));
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=sapphire] {
+  --break-deep:color-mix(in srgb,var(--v1-gift-sapphire-deep) 72%,var(--v1-logo-ink));--break-bright:var(--v1-gift-sapphire-light);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=ruby] {
+  --break-deep:color-mix(in srgb,var(--commerce-action) 87%,var(--v1-logo-ink));--break-bright:var(--commerce-action);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=gold] {
+  --break-deep:var(--v1-gift-gold-deep);--break-bright:var(--v1-hero-brand-accent);
+  --break-ink:var(--commerce-ink);--break-accent:var(--commerce-action);--break-accent-ink:var(--commerce-paper);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-form,.prepaid-v1-showcase,.prepaid-v1-showcase [data-denomination],.prepaid-v1-owned-art,.prepaid-gift-value)[data-denomination=amethyst] {
+  --break-deep:var(--bg-inverse);--break-bright:color-mix(in srgb,var(--gray-700) 75%,var(--v1-gift-gold-deep));
+  --break-edge:var(--v1-gift-gold-deep);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-arena-layer {
+  background:radial-gradient(ellipse at 48% 38%,var(--commerce-paper) 3%,var(--break-stage) 62%,color-mix(in srgb,var(--break-stage) 78%,var(--break-deep)) 100%);
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-arena-layer::before{background:none}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-break-art,.prepaid-v1-break-backdrop){position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-break-type{font-family:inherit;font-style:italic;font-weight:900;letter-spacing:-2px}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-back .prepaid-v1-break-backdrop{opacity:.4}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-fan{--stage-x:50%;--stage-y:44%;--stage-width:min(66%,30rem)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-fan::before{background:radial-gradient(ellipse,color-mix(in srgb,var(--break-bright) 20%,transparent),transparent 72%)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-showcase-head{color:var(--commerce-ink);letter-spacing:.11em;font-weight:850}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-showcase-head span:first-child{display:flex;align-items:center;gap:.5rem}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-showcase-head span:first-child::before{content:'✦';color:var(--break-deep);font-size:1.15rem}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-stage-ticket{filter:drop-shadow(0 15px 15px color-mix(in srgb,var(--commerce-ink) 25%,transparent))}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-hero-face,.prepaid-v1-compact-ticket,.prepaid-v1-owned-art){
+  background:linear-gradient(128deg,var(--break-bright),var(--break-deep) 76%);color:var(--break-ink)
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-face{
+  border:1px solid var(--break-edge);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--commerce-paper) 33%,transparent),inset 0 0 14px color-mix(in srgb,var(--commerce-paper) 12%,transparent)
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] [data-denomination=gold] .prepaid-v1-hero-face{
+  background:linear-gradient(132deg,var(--commerce-promo-gold),var(--break-bright) 19%,var(--break-deep) 46%,var(--commerce-promo-gold) 68%,var(--break-deep))
+}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-face::before{border:1px solid color-mix(in srgb,var(--commerce-paper) 26%,transparent)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-name{max-width:46%;font-weight:800;letter-spacing:.09em;line-height:1.1;font-size:clamp(.61rem,1.1vw,.9rem)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-brand small{letter-spacing:.12em;font-weight:700;margin-top:.4rem}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-amount{font-size:clamp(2rem,4.4vw,4.3rem)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-vip{background:var(--break-accent);color:var(--commerce-ink)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-chips button{background:transparent;border-color:transparent;box-shadow:0 4px 8px color-mix(in srgb,var(--commerce-ink) 10%,transparent)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-chips button[data-vacant=true]{border:1.5px dashed color-mix(in srgb,var(--break-deep) 55%,var(--commerce-paper));background:color-mix(in srgb,var(--break-stage) 70%,var(--commerce-paper));box-shadow:none}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-mini-empty,.prepaid-v1-hero-unselected){background:none;color:var(--commerce-ink)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-hero-arrow,.prepaid-v1-flip){background:var(--commerce-paper);color:var(--commerce-ink);border-color:var(--commerce-control-line)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-flip{left:50%;right:auto;transform:translateX(-50%);box-shadow:0 4px 12px color-mix(in srgb,var(--commerce-ink) 9%,transparent)}
+#prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] :is(.prepaid-v1-stage-ticket,.prepaid-v1-hero-chips button,.prepaid-v1-flip,.prepaid-v1-hero-arrow):focus-visible{outline:2px solid var(--commerce-focus);outline-offset:3px}
+@media(max-width:767px){
+ #prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-fan{--stage-x:50%;--stage-y:43%;--stage-width:min(87%,21rem);min-height:clamp(17rem,74vw,21rem);margin-top:0}
+ #prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-amount{font-size:clamp(2.25rem,10vw,3rem)}
+ #prepaid-view[data-prepaid-design="v1"][data-gift-concept="break-club"] .prepaid-v1-hero-terms{font-size:clamp(.51rem,2.5vw,.62rem);line-height:1.25}
+}

@@ -758,10 +758,12 @@ CREATE INDEX IF NOT EXISTS "PrepaidEntry_createdAt_id_idx" ON "PrepaidEntry"("cr
 CREATE TABLE public."StorefrontSettings" (
   "id" INTEGER PRIMARY KEY DEFAULT 1,
   "notFoundDesign" TEXT NOT NULL DEFAULT 'lac-quay',
+  "giftConcept" TEXT NOT NULL DEFAULT 'break-club',
   "revision" INTEGER NOT NULL DEFAULT 1,
   "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "StorefrontSettings_singleton" CHECK ("id" = 1),
   CONSTRAINT "StorefrontSettings_design" CHECK ("notFoundDesign" IN ('ai-snack-finder', 'smart-recovery', 'missing-snack', 'lac-quay')),
+  CONSTRAINT "StorefrontSettings_gift_concept" CHECK ("giftConcept" IN ('break-club', 'hero-arena')),
   CONSTRAINT "StorefrontSettings_revision_positive" CHECK ("revision" > 0)
 );
 -- END STOREFRONT_SETTINGS_DDL

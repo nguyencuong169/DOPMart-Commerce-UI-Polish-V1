@@ -7,6 +7,7 @@ test('V1 Hero showcase: exact plan, four featured cards, flip/spotlight and prot
   let offers=plans.map(p=>({...p})), writes=0;
   await page.route('**/api/**',r=>{
     const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
     if(path.endsWith('/prepaid/plans'))return r.fulfill({json:offers});
     if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-hero',name:'Nguyệt',email:'qa@example.test'}});
     if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[],purchases:[],entries:[]}});
@@ -15,6 +16,7 @@ test('V1 Hero showcase: exact plan, four featured cards, flip/spotlight and prot
   });
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/prepaid?ui=v1&plan=plan300000&for=gift');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const chips=page.locator('.prepaid-v1-hero-chips button');
   await expect(chips).toHaveCount(4);
   await expect(chips.filter({hasText:'300K'})).toHaveAttribute('aria-pressed','true');
@@ -66,7 +68,8 @@ test('V1 explicit gift plan survives guest login handoff; retired plan never sub
  let writes=0;
  await page.route('**/api/**',r=>{
    const path=new URL(r.request().url()).pathname;
-   if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+   if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
    return r.fulfill({json:[]});
  });
@@ -87,11 +90,13 @@ test('V1 cinematic arrival exchanges one card and locks purchasing until exact p
   let offers=plans.map(p=>({...p})),writes=0;
   await page.route('**/api/**',r=>{
     const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
     if(path.endsWith('/prepaid/plans'))return r.fulfill({json:offers});
     if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
     return r.fulfill({json:[]});
   });
   await page.goto('/prepaid?ui=v1&plan=plan300000');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const showcase=page.locator('.prepaid-v1-showcase');
   const chips=showcase.locator('.prepaid-v1-hero-chips button');
   const active=showcase.locator('.prepaid-v1-stage-ticket');
@@ -158,10 +163,11 @@ test('V1 cinematic arrival exchanges one card and locks purchasing until exact p
 });
 
 test('V1 showroom joins header, stage and benefits; KOL meets selector rail and spotlight motion keeps flight geometry',async({page})=>{
-  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:[]}));
+  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:new URL(r.request().url()).pathname.endsWith('/storefront/settings')?{giftConcept:'hero-arena'}:[]}));
   await page.setViewportSize({width:1440,height:960});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/prepaid?plan=plan300000');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const view=page.locator('#prepaid-view'),show=page.locator('.prepaid-v1-showcase');
   const active=show.locator('.prepaid-v1-stage-ticket'),float=active.locator('.prepaid-v1-spotlight-float');
   const flip=show.getByRole('button',{name:'Lật thẻ · Cách sử dụng'});
@@ -197,11 +203,12 @@ test('V1 showroom joins header, stage and benefits; KOL meets selector rail and 
   await flip.click();await expect(active).toHaveAttribute('data-flipped','true');
 });
 
-test('V1 Gift full-bleed workspace fills the route and its benefits never overlap the stage or purchase content',async({page})=>{
+for(const layoutConcept of ['hero-arena','break-club']) test('V1 Gift full-bleed workspace fills the route and its benefits never overlap the stage or purchase content · '+layoutConcept,async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:[]}));
+  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:new URL(r.request().url()).pathname.endsWith('/storefront/settings')?{giftConcept:layoutConcept}:[]}));
   await page.goto('/prepaid?ui=v1&plan=plan200000');
   await expect(page.locator('#prepaid-view')).toHaveAttribute('data-v1-showroom','true');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept',layoutConcept);
   const geometry=()=>page.evaluate(()=>{
     const r=(s:string)=>document.querySelector(s)!.getBoundingClientRect().toJSON();
     const shell=document.querySelector('.prepaid-shell')!;
@@ -231,9 +238,65 @@ test('V1 Gift full-bleed workspace fills the route and its benefits never overla
     }
     if(width<768){
       // The normal-flow benefits remain reachable above the fixed purchase rail.
-      await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-      const scrolled=await geometry();
-      expect(scrolled.benefits.bottom,at+' last benefit above CTA').toBeLessThanOrEqual(scrolled.cta.top+1);
+      // A viewport change also remeasures the dock; scroll to the current
+      // document end after each layout pass instead of using a stale height.
+      await expect.poll(async()=>{
+        await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+        const scrolled=await geometry();return scrolled.benefits.bottom-scrolled.cta.top;
+      }, {message:at+' last benefit above CTA'}).toBeLessThanOrEqual(1);
     }
   }
+});
+
+test('V1 Break Club is default and follows persisted concept across refresh, without changing the selected offer or terms',async({page})=>{
+  let concept: string|undefined, status=200, writes=0;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({status,json:{giftConcept:concept}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/prepaid?ui=v1&plan=plan300000&for=gift');
+  const view=page.locator('#prepaid-view'),stage=page.locator('.prepaid-v1-stage-ticket');
+  const showcase=page.locator('.prepaid-v1-showcase'),chips=showcase.locator('.prepaid-v1-hero-chips button');
+  await expect(view).toHaveAttribute('data-gift-concept','break-club');
+  await expect(stage.locator('.prepaid-v1-break-art')).toBeVisible();
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toHaveCount(0);
+  for(const width of [320,390,430,768,1024,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    for(const value of ['200K','300K','500K','1M']){
+      await chips.filter({hasText:value}).click();
+      await expect(stage).toBeVisible();
+      const geometry=await page.evaluate(()=>{
+        const rect=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
+        const card=rect('.prepaid-v1-stage-ticket'),fan=rect('.prepaid-v1-fan'),flip=rect('.prepaid-v1-flip'),rail=rect('.prepaid-v1-hero-controls');
+        return {center:Math.abs((card.left+card.right-fan.left-fan.right)/2),seam:flip.top-card.bottom,clear:rail.top-flip.bottom,overflow:document.documentElement.scrollWidth-innerWidth}
+      });
+      expect(geometry.center,width+' center').toBeLessThanOrEqual(2);
+      expect(geometry.seam,width+' flip').toBeGreaterThanOrEqual(0);
+      expect(geometry.clear,width+' rail').toBeGreaterThanOrEqual(-1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      await page.getByRole('button',{name:'Lật thẻ · Cách sử dụng'}).click();
+      await expect(stage).toHaveAttribute('data-flipped','true');
+      expect(await stage.locator('.prepaid-v1-hero-back').evaluate(e=>e.scrollHeight<=e.clientHeight+2)).toBe(true);
+      await page.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
+    }
+  }
+  await chips.filter({hasText:'300K'}).click();
+  const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  concept='hero-arena';await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toBeVisible();
+  await expect(chips.filter({hasText:'300K'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('radio',{name:'Gửi tặng',exact:true})).toBeChecked();
+  await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('280.000đ');
+  status=503;concept='break-club';await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  await page.reload();await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  status=200;await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','break-club');
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toHaveCount(0);
+  expect(writes).toBe(0);
 });

@@ -3,18 +3,20 @@ import { RequireRoles, StaffGuard } from './auth';
 import { PrismaService } from './prisma.service';
 
 const designs = ['ai-snack-finder', 'smart-recovery', 'missing-snack', 'lac-quay'] as const;
-const defaultSettings = { notFoundDesign: 'lac-quay', revision: 1 };
-const select = { notFoundDesign: true, revision: true } as const;
+const concepts = ['break-club', 'hero-arena'] as const;
+const defaultSettings = { notFoundDesign: 'lac-quay', giftConcept: 'break-club', revision: 1 };
+const select = { notFoundDesign: true, giftConcept: true, revision: true } as const;
 
 export function validateNotFoundSetting(raw: unknown) {
   const input = raw as Record<string, unknown> | null;
   if (!input || typeof input.notFoundDesign !== 'string' ||
     !designs.some(design => design === input.notFoundDesign) ||
+    (input.giftConcept !== undefined && !concepts.some(concept => concept === input.giftConcept)) ||
     typeof input.revision !== 'number' || !Number.isSafeInteger(input.revision) ||
     input.revision < 1 || input.revision >= 2147483647) {
-    throw new BadRequestException('Mẫu 404 hoặc phiên bản cài đặt không hợp lệ.');
+    throw new BadRequestException('Mẫu 404, concept thẻ hoặc phiên bản cài đặt không hợp lệ.');
   }
-  return { notFoundDesign: input.notFoundDesign, revision: input.revision };
+  return { notFoundDesign: input.notFoundDesign, giftConcept: input.giftConcept as string | undefined, revision: input.revision };
 }
 
 @Controller('storefront/settings')
@@ -23,8 +25,8 @@ export class StorefrontSettingsController {
   @Get()
   @Header('Cache-Control', 'no-store')
   async settings() {
-    const row = await this.db.storefrontSettings.findUnique({ where: { id: 1 }, select: { notFoundDesign: true } });
-    return { notFoundDesign: row?.notFoundDesign ?? defaultSettings.notFoundDesign };
+    const row = await this.db.storefrontSettings.findUnique({ where: { id: 1 }, select: { notFoundDesign: true, giftConcept: true } });
+    return { notFoundDesign: row?.notFoundDesign ?? defaultSettings.notFoundDesign, giftConcept: row?.giftConcept ?? defaultSettings.giftConcept };
   }
 }
 
@@ -45,18 +47,24 @@ export class StorefrontSettingsAdminController {
     const selection = validateNotFoundSetting(raw);
     return this.db.$transaction(async tx => {
       await tx.storefrontSettings.createMany({ data: { id: 1 }, skipDuplicates: true });
-      // The revision guards overlapping saves. A retry after a lost response
-      // may confirm the already persisted selection without another mutation.
+      const before = await tx.storefrontSettings.findUniqueOrThrow({ where: { id: 1 }, select });
+      const desired = { notFoundDesign: selection.notFoundDesign, ...(selection.giftConcept !== undefined ? { giftConcept: selection.giftConcept } : {}) };
+      const matches = (row: typeof before) => row.notFoundDesign === desired.notFoundDesign &&
+        (desired.giftConcept === undefined || row.giftConcept === desired.giftConcept);
+      if (matches(before)) return before;
       const changed = await tx.storefrontSettings.updateMany({
-        where: { id: 1, revision: selection.revision, notFoundDesign: { not: selection.notFoundDesign } },
-        data: { notFoundDesign: selection.notFoundDesign, revision: { increment: 1 } },
+        where: { id: 1, revision: selection.revision },
+        data: { ...desired, revision: { increment: 1 } },
       });
       const current = await tx.storefrontSettings.findUniqueOrThrow({ where: { id: 1 }, select });
-      if (!changed.count && current.notFoundDesign !== selection.notFoundDesign) {
+      if (!changed.count && !matches(current)) {
         throw new ConflictException({ code: 'STOREFRONT_SETTINGS_CHANGED', message: 'Cài đặt đã thay đổi ở phiên khác. Tải lại trước khi lưu.' });
       }
       if (changed.count) {
-        await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'STOREFRONT_404:' + selection.notFoundDesign } });
+        if (before.notFoundDesign !== current.notFoundDesign)
+          await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'STOREFRONT_404:' + current.notFoundDesign } });
+        if (before.giftConcept !== current.giftConcept)
+          await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'STOREFRONT_GIFT:' + current.giftConcept } });
       }
       return current;
     });
