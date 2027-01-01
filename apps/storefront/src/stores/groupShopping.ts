@@ -128,6 +128,9 @@ export function rememberGroup(next:Snapshot,{select=false}:{select?:boolean}={})
  if(activeGroup.value?.id===next.id&&(next.revision??0)<(activeGroup.value.revision??0))return;
  if(activeGroup.value?.id!==next.id){if(!select&&activeGroup.value)return;generation++;stopStream();}
  if(isGroupFinished(next)){discardGroup(next.inviteCode);void refreshGroupHistory();return;}
+ // An authoritative placed order ends its shopping mode, not its tracking.
+ // Never clear a different room's selection or switch on an unverified read.
+ if(v1NetworkGuard&&next.status==='ORDERED'&&groupTarget.value===next.inviteCode)groupTarget.value='';
  activeGroup.value=next;groupFresh.value=groupOnline.value;
  if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
  if(!stream&&reconnect===undefined&&pageOwnedStreamId!==next.id&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);

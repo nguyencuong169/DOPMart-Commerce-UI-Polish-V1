@@ -298,9 +298,7 @@
 [data-prepaid-design="v1"] .prepaid-v1-wallet-link, [data-prepaid-design="v1"] .prepaid-wallet-login { justify-self:start; width:fit-content; display:inline-flex; gap:.4rem; align-items:center; }
 
 /* Native modal: selection changes the draft, never submits a purchase. */
-[data-prepaid-design="v1"] .prepaid-v1-amount-dialog { position:fixed; inset:auto 0 0; margin:0; inline-size:100%; max-inline-size:100%; max-block-size:92dvh; padding:0; border:1px solid var(--commerce-line); border-radius:22px 22px 0 0; background:var(--commerce-paper); color:var(--commerce-ink); overflow:auto; box-shadow:0 -12px 40px color-mix(in srgb,var(--commerce-ink) 18%,transparent); }
-[data-prepaid-design="v1"] .prepaid-v1-amount-dialog::backdrop { background:color-mix(in srgb,var(--commerce-ink) 42%,transparent); }
-[data-prepaid-design="v1"] .prepaid-v1-amount-sheet { padding:.65rem 1rem calc(1rem + env(safe-area-inset-bottom)); display:grid; gap:.65rem; }
+[data-prepaid-design="v1"] .prepaid-v1-amount-sheet { max-block-size:min(calc(var(--dop-sheet-viewport-height,100dvh) - var(--space-4)),92dvh);overflow:auto;overscroll-behavior:contain;padding:.65rem 1rem calc(1rem + env(safe-area-inset-bottom)); display:grid; gap:.65rem; }
 [data-prepaid-design="v1"] .prepaid-v1-sheet-grip { width:34px; height:4px; margin:auto; border-radius:8px; background:var(--commerce-line); }
 [data-prepaid-design="v1"] .prepaid-v1-sheet-head { display:flex; justify-content:space-between; align-items:center; gap:.65rem; }
 [data-prepaid-design="v1"] .prepaid-v1-sheet-head h2 { font-size:var(--text-md); }

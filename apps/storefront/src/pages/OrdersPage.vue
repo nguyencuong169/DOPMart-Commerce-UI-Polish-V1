@@ -193,6 +193,9 @@ const rebuyId = ref(
     ? route.query.order
     : "",
 );
+// Mount only the active (or currently leaving) editor, not one component per order.
+const rebuySheetOwner=ref(rebuyId.value);
+watch(rebuyId,id=>{if(id)rebuySheetOwner.value=id;},{flush:'sync'});
 const manuallyExcluded = ref<string[] | null>(null);
 const rebuyGroupCode=ref(v2?'':shoppingGroupCode.value);
 const rebuyDestination=ref<'group'|'personal'>(rebuyGroupCode.value?'group':'personal');
@@ -310,6 +313,12 @@ async function closeRebuy() {
   if (!v2 && orderId) {
     await nextTick();
     if (!rebuyId.value) document.getElementById(`order-rebuy-${orderId}`)?.focus();
+  }
+}
+function restoreRebuyFocus(orderId:string){
+  if(!v2&&!rebuyId.value){
+    rebuySheetOwner.value='';
+    document.getElementById(`order-rebuy-${orderId}`)?.focus();
   }
 }
 function focusRebuyHeading() {
@@ -927,6 +936,7 @@ onUnmounted(() => {
               :key="o.id"
               class="purchase-panel customer26-order"
               :data-v2-selected="splitOrders && selectedOrderId === o.id ? 'true' : undefined"
+              :data-expanded="!v2?selectedOrderId === o.id:undefined"
             >
               <div class="customer26-order-head">
                 <div>
@@ -1029,8 +1039,8 @@ onUnmounted(() => {
                 </div>
               </div>
               <Teleport defer to="#v2-order-detail-pane" :disabled="!splitOrders">
-              <DopResponsiveFormSheet v-if="rebuyId === o.id" :enabled="!v2" title-id="rebuy-heading"
-                :busy="!!rebuying" :style="v2 ? { display:'contents' } : undefined" @cancel="closeRebuy">
+              <DopResponsiveFormSheet v-if="rebuyId === o.id || (!v2 && rebuySheetOwner === o.id)" :open="rebuyId === o.id" :enabled="!v2" title-id="rebuy-heading"
+                :busy="!!rebuying" :style="v2 ? { display:'contents' } : undefined" @cancel="closeRebuy" @closed="restoreRebuyFocus(o.id)">
               <section
                 class="customer216-rebuy"
                 :id="!v2 ? 'order-rebuy-panel' : undefined"

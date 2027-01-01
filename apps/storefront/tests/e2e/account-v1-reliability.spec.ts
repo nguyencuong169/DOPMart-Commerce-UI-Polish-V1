@@ -401,7 +401,7 @@ test.describe('V1 profile touch submission',()=>{
 // Screen 02: verify the address-book design roles and real control geometry
 // at every approved viewport; the fixture owns writes so no production data changes.
 for(const width of [320,375,390,768,1366,1920]){
- test('V1 address book hierarchy, editor and validation '+width,async({page})=>{
+ test('V1 address book hierarchy, editor and validation '+width,async({page},testInfo)=>{
   await page.setViewportSize({width,height:900});
   const state=await fixture(page);state.addresses=[{id:'a',recipient:'Nguyễn Minh Anh',phone:'0901234567',address:'Bàn 25, khu làm việc A'},{id:'b',recipient:'Trần Phương Linh',phone:'+84 912 345 678',address:'Tầng 10, phòng họp 02, khu vực tiếp nhận bưu phẩm. Địa chỉ dài để kiểm tra xuống dòng.'}];
   await page.goto('/account?tab=addresses&ui=v1');
@@ -422,15 +422,30 @@ for(const width of [320,375,390,768,1366,1920]){
   await edit.hover();await semanticColor(edit,'background-color','--cta-ghost-hover');
   await remove.hover();await semanticColor(remove,'background-color','--status-danger-bg');
   for(const c of [add,edit,remove]){const r=await c.boundingBox();expect(Math.min(r!.width,r!.height)).toBeGreaterThanOrEqual(44);}
+  const capture=process.env.DOP_ADDRESS_PREVIEW&&[390,1366].includes(width);
+  if(capture)await page.screenshot({path:testInfo.outputPath('address-book-'+width+'.png')});
   await edit.click();
   const editor=panel.getByRole('heading',{level:2,name:'Chỉnh sửa địa chỉ'});
   await expect(editor).toBeFocused();
+  const sheet=panel.locator('.dop-responsive-form-host,.dop-responsive-form-sheet').filter({has:page.locator('#account-addr-street')});
+  await expect(sheet).not.toHaveAttribute('data-sheet-preparing','true');
+  await expect(sheet).not.toHaveAttribute('data-sheet-motion','enter');
+  await expect(panel.locator('#acct-addresses-heading')).toBeHidden();
+  await expect(panel.getByRole('heading',{name:'Chỉnh sửa địa chỉ',exact:true})).toHaveCount(1);
+  await expect(panel.getByRole('heading',{name:'Địa chỉ nhận hàng',exact:true})).toHaveCount(0);
+  if(width<768){
+  }else{
+   await expect(panel.locator('.v1-address-cancel')).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
+  }
+  if(capture){await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:testInfo.outputPath('address-editor-'+width+'.png')});}
   await expect(editor.locator('svg.dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
   const cancelControl=panel.locator('form').getByRole('button',{name:'Hủy',exact:true});
   const submitControl=panel.getByRole('button',{name:'Lưu địa chỉ',exact:true});
   expect((await cancelControl.boundingBox())!.x).toBeLessThan((await submitControl.boundingBox())!.x);
   expect(await cancelControl.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement!.querySelector('[type=submit]')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-  await expect(panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).last()).toBeDisabled();
+  await expect(panel.locator('.v1-address-edit').last()).toBeDisabled();
+  await expect(panel.locator('.customer26-address').last()).toBeHidden();
+  await expect(page.locator('dialog.dop-responsive-form-sheet[open]')).toHaveCount(0);
   const name=panel.locator('#account-addr-name'),phone=panel.locator('#account-addr-phone'),street=panel.locator('#account-addr-street');
   await expect(name).toHaveValue('Nguyễn Minh Anh');
   await expect(name).toHaveAttribute('name','account-addr-name');
@@ -443,7 +458,6 @@ for(const width of [320,375,390,768,1366,1920]){
   expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(88);
   await expect(panel.locator('.customer26-fields')).toHaveCSS('row-gap','12px');
   if(width<768){
-    // Measure the fields in a single frame after the editor's entrance transition.
     await expect.poll(()=>panel.evaluate(el=>{
       const control=(id:string)=>el.querySelector('#account-addr-'+id)!.getBoundingClientRect();
       const label=(id:string)=>el.querySelector('label[for="account-addr-'+id+'"]')!.getBoundingClientRect();
@@ -451,6 +465,9 @@ for(const width of [320,375,390,768,1366,1920]){
         Math.abs(label('street').top-control('phone').bottom-12));
     })).toBeLessThanOrEqual(1);
   }
+  const streetBox=(await street.boundingBox())!,gridBox=(await panel.locator('.customer26-form .customer26-fields').boundingBox())!;
+  expect(Math.abs(streetBox.width-gridBox.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(streetBox.x-gridBox.x)).toBeLessThanOrEqual(2);
   await name.fill('');await phone.fill('abc');await street.fill('');
   await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
   await expect(name).toBeFocused();
@@ -550,50 +567,53 @@ test('V1 address legacy phone can be retained when editing another field but not
  expect(state.addressMutations).toEqual(['PATCH']);
 });
 
-test('V1 address mobile sheet traps focus, retains draft on resize and keeps actions above the dock',async({page})=>{
+test('V1 address mobile editor stays in expanded card, preserves draft and keyboard access',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.setViewportSize({width:390,height:844});
  const state=await fixture(page);state.addresses=[{id:'a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
  await page.goto('/account?tab=addresses&ui=v1');
- const edit=page.getByRole('button',{name:'Chỉnh sửa',exact:true});
+ const edit=page.getByRole('button',{name:'Chỉnh sửa',exact:true}),card=page.locator('#account-settings-addresses');
  await edit.click();
- const dialog=page.getByRole('dialog',{name:'Chỉnh sửa địa chỉ'});
- await expect(dialog).toBeVisible();
- await expect(dialog).toHaveAttribute('aria-modal','true');
- await expect(dialog.getByRole('heading',{level:2})).toBeFocused();
- const bounds=await dialog.boundingBox();
- expect(bounds!.y+bounds!.height).toBeCloseTo(844,0);
- expect(bounds!.width).toBeCloseTo(390,0);
- const street=page.locator('#account-addr-street'),save=dialog.getByRole('button',{name:'Lưu địa chỉ',exact:true});
+ const form=card.locator('form.customer26-form');
+ await expect(form).toBeVisible();
+ await expect(card).toHaveAttribute('open','');
+ await expect(page.locator('dialog.dop-responsive-form-sheet[open]')).toHaveCount(0);
+ await expect(card.locator('#acct-address-editor-heading')).toBeFocused();
+ await expect(card.locator('form').getByRole('heading',{name:'Chỉnh sửa địa chỉ'})).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).not.toBe('hidden');
+ const street=form.locator('#account-addr-street'),save=form.getByRole('button',{name:'Lưu địa chỉ',exact:true});
  await street.fill('Địa chỉ chưa lưu');
- const cancel=dialog.getByRole('button',{name:'Hủy',exact:true});
+ const cancel=form.getByRole('button',{name:'Hủy',exact:true});
  await semanticColor(cancel,'color','--cta-ghost-text');
  await cancel.hover();await semanticColor(cancel,'background-color','--cta-ghost-hover');
  await cancel.focus();
+ await page.keyboard.press('Tab');await expect(save).toBeFocused();
  await page.keyboard.press('Tab');
- await expect(save).toBeFocused();
- await page.keyboard.press('Tab');
- await expect(dialog.locator('#account-addr-name')).toBeFocused();
- await page.keyboard.press('Shift+Tab');
- await expect(save).toBeFocused();
- const button=await save.boundingBox();
- expect(button!.y+button!.height).toBeLessThanOrEqual(844);
- // The same reactive draft survives a transition between inline and modal.
- await page.setViewportSize({width:1366,height:768});
- await expect(dialog).toHaveCount(0);
+ expect(await form.evaluate(el=>el.contains(document.activeElement))).toBe(false);
+ await page.keyboard.press('Shift+Tab');await expect(save).toBeFocused();
+ const original=await form.elementHandle();
+ // Accordion collapse and responsive resize preserve the same form and draft.
+ await card.locator('summary').click();await expect(card).not.toHaveAttribute('open');
+ await card.locator('summary').click();await expect(street).toHaveValue('Địa chỉ chưa lưu');
+ await page.setViewportSize({width:1366,height:768});await expect(street).toHaveValue('Địa chỉ chưa lưu');
+ await page.setViewportSize({width:390,height:844});await expect(form).toBeVisible();
+ expect(await form.evaluate((el,old)=>el===old,original)).toBe(true);
  await expect(street).toHaveValue('Địa chỉ chưa lưu');
- await page.setViewportSize({width:390,height:844});
- await expect(dialog).toBeVisible();await expect(street).toHaveValue('Địa chỉ chưa lưu');
+ await save.scrollIntoViewIfNeeded();
+ const button=await save.boundingBox();expect(button!.y+button!.height).toBeLessThanOrEqual(844);
  let release!:()=>void;const gate=new Promise<void>(r=>release=r);
  await page.route('**/api/commerce/addresses/a',async r=>{if(r.request().method()==='PATCH')await gate;return r.fallback();});
  try{
-   await dialog.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
-   await expect(dialog.getByRole('button',{name:'Đang lưu…',exact:true})).toBeDisabled();
-   await page.keyboard.press('Escape');
-   await expect(dialog).toBeVisible();
+   await save.click();await expect(form.getByRole('button',{name:'Đang lưu…',exact:true})).toBeDisabled();
+   for(const id of ['name','phone','street']){
+     const field=form.locator('#account-addr-'+id);
+     await expect(field).toBeEnabled();
+     await expect(field.locator('xpath=ancestor::*[@data-state][1]')).toHaveAttribute('data-state','pending');
+   }
+   await page.locator('#account-settings-addresses > summary').click();await expect(card).toHaveAttribute('open','');
+   await form.dispatchEvent('keydown',{key:'Escape',bubbles:true});await expect(form).toBeVisible();
  }finally{release();}
- await expect(dialog).toHaveCount(0);
- await expect(edit).toBeFocused();
+ await expect(form).toHaveCount(0);await expect(edit).toBeFocused();
  expect(state.addressMutations).toEqual(['PATCH']);
 });
 
@@ -608,7 +628,8 @@ test('V1 address empty state keeps one primary Add action on the right',async({p
  await expect(add).toHaveCount(1);
  await expect(panel.locator('.customer26-section-heading').getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeVisible();
  await add.click();
- await expect(page.getByRole('dialog',{name:'Thêm địa chỉ mới'})).toBeVisible();
+ await expect(panel.getByRole('heading',{name:'Thêm địa chỉ mới'})).toBeVisible();
+ await expect(page.locator('dialog.dop-responsive-form-sheet[open]')).toHaveCount(0);
 });
 
 test('V1 profile mobile summary opens one Reka bottom editor and reconciles an unknown save after reopening',async({page})=>{
@@ -748,8 +769,14 @@ for(const width of [320,390,768,1024,1280,1366,1600,1920]){
    await expect(content.locator('.v1-settings-item')).toHaveCount(4);
    if(width<768){
     await expect(content.locator('.v1-settings-item[open]')).toHaveCount(1);
-    await expect(content.locator('#account-settings-'+key)).toHaveAttribute('open','');
-   }else await expect(content.locator('.v1-settings-item[open]')).toHaveCount(4);
+    const active=content.locator('#account-settings-'+key);
+    await expect(active).toHaveAttribute('open','');
+    const title=await active.locator('summary h2').innerText();
+    await expect(active.getByRole('heading',{name:title,exact:true})).toHaveCount(1);
+   }else {
+    await expect(content.locator('.v1-settings-item[open]')).toHaveCount(4);
+    await expect(content.locator('#account-settings-profile').getByRole('button',{name:'Hủy',exact:true})).toHaveCount(0);
+   }
    if(key!=='profile'){
     await expect.poll(async()=>{const b=await content.locator('#account-settings-'+key).boundingBox();return !!b&&b.y>=0&&b.y<page.viewportSize()!.height-44;}).toBe(true);
    }
@@ -796,7 +823,6 @@ for(const width of [320,390,768,1024,1280,1366,1600,1920]){
    await address.focus();await page.keyboard.press('Enter');
    await expect(content.locator('#account-settings-addresses')).toHaveAttribute('open','');
    await expect(content.locator('#account-settings-profile')).not.toHaveAttribute('open');
-   await expect(address).toHaveCSS('background-color',/color\(|rgb\(/);
   }
   await content.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
   const editor=content.locator('#account-addr-street');
@@ -828,11 +854,12 @@ test('V1 settings collapse and resize preserve address editor and unsaved profil
  await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
  await page.locator('#account-addr-street').fill('Bàn mới');
  await page.setViewportSize({width:390,height:844});
- const dialog=page.getByRole('dialog',{name:'Thêm địa chỉ mới'});
- await expect(dialog).toBeVisible();
+ const editor=page.locator('#account-settings-addresses form.customer26-form');
+ await expect(editor).toBeVisible();
+ await expect(page.locator('dialog.dop-responsive-form-sheet[open]')).toHaveCount(0);
  await expect(page.locator('#account-addr-street')).toHaveValue('Bàn mới');
  await expect(page.locator('#account-settings-addresses')).toHaveAttribute('open','');
- await dialog.getByRole('button',{name:'Hủy',exact:true}).click();
+ await editor.getByRole('button',{name:'Hủy',exact:true}).click();
  await page.locator('#account-settings-profile > summary').click();
  await openProfileIfMobile(page);
  await expect(page.locator('#account-prof-name')).toHaveValue('QA chưa lưu');
@@ -855,8 +882,145 @@ test('V1 combined desktop saves show waiting only for the task in flight',async(
  const size=await captureButtonSize(save),peer=page.getByRole('button',{name:'Thêm địa chỉ',exact:true}),peerSize=await captureButtonSize(peer);
  await save.click();
  const waiting=page.getByRole('button',{name:'Đang lưu…',exact:true});await expect(waiting).toHaveCount(1);await expectButtonSize(waiting,size);
+ await expect(waiting).toBeDisabled();
+ for(const id of ['name','phone']){
+   const field=page.locator('#account-prof-'+id);
+   await expect(field).toBeEnabled();
+   await expect(field.locator('xpath=ancestor::*[@data-state][1]')).toHaveAttribute('data-state','pending');
+ }
  await expect(peer).toBeDisabled();await expectButtonSize(peer,peerSize);
  release();
  const finished=page.getByRole('button',{name:'Đã lưu',exact:true});await expect(finished).toBeDisabled();await expectButtonSize(finished,size);
  expect(state.profileWrites).toHaveLength(1);
+});
+
+test('V1 responsive editor GSAP enter and leave retain native lock, focus and reduced motion',async({page},testInfo)=>{
+ test.setTimeout(60000);
+ const state=await fixture(page);state.addresses=[{id:'motion-a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ for(const [width,native] of [[390,true],[390,false],[1366,false]] as const)for(const mode of ['no-preference','reduce'] as const){
+   await page.setViewportSize({width,height:844});
+   await page.emulateMedia({reducedMotion:mode});
+   await page.goto('/account?tab='+(native?'profile':'addresses')+'&ui=v1');
+   const opener=page.getByRole('button',{name:native?'Chỉnh sửa hồ sơ':'Chỉnh sửa',exact:true});
+   const headingId=native?'#acct-profile-editor-heading':'#acct-address-editor-heading';
+   await expect(opener).toBeEnabled();
+   // A slow first import is an allowed instant fallback. Scope frame checks
+   // to a warm runtime; a separate test proves the cold failure path.
+   await opener.click();
+   await page.locator(headingId).waitFor();
+   await page.getByRole('button',{name:'Hủy',exact:true}).click();
+   await expect(page.locator(headingId)).toHaveCount(0);
+   await expect(opener).toBeFocused();
+   await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>/\/gsap(?:-[^/]+)?\.js(?:\?|$)/i.test(e.name)));
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   await page.evaluate(()=>{
+     const w=window as any;w.sheetTrace=[];w.sheetTraceStop=false;
+     const frame=()=>{
+       const host=document.querySelector<HTMLElement>('[data-sheet-motion]');
+       if(host){
+         const native=host instanceof HTMLDialogElement;
+         const panel=native?host:host.firstElementChild as HTMLElement;
+         const css=getComputedStyle(panel),m=css.transform==='none'?new DOMMatrix():new DOMMatrix(css.transform);
+         const fields=Array.from(host.querySelectorAll<HTMLElement>('.dop-field')).slice(0,2);
+         w.sheetTrace.push({phase:host.dataset.sheetMotion,t:performance.now(),y:m.m42,scale:m.a,opacity:Number(css.opacity),
+           backdrop:native?Number(getComputedStyle(host,'::backdrop').opacity):null,open:native?host.open:null,
+           locked:getComputedStyle(document.body).overflow==='hidden',
+           fieldOpacity:fields.map(field=>Number(getComputedStyle(field).opacity))});
+       }
+       if(!w.sheetTraceStop)requestAnimationFrame(frame);
+     };requestAnimationFrame(frame);
+   });
+   await opener.click();
+   const host=page.locator(native?'dialog.dop-responsive-form-sheet[open]':'#account-settings-addresses .dop-responsive-form-host').filter({has:page.locator(native?'#account-prof-name':'#account-addr-street')});
+   if(native)await expect(host).toBeVisible();else await expect(host.locator('form')).toBeVisible();
+   await expect(page.locator(headingId)).toBeFocused();
+   await expect.poll(()=>page.evaluate(()=>(window as any).sheetTrace.filter((f:any)=>f.phase==='enter').length)).toBeGreaterThan(0);
+   await expect(host).not.toHaveAttribute('data-sheet-motion','enter');
+   if(process.env.DOP_SHEET_MOTION_PREVIEW&&mode==='no-preference')await page.screenshot({path:testInfo.outputPath((native?'profile-sheet-':'address-inline-')+width+'.png')});
+   await page.locator(native?'#account-prof-name':'#account-addr-street').fill('Giữ draft motion');
+   if(native){
+     await expect(host).toHaveAttribute('aria-modal','true');
+     await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).toBe('hidden');
+     await page.keyboard.press('Escape');
+   }else await host.getByRole('button',{name:'Hủy',exact:true}).click();
+   await expect.poll(()=>page.evaluate(()=>(window as any).sheetTrace.filter((f:any)=>f.phase==='leave').length)).toBeGreaterThan(0);
+   await expect(host).toHaveCount(0);
+   await expect(opener).toBeFocused();
+   const trace=await page.evaluate(()=>{const w=window as any;w.sheetTraceStop=true;return w.sheetTrace as {phase:string;t:number;y:number;scale:number;opacity:number;backdrop:number|null;open:boolean|null;locked:boolean;fieldOpacity:number[]}[];});
+   await testInfo.attach('sheet-frames-'+width+'-'+mode,{body:JSON.stringify(trace),contentType:'application/json'});
+   const enter=trace.filter(f=>f.phase==='enter'),leave=trace.filter(f=>f.phase==='leave');
+   expect(enter.length).toBeGreaterThan(0);expect(leave.length).toBeGreaterThan(0);
+   if(native){
+      expect(trace.every(f=>f.open&&f.locked)).toBe(true);
+      expect(enter.some(f=>f.backdrop!==null&&f.backdrop<.9)).toBe(true);
+      expect(leave.some(f=>f.backdrop!==null&&f.backdrop<.9)).toBe(true);
+      await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).not.toBe('hidden');
+   }else{
+      expect(trace.every(f=>f.backdrop===null&&!f.locked)).toBe(true);
+      expect(trace.every(f=>Math.abs(f.scale-1)<.01)).toBe(true);
+   }
+   if(mode==='reduce'){
+     expect(trace.every(f=>Math.abs(f.y)<.1&&Math.abs(f.scale-1)<.01)).toBe(true);
+     expect(enter.some(f=>f.opacity<.9)).toBe(true);
+   }else{
+     expect(enter.some(f=>native?f.y>20:f.y>1)).toBe(true);
+     if(native){
+       expect(enter.some(f=>f.fieldOpacity.length>0&&f.fieldOpacity.some(alpha=>alpha<.95))).toBe(true);
+       expect(enter.some(f=>f.fieldOpacity.length>=2&&f.fieldOpacity[0]!>f.fieldOpacity[1]!+.05)).toBe(true);
+     }
+     expect(leave.some(f=>native?f.y>20:f.y>1)).toBe(true);
+   }
+   expect(state.addressMutations).toEqual([]);
+ }
+});
+
+test('V1 responsive editor interrupts GSAP enter without a stale modal or duplicate draft',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ const state=await fixture(page);state.addresses=[{id:'rapid-a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ await page.goto('/account?tab=profile&ui=v1');
+ const opener=page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true});
+ await opener.click();
+ const dialog=page.locator('dialog.dop-responsive-form-sheet[open]');
+ await expect(dialog).toHaveAttribute('data-sheet-motion','enter');
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(opener).toBeFocused();
+ await opener.click();
+ await expect(dialog).toHaveCount(1);
+ await expect(dialog).toHaveAttribute('data-sheet-motion','enter');
+ await page.setViewportSize({width:1366,height:768});
+ await expect(dialog).toHaveCount(0);
+ await expect(page.locator('#account-prof-name')).toHaveValue('QA');
+ await page.setViewportSize({width:390,height:844});
+ await expect(dialog).toHaveCount(1);
+ await expect(dialog).not.toHaveAttribute('data-sheet-motion','enter');
+ await page.keyboard.press('Escape');
+ await expect(dialog).toHaveCount(0);
+ await expect(opener).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).not.toBe('hidden');
+ expect(state.addressMutations).toEqual([]);
+});
+
+
+test('V1 responsive editor cold GSAP failure never blocks open or close',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const state=await fixture(page);state.addresses=[{id:'cold-a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ let attempts=0;
+ await page.route(/\/gsap(?:-[^/]+)?\.js(?:\?|$)/i,async route=>{attempts++;await route.abort('failed');});
+ await page.goto('/account?tab=addresses&ui=v1');
+ const opener=page.getByRole('button',{name:'Chỉnh sửa',exact:true});
+ await opener.click();
+ const editor=page.locator('#account-settings-addresses .dop-responsive-form-host').filter({has:page.locator('#account-addr-street')});
+ await expect(editor.locator('form')).toBeVisible();
+ await expect(page.locator('#acct-address-editor-heading')).toBeFocused();
+ await expect(editor).not.toHaveAttribute('data-sheet-preparing','true');
+ await expect.poll(()=>attempts).toBeGreaterThan(0);
+ await page.locator('#account-addr-street').fill('Chưa lưu');
+ await page.keyboard.press('Escape');
+ await expect(editor).toHaveCount(0);
+ await expect(opener).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).not.toBe('hidden');
+ expect(state.addressMutations).toEqual([]);
 });

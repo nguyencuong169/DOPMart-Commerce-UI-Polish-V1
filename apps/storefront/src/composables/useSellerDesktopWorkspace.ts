@@ -10,6 +10,7 @@ export function useSellerDesktopWorkspace(console: Console, options: {
   preferenceKey: () => string | null;
   hasOrderLink: () => boolean;
   reloadButtonId: string;
+  commonEditor?: boolean;
 }) {
   const media = window.matchMedia('(min-width: 1024px)');
   const desktop = ref(media.matches);
@@ -63,10 +64,13 @@ export function useSellerDesktopWorkspace(console: Console, options: {
     return console.saveStock({ restoreFilterFocus: !desktopEditor.value });
   }
   watch(editorSurface, surface => {
-    if (surface instanceof HTMLDialogElement && !surface.open) surface.showModal();
+    if (!options.commonEditor && surface instanceof HTMLDialogElement && !surface.open) surface.showModal();
   }, { flush: 'post' });
-  watch([editorActive, saving, loading, discardAction], async ([active, writing, busy, confirming]) => {
-    if (active || writing || busy || confirming || !returnFocus) return;
+  const commonEditorClosed=ref(false);
+  watch(editorActive,active=>{if(active)commonEditorClosed.value=false;},{flush:'sync'});
+  function editorClosed(){commonEditorClosed.value=true;}
+  watch([editorActive, saving, loading, discardAction, commonEditorClosed], async ([active, writing, busy, confirming, closed]) => {
+    if (active || writing || busy || confirming || !returnFocus || (options.commonEditor && desktop.value && !closed)) return;
     const trigger = returnFocus;
     returnFocus = null;
     // Wait for both the editor and the discard prompt to leave the top layer.
@@ -81,5 +85,5 @@ export function useSellerDesktopWorkspace(console: Console, options: {
     else fallback?.focus();
   }, { flush: 'post' });
 
-  return { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock };
+  return { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock, editorClosed };
 }

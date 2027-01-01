@@ -2013,10 +2013,10 @@
   max-height:calc(100dvh - var(--space-9)); overflow:auto; z-index:var(--z-drawer); gap:var(--space-3); padding:var(--space-4);
   border:1px solid var(--border-subtle); border-radius:var(--radius-lg); background:var(--bg-surface); box-shadow:var(--shadow-card);
 }
-#catalog-view.v1-catalog-unified .catalog-sheet-backdrop {
-  display:block; position:fixed; inset:0; z-index:calc(var(--z-drawer) - 1);
+#catalog-view.v1-catalog-unified dialog.catalog-extra-filters::backdrop {
   background:color-mix(in srgb,var(--text-primary) 40%,transparent);
 }
+#catalog-view.v1-catalog-unified dialog.catalog-extra-filters { animation:none; }
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-header,
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions,
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-filter-field {
@@ -2097,7 +2097,7 @@
     border-radius: 0;
   }
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-controls-row > .catalog-extra-filters.mobile-open {
-    inset:auto 0 0; translate:none; width:auto; max-height:82dvh;
+    inset:auto 0 var(--dop-sheet-bottom-offset,0px); translate:none; width:auto; max-height:min(82dvh,calc(var(--dop-sheet-viewport-height,100dvh) - var(--space-4)));
     border-radius:var(--radius-lg) var(--radius-lg) 0 0; padding:var(--space-4) var(--space-3-5) calc(var(--space-3-5) + env(safe-area-inset-bottom));
   }
 }

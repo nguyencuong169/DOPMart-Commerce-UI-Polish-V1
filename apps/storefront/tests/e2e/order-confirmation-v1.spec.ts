@@ -476,6 +476,9 @@ for (const width of [1366,1920]) {
     const region=page.getByRole('region',{name:'Chọn món muốn mua lại'});
     const heading=region.getByRole('heading',{name:'Chọn món muốn mua lại'});
     await expect(heading).toBeFocused();
+    const sheet=page.locator('.dop-responsive-form-host').filter({has:region});
+    await expect(sheet).not.toHaveAttribute('data-sheet-preparing','true');
+    await expect(sheet).not.toHaveAttribute('data-sheet-motion','enter');
     const [header,title,thumb,price,link,submit] = await Promise.all([
       page.locator('header.site-header').boundingBox(),heading.boundingBox(),
       region.locator('.transaction-product-thumb').boundingBox(),region.locator('.customer216-rebuy-price').boundingBox(),

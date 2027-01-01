@@ -259,7 +259,7 @@ onBeforeUnmount(()=>{
 .reward-gift-card[data-denomination=ruby] {--gift-deep:var(--v1-gift-ruby-deep);--gift-light:var(--v1-gift-ruby-light);--gift-save-bg:var(--reward-gold);--gift-save-ink:var(--reward-ink);}
 .reward-gift-card[data-denomination=gold] {--gift-deep:var(--v1-gift-gold-deep);--gift-light:var(--v1-gift-gold-light);--gift-on:var(--v1-gift-gold-ink);--gift-save-bg:var(--v1-gift-gold-ink);--gift-save-ink:var(--v1-gift-gold-light);}
 .reward-gift-card[data-denomination=amethyst] {--gift-deep:var(--v1-gift-amethyst-deep);--gift-light:var(--v1-gift-amethyst-light);--gift-save-bg:var(--reward-gold);--gift-save-ink:var(--reward-ink);}
-.reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-10))) scale(1.22);}
+.reward-gift-card[data-selected=true] {min-block-size:7.5rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-10))) scale(1.22);}
 .reward-gift-face {position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid color-mix(in srgb,var(--bg-surface) 60%,transparent);border-radius:var(--radius-md);overflow:hidden;isolation:isolate;color:var(--gift-on);background:linear-gradient(135deg,var(--gift-deep),var(--gift-light));box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);transition:box-shadow var(--motion-page) var(--ease-out),border-color var(--motion-page) var(--ease-out);}
 .reward-gift-card[data-side=right] .reward-gift-face {align-items:flex-end;text-align:end;}
 .reward-gift-card[data-side=right] .reward-card-head,.reward-gift-card[data-side=right] .reward-card-price {align-items:flex-end;text-align:end;}
@@ -291,7 +291,10 @@ onBeforeUnmount(()=>{
 @media(min-width:1001px) {
   /* Keep stage height compact & unchanged while the +20% spotlight card
      soars boldly above the top rim in 3D and the 5-card rainbow arc sweeps corner-to-corner. */
-  .reward-stage:has(.reward-fan) {margin-block-start:calc(var(--space-12) + var(--space-10));}
+  .reward-stage:has(.reward-fan) {margin-block-start:clamp(7rem,9vw,10rem);}
+  /* The floating spotlight occupies the upper rail; keep the heading and
+     exact-plan CTA outside that overlapping stack. */
+  .reward-gift:has(.reward-fan) .reward-gift-heading {order:1;}
   .reward-fan {--fan-step:47%;--fan-arc:16px;--fan-tilt-step:10deg;min-height:10.5rem;margin-block-start:calc(-1 * var(--space-5));}
   .reward-gift-card {top:34%;width:clamp(11rem,33.5%,23rem);}
   .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(0,calc(-1 * (var(--space-12) + var(--space-8)))) scale(1.34);}
@@ -303,6 +306,8 @@ onBeforeUnmount(()=>{
   .reward-stage .reward-voucher-copy {padding:var(--space-3);}
   .reward-fan {--fan-step:42%;--fan-arc:14px;--fan-tilt-step:9deg;min-height:11rem;}
   .reward-gift-card {width:clamp(8.5rem,38%,13rem);}
+  .reward-gift-card[data-selected=true] {width:clamp(10.5rem,42%,13rem);}
+  .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-2) var(--space-3);gap:var(--space-0-5);}
 }
 @media(max-width:767px) {
   .reward-stage {grid-template-columns:minmax(0,1fr);padding:var(--space-4);gap:var(--space-4);}
@@ -319,8 +324,11 @@ onBeforeUnmount(()=>{
   .reward-voucher-copy h3 {font-size:var(--text-base);}
   .reward-fan {--fan-step:34%;--fan-arc:11px;--fan-tilt-step:8.5deg;min-height:clamp(10.5rem,36vw,13.5rem);margin-block-start:var(--space-3);}
   .reward-gift-card {width:min(45%,12.5rem);}
-  .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-4))) scale(1.06);}
+  /* The spotlight must contain its real price and savings at 320px.
+     Let only the active face grow; preserve the surrounding fan. */
+  .reward-gift-card[data-selected=true] {width:min(60%,13rem);min-block-size:7rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-4))) scale(1.06);}
   .reward-gift-face {padding:var(--space-2) var(--space-3);}
+  .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-1-5) var(--space-2);gap:var(--space-0-5);}
 }
 @media(max-width:359px){.reward-gift-face .reward-card-price {font-size:var(--text-xs);}.reward-gift-face .reward-card-brand svg {display:none;}.reward-stage .reward-cta,.reward-stage .reward-save {padding-inline:var(--space-2);}}
 @media(hover:hover) and (min-width:768px) and (prefers-reduced-motion:no-preference){

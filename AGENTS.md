@@ -22,6 +22,10 @@ Keep the established development ports and trusted office LAN access:
 
 IP-based LAN access stays available by default; use `DOP_DEV_LAN=0` for loopback-only sessions. Custom DNS names use the exact `DOP_DEV_ALLOWED_HOSTS` allowlist, not wildcard hosts. Production API binds loopback by default behind the reverse proxy; never expose development servers to the public internet. Preserve the explicit browser-safe shared-module allowlist; do not expose the monorepo/API sources to Vite.
 
+## Storefront V1 form-sheet acceptance
+
+Use `DopResponsiveFormSheet` for modal form, filter and selection surfaces. Follow [the page-by-page form sheet acceptance checklist](docs/V1_RESPONSIVE_FORM_SHEET_ACCEPTANCE.md); preserve master layouts and explicitly document separate confirmation, navigation, lightbox and inline interactions. Never reintroduce duplicate native modal ownership for an eligible V1 editor.
+
 ## Graphify knowledge graph (bắt buộc)
 
 Trước khi bắt đầu bất kỳ tác vụ ảnh hưởng đến code, mọi session AI mới phải gọi `/graphify query "<câu hỏi liên quan>"` trên `graphify-out/graph.json` đã tồn tại và đọc `GRAPH_REPORT.md` để nắm kiến trúc, thay vì đọc lại toàn bộ `src/`. Graph lưu tại `graphify-out/` (graph.json, GRAPH_REPORT.md, graph.html).

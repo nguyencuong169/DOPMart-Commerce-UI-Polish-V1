@@ -96,7 +96,7 @@ test('empty vouchers use a truthful compact strip; a network error is not empty'
   await expect(band.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveCount(1);
   await expect(band.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveAttribute('href', '/deals#deals-vouchers');
   expect((await band.locator('.reward-foil').boundingBox())!.height).toBeLessThan(280);
-  await expect(band.getByRole('link',{name:'Xem DOP Gift'})).toHaveAttribute('href','/prepaid');
+  await expect(band.getByRole('link',{name:'Khám phá',exact:true})).toHaveAttribute('href','/prepaid');
   await page.route('**/api/promotions', route => route.fulfill({ status: 503, json: {} }));
   await page.reload();
   await expect(band).toHaveAttribute('data-voucher-status', 'error');
@@ -220,41 +220,61 @@ const giftPlans=[
   {id:'plan1000',name:'Thẻ 1.000.000đ',faceValue:1000000,price:950000,active:true},
   {id:'inactive',name:'Thẻ cũ',faceValue:700000,price:100000,active:false},
 ];
-test('Home Reward fan shows real selectable Gift plans and exact buy link at four widths',async({page})=>{
+test('Home Reward rainbow carousel shows five real plans and exact buy link at six widths',async({page})=>{
   let state:'ready'|'inactive'|'error'='ready';
   await page.route('**/api/commerce/prepaid/plans',r=>state==='error'?r.fulfill({status:503,json:{}}):r.fulfill({json:state==='inactive'?giftPlans.map(p=>({...p,active:false})):giftPlans}));
   await page.goto('/?ui=v1');
   const band=page.locator('#home-voucher-break'),gift=band.locator('.reward-gift');
   await expect(gift).toHaveAttribute('data-gift-status','ready');
-  await expect(gift.locator('.reward-gift-card')).toHaveCount(4);
-  await expect(gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 100\.000/})).toHaveCount(0);
-  await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 280.000đ');
+  await expect(gift.locator('.reward-gift-card')).toHaveCount(5);
+  await expect(gift.getByRole('button',{name:'Chọn thẻ 100.000đ',exact:true})).toBeVisible();
+  await expect(gift.getByRole('button',{name:'Chọn thẻ 700.000đ',exact:true})).toHaveCount(0);
+  await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price-num')).toHaveText('280.000đ');
+  await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price-label')).toHaveText('Giá bán');
   await expect(band.locator('.reward-kicker')).toHaveText(['DOP Voucher','DOP Gift']);
-  await expect(gift.getByRole('link',{name:'Mua DOP Gift 300K'})).toHaveAttribute('href','/prepaid?plan=plan300');
+  await expect(gift.getByRole('link',{name:'Khám phá',exact:true})).toHaveAttribute('href','/prepaid?plan=plan300');
+  // Fanned cards intentionally overlap; click an actually exposed part,
+  // never bypass hit-testing with force or a programmatic click.
+  const chooseVisible=async(name:string)=>{
+    const card=gift.getByRole('button',{name,exact:true});
+    await card.scrollIntoViewIfNeeded();
+    const point=await card.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      for(let y=r.top+4;y<Math.min(innerHeight,r.bottom-4);y+=4)for(let x=Math.max(4,r.left+4);x<Math.min(innerWidth,r.right-4);x+=4){
+        if(el.contains(document.elementFromPoint(x,y)))return {x,y};
+      }
+      return null;
+    });
+    expect(point,'Exposed clickable portion for '+name).not.toBeNull();
+    await page.mouse.click(point!.x,point!.y);
+    await expect(card).toHaveAttribute('aria-pressed','true');
+  };
   for(const width of [320,390,768,1024,1440,1920]){
     await page.setViewportSize({width,height:900});
     await page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
-    await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 500/}).click();
-    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 470.000đ');
-    await expect(gift.getByRole('link',{name:'Mua DOP Gift 500K'})).toHaveAttribute('href','/prepaid?plan=plan500');
-    await gift.locator('.reward-plan-options').getByRole('button',{name:/Mệnh giá 1.000.000/}).click();
-    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price')).toHaveText('Giá bán 950.000đ');
-    await expect(gift.locator('.reward-gift-footer')).not.toContainText('950.000đ');
+    await chooseVisible('Chọn thẻ 500.000đ');
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price-num')).toHaveText('470.000đ');
+    await expect(gift.getByRole('link',{name:'Khám phá',exact:true})).toHaveAttribute('href','/prepaid?plan=plan500');
+    await chooseVisible('Chọn thẻ 1.000.000đ');
+    await expect(gift.locator('.reward-gift-card[data-selected=true] .reward-card-price-num')).toHaveText('950.000đ');
+    await expect(gift.getByRole('button',{pressed:true})).toHaveCount(1);
+    await expect(gift.locator('.reward-gift-card[data-selected=true]')).toHaveAttribute('data-slot','0');
+    await expect(gift.getByRole('link',{name:'Khám phá',exact:true})).toHaveAttribute('href','/prepaid?plan=plan1000');
     const selected=await gift.evaluate(el=>{
       const box=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
       const card=box('.reward-gift-card[data-selected=true]');
       const price=box('.reward-gift-card[data-selected=true] .reward-card-price');
       const stage=el.closest('.reward-stage')!.getBoundingClientRect();
       const band=el.closest('#home-voucher-break')!.getBoundingClientRect();
-      const options=box('.reward-plan-options'),title=box('.reward-gift-title');
+      const title=box('.reward-gift-title');
       return {cardTop:card.top,stageTop:stage.top,bandTop:band.top,priceInside:price.top>=card.top&&price.bottom<=card.bottom,
-        beforeOptions:card.bottom<=options.top+1, beforeTitle:card.bottom<=title.top+1};
+        titleClear:card.bottom<=title.top+1||card.top>=title.bottom-1||card.right<=title.left+1||card.left>=title.right-1,card:{x:card.x,y:card.y,w:card.width,h:card.height},title:{x:title.x,y:title.y,w:title.width,h:title.height}};
     });
-    expect(selected.priceInside&&selected.beforeOptions,'Gift fits '+width).toBeTruthy();
+    expect(selected.priceInside,'Gift price fits '+width).toBeTruthy();
+    expect(selected.titleClear,'Gift selected card does not obscure heading '+width+' '+JSON.stringify(selected)).toBeTruthy();
     if(width>=1001){
       expect(selected.cardTop,'Gift stands above stage '+width).toBeLessThan(selected.stageTop);
       expect(selected.cardTop,'Gift does not cover prior block '+width).toBeGreaterThanOrEqual(selected.bandTop);
-      expect(selected.beforeTitle).toBeTruthy();
     }
     const bounds=await band.evaluate(root=>{
       const r=root.getBoundingClientRect();
@@ -263,7 +283,7 @@ test('Home Reward fan shows real selectable Gift plans and exact buy link at fou
     });
     expect(bounds.fits&&bounds.page,'reward controls at '+width).toBe(true);
   }
-  await gift.getByRole('link',{name:'Mua DOP Gift 1M'}).click();
+  await gift.getByRole('link',{name:'Khám phá',exact:true}).click();
   await expect(page).toHaveURL(/\/prepaid\?plan=plan1000/);
   await expect(page.locator('.prepaid-v1-hero-chips button[data-denomination=amethyst]')).toHaveAttribute('aria-pressed','true');
   await page.goto('/?ui=v1');
@@ -272,7 +292,7 @@ test('Home Reward fan shows real selectable Gift plans and exact buy link at fou
   await expect(gift).toHaveAttribute('data-gift-status','empty');
   await expect(gift).not.toContainText('950.000đ');
   await expect(gift.locator('.reward-gift-card')).toHaveCount(0);
-  await expect(gift.getByRole('link',{name:'Xem DOP Gift'})).toHaveAttribute('href','/prepaid');
+  await expect(gift.getByRole('link',{name:'Khám phá',exact:true})).toHaveAttribute('href','/prepaid');
   state='error';await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await expect(gift).toHaveAttribute('data-gift-status','error');
   await expect(gift).not.toContainText('950.000đ');
@@ -321,7 +341,10 @@ for(const width of [390,1440])test('Home Reward GSAP save keeps CTA geometry and
   });
   await page.goto('/?ui=v1');const button=page.locator('#home-voucher-break .reward-save');
   await expect(button).toBeEnabled();await button.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
-  await page.waitForTimeout(400);
+  // Measure the same visual hover state before/after the async transition.
+  // The approved desktop foil has an independent 1.5% hover-scale.
+  await button.hover();
+  await expect.poll(()=>button.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," reward-foil ")][1]').evaluate(el=>el.getAnimations().every(a=>a.playState==='finished'))).toBe(true);
   const widthBefore=(await button.boundingBox())!.width;
   await page.screenshot({path:testInfo.outputPath('home-reward-before-'+width+'.png')});
   try{
