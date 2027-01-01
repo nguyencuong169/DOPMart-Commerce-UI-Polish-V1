@@ -203,5 +203,7 @@ if [[ "${DOP_V1_JOURNEY_QA:-}" == 1 ]]; then
   kill -0 "$preview_pid" "$admin_preview_pid"
   (cd ../storefront && DOP_GUEST_LIVE=1 DOP_GUEST_V1_ONLY=1 DOP_GUEST_V1_ORIGIN=http://127.0.0.1:5173 \
     timeout 300 ../../node_modules/.bin/playwright test -c playwright.guest.config.ts guest-checkout.live.spec.ts)
+  echo "Running Gift concept settings browser journey"
+  timeout 120 node tests/storefront-settings.browser.mjs
   stop_api
 fi

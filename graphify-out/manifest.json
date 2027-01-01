@@ -7320,9 +7320,9 @@
     "semantic_hash": ""
   },
   "scripts/commerce-integration.sh": {
-    "mtime": 1798783125.9740036,
-    "seen": 1798785413.315167,
-    "ast_hash": "93c9eb51f7ee6100bfcf7296315fcb00",
+    "mtime": 1798786809.640621,
+    "seen": 1798786877.1895301,
+    "ast_hash": "129b6bc0c684fa034b0128fbc1c073c6",
     "semantic_hash": ""
   },
   "docs/audit-v1-remediation.md": {
@@ -9066,9 +9066,9 @@
     "semantic_hash": "539f1cdb4e6578728f96cc920b05826e"
   },
   "apps/admin/src/pages/StorefrontSettings.vue": {
-    "mtime": 1798783194.2814157,
-    "seen": 1798785413.313007,
-    "ast_hash": "7e516daea24ea4df3d946f3366e04148",
+    "mtime": 1798786869.0642567,
+    "seen": 1798786877.1869862,
+    "ast_hash": "c340ce384af01071e090b5c3f4ed89d8",
     "semantic_hash": ""
   },
   "apps/api/src/storefront-settings.controller.ts": {
@@ -11037,6 +11037,12 @@
     "mtime": 1798783232.4266765,
     "seen": 1798785413.314084,
     "ast_hash": "bbc4a0685299cbf40dfa081bc15450bb",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/storefront-settings.browser.mjs": {
+    "mtime": 1798786848.9422464,
+    "seen": 1798786877.1876082,
+    "ast_hash": "e8aef251a86d9a0142d78764340f046c",
     "semantic_hash": ""
   },
   "package-lock.json": {
