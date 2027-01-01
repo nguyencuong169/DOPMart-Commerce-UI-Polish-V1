@@ -1602,3 +1602,13 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 1px;
 }
+
+.v1-search-discovery > .v1-search-connectivity {
+  inline-size: auto;
+  margin: var(--space-2);
+}
+.v1-search-connectivity[data-tone="info"] {
+  background: var(--status-info-bg);
+  color: var(--status-info-text);
+  border-color: var(--status-info-border);
+}

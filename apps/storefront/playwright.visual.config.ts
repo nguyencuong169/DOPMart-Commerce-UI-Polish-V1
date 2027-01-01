@@ -31,6 +31,7 @@ export default defineConfig({
         'prepaid-cards.spec.ts',
         'prepaid-hero-showcase.spec.ts',
         'masthead-polish.spec.ts',
+        'v1-global-search-reliability.spec.ts',
         'navigation.spec.ts',
         'card-identity.spec.ts',
         'card-rhythm.spec.ts',

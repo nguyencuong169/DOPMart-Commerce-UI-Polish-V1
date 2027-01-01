@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import { products, catalogStorePurchaseReason, catalog, loadPartnerStores, catalogBrowsePurchaseReason, homeComboPurchaseReason, refreshProducts, loadCombos } from '../stores/catalog';
+import { products, catalogStorePurchaseReason, catalog, loadPartnerStores, catalogBrowsePurchaseReason, error as catalogError, loading as catalogLoading, homeComboPurchaseReason, refreshProducts, loadCombos } from '../stores/catalog';
 import { dealsBrowsePurchaseReason } from '../stores/deals';
 import { actions, personalCartStatus } from '../runtime/storefront';
 import { commerce } from '../stores/commerce';
@@ -16,12 +16,13 @@ import type { CartItem, Product, ProductUnit } from '../types';
 const personalCatalogBasket=computed(()=>personalBasketProjection(products,commerce.cart));
 
 // Only discovery surfaces use this cart. /cart, checkout and reorders remain personal.
-export function useBrowseBasket() {
+export function useBrowseBasket(search?: { available: () => boolean; epoch: () => number }) {
   const currentRoute=useRoute();
   const home=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='storefront';
   const catalogBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='catalog';
   const dealsBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='deals';
-  const reviewedBrowse=()=>catalogBrowse()||dealsBrowse();
+  const globalSearch=()=>!!search && __STOREFRONT_DESIGN__==='v1' && !home();
+  const reviewedBrowse=()=>catalogBrowse()||dealsBrowse()||globalSearch();
   const verifiedBrowse=()=>home()||reviewedBrowse();
   const personalReason=computed(()=>!verifiedBrowse() || !remote ? '' :
     !sessionReady.value ? 'Đang xác minh giỏ hàng' :
@@ -38,7 +39,7 @@ export function useBrowseBasket() {
     return storeReason?{...plan,maxAdd:0,addQuantity:0,canAdd:false,canBuy:false,reason:storeReason}:plan;
   };
   const groupConflict = (product:Product) => verifiedBrowse() && shoppingForGroup.value ? groupPurchaseState(product,homeGroupPurchaseBasket.value.rowsById.get(product.id)??[]).conflict : '';
-  const blockedReason = computed(() => shoppingForGroup.value ? (!canShopForGroup.value || groupBusy.value ? 'Giỏ nhóm chưa sẵn sàng' : '') : personalReason.value);
+  const blockedReason = computed(() => search && !search.available() ? 'Chưa xác nhận được sản phẩm' : shoppingForGroup.value ? (!canShopForGroup.value || groupBusy.value ? 'Giỏ nhóm chưa sẵn sàng' : '') : personalReason.value);
   // A write includes its verification read. Keep the lock, without turning
   // every product in the catalogue into an unavailable item during that read.
   const writing = computed(() => __STOREFRONT_DESIGN__==='v1' && (shoppingForGroup.value
@@ -50,8 +51,8 @@ export function useBrowseBasket() {
     ? { name: 'group-order', params: { code: shoppingGroupCode.value } }
     : '/cart');
   async function editGroup(id: string, quantity: number, unitId: string | undefined, target: string, saleTerms?:string) {
-    const path=currentRoute.fullPath;
-    const ok = await changeGroupProduct(id, quantity, unitId, target, verifiedBrowse(), saleTerms, reviewedBrowse()?()=>currentRoute.fullPath===path&&(quantity<=0||!!catalogOffer(id,unitId)):undefined);
+    const path=currentRoute.fullPath, epoch=search?.epoch();
+    const ok = await changeGroupProduct(id, quantity, unitId, target, verifiedBrowse(), saleTerms, (reviewedBrowse()||search)?()=>currentRoute.fullPath===path&&(!search||(search.available()&&search.epoch()===epoch))&&(quantity<=0||!reviewedBrowse()||!!catalogOffer(id,unitId)):undefined);
     if (!ok) actions.showToast(verifiedBrowse()?'Chưa xác nhận được lần cập nhật giỏ nhóm. Kiểm tra giỏ trước khi tiếp tục.':'Chưa cập nhật được giỏ nhóm. Kiểm tra trạng thái nhóm hoặc tồn kho.', verifiedBrowse()?'info':'error');
     return ok;
   }
@@ -59,7 +60,8 @@ export function useBrowseBasket() {
   // the exact reviewed offer to an action; guest drafts re-read before saving.
   function catalogOffer(id:string,unitId?:string){
     const product=products.find(p=>p.id===id);
-    if(!product||(dealsBrowse()?dealsBrowsePurchaseReason.value:catalogBrowsePurchaseReason.value))return undefined;
+    const readReason=dealsBrowse()?dealsBrowsePurchaseReason.value:catalogBrowse()?catalogBrowsePurchaseReason.value:search?(catalogError.value||catalogLoading.value||!search.available()):catalogBrowsePurchaseReason.value;
+    if(!product||readReason)return undefined;
     if(product.category==='combo'&&id.startsWith('combo:')&&
       (!product.comboPurchase?.signature||homeComboPurchaseReason(product)))return undefined;
     const unit=unitId?product.units?.find(u=>u.id===unitId):product.units?.find(u=>u.isDefault)??product.units?.[0];
@@ -71,8 +73,8 @@ export function useBrowseBasket() {
   async function prepareCatalogIncrease(id:string,unitId?:string){
     const reviewed=catalogOffer(id,unitId);
     if(!reviewed){actions.showToast('Chưa xác nhận được sản phẩm. Kiểm tra lại trước khi thêm.','info');return;}
-    const session=sessionRevision(),path=currentRoute.fullPath,wasConnected=connected.value;
-    const validContext=()=>reviewedBrowse()&&currentRoute.fullPath===path&&session===sessionRevision()&&connected.value===wasConnected&&!shoppingForGroup.value;
+    const session=sessionRevision(),path=currentRoute.fullPath,wasConnected=connected.value,epoch=search?.epoch();
+    const validContext=()=>reviewedBrowse()&&currentRoute.fullPath===path&&session===sessionRevision()&&connected.value===wasConnected&&!shoppingForGroup.value&&(!search||(search.available()&&search.epoch()===epoch));
     if(remote&&!connected.value){
       await Promise.all([refreshProducts(),...(reviewed.product.category==='combo'?[loadCombos(true)]:[]),...(catalogBrowse()&&catalog.store&&reviewed.product.partnerStoreId===catalog.store?[loadPartnerStores(true)]:[])]);
       const fresh=catalogOffer(id,unitId);
@@ -83,7 +85,7 @@ export function useBrowseBasket() {
     return {reviewedBrowse:true as const,signature:reviewed.signature,saleTerms:reviewed.saleTerms,validContext:()=>validContext()&&catalogOffer(id,unitId)?.terms===reviewed.terms};
   }
   async function add(id: string, quantity: number, unitId?: string, target = shoppingGroupCode.value) {
-    if(!target && personalReason.value)return false;
+    if(search&&!search.available() || !target && personalReason.value)return false;
     if(target){
       const reviewed=reviewedBrowse()&&quantity>0?catalogOffer(id,unitId):undefined;
       if(reviewedBrowse()&&quantity>0&&!reviewed)return false;
@@ -96,7 +98,7 @@ export function useBrowseBasket() {
   }
   async function step(line: CartItem, delta: number) {
     const target = shoppingGroupCode.value;
-    if(!target && personalReason.value)return false;
+    if(search&&!search.available() || !target && personalReason.value)return false;
     const id=line.productId??line.id;
     if(target){
       const reviewed=reviewedBrowse()&&delta>0?catalogOffer(id,line.unitId):undefined;

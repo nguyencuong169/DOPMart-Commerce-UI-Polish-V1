@@ -7,7 +7,7 @@ import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
 import { dealsBrowsePurchaseReason } from '../stores/deals';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed, catalogOffline } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed, catalogOffline, refreshProducts, loadCombos, combosLoading } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
@@ -20,6 +20,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { browseSaleUnit, smallestHomeUnit, homeUnitDisplay, catalogSearchOffer } from '../utils/homeSaleUnit';
 import { belongsToProduct, canonicalCartUnit } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
+import { useCheckoutConnectivity } from '../composables/useCheckoutConnectivity';
 import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
 import QuantitySelector from "./common/QuantitySelector.vue";
@@ -46,11 +47,40 @@ const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
-const reviewedSearch=()=>v1&&(route.path==='/'||route.name==='catalog'||route.name==='deals');
+const reviewedSearch=()=>v1;
+const genericSearch=()=>v1&&!['storefront','catalog','deals','pdp','cart'].includes(String(route.name));
+const searchOnline=useCheckoutConnectivity(v1);
+const searchRecovering=ref(false);
+let searchEpoch=0;
+let searchRead:Promise<void>|undefined;
+const searchAvailable=()=>!v1 || searchOnline.value&&!searchRecovering.value;
+function refreshSearchSnapshot(){
+  if(!v1||!searchOnline.value||!remote)return;
+  if(searchRead)return searchRead;
+  const epoch=searchEpoch;
+  searchRecovering.value=true;
+  const reread=catalogLoading.value||combosLoading.value;
+  searchRead=(async()=>{
+    await Promise.all([refreshProducts(),loadCombos(true)]);
+    if(reread&&epoch===searchEpoch&&searchOnline.value)await Promise.all([refreshProducts(),loadCombos(true)]);
+  })().finally(()=>{
+    searchRead=undefined;
+    if(epoch===searchEpoch)searchRecovering.value=false;
+    else if(searchOnline.value)void refreshSearchSnapshot();
+  });
+  return searchRead;
+}
+watch(searchOnline,online=>{
+  ++searchEpoch;
+  if(!online)searchRecovering.value=true;
+  else if(remote)void refreshSearchSnapshot();
+  else searchRecovering.value=false;
+},{flush:'sync'});
+const searchWarning=computed(()=>!searchOnline.value?(hasCatalogSnapshot.value?'Mất kết nối. Đang hiển thị dữ liệu gần nhất.':'Mất kết nối. Chưa tải được sản phẩm.'):searchRecovering.value?'Đang đối soát lại sản phẩm và tồn kho…':'');
 const searchSaleUnit=(product:Product)=>v1&&route.name==='catalog'?smallestHomeUnit(product)??browseSaleUnit(product):browseSaleUnit(product);
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
+const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket(v1?{available:searchAvailable,epoch:()=>searchEpoch}:undefined);
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
@@ -91,6 +121,8 @@ const v1QuickShelves = computed(() => {
 const quickAddingId = ref<string | null>(null);
 function searchCatalogReadReason(){
   if(!v1)return '';
+  if(!searchOnline.value)return 'Mất kết nối mạng';
+  if(searchRecovering.value)return 'Đang đối soát lại sản phẩm';
   if(route.name==='cart')return catalogOffline.value?'Mất kết nối mạng':catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
   if(route.name==='deals')return dealsBrowsePurchaseReason.value;
   if(route.name==='catalog'||route.name==='pdp')return catalogBrowsePurchaseReason.value;
@@ -99,10 +131,10 @@ function searchCatalogReadReason(){
 function homeSearchPurchaseReason(productId:string) {
   if(!reviewedSearch() && !(v1&&(route.name==='pdp'||route.name==='cart')))return '';
   const reason=searchCatalogReadReason();
-  return reason || ((route.name==='catalog'||route.name==='deals')?catalogStorePurchaseReason(products.find(p=>p.id===productId),route.name==='catalog'):'') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
+  return reason || catalogStorePurchaseReason(products.find(p=>p.id===productId),route.name==='catalog') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
-  if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
+  if (!searchAvailable() || quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
   const target=browseTarget.value;
   const row=(event?.currentTarget as HTMLElement|null)?.closest(".v1-search-result-row");
   const keepRowFocus=event?.detail===0 || row?.contains(document.activeElement);
@@ -189,6 +221,7 @@ function onPanelEscape(event: KeyboardEvent, name: HeaderPanel) {
   (name === 'community' ? communityButton : accountButton).value?.focus();
 }
 function onSearchFocus() {
+  if(genericSearch()&&!focused.value)void refreshSearchSnapshot();
   if (hasSaasHeader) {
     bell.value?.dismiss();
     closePanel();
@@ -375,6 +408,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results" :class="{ 'v1-awning-popup': v1 }">
         <template v-if="v1">
           <div class="v1-search-discovery">
+            <p v-if="searchWarning" class="dop-offline-banner v1-search-connectivity" role="status" :data-tone="searchOnline ? 'info' : 'warning'">{{searchWarning}}</p>
             <div v-if="!query.trim() && discovery.queries.length" class="v1-search-section">
               <div class="v1-search-section-head">
                 <span class="v1-search-section-title">Tìm gần đây</span>
@@ -388,7 +422,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             </div>
             <div class="v1-search-section">
               <div class="v1-search-results-head" :role="query.trim() ? 'status' : undefined" :aria-live="query.trim() ? 'polite' : undefined">
-                <span class="v1-search-section-title">{{ !query.trim() ? v1HotTitle : catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
+                <span class="v1-search-section-title">{{ !query.trim() ? v1HotTitle : !searchOnline && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
               </div>
               <div v-if="quickResults.length" class="v1-search-results-list">
                 <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason, groupTermsUnconfirmed, groupAtLimit } in quickResults" :key="product.id" class="v1-search-result-row">
@@ -399,7 +433,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || ((route.name==='catalog'||route.name==='pdp'||route.name==='cart')&&searchCatalogReadReason()&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ !searchOnline || catalogError || groupTermsUnconfirmed || ((route.name==='catalog'||route.name==='pdp'||route.name==='cart')&&searchCatalogReadReason()&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>
@@ -410,7 +444,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                   </button>
                   <QuantitySelector v-if="quantity>0" card class="v1-search-quantity"
                     :model-value="quantity" :min="0" :label="'Số lượng '+product.name+' '+product.unit"
-                    :disabled="browseBlocked || quickAddingId !== null" :increase-disabled="!canAdd" :increase-title="reason"
+                    :disabled="!searchAvailable() || browseBlocked || quickAddingId !== null" :increase-disabled="!canAdd" :increase-title="reason"
                     @mousedown.prevent @step="(delta,event)=>quickAddFromSearch(product.id,unitId,delta,event)"/>
                   <button v-else
                     type="button"
@@ -430,7 +464,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                 </button>
               </div>
               <template v-if="query.trim()">
-                <p v-if="!hits.length && !catalogLoading && !catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+                <p v-if="!hits.length && searchOnline && !searchRecovering && !catalogLoading && !catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
                 <p v-if="catalogError && !hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
                 <button v-if="hits.length" type="submit" class="v1-search-all-bar">
                   <span>Xem tất cả kết quả cho “{{ query.trim() }}”</span>
