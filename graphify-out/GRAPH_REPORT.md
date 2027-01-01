@@ -1,7 +1,7 @@
 # Graph Report - repo  (2027-01-01)
 
 ## Corpus Check
-- 1459 files · ~1,432,668 words
+- 1459 files · ~1,432,680 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `b71c3470`
+- Built from commit: `f90bbda3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -423,24 +423,24 @@
 2. `createNativeCommerce()` - 154 edges
 3. `Product` - 97 edges
 4. `sessionRevision()` - 96 edges
-5. `go()` - 83 edges
-6. `RequireRoles()` - 83 edges
+5. `RequireRoles()` - 83 edges
+6. `go()` - 83 edges
 7. `search()` - 78 edges
 8. `CommerceController` - 71 edges
 9. `@prisma/client` - 71 edges
 10. `useSellerConsole()` - 66 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `3. Buttons, forms and layout` --references--> `provideHeaderActions()`  [INFERRED]
-  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
-  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `Admin action-state and drawer audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
 - `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
-- `boardAction()` --calls--> `complete()`  [INFERRED]
-  apps/storefront/src/components/ClassifiedFeed.vue → prototypes/storefront-v43/src/pages/AuthPage.vue
+- `3. Buttons, forms and layout` --references--> `provideHeaderActions()`  [INFERRED]
+  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
+- `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
+  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
+- `renderedSource` --calls--> `productThumbnailUrl()`  [EXTRACTED]
+  prototypes/storefront-v43/src/components/ProductPack.vue → apps/product-artwork-variants.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1955,7 +1955,7 @@ Cohesion: 0.06
 Nodes (18): free_port(), FrontendFixture, run(), check(), free_port(), run(), Upstream, host() (+10 more)
 
 ## Knowledge Gaps
-- **22 isolated node(s):** `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST`, `DOP_SELLER_CHECKOUT_FIXTURE`, `DOP_PREPAID_FIXTURE` (+17 more)
+- **22 isolated node(s):** `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE` (+17 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6496 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **56 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1966,12 +1966,12 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST` to the rest of the system?**
+- **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
   _22 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.06938775510204082 - nodes in this community are weakly interconnected._
-- **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `commerce.controller.ts`, `CommerceController`, `partner-store.controller.ts`, `combo-admin.controller.ts`, `smallestHomeUnit`, `group-member-allocation.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `Product` connect `storefront/src/types/index.ts` to `ProductDetailPage.vue`, `SiteHeader.vue`, `ref_lucide_vue`, `ProductPack.vue`, `refreshProducts`, `GroupOrderPage.vue`, `CheckoutEntryPage.vue`, `HomeCommunity.vue`, `runtime/storefront.ts`, `stores/catalog.ts`, `customer.ts`, `PartnerMarket.vue`, `storefront/src/components/ProductCard.vue`, `design-v2/StageHome.vue`, `customerOrders.ts`, `design-v3/packTone.ts`, `HomePage.vue`, `HomeMoodBlock.vue`, `design-v3/StageHome.vue`, `StageSellerIdentity.vue`, `guest-checkout-v1-response-integrity.spec.ts`, `ref_node_url`, `guest-checkout-recovery-v1.spec.ts`, `smallestHomeUnit`, `home-visible-card-rows.spec.ts`, `CartPage.vue`?**
+  _High betweenness centrality (0.026) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `search` be split into smaller, more focused modules?**
