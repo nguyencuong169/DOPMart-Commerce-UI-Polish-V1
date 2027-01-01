@@ -310,7 +310,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   await t.test('root production command validates and selects existing profile; check, failure and local switch do not mutate database',async()=>{
     const initial=await sql(active,`SELECT count(*)::int AS n FROM "Product"`);
     const oid=(await databases())[active];
-    rootCommand('db:local');
+    rootCommand('db:local','--','--switch-only');
     const savedLocal=read(profile), savedRoot=read(rootProfile);
     assert.match(savedLocal,/DOPMART_DB_PROFILE=local/);
     assert.match(rootCommand('db:production','--','--check'),/DB đã khớp/);
@@ -1002,9 +1002,9 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/DB đã khớp/);
     // Verify the actual root npm alias, including forwarding --check.
     if(Date.now()<Date.parse('2026-12-30T17:00:00Z')) {
-      assert.match(rootCommand('db:production:opening-offers','--','--check'),/DB đã khớp/);
-      rootCommand('db:local');
-      assert.match(rootCommand('db:production:opening-offers'),/Đã chọn profile dopmart-production/);
+      assert.match(rootCommand('db:production','--','--opening-offers','--check'),/DB đã khớp/);
+      rootCommand('db:local','--','--switch-only');
+      assert.match(rootCommand('db:production','--','--opening-offers'),/Đã chọn profile dopmart-production/);
       assert.match(read(profile),/DOPMART_DB_PROFILE=production/);
     }
   });
