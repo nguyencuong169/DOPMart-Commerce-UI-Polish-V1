@@ -1,7 +1,7 @@
 # Graph Report - repo  (2027-01-02)
 
 ## Corpus Check
-- 1477 files · ~1,475,008 words
+- 1477 files · ~1,475,316 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `403794d1`
+- Built from commit: `e322411d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -486,8 +486,8 @@
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `base()` --calls--> `lineIdentity()`  [EXTRACTED]
-  prototypes/storefront-v43/src/domain/rebuy.ts → apps/api/src/sale-unit.ts
+- `save()` --indirect_call--> `currentOwner()`  [INFERRED]
+  apps/storefront/src/stores/discovery.ts → prototypes/storefront-v43/src/pages/PrepaidPage.vue
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -2131,7 +2131,7 @@ Cohesion: 0.50
 Nodes (3): bounds, labels, Metric
 
 ## Knowledge Gaps
-- **21 isolated node(s):** `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE` (+16 more)
+- **21 isolated node(s):** `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_GUEST_API` (+16 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6896 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **67 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -2139,15 +2139,15 @@ Nodes (3): bounds, labels, Metric
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `resolveSaleUnit()` connect `combo-domain.ts` to `PrismaService`, `CommerceController`, `partner-store.controller.ts`, `liveCommerce.ts`, `commerce.controller.ts`, `ref_vitest`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-4122`, `DATABASE_URL`, `DOP_GROUP_CART_API` to the rest of the system?**
+- **What connects `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `LivePartnersPage.vue` be split into smaller, more focused modules?**
   _Cohesion score 0.0653061224489796 - nodes in this community are weakly interconnected._
-- **Why does `Product` connect `ref_vitest` to `ref_vue`, `design-v2/StageCard.vue`, `PartnerMarket.vue`, `stores/catalog.ts`, `ProductDetailPage.vue`, `SiteHeader.vue`, `design-v2/StageHome.vue`, `GroupOrderPage.vue`, `HomeCommunity.vue`, `CheckoutEntryPage.vue`, `customerOrders.ts`, `storefront/src/components/ProductCard.vue`, `pack-retail-directive.ts`, `ref_lucide_vue`, `design-v3/StageCard.vue`, `ref_lucide_vue`, `groupShopping.ts`, `productArtwork.ts`, `packCardDesign.ts`, `customer.ts`, `home-v1-freshness.spec.ts`, `ref_node_url`, `productCardDisplay.ts`, `design-v3/packTone.ts`, `storefront-404-designs.ts`, `design-v3/StageMood.vue`, `home-visible-card-rows.spec.ts`, `ProductArtworkImage.vue`, `useScrollReveal`, `CartPage.vue`, `runPair`, `homeMood.ts`, `card-identity.spec.ts`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+- **Why does `startStorefront()` connect `startStorefront` to `animate`, `createNativeCommerce`, `ProductDetailTemplate.vue`, `ProductPack.vue`, `shelfNavigation.ts`, `storefront/src/services/classifieds.ts`, `CustomerAuthMethodsController`, `submitV1`, `createClassifiedsApi`, `validation.ts`, `controller.js`, `storefront/routes.ts`, `render`, `ref_node_assert`, `notificationDestination.ts`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `formatMoney` be split into smaller, more focused modules?**
