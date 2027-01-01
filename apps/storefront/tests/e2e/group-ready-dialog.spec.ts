@@ -432,6 +432,11 @@ for (const width of [390,1440]) for (const kind of ['confirmation','ready'] as c
     expect(entrance.focus).toBe(true);
     if(kind==='confirmation'){
       expect(await dialog.locator('.v1-confirmation-actions').evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+    }else{
+      expect(await dialog.locator('.grd-title,.grd-actions').evaluateAll(elements=>elements.map(e=>{
+        const style=getComputedStyle(e);return [style.transform,style.opacity];
+      }))).toEqual([['none','1'],['none','1']]);
+      await expect(dialog.getByRole('button',{name:'Chốt món',exact:true})).toBeEnabled();
     }
     await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
     expect(await dialog.evaluate(e=>({transform:getComputedStyle(e).transform,opacity:getComputedStyle(e).opacity,backdrop:getComputedStyle(e,'::backdrop').opacity}))).toEqual({transform:'none',opacity:'1',backdrop:'1'});
@@ -480,8 +485,8 @@ test('V1 dialog frame samples show backdrop fade, scale and icon choreography',a
   await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  const sampling=page.evaluate(()=>new Promise<Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number}>>(resolve=>{
-    const frames:Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number}>=[];
+  const sampling=page.evaluate(()=>new Promise<Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number,stableActions:boolean}>>(resolve=>{
+    const frames:Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number,stableActions:boolean}>=[];
     const start=performance.now();
     let observed=false;
     const sample=(time:number)=>{
@@ -490,7 +495,10 @@ test('V1 dialog frame samples show backdrop fade, scale and icon choreography',a
         observed=true;
         const style=getComputedStyle(el), icon=getComputedStyle(el.querySelector('.grd-icon')!);
         const scale=(transform:string)=>transform==='none'?1:new DOMMatrix(transform).a;
-        frames.push({time,opacity:Number(style.opacity),backdrop:Number(getComputedStyle(el,'::backdrop').opacity),scale:scale(style.transform),icon:scale(icon.transform)});
+        const stableActions=[...el.querySelectorAll('.grd-title,.grd-actions')].every(target=>{
+          const part=getComputedStyle(target);return part.transform==='none'&&part.opacity==='1';
+        });
+        frames.push({time,opacity:Number(style.opacity),backdrop:Number(getComputedStyle(el,'::backdrop').opacity),scale:scale(style.transform),icon:scale(icon.transform),stableActions});
       }else if(observed){resolve(frames);return;}
       if(time-start>1500){resolve(frames);return;}
       requestAnimationFrame(sample);
@@ -503,7 +511,9 @@ test('V1 dialog frame samples show backdrop fade, scale and icon choreography',a
   expect(frames.some(frame=>frame.opacity<.95&&frame.scale<.99)).toBe(true);
   expect(frames.some(frame=>frame.backdrop<.95)).toBe(true);
   expect(frames.some(frame=>frame.icon<.95)).toBe(true);
-  expect(frames.some(frame=>frame.icon>1.01)).toBe(true);
+  expect(frames.some(frame=>frame.icon>1.003)).toBe(true);
+  expect(Math.max(...frames.map(frame=>frame.icon))).toBeLessThan(1.04);
+  expect(frames.every(frame=>frame.stableActions)).toBe(true);
   expect(frames.at(-1)!.opacity).toBeGreaterThan(.99);
   await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
   console.log('dialog motion samples',JSON.stringify({frames:frames.length,durationMs:Math.round(frames.at(-1)!.time-frames[0].time),largestFrameGapMs:Math.round(Math.max(...frames.slice(1).map((frame,index)=>frame.time-frames[index].time)))}));

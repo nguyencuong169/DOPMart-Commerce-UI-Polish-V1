@@ -42,7 +42,7 @@ export function useNativeDialogMotion(options: Options) {
         // MatchMedia may revert its inner context before our completion
         // callback. Clear only the motion-owned properties on these hosts.
         const targets: HTMLElement[] = [dialog];
-        if (options.celebrate) targets.push(...dialog.querySelectorAll<HTMLElement>('.grd-icon,.grd-title,.grd-total,.grd-warning,.grd-actions'));
+        if (options.celebrate) targets.push(...dialog.querySelectorAll<HTMLElement>('.grd-icon,.grd-total,.grd-warning'));
         for (const target of targets) {
           target.style.removeProperty('transform');
           target.style.removeProperty('opacity');
@@ -93,9 +93,11 @@ export function useNativeDialogMotion(options: Options) {
               { '--dop-dialog-backdrop-opacity': 1, duration: reduced ? .12 : .2, ease: 'power2.out' }, 0);
             if (options.celebrate && !reduced) {
               const icon = dialog.querySelector('.grd-icon');
-              if (icon) timeline.fromTo(icon, { scale: .6 }, { scale: 1, duration: .4, ease: 'back.out(1.7)' }, '-=.12');
-              const parts = dialog.querySelectorAll('.grd-title,.grd-total,.grd-warning,.grd-actions');
-              timeline.fromTo(parts, { y: 6, opacity: .72 }, { y: 0, opacity: 1, duration: .2, stagger: .05, ease: 'power2.out' }, '-=.12');
+              if (icon) timeline.fromTo(icon, { scale: .72 }, { scale: 1, duration: .3, ease: 'back.out(1.2)' }, .12);
+              // Title and both actions enter with the panel, not with the
+              // decorative sequence. Overlap only the supporting information.
+              const parts = dialog.querySelectorAll('.grd-total,.grd-warning');
+              timeline.fromTo(parts, { y: 4, opacity: .88 }, { y: 0, opacity: 1, duration: .16, stagger: .035, ease: 'power2.out' }, .14);
             }
             delete dialog.dataset.dialogPreparing;
           } else {
