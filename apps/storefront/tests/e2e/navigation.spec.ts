@@ -7,7 +7,9 @@ test.beforeEach(({ page }) => mockVisualApi(page));
 async function expectStandardHeader(page: import('@playwright/test').Page){
   const header=page.locator('.commerce-header');
   const mobile=(page.viewportSize()?.width??1440)<768;
-  const color=mobile?await page.locator('.mobile-bnav').evaluate(el=>getComputedStyle(el).backgroundColor):'rgb(255, 255, 255)';
+  // The approved split dock's wrapper is transparent; the separate cart
+  // carries the same solid navigation accent as the standard masthead.
+  const color=mobile?await page.locator('.mobile-bnav .bnav-item--cart').evaluate(el=>getComputedStyle(el).backgroundColor):'rgb(255, 255, 255)';
   await expect(header).toHaveCSS('background-color',color);
   await expect(header).toHaveCSS('backdrop-filter',mobile?'none':/blur/);
 }
@@ -433,9 +435,9 @@ for (const viewport of [{width:320,height:568},{width:390,height:640}]) {
 }
 
 
-test('V1 Catalog shortcuts share one heading row, reach live sections and retain every category', async ({page}) => {
+test('V1 Catalog shortcuts fit responsive heading rows, reach live sections and retain every category', async ({page}) => {
   await page.route('**/api/products', route => route.fulfill({json:[product, {
-    ...product, id:'combo:visual', name:'Combo kiểm thử', category:'combo',
+    ...product, id:'combo:visual', name:'Combo kiểm thử', category:'combo', units:[],
     comboItems:[{productId:product.id,qty:2}],
   }]}));
   await page.emulateMedia({reducedMotion:'reduce'});
@@ -455,11 +457,15 @@ test('V1 Catalog shortcuts share one heading row, reach live sections and retain
       const bounds=el.getBoundingClientRect();
       const controls=[...el.querySelectorAll<HTMLAnchorElement|HTMLButtonElement>('a,button')].filter(control=>control.getClientRects().length>0);
       const boxes=[el.querySelector('h2')!.getBoundingClientRect(),...controls.map(control=>control.getBoundingClientRect())];
-      return {fit:boxes.every((b,i)=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&(!i||b.left>=boxes[i-1].right-1))&&el.querySelector('h2')!.scrollWidth<=el.querySelector('h2')!.clientWidth,
+      const title=boxes[0]!, primary=boxes.at(-1)!, shortcuts=boxes.slice(1,-1);
+      const noOverlap=boxes.every((b,i)=>boxes.slice(0,i).every(a=>b.left>=a.right-1||a.left>=b.right-1||b.top>=a.bottom-1||a.top>=b.bottom-1));
+      const sameRow=(a:DOMRect,b:DOMRect)=>a.top<b.bottom&&a.bottom>b.top;
+      return {fit:boxes.every(b=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&b.top>=bounds.top-1&&b.bottom<=bounds.bottom+1)&&noOverlap&&el.querySelector('h2')!.scrollWidth<=el.querySelector('h2')!.clientWidth,
         targets:controls.map(control=>({label:control.textContent?.trim(),width:control.getBoundingClientRect().width,height:control.getBoundingClientRect().height})),
-        oneLine:boxes.every(b=>b.top<boxes[0]!.bottom&&b.bottom>boxes[0]!.top)};
+        oneLine:boxes.every(b=>sameRow(b,title)),
+        compactRows:sameRow(primary,title)&&primary.left>=title.right-1&&shortcuts.every(b=>b.top>=Math.max(title.bottom,primary.bottom)-1&&sameRow(b,shortcuts[0]!))};
     });
-    expect(geometry.fit && geometry.oneLine,JSON.stringify(geometry)).toBe(true);
+    expect(geometry.fit && (width<360?geometry.compactRows:geometry.oneLine),JSON.stringify(geometry)).toBe(true);
     for(const control of geometry.targets){
       expect(control.width, JSON.stringify(control)).toBeGreaterThanOrEqual(44);
       expect(control.height,JSON.stringify(control)).toBeGreaterThanOrEqual(44);
