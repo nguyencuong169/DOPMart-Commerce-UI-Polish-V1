@@ -18,16 +18,30 @@ import { auth } from "../stores/auth";
 import { formatMoney } from "../utils/formatMoney";
 import { formatViDateTime } from "../utils/formatDate";
 import EmptyState from "../components/common/EmptyState.vue";
-const V1GiftEmptyHairline = __STOREFRONT_DESIGN__ === 'v1' ? defineAsyncComponent(() => import('../components/prepaid/V1GiftEmptyHairline.vue')) : undefined;
 import { createId } from "../utils/createId";
 import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, readPendingClaim, markPendingClaim, finishPendingClaim, type PendingPrepaid } from "../utils/pendingPrepaid";
 import {
   parsePrepaidGiftFragment, prepaidClaimAnchor, prepaidGiftPath, prepaidRoute, featuredV1GiftPlans, v1GiftHeroName, v1BreakName, isV1GiftConcept, type V1GiftConcept, v1GiftDenomination as v1Denomination,
   type PrepaidCard, type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
 } from "../utils/prepaidCards";
-
 import { prepaidPageDestination } from '../utils/notificationDestination';
-import {giftInput,giftStates} from '../../../prepaid-commerce'
+import { giftInput, giftStates } from '../../../prepaid-commerce';
+
+const V1GiftEmptyHairline = __STOREFRONT_DESIGN__ === 'v1' ? defineAsyncComponent(() => import('../components/prepaid/V1GiftEmptyHairline.vue')) : undefined;
+const prepaidBreadcrumbParents = [{ label: 'Ưu đãi', to: '/deals' }];
+const rosetteAngles = [0, 30, 60, 90, 120, 150];
+const contentsStyle = { display: 'contents' };
+const reserveRetryLabels = ['Đang tải…', 'Thử lại'];
+const reserveProfileCheckLabels = ['Đang kiểm tra…', 'Kiểm tra lại tài khoản'];
+const reservePurchaseRetryLabels = ['Đang kiểm tra…', 'Đang ghi nhận…', 'Thử lại yêu cầu'];
+const reserveCopyRequestLabels = ['Đang sao chép…', 'Đã sao chép', 'Sao chép mã yêu cầu'];
+const reservePurchaseLabels = ['Đang kiểm tra…', 'Đăng nhập để mua thẻ', 'Đang ghi nhận…', 'Tạo yêu cầu mua'];
+const reservePurchaseMobileLabels = ['Đang kiểm tra…', 'Đang ghi nhận…', 'Đăng nhập để mua', 'Tạo yêu cầu'];
+const reserveWalletCheckLabels = ['Đang kiểm tra…', 'Kiểm tra lại ví'];
+const reserveClaimLabels = ['Đang nhận…', 'Nhận thẻ vào tài khoản này', 'Lưu mã và đăng nhập'];
+const reserveRefreshLabels = ['Đang làm mới…', 'Làm mới'];
+const reserveHistoryMoreLabels = ['Đang tải…', 'Xem giao dịch cũ hơn'];
+const reserveCopyCodeLabels = ['Đang sao chép…', 'Đã sao chép', 'Sao chép mã'];
 
 const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref(''),manageNotice=ref('')
 async function manage(row:PrepaidPurchase){
@@ -104,7 +118,7 @@ async function showAmounts() {
   amountDialog.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 function selectAmount(id: string) {
-  if (purchaseBusy.value || showcaseBusy.value || !plans.value.some(plan=>plan.id===id)) return;
+  if (purchaseBusy.value || showcaseBusy.value || !plansById.value.has(id)) return;
   selectOffer(id);
   amountDialog.value?.close();
 }
@@ -123,6 +137,16 @@ async function toggleEmail() {
 const compactAmount = (value: number) => value % 1000000 === 0 ? value / 1000000 + " triệu" : value % 1000 === 0 ? value / 1000 + "k" : formatMoney(value);
 
 const plans = ref<PrepaidPlan[]>([]), wallet = ref<PrepaidWallet | null>(null);
+const plansById = computed(() => new Map(plans.value.map(plan => [plan.id, plan])));
+const walletEntriesByCard = computed(() => {
+  const byCard = new Map<string, PrepaidEntry[]>();
+  for (const entry of wallet.value?.entries ?? []) {
+    const list = byCard.get(entry.cardId);
+    if (list) list.push(entry);
+    else byCard.set(entry.cardId, [entry]);
+  }
+  return byCard;
+});
 const loadingPlans = ref(false), loadingWallet = ref(false);
 const walletReadOrigin=ref<'retry'|'refresh'|null>(null);
 async function readWalletAction(origin:'retry'|'refresh'){
@@ -136,7 +160,7 @@ const mode = ref<"self" | "gift">(route.query.for === "gift" ? "gift" : "self");
 const selectionNotice=ref("");
 // 100k remains a valid historic/explicit plan, but is not promoted in the showroom.
 const visiblePlans=computed(()=>v1?featuredV1GiftPlans(plans.value,choice.value):plans.value);
-const currentPlan = computed(() => plans.value.find(plan => plan.id === choice.value));
+const currentPlan = computed(() => plansById.value.get(choice.value));
 function selectOffer(id:string){
   if(!visiblePlans.value.some(p=>p.id===id)||purchaseBusy.value)return;
   choice.value=id;
@@ -718,7 +742,7 @@ async function sendPurchase(attempt: PendingPrepaid, action: string, checking=fa
   }
 }
 function historyRows(id: string) {
-  return history[id]?.page ? history[id].entries : wallet.value?.entries.filter(entry => entry.cardId === id) ?? [];
+  return history[id]?.page ? history[id].entries : walletEntriesByCard.value.get(id) ?? [];
 }
 async function loadHistory(id: string) {
   if (!connected.value || !wallet.value?.cards.some(card => card.id === id)) return;
@@ -893,6 +917,7 @@ function revealGift(id: string) {
   if (!purchase?.claimCode || purchase.claimed || purchase.status !== 'CONFIRMED') return;
   visibleGift.value = id;
 }
+const giftPreviewPlan = computed(() => giftValue.value != null ? { name: 'DOP Gift', faceValue: giftValue.value } : undefined);
 function shareLink(code: string) {
   const path = prepaidGiftPath(code);
   return path ? new URL(router.resolve(path).href, window.location.origin).href : "";
@@ -902,7 +927,7 @@ function shareLink(code: string) {
 <template>
   <main id="prepaid-view" class="purchase-page prepaid-page" :data-v1-task="v1 ? task : undefined" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" :data-v1-showroom="showroom || undefined" :data-gift-concept="v1 ? giftConcept : undefined" aria-labelledby="prepaid-title" @focusin="revealGiftFocus">
     <div class="container prepaid-shell">
-      <BreadcrumbTrail v-if="!v3 && !v2" :parents="[{ label: 'Ưu đãi', to: '/deals' }]" current="Thẻ trả trước" />
+      <BreadcrumbTrail v-if="!v3 && !v2" :parents="prepaidBreadcrumbParents" current="Thẻ trả trước" />
       <header class="prepaid-hero">
         <div>
           <p class="prepaid-kicker"><Sparkles v-if="!v1 && superVoucher" :size="16" aria-hidden="true" /> {{ v1 ? "DOP MART · GIFT CARD" : superVoucher ? "DOP MART · SUPER VOUCHER" : "DOP MART · THẺ TRẢ TRƯỚC" }}</p>
@@ -928,7 +953,7 @@ function shareLink(code: string) {
         <RouterLink v-if="!v1" :to="{ name: 'account', query: { tab: 'vouchers' } }" class="purchase-text-link prepaid-back">Ví voucher <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
       </header>
 
-      <div :class="v1 ? 'prepaid-v1-task-frame' : undefined" :style="v1 ? undefined : { display: 'contents' }">
+      <div :class="v1 ? 'prepaid-v1-task-frame' : undefined" :style="v1 ? undefined : contentsStyle">
       <p v-if="networkLocked" class="dop-offline-banner" :data-tone="online ? 'info' : 'warning'" role="status">{{ networkMessage }}</p>
       <div class="prepaid-workspace" :data-v1-editor="v1Editor || undefined">
         <section v-if="!v1 || task === 'buy'" class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
@@ -941,17 +966,17 @@ function shareLink(code: string) {
           <h2 v-else id="prepaid-plans-title" tabindex="-1">{{ displayedRequest ? 'Thẻ ' + formatMoney(displayedRequest.faceValue) : superVoucher ? "Chọn mệnh giá" : "Mua thẻ trả trước" }}</h2>
           <div v-if="v1 && connected && walletError" class="prepaid-error" role="alert">
             {{ walletError }}
-            <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh"  :label="walletReadOrigin==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="walletReadOrigin==='retry'?'checking':'retry'" :disabled="loadingWallet||networkLocked" @click="readWalletAction('retry')"/>
+            <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="walletReadOrigin==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="walletReadOrigin==='retry'?'checking':'retry'" :disabled="loadingWallet||networkLocked" @click="readWalletAction('retry')"/>
           </div>
           <div v-if="v1 && connected && (!customer.profileReady.value || !verifiedOwner)" class="prepaid-error" role="status">
             Chưa xác nhận được tài khoản mua thẻ.
-            <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="profileChecking?'Đang kiểm tra…':'Kiểm tra lại tài khoản'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra lại tài khoản']" :phase="profileChecking?'checking':'retry'" :disabled="!online" @click="retryProfile"/>
+            <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="profileChecking?'Đang kiểm tra…':'Kiểm tra lại tài khoản'" :reserve-labels="reserveProfileCheckLabels" :phase="profileChecking?'checking':'retry'" :disabled="!online" @click="retryProfile"/>
           </div>
           <div v-else-if="v1 && pendingPurchase && !walletError && !initialPurchaseInFlight" class="prepaid-notice" :data-tone="purchaseBusy?'info':'warning'" role="status">
             <strong>{{purchaseBusy?'Yêu cầu mua thẻ':'Yêu cầu mua thẻ chưa được xác nhận.'}}</strong>
-            <p>{{ plans.find(p=>p.id===pendingPurchase?.planId)?.name || 'Gói đã chọn' }} · {{ pendingPurchase.mode === 'gift' ? 'Gửi tặng' : 'Mua cho mình' }}<span v-if="pendingPurchase.recipientEmail"> · {{ pendingPurchase.recipientEmail }}</span></p>
+            <p>{{ plansById.get(pendingPurchase.planId)?.name || 'Gói đã chọn' }} · {{ pendingPurchase.mode === 'gift' ? 'Gửi tặng' : 'Mua cho mình' }}<span v-if="pendingPurchase.recipientEmail"> · {{ pendingPurchase.recipientEmail }}</span></p>
             <p v-if="!purchaseBusy">Thử lại đúng yêu cầu để tránh tạo thêm yêu cầu mua.</p>
-            <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="purchaseBusy?(purchaseChecking?'Đang kiểm tra…':'Đang ghi nhận…'):'Thử lại yêu cầu'" :reserve-labels="['Đang kiểm tra…', 'Đang ghi nhận…', 'Thử lại yêu cầu']" :phase="purchaseBusy?(purchaseChecking?'checking':'pending'):'recovery'" :disabled="purchaseBusy||!wallet||networkLocked" @click="retryPurchase"/>
+            <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="purchaseBusy?(purchaseChecking?'Đang kiểm tra…':'Đang ghi nhận…'):'Thử lại yêu cầu'" :reserve-labels="reservePurchaseRetryLabels" :phase="purchaseBusy?(purchaseChecking?'checking':'pending'):'recovery'" :disabled="purchaseBusy||!wallet||networkLocked" @click="retryPurchase"/>
           </div>
           <p v-else-if="connected && loadingWallet && !wallet" role="status">Đang kiểm tra yêu cầu…</p>
           <div v-else-if="displayedRequest && (!v1 || !walletError)" :id="'prepaid-purchase-' + displayedRequest.id" ref="recentRequestEl" tabindex="-1" class="prepaid-notice prepaid-request-card" :data-status="v1?displayedRequest.status:undefined">
@@ -969,7 +994,7 @@ function shareLink(code: string) {
               <p class="prepaid-request-code"><span>Mã yêu cầu</span> <b>#{{ shortReference(displayedRequest.id) }}</b></p>
               <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="copy" aria-label="Sao chép mã yêu cầu"
                 :label="copyBusyId===displayedRequest.id?'Đang sao chép…':copySuccessId===displayedRequest.id?'Đã sao chép':'Sao chép mã yêu cầu'"
-                :reserve-labels="['Đang sao chép…', 'Đã sao chép', 'Sao chép mã yêu cầu']" :phase="copyBusyId===displayedRequest.id?'pending':copySuccessId===displayedRequest.id?'success':'idle'" :disabled="!!copyBusyId" @click="copyRequest(displayedRequest.id,$event)"/>
+                :reserve-labels="reserveCopyRequestLabels" :phase="copyBusyId===displayedRequest.id?'pending':copySuccessId===displayedRequest.id?'success':'idle'" :disabled="!!copyBusyId" @click="copyRequest(displayedRequest.id,$event)"/>
               <button v-else type="button" class="purchase-btn purchase-btn-primary" @click="copyRequest(displayedRequest.id, $event)">Sao chép mã yêu cầu</button>
               <p v-if="copyNotice && copiedRequestId === displayedRequest.id" role="status">{{ copyNotice }}</p>
               <code v-if="copyFailed && copiedRequestId === displayedRequest.id" class="prepaid-request-code">{{ displayedRequest.id }}</code>
@@ -991,7 +1016,7 @@ function shareLink(code: string) {
             <button type="button" class="purchase-btn purchase-btn-outline prepaid-another" :disabled="managing || purchaseBusy" @click="beginNewPurchase">Tạo yêu cầu khác</button>
           </div>
           <p v-else-if="loadingPlans&&(!v1||!planError)" role="status">Đang tải các gói thẻ…</p>
-          <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <DopAsyncButton v-if="v1" class="purchase-text-link" variant="ghost" icon="refresh" :label="loadingPlans?'Đang tải…':'Thử lại'" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="loadingPlans?'checking':'retry'" @click="loadPlans()"/><button v-else type="button" class="purchase-text-link" @click="loadPlans()">Thử lại</button></p>
+          <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <DopAsyncButton v-if="v1" class="purchase-text-link" variant="ghost" icon="refresh" :label="loadingPlans?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="loadingPlans?'checking':'retry'" @click="loadPlans()"/><button v-else type="button" class="purchase-text-link" @click="loadPlans()">Thử lại</button></p>
           <p v-else-if="!(v1?visiblePlans:plans).length" class="prepaid-muted">Chưa có gói thẻ đang bán.</p>
           <p v-else-if="v1 && connected && walletError" class="prepaid-muted">Kiểm tra lại ví thẻ trước khi tạo yêu cầu.</p>
           <form v-else-if="v1" class="prepaid-v1-form" :data-denomination="currentPlan?v1Denomination(currentPlan.faceValue):'neutral'" novalidate @submit.prevent="buyCard">
@@ -1067,7 +1092,7 @@ function shareLink(code: string) {
                 <p v-else class="prepaid-muted">Chọn một mệnh giá để tiếp tục.</p>
                 <DopAsyncButton class="purchase-btn purchase-btn-primary" type="submit" @pointerdown.prevent
                   :label="purchaseLabel" :mobile-label="planChecking?'Đang kiểm tra…':purchaseBusy?'Đang ghi nhận…':!connected?'Đăng nhập để mua':'Tạo yêu cầu'"
-                  :reserve-labels="['Đang kiểm tra…', 'Đăng nhập để mua thẻ', 'Đang ghi nhận…', 'Tạo yêu cầu mua']" :reserve-mobile-labels="['Đang kiểm tra…', 'Đang ghi nhận…', 'Đăng nhập để mua', 'Tạo yêu cầu']" :phase="planChecking?'checking':purchaseBusy?'pending':'idle'" :disabled="purchaseBusy||planChecking||showcaseBusy||networkLocked||!currentPlan"/>
+                  :reserve-labels="reservePurchaseLabels" :reserve-mobile-labels="reservePurchaseMobileLabels" :phase="planChecking?'checking':purchaseBusy?'pending':'idle'" :disabled="purchaseBusy||planChecking||showcaseBusy||networkLocked||!currentPlan"/>
                 <p class="prepaid-v1-summary-note"><LockKeyhole :size="12" aria-hidden="true" /> Chỉ phát hành thẻ sau khi DOP Mart xác nhận đã nhận tiền.</p>
               </aside>
             </div>
@@ -1085,7 +1110,7 @@ function shareLink(code: string) {
                 <span v-if="superVoucher" class="prepaid-ticket-art" aria-hidden="true">
                   <svg class="prepaid-rosette" viewBox="0 0 108 108" fill="none" stroke="currentColor" focusable="false">
                     <circle cx="54" cy="54" r="45" stroke-width=".65" stroke-dasharray="1 2" />
-                    <ellipse v-for="a in [0, 30, 60, 90, 120, 150]" :key="a" cx="54" cy="54" rx="18" ry="41" stroke-width=".62" :transform="'rotate(' + a + ' 54 54)'" />
+                    <ellipse v-for="a in rosetteAngles" :key="a" cx="54" cy="54" rx="18" ry="41" stroke-width=".62" :transform="'rotate(' + a + ' 54 54)'" />
                     <path d="M54 40v28m-14-14h28m-24-10 20 20m0-20L44 64" stroke-width=".85"/>
                     <circle cx="54" cy="54" r="6" stroke-width=".7" />
                   </svg>
@@ -1132,7 +1157,7 @@ function shareLink(code: string) {
           <aside v-if="v1 && connected" class="prepaid-v1-claim-account">
             <div class="prepaid-v1-account-heading"><DopTaskHeading level="h3" :icon="UserRound" title="Tài khoản nhận" /></div>
             <template v-if="customer.profileReady.value"><b>{{ auth.profile.name || 'Tài khoản DOP Mart' }}</b><span>{{ auth.profile.email }}</span></template>
-            <template v-else><span>Chưa xác nhận được tài khoản nhận.</span><DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="profileChecking?'Đang kiểm tra…':'Kiểm tra lại tài khoản'" :reserve-labels="['Đang kiểm tra…', 'Kiểm tra lại tài khoản']" :phase="profileChecking?'checking':'retry'" :disabled="!online" @click="retryProfile"/></template>
+            <template v-else><span>Chưa xác nhận được tài khoản nhận.</span><DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :label="profileChecking?'Đang kiểm tra…':'Kiểm tra lại tài khoản'" :reserve-labels="reserveProfileCheckLabels" :phase="profileChecking?'checking':'retry'" :disabled="!online" @click="retryProfile"/></template>
             <small><LockKeyhole :size="14" aria-hidden="true"/> Thẻ sẽ vào ví của tài khoản này.</small>
           </aside>
           <div v-if="pendingClaimActive && !claimBusy" class="prepaid-notice" data-tone="warning" role="status">
@@ -1140,12 +1165,12 @@ function shareLink(code: string) {
               ? 'Chưa thấy thẻ trong ví của tài khoản này. Mã không còn khả dụng; kiểm tra lại ví hoặc dùng mã khác.'
               : 'Chưa xác nhận được việc nhận thẻ. Kiểm tra lại ví trước khi gửi lại.' }}</p>
             <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh"
-              :label="loadingWallet?'Đang kiểm tra…':'Kiểm tra lại ví'" :reserve-labels="['Đang kiểm tra…','Kiểm tra lại ví']"
+              :label="loadingWallet?'Đang kiểm tra…':'Kiểm tra lại ví'" :reserve-labels="reserveWalletCheckLabels"
               :phase="loadingWallet?'checking':'retry'" :disabled="networkLocked||loadingWallet" @click="readWalletAction('retry')"/>
           </div>
           <p v-if="v1 && hasGiftLink && giftPreview==='checking' && !pendingClaimActive" class="prepaid-muted" role="status">Đang kiểm tra thẻ…</p>
           <p v-if="v1 && hasGiftLink && giftPreviewError && !pendingClaimActive" class="prepaid-error" role="alert">{{ giftPreviewError }} <button v-if="giftPreview==='error'" type="button" class="purchase-text-link" @click="readGiftValue(claimCode)">Thử lại</button></p>
-          <p v-if="giftValue != null" class="prepaid-gift-value" :data-denomination="v1 ? v1Denomination(giftValue) : undefined"><span v-if="v1" class="prepaid-v1-gift-mark"><component v-if="V1GiftTicket" :is="V1GiftTicket" :plan="{name:'DOP Gift',faceValue:giftValue}"  :concept="giftConcept" compact front-only/></span><span v-if="v1">Mệnh giá</span><template v-else>Mệnh giá </template> <strong>{{ formatMoney(giftValue) }}</strong></p>
+          <p v-if="giftValue != null" class="prepaid-gift-value" :data-denomination="v1 ? v1Denomination(giftValue) : undefined"><span v-if="v1" class="prepaid-v1-gift-mark"><component v-if="V1GiftTicket && giftPreviewPlan" :is="V1GiftTicket" :plan="giftPreviewPlan" :concept="giftConcept" compact front-only/></span><span v-if="v1">Mệnh giá</span><template v-else>Mệnh giá </template> <strong>{{ formatMoney(giftValue) }}</strong></p>
           <p v-if="v1 && giftValue!=null && giftFullPriceOnly" class="purchase-note">Chỉ dùng cho món lẻ nguyên giá DOP Mart.</p>
           <p v-if="giftPreviewAllowsAction" :class="['prepaid-muted', { 'sr-only': v1 && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
           <form v-if="(connected || !hasGiftLink) && giftPreviewAllowsAction" class="prepaid-claim-form" :novalidate="v1" @submit.prevent="claimCard">
@@ -1159,7 +1184,7 @@ function shareLink(code: string) {
               <input id="prepaid-claim-code" v-model.trim="claimCode" class="checkout-input" :placeholder="v1 && !hasClaimIntent ? 'Dán mã hoặc liên kết' : undefined" required minlength="6" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="claimBusy" :aria-invalid="!!claimError" :aria-describedby="claimError ? 'prepaid-claim-help prepaid-claim-error' : 'prepaid-claim-help'" />
             </template>
             <small v-if="!v1&&!hasGiftLink" id="prepaid-claim-help" class="prepaid-claim-help">Không nhập mã yêu cầu hoặc mã đối soát thanh toán.</small>
-            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" @pointerdown.prevent :label="claimBusy?'Đang nhận…':claimFormLabel" :reserve-labels="['Đang nhận…', 'Nhận thẻ vào tài khoản này', 'Lưu mã và đăng nhập']" :phase="claimBusy?'pending':'idle'"
+            <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" @pointerdown.prevent :label="claimBusy?'Đang nhận…':claimFormLabel" :reserve-labels="reserveClaimLabels" :phase="claimBusy?'pending':'idle'"
               :disabled="claimBusy||networkLocked||!claimCode.trim()||(pendingClaimActive && !!walletError)||(connected&&(!customer.profileReady.value||!verifiedOwner))"/>
             <button v-else class="purchase-btn purchase-btn-primary" type="submit" :disabled="claimBusy || !claimCode || (v1 && connected && (!customer.profileReady.value || !verifiedOwner))">{{ claimBusy ? "Đang nhận…" : claimFormLabel }}</button>
           </form>
@@ -1181,7 +1206,7 @@ function shareLink(code: string) {
           <RouterLink v-if="v1" to="/prepaid" class="purchase-btn purchase-btn-outline prepaid-v1-wallet-buy">Mua thẻ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           <div v-if="wallet" class="prepaid-wallet-balance"><span>{{ v1 && walletError ? "Số dư lần tải gần nhất" : "Số dư khả dụng" }}</span><strong>{{ formatMoney(balance) }}</strong></div>
           <DopAsyncButton v-if="connected&&v1" class="purchase-text-link prepaid-wallet-refresh" variant="ghost" icon="refresh"
-             :label="walletReadOrigin==='refresh'?'Đang làm mới…':'Làm mới'" :reserve-labels="['Đang làm mới…', 'Làm mới']" :phase="walletReadOrigin==='refresh'?'checking':'idle'" :disabled="loadingWallet||purchaseBusy||claimBusy||managing||networkLocked" @click="readWalletAction('refresh')"/>
+             :label="walletReadOrigin==='refresh'?'Đang làm mới…':'Làm mới'" :reserve-labels="reserveRefreshLabels" :phase="walletReadOrigin==='refresh'?'checking':'idle'" :disabled="loadingWallet||purchaseBusy||claimBusy||managing||networkLocked" @click="readWalletAction('refresh')"/>
           <button v-else-if="connected" type="button" class="purchase-text-link prepaid-wallet-refresh" :disabled="loadingWallet || purchaseBusy || claimBusy" @click="loadWallet(false)">Làm mới</button>
         </header>
         <p v-if="v1 && manageNotice" class="prepaid-notice" role="status">{{ manageNotice }}</p>
@@ -1201,8 +1226,8 @@ function shareLink(code: string) {
         <p v-if="walletError" class="prepaid-error" role="alert">{{ walletError }}</p>
         <p v-if="targetError" class="prepaid-error" role="alert">{{ targetError }}</p>
         <template v-if="wallet">
-          <div :class="v1 ? 'prepaid-v1-wallet-grid' : undefined" :style="v1 ? undefined : {display:'contents'}">
-          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : {display:'contents'}">
+          <div :class="v1 ? 'prepaid-v1-wallet-grid' : undefined" :style="v1 ? undefined : contentsStyle">
+          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : contentsStyle">
           <DopTaskHeading v-if="v1" level="h3" :icon="WalletCards" title="Thẻ đang sở hữu" />
           <div class="prepaid-filters" role="group" aria-label="Lọc thẻ">
             <button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
@@ -1237,11 +1262,11 @@ function shareLink(code: string) {
                 <template v-if="v1">
                   <p v-if="history[card.id]?.busy&&!history[card.id].page&&!historyReadAction[card.id]" role="status">Đang tải lịch sử thẻ…</p>
                   <p v-if="history[card.id]?.error||historyReadAction[card.id]==='retry'" class="prepaid-error" :role="history[card.id]?.error?'alert':'status'">{{history[card.id]?.error?'Chưa tải đủ lịch sử.':''}}
-                    <DopAsyncButton class="purchase-text-link" variant="ghost" :label="historyReadAction[card.id]==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="historyReadAction[card.id]==='retry'?'checking':'retry'" icon="refresh" @click="readHistoryAction(card.id,'retry')"/>
+                    <DopAsyncButton class="purchase-text-link" variant="ghost" :label="historyReadAction[card.id]==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="historyReadAction[card.id]==='retry'?'checking':'retry'" icon="refresh" @click="readHistoryAction(card.id,'retry')"/>
                   </p>
                   <DopAsyncButton v-else-if="history[card.id]?.page&&history[card.id].entries.length<history[card.id].entryCount"
                     class="purchase-text-link" variant="ghost" icon="none" :label="history[card.id].busy?'Đang tải…':'Xem giao dịch cũ hơn'"
-                    :reserve-labels="['Đang tải…', 'Xem giao dịch cũ hơn']" :phase="history[card.id].busy?'checking':'idle'" @click="readHistoryAction(card.id,'more')"/>
+                    :reserve-labels="reserveHistoryMoreLabels" :phase="history[card.id].busy?'checking':'idle'" @click="readHistoryAction(card.id,'more')"/>
                 </template>
                 <template v-else>
                   <p v-if="history[card.id]?.busy" role="status">Đang tải lịch sử thẻ…</p>
@@ -1255,7 +1280,7 @@ function shareLink(code: string) {
             </li>
           </ul>
           </div>
-          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : {display:'contents'}">
+          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : contentsStyle">
           <DopTaskHeading v-if="v1" level="h3" id="prepaid-requests-title" :icon="ClipboardList" title="Yêu cầu mua thẻ" /><h3 v-else-if="requestHistory.length || !displayedRequest" id="prepaid-requests-title">Yêu cầu mua thẻ</h3>
           <EmptyState v-if="v1 && !requestHistory.length" compact icon="voucher" message="Chưa có yêu cầu mua." />
           <p v-else-if="!requestHistory.length && !displayedRequest" class="prepaid-muted">Chưa có yêu cầu mua.</p>
@@ -1265,7 +1290,7 @@ function shareLink(code: string) {
               <p class="prepaid-muted prepaid-request-code">Mã yêu cầu <code :title="purchase.id">#{{ shortReference(purchase.id) }}</code></p>
               <DopAsyncButton v-if="purchase.status==='PENDING'&&v1" class="purchase-text-link" variant="ghost" icon="copy" :aria-label="'Sao chép mã ' + purchase.id"
                 :label="copyBusyId===purchase.id?'Đang sao chép…':copySuccessId===purchase.id?'Đã sao chép':'Sao chép mã'"
-                :reserve-labels="['Đang sao chép…', 'Đã sao chép', 'Sao chép mã']" :phase="copyBusyId===purchase.id?'pending':copySuccessId===purchase.id?'success':'idle'" :disabled="!!walletError||!!copyBusyId" @click="copyRequest(purchase.id,$event)"/>
+                :reserve-labels="reserveCopyCodeLabels" :phase="copyBusyId===purchase.id?'pending':copySuccessId===purchase.id?'success':'idle'" :disabled="!!walletError||!!copyBusyId" @click="copyRequest(purchase.id,$event)"/>
               <button v-else-if="purchase.status === 'PENDING'" type="button" class="purchase-text-link" :aria-label="'Sao chép mã ' + purchase.id" @click="copyRequest(purchase.id, $event)">Sao chép mã</button>
               <p v-if="copyNotice && copiedRequestId === purchase.id && purchase.status === 'PENDING'" class="prepaid-muted" role="status">{{ copyNotice }}</p>
               <code v-if="copyFailed && copiedRequestId === purchase.id" class="prepaid-request-code">{{ purchase.id }}</code>
