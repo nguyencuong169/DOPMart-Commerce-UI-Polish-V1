@@ -8,7 +8,7 @@ import { useCartTotals } from './useCartTotals';
 import { isDopVoucherEligible } from '../utils/voucherProgress';
 
 type Target = { code: string; id?: string };
-export function useVoucherCardAction() {
+export function useVoucherCardAction(guard?: {blocked:()=>boolean;epoch:()=>number|undefined}) {
   const route = useRoute(), router = useRouter();
   const active = ref(''), checking = ref('');
   const totals=useCartTotals();
@@ -18,7 +18,7 @@ export function useVoucherCardAction() {
   const saved = (v:Target)=>v.id ? !!dealsState.partnerOffers.find(p=>p.id===v.id)?.saved : dealsState.saved.includes(v.code);
   const issue=(v:Target)=>v.id ? (dealsState.partnerOffers.find(p=>p.id===v.id) ? partnerVoucherIssue(dealsState.partnerOffers.find(p=>p.id===v.id)!) : 'Không còn khả dụng') : voucherIssue(v.code);
   const problem=(v:Target)=>problems[key(v)];
-  const blocked=()=>!!active.value||!!checking.value||dealsState.walletBusy||(__STOREFRONT_DESIGN__==='v1'&&route.name==='deals'&&dealsOffline.value);
+  const blocked=()=>guard?.blocked()||!!active.value||!!checking.value||dealsState.walletBusy||(__STOREFRONT_DESIGN__==='v1'&&route.name==='deals'&&dealsOffline.value);
   watch(customer.connected,()=>{for(const k of Object.keys(problems))delete problems[k];active.value='';checking.value='';},{flush:'sync'});
   async function save(v:Target) {
     if (blocked() || saved(v) || issue(v) || problem(v)?.uncertain) return;
@@ -33,10 +33,10 @@ export function useVoucherCardAction() {
   }
   async function check(v:Target) {
     if(blocked()||!customer.connected.value)return;
-    const k=key(v), revision=customer.sessionRevision();checking.value=k;
+    const k=key(v), revision=customer.sessionRevision(), epoch=guard?.epoch();checking.value=k;
     try{
       const ok=v.id?await loadPartnerVouchers(true):await loadSavedVouchers();
-      if(revision!==customer.sessionRevision())return;
+      if(revision!==customer.sessionRevision()||guard?.blocked()||guard?.epoch()!==epoch)return;
       if(!ok){problems[k]={message:'Chưa kiểm tra được kho mã. Thử lại khi có kết nối.',uncertain:true};return;}
       delete problems[k];
     }finally{ if(revision===customer.sessionRevision()&&checking.value===k)checking.value=''; }
@@ -44,7 +44,7 @@ export function useVoucherCardAction() {
   async function use(v:Target) {
     if(blocked()||!customer.connected.value||!saved(v)||problem(v)?.uncertain)return;
     // A read here is intentional: a stale saved state cannot select an expired or revoked offer.
-    const k=key(v), revision=customer.sessionRevision(), sourcePath=route.fullPath;
+    const k=key(v), revision=customer.sessionRevision(), sourcePath=route.fullPath, epoch=guard?.epoch();
     const groupCode=shoppingForGroup.value?shoppingGroupCode.value:'';
     checking.value=k;
     try{
@@ -52,7 +52,7 @@ export function useVoucherCardAction() {
         if(revision===customer.sessionRevision())problems[k]={message:'Chưa kiểm tra được hiệu lực mã. Kiểm tra lại.',uncertain:true};
         return;
       }
-      if(!saved(v)||issue(v))return;
+      if(guard?.blocked() || guard?.epoch()!==epoch || !saved(v)||issue(v))return;
       delete problems[k];
       // The user may navigate or switch baskets while the issuer read is pending.
       // A late response must not select in a different basket or force navigation.

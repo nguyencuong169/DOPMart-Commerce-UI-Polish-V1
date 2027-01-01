@@ -361,7 +361,7 @@ async function changeCart(lineKey:string,delta:number,review?:ReviewedBrowse){
   return changeCartInner(lineKey,delta,review);
 }
 async function changeCartInner(lineKey:string,delta:number,review?:ReviewedBrowse){
-  if(delta>0&&review?.validContext&&!review.validContext()){showToast('Thông tin món vừa thay đổi. Kiểm tra lại trước khi thêm.','info');return;}
+  if(review?.validContext&&!review.validContext()){showToast('Thông tin món vừa thay đổi. Kiểm tra lại trước khi thêm.','info');return;}
   if(refreshGuestCart()){
     showToast('Giỏ hàng đã thay đổi. Kiểm tra lại số lượng trước khi cập nhật.');
     return;
