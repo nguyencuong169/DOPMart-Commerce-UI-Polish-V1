@@ -79,14 +79,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('offline', cancelDesignRead);
   window.removeEventListener('blur', cancelDesignRead);
 });
-watch(() => route.path, refreshDesign, { immediate: true });
-
 const pathExpanded = shallowRef(false);
 const longPath = computed(() => route.path.length > 80);
 const displayPath = computed(() => longPath.value && !pathExpanded.value
   ? `${route.path.slice(0, 55)}…${route.path.slice(-24)}`
   : route.path);
-watch(() => route.path, () => { pathExpanded.value = false; });
+watch(() => route.path, () => {
+  pathExpanded.value = false;
+  void refreshDesign();
+}, { immediate: true });
 
 function submitSearch() {
   const term = query.value.trim();
@@ -125,7 +126,7 @@ function submitSearch() {
         </form>
 
         <div class="v1-not-found-actions">
-          <RouterLink to="/" :class="['purchase-btn', original ? 'purchase-btn-primary' : 'purchase-btn-outline']">
+          <RouterLink to="/" class="purchase-btn" :class="original ? 'purchase-btn-primary' : 'purchase-btn-outline'">
             <House :size="17" aria-hidden="true" />
             <span>Về trang chủ</span>
           </RouterLink>
@@ -289,7 +290,7 @@ function submitSearch() {
   font: 400 16px/1.4 var(--font-body);
 }
 
-#v1-not-found-input:focus { outline: none; box-shadow: none; }
+#v1-not-found-input:focus { outline: 2px solid transparent; box-shadow: none; }
 .v1-not-found-input::placeholder { color: var(--v1-muted); }
 
 .v1-not-found-submit {
