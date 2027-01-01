@@ -46,8 +46,11 @@ watch(customer.checkoutOwner,restorePending,{immediate:true});
 const invite=ref('');
 const inviteError=ref('');
 const inviteInput=ref<HTMLInputElement>();
+const durationOptions = [15, 30, 60];
+const groupBreadcrumbParents = [{ label: 'Giỏ hàng', to: '/cart' }];
+const finishedIds = computed(() => new Set(groupHistory.value.filter(isGroupFinished).map(g=>g.id)));
 const current=computed(()=>signedIn.value&&activeGroup.value&&!isGroupFinished(activeGroup.value)&&
-  (v2||!groupHistory.value.some(g=>g.id===activeGroup.value?.id&&isGroupFinished(g)))?activeGroup.value:null);
+  (v2||!finishedIds.value.has(activeGroup.value.id))?activeGroup.value:null);
 const closingTime=viTimeShort;
 const currentNote=computed(()=>{
   const group=current.value;
@@ -99,7 +102,6 @@ type ActiveRoom = {
 const rooms = ref<ActiveRoom[]>([]);
 const roomsError = ref(false);
 const historyError = ref(false);
-const finishedIds = computed(() => new Set(groupHistory.value.filter(isGroupFinished).map(g=>g.id)));
 const otherRooms = computed(() => signedIn.value ? rooms.value.filter(room =>
   room.id !== current.value?.id && !finishedIds.value.has(room.id)) : []);
 const history = computed(() => signedIn.value ? groupHistory.value.filter(g =>
@@ -218,7 +220,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
               <fieldset :disabled="creating||pendingCreate">
                 <legend>Thời gian mở nhóm</legend>
                 <div class="v2-group-duration">
-                  <label v-for="minutes in [15,30,60]" :key="minutes">
+                  <label v-for="minutes in durationOptions" :key="minutes">
                     <input v-model="duration" type="radio" name="group-duration" :value="minutes" />
                     <span>{{minutes}} phút</span>
                   </label>
@@ -271,7 +273,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
   </main>
   <main v-else id="group-orders-view" class="purchase-page group-history-page">
     <div class="container v1-group-page">
-      <BreadcrumbTrail current="Nhóm của tôi" :parents="[{ label:'Giỏ hàng', to:'/cart' }]" />
+      <BreadcrumbTrail current="Nhóm của tôi" :parents="groupBreadcrumbParents" />
       <section class="purchase-panel v1-group-workspace" aria-label="Nhóm của tôi">
       <header class="v1-group-header">
         <DopTaskHeading level="h1" :icon="UsersRound" title="Nhóm của tôi" class="commerce-page-title" />
