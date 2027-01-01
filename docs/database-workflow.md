@@ -20,7 +20,7 @@ Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:gen
 - Test: cấu hình `DOPMART_DB_PROFILE=environment` và `DATABASE_URL` trỏ DB riêng `dopmart_test_experience`, owner đúng, localhost; chạy **`npm run db:setup -- --experience`**. Có thể tạo DB tự động nếu role có CREATEDB.
 - Dùng production DML đã commit làm nguồn catalog/mệnh giá/ưu đãi khai trương (không đọc DB production thực); SKU bổ sung từ catalog local sẵn có. Giá và quy cách SKU trùng giữ của production. Ngày, tồn, giao dịch và người dùng bổ sung đều giả lập; ảnh đặc sản là ảnh minh họa AI.
 - Lần chạy lại kiểm tra dữ liệu và không tạo trùng/xóa/ghi đè đơn, khách, tồn hoặc mật khẩu. Dữ liệu mô phỏng có mốc tương đối tại lần khởi tạo, không tự dời ngày hoặc tái kích hoạt voucher hết hạn sau thời gian trải nghiệm. Nếu cần bộ dữ liệu mới, chọn DB test/experience mới được phép (không reset DB có dữ liệu).
-- Tài khoản đăng nhập riêng được xuất vào `TEST_LOGIN_ACCOUNTS.generated.md`; bảo vệ file, không commit. Các đồng nghiệp bổ sung chỉ là nhân vật giả lập, không có thông tin đăng nhập. Không gửi thông báo tới người thật.
+- Tài khoản đăng nhập riêng được xuất vào `TEST_LOGIN_ACCOUNTS.generated.md`, đồng thời 7 tài khoản đồng bộ giống Production được tạo sẵn và xuất vào `PROD_LOGIN_ACCOUNTS_local.generated.md`; bảo vệ file, không commit. Các đồng nghiệp bổ sung chỉ là nhân vật giả lập, không có thông tin đăng nhập. Không gửi thông báo tới người thật.
 
 <a id="kiem-tra"></a>
 ## Khởi tạo hoặc nâng cấp DB cửa hàng
