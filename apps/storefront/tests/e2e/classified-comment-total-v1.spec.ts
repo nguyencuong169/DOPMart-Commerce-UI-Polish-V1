@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import {captureButtonSize,expectButtonSize,mockVisualApi} from './visualFixture';
+import {captureButtonSize,expectButtonSize,mockVisualApi,expectDialogCTA,semanticColor} from './visualFixture';
 import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
 
 for(const width of [320,390])test('V1 classified owner reviews destructive choices in one modal before writing '+width,async({page})=>{
@@ -20,10 +20,12 @@ for(const width of [320,390])test('V1 classified owner reviews destructive choic
   await card.getByRole('button',{name:'Sửa',exact:true}).click();const form=page.locator('.cf-form');
   const title=form.getByLabel('Tiêu đề');await title.fill('Bản nháp chưa lưu');await form.getByRole('button',{name:'Hủy',exact:true}).click();
   const discard=page.getByRole('dialog',{name:'Bỏ các thay đổi?'});await expect(discard.getByRole('button',{name:'Sửa tiếp'})).toBeFocused();
+  await expectDialogCTA(discard,'Sửa tiếp','danger-secondary');
   await page.keyboard.press('Escape');await expect(discard).toHaveCount(0);await expect(title).toHaveValue('Bản nháp chưa lưu');
   await form.getByRole('button',{name:'Hủy',exact:true}).click();await discard.getByRole('button',{name:'Bỏ thay đổi'}).click();await expect(form).toHaveCount(0);expect(writes).toHaveLength(0);
   async function ask(){await card.getByRole('button',{name:'Thêm thao tác'}).click();await card.getByRole('button',{name:'Xóa bài',exact:true}).click();}
   const confirm=page.getByRole('dialog',{name:'Xóa bài này?'});await ask();await expect(confirm.getByRole('button',{name:'Giữ lại'})).toBeFocused();
+  await expectDialogCTA(confirm,'Xóa bài');
   await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();try{
@@ -32,6 +34,10 @@ for(const width of [320,390])test('V1 classified owner reviews destructive choic
     await expect(confirm).not.toHaveAttribute('data-dialog-motion', /./);
     const action=confirm.getByRole('button',{name:'Xóa bài',exact:true}),peer=confirm.getByRole('button',{name:'Giữ lại'}),size=await captureButtonSize(action),peerSize=await captureButtonSize(peer);
     await action.click();const waiting=confirm.getByRole('button',{name:'Đang xử lý…'});await expect(waiting).toBeDisabled();await expectButtonSize(waiting,size);await expectButtonSize(peer,peerSize);
+    await expect(waiting).toHaveAttribute('aria-busy','true');
+    await semanticColor(waiting,'background-color','--cta-primary-hover');
+    await semanticColor(waiting,'color','--cta-primary-text');
+    await expect(peer).toBeDisabled();await semanticColor(peer,'background-color','--cta-disabled-bg');
     const geometry=await waiting.evaluate(e=>{const copy=e.querySelector<HTMLElement>('.dop-action-copy'),r=e.getBoundingClientRect(),dialog=e.closest('dialog')?.getBoundingClientRect();return {height:r.height,width:r.width,copyWidth:copy?.clientWidth,copyScroll:copy?.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,dialogWidth:dialog?.width,buttonX:r.x,dialogX:dialog?.x,buttonRight:r.right,dialogRight:dialog?.right}});
     expect(geometry.height,JSON.stringify(geometry)).toBeGreaterThanOrEqual(44);
     expect(geometry.copyScroll??0,JSON.stringify(geometry)).toBeLessThanOrEqual((geometry.copyWidth??0)+1);
@@ -92,6 +98,7 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   await expect(page.locator('#cf-comment-child')).toBeFocused();await expect(page.locator('#cf-comment-root')).toBeVisible();await expect(total).toHaveText('203');
   await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
   const confirm=page.getByRole('dialog',{name:'Xóa bình luận?'});await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
+  await expectDialogCTA(confirm,'Xóa');
   await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(deleteCalls).toBe(0);
   await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
   await confirm.getByRole('button',{name:'Xóa',exact:true}).click();

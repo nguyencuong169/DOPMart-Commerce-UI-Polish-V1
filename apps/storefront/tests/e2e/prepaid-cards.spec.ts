@@ -1,4 +1,4 @@
-import { expandCheckoutPanel } from './visualFixture';
+import { expandCheckoutPanel, expectDialogCTA } from './visualFixture';
 import { expect, test, type Page } from '@playwright/test';
 
 const plans = [
@@ -298,6 +298,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       const rotate=page.getByRole('button',{name:'Đổi liên kết'});await rotate.click();
       if(design==='v1'){
         const confirm=page.getByRole('dialog',{name:'Đổi liên kết nhận quà?'});await expect(confirm).toBeVisible();
+        await expectDialogCTA(confirm,'Xác nhận vô hiệu link cũ và cấp lại');
         await expect(confirm.getByRole('button',{name:'Quay lại'})).toBeFocused();await page.keyboard.press('Escape');
         await expect(confirm).toHaveCount(0);await expect(rotate).toBeFocused();expect(rotateCount).toBe(0);
         await rotate.click();await confirm.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();

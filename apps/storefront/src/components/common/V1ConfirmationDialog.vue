@@ -8,8 +8,8 @@ import { useNativeDialogMotion } from '../../composables/nativeDialogMotion';
 const props = withDefaults(defineProps<{
   title: string; message: string; confirmLabel?: string; cancelLabel?: string;
   open?: boolean; busy?: boolean; canConfirm?: boolean; error?: string; status?: string;
-  tone?: 'danger' | 'primary' | 'success'; success?: boolean;
-}>(), { cancelLabel: 'Quay lại', open: true, canConfirm: true, tone: 'danger' });
+  tone?: 'danger' | 'primary' | 'success'; success?: boolean; primaryAction?: 'confirm' | 'cancel';
+}>(), { cancelLabel: 'Quay lại', open: true, canConfirm: true, tone: 'danger', primaryAction: 'confirm' });
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const cancelButton = ref<HTMLButtonElement | null>(null);
@@ -56,6 +56,8 @@ const { beforeEnter, onEnter, onLeave, cancelEnter, afterLeave } = useNativeDial
     });
   },
 });
+const cancelPrimary = computed(() => !props.success && props.primaryAction === 'cancel');
+const confirmVariant = computed(() => cancelPrimary.value ? (props.tone === 'danger' ? 'danger' : 'outline') : 'primary');
 const reserveConfirmLabels = computed(() => ['Đang xử lý…', props.confirmLabel, 'Đã hiểu', 'Xác nhận']);
 </script>
 
@@ -71,10 +73,11 @@ const reserveConfirmLabels = computed(() => ['Đang xử lý…', props.confirmL
       <slot />
       <p v-if="error" class="v1-confirmation-error" role="alert">{{ error }}</p>
       <p v-if="status" role="status">{{ status }}</p>
-      <div class="v1-confirmation-actions">
-        <button v-if="!success" ref="cancelButton" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="dismiss">{{ cancelLabel }}</button>
+      <div class="v1-confirmation-actions" :data-primary-action="cancelPrimary ? 'cancel' : 'confirm'">
+        <button v-if="!success" ref="cancelButton" type="button" class="purchase-btn" :class="cancelPrimary ? 'purchase-btn-primary' : 'purchase-btn-outline'"
+          :data-dialog-cta="cancelPrimary ? 'primary' : 'secondary'" :disabled="busy" @click="dismiss">{{ cancelLabel }}</button>
         <DopAsyncButton ref="confirmButton" type="button" icon="none" class="purchase-btn" :class="!success && tone === 'danger' ? 'purchase-btn-danger' : 'purchase-btn-primary'"
-          :variant="!success && tone === 'danger' ? 'danger' : 'primary'" :reserve-labels="reserveConfirmLabels" :phase="busy ? 'pending' : 'idle'"
+          :variant="confirmVariant" :data-dialog-cta="cancelPrimary ? (tone === 'danger' ? 'danger-secondary' : 'secondary') : 'primary'" :reserve-labels="reserveConfirmLabels" :phase="busy ? 'pending' : 'idle'"
           :label="busy ? 'Đang xử lý…' : confirmLabel || (success ? 'Đã hiểu' : 'Xác nhận')"
           :disabled="!canConfirm" @click="confirm" />
       </div>

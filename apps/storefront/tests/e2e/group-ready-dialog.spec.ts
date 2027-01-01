@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
+import {expectDialogCTA} from './visualFixture';
 
 const product={id:'sku-07617',name:'Red Bull Extra',unit:'Lon 250ml',price:11200,imagePath:'uploads/products/sku-07617/can.webp',category:'drinks',active:true,inventory:{quantity:80},units:[]};
 async function roomFixture(page:Page,owner:boolean,last:boolean){
@@ -184,7 +185,9 @@ test('V1 reconciles a lost member-removal response',async({page})=>{
  const state=await roomFixture(page,true,false);state.loseMutation=true;
  await page.goto('/group-order/ready-fixture?ui=v1');
  await page.getByRole('button',{name:'Xóa Hương khỏi nhóm',exact:true}).click();
- await page.getByRole('dialog',{name:'Xác nhận xóa Hương khỏi nhóm'}).getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
+ const removeDialog=page.getByRole('dialog',{name:'Xác nhận xóa Hương khỏi nhóm'});
+ await expectDialogCTA(removeDialog,'Xóa khỏi nhóm');
+ await removeDialog.getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
  await expect(page.getByRole('button',{name:'Xóa Hương khỏi nhóm',exact:true})).toHaveCount(0);
  await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
  expect(state.mutationCalls).toBe(1);expect(state.removed).toBe(true);
@@ -432,6 +435,7 @@ for (const width of [390,1440]) for (const kind of ['confirmation','ready'] as c
     }
     await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
     expect(await dialog.evaluate(e=>({transform:getComputedStyle(e).transform,opacity:getComputedStyle(e).opacity,backdrop:getComputedStyle(e,'::backdrop').opacity}))).toEqual({transform:'none',opacity:'1',backdrop:'1'});
+    await expectDialogCTA(dialog,kind==='ready'?'Chốt món':'Xác nhận hủy nhóm');
     if(process.env.CAPTURE_DIALOG_MOTION)await page.screenshot({path:`${process.env.CAPTURE_DIALOG_MOTION}/after-${kind}-${width}.png`});
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveAttribute('data-dialog-motion','leave');

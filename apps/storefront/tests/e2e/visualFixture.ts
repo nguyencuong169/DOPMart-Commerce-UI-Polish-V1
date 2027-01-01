@@ -54,6 +54,42 @@ export async function semanticColor(control:Locator, property:'background-color'
   },{property,token}),{message:property+' must use '+token}).toBe(true);
 }
 
+// Dialog hierarchy contract: one filled CTA, palette tokens, and readable text.
+export async function expectDialogCTA(dialog:Locator, primaryName:string, secondaryKind:'secondary'|'danger-secondary'|null='secondary'){
+  await dialog.page().mouse.move(2,2);
+  const primary=dialog.locator('[data-dialog-cta="primary"]');
+  await expect(primary).toHaveCount(1);
+  await expect(primary).toHaveAccessibleName(primaryName);
+  await semanticColor(primary,'background-color','--cta-primary-bg');
+  await semanticColor(primary,'color','--cta-primary-text');
+  if(secondaryKind){
+    const peer=dialog.locator(`[data-dialog-cta="${secondaryKind}"]`);
+    await expect(peer).toHaveCount(1);
+    await semanticColor(peer,'background-color',secondaryKind==='secondary'?'--bg-surface':'--status-danger-bg');
+    await semanticColor(peer,'color',secondaryKind==='secondary'?'--text-primary':'--status-danger-text');
+  }
+  const minimumContrast=await dialog.locator('[data-dialog-cta]').evaluateAll(nodes=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const ctx=canvas.getContext('2d')!;
+    const lum=(color:string)=>{
+      ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+      const rgb=Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(c=>{
+        const x=c/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;
+      });
+      return .2126*rgb[0]!+.7152*rgb[1]!+.0722*rgb[2]!;
+    };
+    return Math.min(...nodes.map(node=>{
+      const cs=getComputedStyle(node),a=lum(cs.color),b=lum(cs.backgroundColor);
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    }));
+  });
+  expect(minimumContrast).toBeGreaterThanOrEqual(4.5);
+  await primary.hover();
+  await semanticColor(primary,'background-color','--cta-primary-hover');
+  await dialog.page().mouse.move(2,2);
+  await semanticColor(primary,'background-color','--cta-primary-bg');
+}
+
 // Checkout uses the same outer rail as the rest of V1. Only each panel's
 // contents have a readable measure: the page, header and divider stay put.
 export async function expectFullBleedCheckoutRail(page:Page, container:Locator, workspace:Locator){

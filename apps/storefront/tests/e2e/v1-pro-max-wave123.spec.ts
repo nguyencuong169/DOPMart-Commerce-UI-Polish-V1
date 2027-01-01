@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import {expectDialogCTA} from './visualFixture';
 
 const dopProduct = {
   id: 'sku-dop-1',
@@ -251,6 +252,10 @@ for(const {design,width} of [{design:'v1',width:390},{design:'v1',width:1280},{d
   if(design==='v1'){
     await expect(leaveDialog).not.toHaveAttribute('data-dialog-preparing',/./);
     await expect(leaveDialog).not.toHaveAttribute('data-dialog-motion',/./);
+    await expectDialogCTA(leaveDialog,'Ở lại chỉnh sửa','danger-secondary');
+    const main=await leaveDialog.locator('[data-dialog-cta="primary"]').boundingBox();
+    const danger=await leaveDialog.locator('[data-dialog-cta="danger-secondary"]').boundingBox();
+    if(Math.abs(main!.y-danger!.y)<2)expect(main!.x).toBeGreaterThan(danger!.x);
     if(process.env.ROUTE_LEAVE_SHOTS)await page.screenshot({path:process.env.ROUTE_LEAVE_SHOTS+'/after-'+width+'.png'});
     // Both actions remain reachable via the common focus trap.
     await page.keyboard.press('Shift+Tab');

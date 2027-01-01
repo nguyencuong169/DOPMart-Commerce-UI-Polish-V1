@@ -1,4 +1,4 @@
-import {captureButtonSize,expectButtonSize} from './visualFixture';
+import {captureButtonSize,expectButtonSize,expectDialogCTA} from './visualFixture';
 import {test,expect,type Page} from '@playwright/test';
 const plan={id:'plan-200',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true};
 const code='gift-123.'+'X'.repeat(43);
@@ -75,6 +75,7 @@ test('V1 committed cancellation lost response refreshes pending request to cance
  const f=await fixture(page,{lostCancel:true});await page.goto('/prepaid?ui=v1');
  const trigger=page.getByRole('button',{name:'Hủy yêu cầu',exact:true});await trigger.click();
  const confirm=page.getByRole('dialog',{name:'Hủy yêu cầu mua thẻ?'});await expect(confirm.getByRole('button',{name:'Quay lại'})).toBeFocused();
+ await expectDialogCTA(confirm,'Xác nhận hủy yêu cầu');
  await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);await expect(trigger).toBeFocused();expect(f.cancels()).toBe(0);
  await trigger.click();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(f.cancels()).toBe(0);
  await trigger.click();await confirm.getByRole('button',{name:'Xác nhận hủy yêu cầu',exact:true}).click();

@@ -315,7 +315,7 @@ function closeStockSheetMotion(){
         </CustomerNav>
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
-    <V1ConfirmationDialog v-if="v1" :open="!!discardAction" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
+    <V1ConfirmationDialog v-if="v1" :open="!!discardAction" primary-action="cancel" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
       confirm-label="Bỏ thay đổi" cancel-label="Tiếp tục chỉnh sửa" @confirm="discardDraft" @cancel="keepDraft" />
     <SellerDiscardDialog v-if="!v1" :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader v1-polish :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"

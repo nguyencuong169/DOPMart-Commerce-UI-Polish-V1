@@ -1782,7 +1782,7 @@ function askDeleteComment(postId: string, id: string) {
               </template>
               <button v-else type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="cancelForm">{{ redesignedBoard && !editing && draftHasText(draft) ? 'Lưu nháp và đóng' : 'Hủy' }}</button>
             </div>
-            <V1ConfirmationDialog v-if="v1Board" :open="discarding" title="Bỏ các thay đổi?" message="Những thay đổi hoặc ảnh chưa lưu sẽ bị bỏ. Bài đã đăng trước đó không thay đổi."
+            <V1ConfirmationDialog v-if="v1Board" :open="discarding" primary-action="cancel" title="Bỏ các thay đổi?" message="Những thay đổi hoặc ảnh chưa lưu sẽ bị bỏ. Bài đã đăng trước đó không thay đổi."
               confirm-label="Bỏ thay đổi" cancel-label="Sửa tiếp" @confirm="closeForm" @cancel="discarding = false" />
           </form>
         </div>
@@ -2091,7 +2091,7 @@ function askDeleteComment(postId: string, id: string) {
         </template>
       </template>
     </dialog>
-    <V1ConfirmationDialog v-if="v1Board" :open="leaveOpen" title="Rời trang khi chưa lưu?"
+    <V1ConfirmationDialog v-if="v1Board" :open="leaveOpen" primary-action="cancel" title="Rời trang khi chưa lưu?"
       :message="leavePrompt" tone="danger" confirm-label="Rời trang" cancel-label="Ở lại chỉnh sửa"
       @confirm="answerLeave(true)" @cancel="answerLeave(false)" />
     <dialog v-else ref="leaveDialogEl" class="cf-leave-dialog" aria-labelledby="cf-leave-title" aria-describedby="cf-leave-desc"

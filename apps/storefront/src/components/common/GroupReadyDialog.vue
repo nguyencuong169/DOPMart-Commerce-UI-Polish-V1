@@ -50,9 +50,9 @@ const {beforeEnter,onEnter,onLeave,cancelEnter,afterLeave}=useNativeDialogMotion
         <p v-if="error" class="grd-error" role="alert">{{error}}</p>
         <p v-else-if="!canConfirm&&!busy" class="grd-error" role="status">Đang đồng bộ nhóm. Chờ kết nối lại để chốt.</p>
         <div class="grd-actions">
-          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :reserve-labels="reserveConfirmLabels" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="confirm"/>
+          <DopAsyncButton v-if="v1" class="grd-primary purchase-btn purchase-btn-primary" variant="primary" data-dialog-cta="primary" :label="busy?'Đang chốt…':'Chốt món'" :reserve-labels="reserveConfirmLabels" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="confirm"/>
           <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="confirm"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
-          <button ref="cancelButton" type="button" class="grd-secondary" :disabled="busy" @click="close">Tiếp tục chọn món</button>
+          <button ref="cancelButton" type="button" class="grd-secondary" :class="v1 ? ['purchase-btn','purchase-btn-outline'] : undefined" :data-dialog-cta="v1 ? 'secondary' : undefined" :disabled="busy" @click="close">Tiếp tục chọn món</button>
         </div>
       </div>
     </dialog>

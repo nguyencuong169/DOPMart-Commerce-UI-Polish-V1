@@ -1,4 +1,4 @@
-import {captureButtonSize,expectButtonSize} from './visualFixture';
+import {captureButtonSize,expectButtonSize,expectDialogCTA} from './visualFixture';
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
@@ -116,6 +116,7 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
       await name.fill('Bản nháp');
       await page.keyboard.press('Escape');
       const discard = page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' });
+      if(version==='v1')await expectDialogCTA(discard,'Tiếp tục chỉnh sửa','danger-secondary');
       await discard.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
       if(version==='v1') {
         // Escape below belongs to the editor, not to the closing native dialog.
@@ -299,6 +300,7 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
       const part=page.locator('#seller-part-'+order.id), trigger=part.getByRole('button',{name:'Hủy phần đơn',exact:true});
       await trigger.click();const dialog=page.getByRole('dialog',{name:'Xác nhận: Hủy phần đơn'});
       await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Quay lại',exact:true})).toBeFocused();
+      await expectDialogCTA(dialog,'Hủy phần đơn');
       const bounds=await dialog.boundingBox();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(width+1);
       await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
       await trigger.click();await expect(dialog).toBeVisible();await page.mouse.click(3,3);await expect(dialog).toHaveCount(0);expect(writes).toHaveLength(0);

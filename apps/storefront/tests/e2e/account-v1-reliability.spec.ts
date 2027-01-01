@@ -1,6 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {resolve} from 'node:path';
-import {semanticColor,captureButtonSize,expectButtonSize} from './visualFixture';
+import {semanticColor,captureButtonSize,expectButtonSize,expectDialogCTA} from './visualFixture';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
 async function openProfileIfMobile(page:Page){if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();}
@@ -215,6 +215,7 @@ test('V1 lost address create, edit and delete reconcile exact persisted rows wit
  await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn đã sửa');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn đã sửa');
  const remove=row.getByRole('button',{name:'Xóa',exact:true});await remove.click();
  const confirm=page.getByRole('dialog',{name:'Xóa địa chỉ này?'});await expect(confirm).toBeVisible();
+ await expectDialogCTA(confirm,'Xác nhận');
  await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
  await page.keyboard.press('Shift+Tab');await expect(confirm.getByRole('button',{name:'Xác nhận',exact:true})).toBeFocused();
  await page.keyboard.press('Tab');await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();

@@ -263,6 +263,39 @@
 .v1-confirmation-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 .v1-confirmation-actions .purchase-btn { min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; overflow-wrap: anywhere; }
 
+/* A confirmation has one visually dominant action. The native group dialog
+   is teleported outside storefront-content, so share the same token rules
+   here rather than relying on scoped styles reaching DopAsyncButton. */
+.v1-confirmation-actions[data-primary-action="cancel"] { flex-direction:row-reverse; justify-content:flex-start; }
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta="primary"]:not(:disabled) {
+  background:var(--cta-primary-bg); border-color:var(--cta-primary-hover); color:var(--cta-primary-text); box-shadow:0 2px 0 var(--cta-primary-hover);
+}
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta="primary"]:is(:hover,:active):not(:disabled) {
+  background:var(--cta-primary-hover); border-color:var(--cta-primary-hover); color:var(--cta-primary-text);
+}
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta="secondary"]:not(:disabled) {
+  background:var(--bg-surface); border-color:var(--border-strong-field); color:var(--text-primary); box-shadow:none;
+}
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta="secondary"]:is(:hover,:active):not(:disabled) {
+  background:var(--bg-subtle); border-color:var(--border-strong-field); color:var(--text-primary);
+}
+html[data-storefront-design="v1"] .v1-confirmation-dialog [data-dialog-cta="danger-secondary"]:not(:disabled) {
+  background:var(--status-danger-bg); border-color:var(--status-danger-border); color:var(--status-danger-text); box-shadow:none;
+}
+html[data-storefront-design="v1"] .v1-confirmation-dialog [data-dialog-cta="danger-secondary"]:is(:hover,:active):not(:disabled) {
+  background:var(--status-danger-bg); border-color:var(--status-danger-text); color:var(--status-danger-text);
+}
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta]:disabled:not([aria-busy=true]) {
+  background:var(--cta-disabled-bg); border-color:var(--border-subtle); color:var(--cta-disabled-text); box-shadow:none; opacity:1;
+}
+html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]) [data-dialog-cta]:focus-visible {
+  outline:var(--focus-outline); outline-offset:2px;
+}
+html[data-storefront-design="v1"] .group-ready-dialog[data-retail=true] .grd-actions [data-dialog-cta] {
+  min-block-size:46px;
+}
+
+
 /* -------------------------------------------------------------------------
    6. FORM CONTROLS (DopSelect, QuantitySelector, Inputs)
    ------------------------------------------------------------------------- */

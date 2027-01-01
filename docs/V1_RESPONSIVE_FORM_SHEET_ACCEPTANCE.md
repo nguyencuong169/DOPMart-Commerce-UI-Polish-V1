@@ -76,3 +76,6 @@ Tổng nhóm đủ điều kiện: **5 page** (Catalog, Orders, Gift, Seller, Ac
 
 Kết quả đợt đồng bộ cuối: 3/3 ca route-leave (V1 390/1280, V3 1280), 77/77 regression Rao vặt + nhóm V1/V3, 761 unit. Route-leave test nằm trong project Visual QA v1-confirmation-regression (3 ca được phát hiện khi --list). Xác minh bỏ/sửa nháp, ảnh local, hủy/Escape/backdrop ngoại tuyến, focus trap, điều hướng thay thế và đúng một lần xác nhận; không phát sinh ghi API. Browser dùng fixture, không phải production.
 Dọn 41 dòng CSS legacy route-leave chỉ từng được bundle V1; stylesheet V2/V3 độc lập không chứa selector này. Contract test khóa không tái tạo CSS đó trong V1.
+
+Hệ thống dialog V1: đúng một `data-dialog-cta="primary"` nổi bật bằng token brand, nút phụ neutral hoặc danger tint. Các guard mất nháp chọn action giữ lại làm CTA chính; các xác nhận nghiệp vụ chọn action xác nhận. Test thực tế kiểm tra màu token, hover, tương phản 4.5:1, focus và không đổi nghiệp vụ.
+Kiểm chứng CTA: 19 ca Playwright đạt (1 skip V3 theo phạm vi), 2 retest pending đạt, 761 unit. Các host Account/Group/Gift/Seller/Rao vặt đều kiểm tra action chính; V3 vẫn giữ nút legacy. Đo computed token, hover, text contrast >=4.5:1 và pending giữ kích thước/khóa thao tác tại 320/390/1280/1440px.
