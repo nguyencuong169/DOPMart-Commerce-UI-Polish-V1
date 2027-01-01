@@ -497,35 +497,23 @@
   line-height:1.5;
   min-width:max(100%, 3ch);
   overflow:hidden;
-  perspective:5em;
   pointer-events:none;
 }
-.qty-previous { display:none; }
+/* Only the numeric copy moves. The error ring uses the existing semantic palette. */
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper)[data-quantity-motion="rollback"]::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:var(--radius-pill);
+  box-shadow:inset 0 0 0 2px var(--status-danger-border);
+  opacity:var(--qty-rollback-alpha,0);
+  pointer-events:none;
+}
 @media (prefers-reduced-motion:no-preference) {
-  .qty-roll[data-direction] { --roll-offset:82%; --roll-turn:-65deg; }
-  .qty-roll[data-direction="down"] { --roll-offset:-82%; --roll-turn:65deg; }
-  .qty-roll[data-direction] .qty-current { animation:qty-in 240ms ease; }
-  .qty-previous {
-    display:grid;
-    place-items:center;
-    position:absolute;
-    inset:0;
-    opacity:0;
-    animation:qty-out 240ms ease;
-  }
-  .qty-previous::before { content:attr(data-value); }
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button > svg:only-child {
     transition:scale 120ms var(--ease-out);
   }
   .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:active:not(:disabled) > svg { scale:.84; }
-}
-@keyframes qty-in {
-  from { transform:translateY(var(--roll-offset)) rotateX(var(--roll-turn)); opacity:0; }
-  to { transform:translateY(0) rotateX(0); opacity:1; }
-}
-@keyframes qty-out {
-  from { transform:translateY(0) rotateX(0); opacity:1; }
-  to { transform:translateY(calc(-1 * var(--roll-offset))) rotateX(calc(-1 * var(--roll-turn))); opacity:0; }
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:is([aria-busy="true"],[data-pending-lock="true"]):disabled { opacity:1; }
 @media (prefers-reduced-motion: reduce) {

@@ -2905,61 +2905,20 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
 }
 #pdp-view .pdp25-mobile-basket > .smart-cart-control { justify-content:center; inline-size:100%; }
-/* Keep the old cart centre as the + anchor. Only paint moves, never the
-   price column, the button hit targets or the containing grid. */
-@media (prefers-reduced-motion:no-preference) {
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper::before {
-    transform-origin:right center;
-    animation:cart-bridge 260ms var(--ease-out);
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child::before,
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:first-child > svg:not(.dop-qty-spinner) {
-    animation:cart-unfold 260ms var(--ease-out);
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper output {
-    animation:cart-count var(--motion-base) 140ms var(--ease-out) backwards;
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-qty-stepper button:last-child > svg:not(.dop-qty-spinner) {
-    animation:cart-plus var(--motion-normal) var(--ease-out);
-  }
-  /* Retract only the painted rail. The returning cart remains fully opaque. */
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control[data-smart-cart-mode="add"] {
-    position:relative;
-    isolation:isolate;
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control[data-smart-cart-mode="add"]::before {
-    content:"";
-    position:absolute;
-    pointer-events:none;
-    z-index:-1;
-    inset-inline:calc((var(--v1-quantity-hit) - var(--v1-quantity-dot)) / 2) calc(var(--v1-quantity-hit) / 2);
-    height:var(--v1-quantity-track);
-    border:1px solid var(--border-default);
-    border-radius:var(--radius-pill) 0 0 var(--radius-pill);
-    background:var(--bg-subtle);
-    transform-origin:right center;
-    transform:scaleX(0);
-    animation:cart-retract var(--motion-normal) var(--ease-out);
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .cart-add-btn > .cart-add-cart-icon {
-    animation:cart-return 230ms var(--ease-out);
-  }
-  :is(.smart-cart-morph .product-bottom,.smart-unit-option.smart-cart-morph) > .smart-cart-control > .card-unit-summary {
-    animation:cart-count var(--motion-base) var(--ease-out);
-  }
+/* FLIP animates only this absolute paint layer; the live controls keep
+   their final geometry and full touch targets throughout the swap. */
+.smart-cart-control:has(> .smart-cart-motion-face) { position:relative; isolation:isolate; }
+.smart-cart-motion-face {
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  visibility:hidden;
+  border:1px solid var(--border-default);
+  border-radius:var(--radius-pill);
+  background:var(--bg-subtle);
 }
-@keyframes cart-retract { from { transform:scaleX(1); } }
-@keyframes cart-return {
-  from { rotate:14deg; scale:.76; }
-  65% { rotate:-3deg; scale:1.04; }
-}
-@keyframes cart-bridge { from { transform:scaleX(0); } }
-@keyframes cart-unfold {
-  from { translate:calc(var(--v1-quantity-hit) + var(--v1-quantity-count)) 0; opacity:0; }
-  35% { opacity:1; }
-}
-@keyframes cart-plus { from { rotate:-18deg; scale:.7; } }
-@keyframes cart-count { from { opacity:0; translate:0 3px; } }
+.smart-cart-control[data-cart-morphing] > .smart-cart-motion-face { visibility:visible; }
+.smart-cart-control[data-cart-morphing] > .card-qty-stepper::before { visibility:hidden; }
 
 .commerce-product-card .cart-add-btn:has(.card-action-state) {
   inline-size:fit-content;

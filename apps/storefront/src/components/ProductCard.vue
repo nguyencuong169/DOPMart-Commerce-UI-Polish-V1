@@ -470,6 +470,8 @@ async function stepUnit(u: ProductUnit, delta: number) {
     });
   } finally {
     stepping.value = false;
+    await nextTick();
+    if (pickerMorphUnit.value === u.id) pickerMorphUnit.value = undefined;
     // SmartCartButton restores the exact originating control for keyboard
     // users. Do not override it by focusing the first button in this row.
   }
@@ -524,7 +526,7 @@ onBeforeUnmount(() => {
     class="product-card commerce-product-card"
     :data-v2-shelf-sku="v2 ? product.id : undefined"
     :data-partner-card="!v2 && seller.storeId ? 'true' : undefined"
-    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase && !purchaseGuard && !previewOnly, 'card-preview-only': previewOnly, 'has-unit-picker-open': showUnitPicker, 'smart-cart-multi': smartMulti, 'smart-cart-morph': morphCart }"
+    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase && !purchaseGuard && !previewOnly, 'card-preview-only': previewOnly, 'has-unit-picker-open': showUnitPicker, 'smart-cart-multi': smartMulti }"
     :aria-busy="(v2 ? loading || adding || stepping || wishing : loading) || undefined"
   >
     <div class="commerce-card-visual">
@@ -610,7 +612,7 @@ onBeforeUnmount(() => {
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
-        :basket-lock="waitingForBasket" :quiet-guard="quietRefreshGuard" :optimistic-qty="cartAction.optimisticQty" :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
+        :basket-lock="waitingForBasket" :quiet-guard="quietRefreshGuard" :optimistic-qty="cartAction.optimisticQty" :rollback-error="cartAction.error" :animate-morph="morphCart" morphable :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
         :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded && smartCartMode !== 'add'"
         :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
         :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
@@ -711,13 +713,13 @@ onBeforeUnmount(() => {
       </div>
       <div class="card-unit-list">
         <template v-if="smartMulti">
-          <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option" :class="{ 'smart-cart-morph': pickerMorphUnit===u.id }">
+          <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
             <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u) && !pickerQuietLock(u) && !pickerAction(u).busy" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
             <SmartCartButton :mode="pickerMode(u)" :product-name="u.name" :quantity="unitInCartQty(u.id)"
               :quantity-label="'Số lượng '+u.name+' trong giỏ'" :min="0"
               :add-label="'Thêm '+u.name+' — '+formatMoney(u.price)"
-              :busy="pickerAction(u).busy" :pending-side="pickerAction(u).side" :optimistic-qty="pickerAction(u).optimisticQty"
+              :busy="pickerAction(u).busy" :pending-side="pickerAction(u).side" :optimistic-qty="pickerAction(u).optimisticQty" :rollback-error="pickerAction(u).error" :animate-morph="pickerMorphUnit===u.id" morphable
               :disabled="pickerBlocked(u) || (pickerMode(u)==='add' && !unitCanAdd(u) && !pickerAction(u).busy)"
               :increase-disabled="!unitCanAdd(u)" :basket-lock="pickerQuietLock(u)" :quiet-guard="pickerQuietLock(u)"
               @add="()=>stepUnit(u,1)" @step="delta=>stepUnit(u,delta)" />
