@@ -238,12 +238,17 @@ for(const layoutConcept of ['hero-arena','break-club']) test('V1 Gift full-bleed
     }
     if(width<768){
       // The normal-flow benefits remain reachable above the fixed purchase rail.
-      // A viewport change also remeasures the dock; scroll to the current
-      // document end after each layout pass instead of using a stale height.
-      await expect.poll(async()=>{
-        await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
-        const scrolled=await geometry();return scrolled.benefits.bottom-scrolled.cta.top;
-      }, {message:at+' last benefit above CTA'}).toBeLessThanOrEqual(1);
+      // Crossing 768px mounts/measures the mobile dock asynchronously and
+      // can enlarge the document after the first scroll. Re-scroll while it
+      // settles, and require the real bottom and 1px clearance in the same frame.
+      await expect.poll(()=>page.evaluate(async()=>{
+        scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        const bottom=Math.abs(document.documentElement.scrollHeight-innerHeight-scrollY);
+        const benefits=document.querySelector('.prepaid-v1-benefits')!.getBoundingClientRect();
+        const cta=document.querySelector('.prepaid-v1-summary')!.getBoundingClientRect();
+        return Math.max(bottom-2,benefits.bottom-cta.top-1);
+      }),{message:at+' actual bottom and last benefit above CTA'}).toBeLessThanOrEqual(0);
     }
   }
 });

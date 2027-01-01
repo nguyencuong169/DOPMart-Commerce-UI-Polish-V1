@@ -745,7 +745,12 @@ function finishClaim(card?: PrepaidCard) {
   claimNotice.value = "Thẻ đã được lưu vào tài khoản của bạn.";
   clearTimeout(claimNoticeTimer);
   claimNoticeTimer=setTimeout(()=>{claimNotice.value='';},8000);
-  if (v1) { task.value = "wallet"; void router.replace({name:"prepaid-wallet", ...(card ? {query:{card:card.id}} : {})}); }
+  if (v1) {
+    task.value = "wallet";
+    // Use the existing canonical card deep link so focus and ledger recovery
+    // work exactly like a prepaid notification.
+    void router.replace(card ? {name:"prepaid",query:{card:card.id}} : {name:"prepaid-wallet"});
+  }
 }
 async function claimCard() {
   const connectivityRevision = networkEpoch;

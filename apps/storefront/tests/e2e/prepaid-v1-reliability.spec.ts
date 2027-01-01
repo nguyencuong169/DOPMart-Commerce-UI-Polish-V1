@@ -298,6 +298,14 @@ async function expectRecoveredClaim(page:Page){
  await expect(page.getByText('Thẻ không còn nhận được',{exact:false})).toHaveCount(0);
  await expect(recoveryNotice(page)).toHaveCount(0);
 }
+async function expectExactRecoveredCard(page:Page){
+ await expectRecoveredClaim(page);
+ await expect(page).toHaveURL(/\/prepaid\?card=qa-card$/);
+ const card=page.locator('#prepaid-card-qa-card');
+ await expect(card).toBeFocused();
+ await expect(card.locator('details')).toHaveAttribute('open','');
+ await expect(card.getByText('Kích hoạt thẻ',{exact:true})).toBeVisible();
+}
 test('M13 reconnect reconciles a committed claim after both write and wallet read are lost',async({page,context},info)=>{
  const f=await fixture(page,{lostClaim:true,failWalletAfterClaim:true});
  await page.goto('/prepaid?ui=v1#claim='+code);await claimButton(page).click();
@@ -305,7 +313,7 @@ test('M13 reconnect reconciles a committed claim after both write and wallet rea
  await context.setOffline(true);await expect(page.getByText('Mất kết nối. Chưa thể thực hiện giao dịch.',{exact:true})).toBeVisible();
  await expect(recoveryNotice(page).getByRole('button',{name:'Kiểm tra lại ví'})).toBeDisabled();
  f.recoverWallet();await context.setOffline(false);
- await expectRecoveredClaim(page);expect(f.claims()).toBe(1);
+ await expectExactRecoveredCard(page);expect(f.claims()).toBe(1);
  await page.screenshot({path:info.outputPath('M13-recovered.png'),fullPage:true,animations:'disabled'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
@@ -322,7 +330,7 @@ for(const input of ['link','manual'])test('M13 committed claim recovers exact wa
  const stored=await page.evaluate(()=>sessionStorage.getItem('dopmart.prepaid.claim-pending.v1.qa-owner'));
  expect(stored).toBe('gift-123');
  if(input==='manual') expect(await page.evaluate(()=>sessionStorage.getItem('dop.prepaid.gift.v1'))).toBeNull();
- f.recoverWallet();await page.reload();await expectRecoveredClaim(page);expect(f.claims()).toBe(1);
+ f.recoverWallet();await page.reload();await expectExactRecoveredCard(page);expect(f.claims()).toBe(1);
  expect(await page.evaluate(()=>sessionStorage.getItem('dopmart.prepaid.claim-pending.v1.qa-owner'))).toBeNull();
 });
 test('M13 missing card after interrupted claim remains uncertain, explicit retry only',async({page,context})=>{
@@ -360,7 +368,7 @@ test('M13 uncertain claim never reconciles into another account after cross-tab 
  await expect(page.locator('#prepaid-card-qa-card')).toHaveCount(0);expect(f.claims()).toBe(1);
  f.recoverWallet();
  await other.evaluate(()=>localStorage.setItem('dop_customer_access_token','qa-token'));
- await expectRecoveredClaim(page);expect(f.claims()).toBe(1);await other.close();
+ await expectExactRecoveredCard(page);expect(f.claims()).toBe(1);await other.close();
 });
 
 test('M13 purchase retry remains clickable when a background wallet read begins mid-click',async({page})=>{
