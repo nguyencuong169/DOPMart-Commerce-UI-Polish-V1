@@ -97,7 +97,7 @@
 }
 
 .summary-total-amount {
-  font-family: 'Be Vietnam Pro', 'Inter', sans-serif;
+  font-family: var(--font-heading);
   font-size: 22px;
   font-weight: 800;
   color: var(--primary);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, useId } from 'vue';
 import type { UserProfile } from '../types';
 import type { AsyncActionPhase } from '../composables/useAsyncAction';
 import DopAsyncButton from './common/DopAsyncButton.vue';
@@ -11,6 +11,12 @@ const phone = ref(props.profile.phone);
 const email = ref(props.profile.email);
 const dob = ref(props.profile.dob);
 
+const nameId = useId();
+const phoneId = useId();
+const emailId = useId();
+const dobId = useId();
+const savePhaseLabels = { pending: 'Đang lưu…', retry: 'Thử lại' };
+
 function save() {
   if (props.disabled || props.phase === 'pending') return;
   emit('save', name.value.trim() || props.profile.name, phone.value.trim() || props.profile.phone, email.value.trim() || props.profile.email, dob.value.trim() || props.profile.dob);
@@ -19,21 +25,21 @@ function save() {
 <template>
 <div class="profile-modal">
   <div class="form-group">
-    <label class="form-label">Họ và tên</label>
-    <input class="form-input" v-model="name" type="text" />
+    <label class="form-label" :for="nameId">Họ và tên</label>
+    <input :id="nameId" class="form-input" v-model="name" type="text" autocomplete="name" />
   </div>
   <div class="form-group">
-    <label class="form-label">Số điện thoại</label>
-    <input class="form-input" v-model="phone" type="text" />
+    <label class="form-label" :for="phoneId">Số điện thoại</label>
+    <input :id="phoneId" class="form-input" v-model="phone" type="tel" autocomplete="tel" />
   </div>
   <div class="form-group">
-    <label class="form-label">Email</label>
-    <input class="form-input" v-model="email" type="email" />
+    <label class="form-label" :for="emailId">Email</label>
+    <input :id="emailId" class="form-input" v-model="email" type="email" autocomplete="email" />
   </div>
   <div class="form-group">
-    <label class="form-label">Ngày sinh</label>
-    <input class="form-input" v-model="dob" type="text" />
+    <label class="form-label" :for="dobId">Ngày sinh</label>
+    <input :id="dobId" class="form-input" v-model="dob" type="text" autocomplete="bday" />
   </div>
-  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Lưu thay đổi" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang lưu…', retry: 'Thử lại' }" :disabled="props.disabled" @click="save" />
+  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Lưu thay đổi" :phase="props.phase ?? 'idle'" :phase-labels="savePhaseLabels" :disabled="props.disabled" @click="save" />
 </div>
 </template>

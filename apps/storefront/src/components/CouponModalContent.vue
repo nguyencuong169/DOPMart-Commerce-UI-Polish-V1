@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import type { Coupon } from '../types';
 import type { AsyncActionPhase } from '../composables/useAsyncAction';
 import DopAsyncButton from './common/DopAsyncButton.vue';
@@ -18,6 +18,8 @@ function applyCode() {
   emit('apply', c);
 }
 
+const codeId = useId();
+const applyPhaseLabels = { pending: 'Đang áp dụng…', retry: 'Thử lại' };
 const COUPONS = [
   { code: 'DOP10K', amount: 10000, label: 'DOP10K', desc: 'Giảm trực tiếp 10.000đ cho đơn hàng' },
   { code: 'FREESHIP', amount: 20000, label: 'FREESHIP', desc: 'Miễn phí giao nhanh 2 giờ (20.000đ)' },
@@ -26,10 +28,10 @@ const COUPONS = [
 <template>
 <div class="coupon-modal">
   <div class="form-group">
-    <label class="form-label">Nhập mã ưu đãi</label>
+    <label class="form-label" :for="codeId">Nhập mã ưu đãi</label>
     <div class="coupon-input-row">
-      <input class="form-input" v-model="code" placeholder="VD: DOP10K" type="text" @keyup.enter="applyCode" />
-      <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" label="Áp dụng" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang áp dụng…', retry: 'Thử lại' }" :disabled="props.disabled" @click="applyCode" />
+      <input :id="codeId" class="form-input" v-model="code" placeholder="VD: DOP10K" type="text" autocomplete="off" @keyup.enter="applyCode" />
+      <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" label="Áp dụng" :phase="props.phase ?? 'idle'" :phase-labels="applyPhaseLabels" :disabled="props.disabled" @click="applyCode" />
     </div>
   </div>
   <div class="coupon-list">

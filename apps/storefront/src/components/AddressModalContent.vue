@@ -8,6 +8,8 @@ const emit = defineEmits<{ save: [label:string, detail:string]; close: [] }>();
 const label = ref(props.defaultLabel || 'Địa chỉ mới');
 const detail = ref('');
 
+const savePhaseLabels = { pending: 'Đang lưu…', retry: 'Thử lại' };
+
 function save() {
   if (props.disabled || props.phase === 'pending') return;
   const d = detail.value.trim();
@@ -18,13 +20,13 @@ function save() {
 <template>
 <div class="address-modal">
   <div class="form-group">
-    <label class="form-label">Tên gợi nhớ (VD: Nhà riêng, Công ty)</label>
+    <label class="form-label" for="addr-label">Tên gợi nhớ (VD: Nhà riêng, Công ty)</label>
     <input class="form-input" id="addr-label" v-model="label" type="text" placeholder="Nhà riêng" />
   </div>
   <div class="form-group">
-    <label class="form-label">Địa chỉ chi tiết</label>
-    <input class="form-input" id="addr-detail" v-model="detail" type="text" placeholder="Số nhà, tên đường, phường/xã, Hà Nội" />
+    <label class="form-label" for="addr-detail">Địa chỉ chi tiết</label>
+    <input class="form-input" id="addr-detail" v-model="detail" type="text" autocomplete="street-address" placeholder="Số nhà, tên đường, phường/xã, Hà Nội" />
   </div>
-  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Thêm địa chỉ" :phase="props.phase ?? 'idle'" :phase-labels="{ pending: 'Đang lưu…', retry: 'Thử lại' }" :disabled="props.disabled" @click="save" />
+  <DopAsyncButton variant="primary" icon="none" lock-width class="btn-pill-primary" style="width: 100%; margin-top: 8px;" label="Thêm địa chỉ" :phase="props.phase ?? 'idle'" :phase-labels="savePhaseLabels" :disabled="props.disabled" @click="save" />
 </div>
 </template>

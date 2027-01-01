@@ -3,6 +3,7 @@
   display: none;
   position: relative;
   min-height: calc(100vh - 110px);
+  min-height: calc(100dvh - 110px);
   padding: 24px 0 44px;
   background: radial-gradient(circle at 8% 82%, color-mix(in srgb, var(--commerce-promo-gold) 45%, transparent) 0%, transparent 32%),
         radial-gradient(circle at 96% 12%, color-mix(in srgb, var(--commerce-promo-gold) 25%, transparent) 0%, transparent 24%),
