@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, RotateCcw } from '@lucide/vue'
 import { formatMoney } from '../../utils/formatMoney'
-import { v1GiftDenomination, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
+import { v1GiftDenomination, v1GiftUsage, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
 import V1GiftTicket from './V1GiftTicket.vue'
 import V1GiftBreakArtwork from './V1GiftBreakArtwork.vue'
 import mint from '../../assets/images/gift/DOP-mint.webp'
@@ -248,11 +248,18 @@ onBeforeUnmount(()=>{
       <div class="prepaid-v1-hero-chips" role="group" aria-label="Chọn mệnh giá thẻ">
         <button v-for="plan in plans" :key="plan.id" type="button" :aria-label="cardLabel(plan)" :aria-pressed="plan.id===modelValue" :data-denomination="v1GiftDenomination(plan.faceValue)" :data-vacant="plan.id===modelValue||plan.id===departingId||plan.id===incomingId" :disabled="disabled" @click="select(plan.id)">
           <span class="prepaid-v1-mini-window" :data-plan="plan.id" aria-hidden="true"><span class="prepaid-v1-hero-ticket prepaid-v1-mini-ticket" :data-denomination="v1GiftDenomination(plan.faceValue)"><V1GiftTicket :plan="plan" :concept="concept" front-only/></span></span>
-          <span class="prepaid-v1-mini-empty" aria-hidden="true"><strong>{{amountLabel(plan)}}</strong><small>SPOTLIGHT</small></span>
+          <span class="prepaid-v1-mini-empty" aria-hidden="true"><strong>{{amountLabel(plan)}}</strong><small>Đang chọn</small></span>
           <span v-if="plans.filter(p=>p.faceValue===plan.faceValue).length>1" class="prepaid-v1-legacy-price">{{formatMoney(plan.price)}}</span>
         </button>
       </div>
       <button type="button" class="prepaid-v1-hero-arrow" aria-label="Mệnh giá tiếp theo" :disabled="disabled||plans.length<2" @click="step(1)"><ChevronRight :size="18" aria-hidden="true"/></button>
     </div>
+  </section>
+  <section v-if="flipped && selected" class="prepaid-v1-readable-terms" aria-labelledby="prepaid-v1-usage-title">
+    <h3 id="prepaid-v1-usage-title">Cách sử dụng thẻ</h3>
+    <dl>
+      <div><dt>Sử dụng</dt><dd>{{ v1GiftUsage(selected).use }}</dd></div>
+      <div><dt>Lưu ý</dt><dd>{{ v1GiftUsage(selected).notice }}</dd></div>
+    </dl>
   </section>
 </template>

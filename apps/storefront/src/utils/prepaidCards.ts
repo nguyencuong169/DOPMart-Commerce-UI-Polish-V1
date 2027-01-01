@@ -11,6 +11,15 @@ export type V1GiftConcept = 'break-club' | 'hero-arena';
 export const isV1GiftConcept = (value: unknown): value is V1GiftConcept => value === 'break-club' || value === 'hero-arena';
 export const v1BreakName = (face:number) => ({100000:'Fresh Break',200000:'Good Break',300000:'Happy Break',500000:'Golden Break',1000000:'VIP Break'} as Record<number,string>)[face] ?? 'DOP Break';
 
+export function v1GiftUsage(plan: Pick<PrepaidPlan, 'faceValue'> & Partial<Pick<PrepaidPlan, 'price'>>) {
+  return {
+    use: 'Chờ đối soát, lưu ví hoặc tặng thẻ. Trừ dần số dư tại DOP Mart.',
+    notice: (plan.price ?? plan.faceValue) < plan.faceValue
+      ? 'Chỉ món lẻ nguyên giá. Không dùng combo, món giảm giá, gian hàng liên kết; không cộng dồn voucher.'
+      : 'Chỉ dùng tại DOP Mart; không dùng cho gian hàng liên kết hoặc phí giao hàng.',
+  };
+}
+
 export const featuredV1GiftPlans=(plans:PrepaidPlan[],exactId="")=>plans.filter(p=>p.active&&(p.faceValue!==100000||p.id===exactId)).sort((a,b)=>a.faceValue-b.faceValue||a.id.localeCompare(b.id));
 
 export function readPrepaidPlans(rows: unknown): PrepaidPlan[] {

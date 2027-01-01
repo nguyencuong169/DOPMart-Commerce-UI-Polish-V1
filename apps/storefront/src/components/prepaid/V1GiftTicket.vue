@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type CSSProperties } from 'vue'
 import { formatMoney } from '../../utils/formatMoney'
-import { v1GiftHeroName, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
+import { v1GiftHeroName, v1GiftUsage, type PrepaidPlan, type V1GiftConcept } from '../../utils/prepaidCards'
 import V1GiftBreakArtwork from './V1GiftBreakArtwork.vue'
 import artwork from '../../assets/images/gift/hero-reference.webp'
 defineProps<{plan:Pick<PrepaidPlan,"name"|"faceValue"> & Partial<Pick<PrepaidPlan,"price">>; flipped?:boolean; frontOnly?:boolean; compact?:boolean; concept:V1GiftConcept}>()
@@ -38,8 +38,9 @@ function sprite(p:Pick<PrepaidPlan,"name"|"faceValue">):CSSProperties{
             <V1GiftBreakArtwork v-if="concept==='break-club'" :face-value="plan.faceValue" stage/>
             <span class="prepaid-v1-hero-brand">DOP Mart<span>✦</span></span>
             <span class="prepaid-v1-hero-real"><span>Giá trị thực tế của thẻ</span><b>{{formatMoney(plan.faceValue)}}</b></span>
-            <span class="prepaid-v1-hero-terms"><b>SỬ DỤNG</b><span>Chờ đối soát, lưu ví hoặc tặng thẻ. Trừ dần số dư tại DOP Mart.</span></span>
-            <span class="prepaid-v1-hero-terms"><b>LƯU Ý</b><span>{{ (plan.price??plan.faceValue)<plan.faceValue?'Chỉ món lẻ nguyên giá. Không dùng combo, món giảm giá, gian hàng liên kết; không cộng dồn voucher.':'Chỉ dùng tại DOP Mart; không dùng cho gian hàng liên kết hoặc phí giao hàng.' }}</span></span>
+            <span class="prepaid-v1-hero-terms"><b>SỬ DỤNG</b><span>{{ v1GiftUsage(plan).use }}</span></span>
+            <span class="prepaid-v1-hero-terms"><b>LƯU Ý</b><span>{{ v1GiftUsage(plan).notice }}</span></span>
+            <span class="prepaid-v1-hero-back-hint" aria-hidden="true">Hướng dẫn sử dụng bên dưới</span>
           </span>
         </span>
 </template>

@@ -565,6 +565,28 @@ function resumePrepaid() {
 }
 const mobileQuery = window.matchMedia("(max-width: 48rem)");
 const showroomCompact=ref(mobileQuery.matches);
+let giftFocusFrame = 0;
+function revealGiftFocus(event: FocusEvent) {
+  if (!v1 || !window.matchMedia('(max-width: 767px)').matches) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.closest('dialog,[role="dialog"],.prepaid-v1-summary')) return;
+  cancelAnimationFrame(giftFocusFrame);
+  giftFocusFrame = requestAnimationFrame(() => {
+    giftFocusFrame = 0;
+    if (document.activeElement !== target || !target.isConnected) return;
+    const rail = document.querySelector<HTMLElement>('#prepaid-view .prepaid-v1-summary');
+    const dock = document.querySelector<HTMLElement>('.mobile-bnav');
+    const header = document.querySelector<HTMLElement>('.site-header');
+    const fixedTop = (el: HTMLElement | null) => el && getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().height > 0
+      ? el.getBoundingClientRect().top : window.innerHeight;
+    const bottom = Math.min(fixedTop(rail), fixedTop(dock)) - 8;
+    const top = (header && header.getBoundingClientRect().top <= 0 ? header.getBoundingClientRect().bottom : 0) + 8;
+    const control = target.closest<HTMLElement>('.prepaid-v1-option') ?? target;
+    const rect = control.getBoundingClientRect();
+    if (rect.bottom > bottom && rect.height <= bottom - top) window.scrollBy({ top: rect.bottom - bottom, behavior: 'instant' });
+    else if (rect.top < top) window.scrollBy({ top: rect.top - top, behavior: 'instant' });
+  });
+}
 function closeDesktopAmount() { showroomCompact.value=mobileQuery.matches; if (!mobileQuery.matches) amountDialog.value?.close(); }
 useVisibleRefresh(resumePrepaid, {
   online: v1,
@@ -578,6 +600,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   giftConceptRead?.abort(); giftConceptRead = undefined;
+  cancelAnimationFrame(giftFocusFrame);
   clearTimeout(requestCopyTimer);
   mobileQuery.removeEventListener("change", closeDesktopAmount);
   alive = false; clearTimeout(claimNoticeTimer); ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
@@ -876,13 +899,13 @@ function shareLink(code: string) {
 </script>
 
 <template>
-  <main id="prepaid-view" class="purchase-page prepaid-page" :data-v1-task="v1 ? task : undefined" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" :data-v1-showroom="showroom || undefined" :data-gift-concept="v1 ? giftConcept : undefined" aria-labelledby="prepaid-title">
+  <main id="prepaid-view" class="purchase-page prepaid-page" :data-v1-task="v1 ? task : undefined" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" :data-v1-showroom="showroom || undefined" :data-gift-concept="v1 ? giftConcept : undefined" aria-labelledby="prepaid-title" @focusin="revealGiftFocus">
     <div class="container prepaid-shell">
       <BreadcrumbTrail v-if="!v3 && !v2" :parents="[{ label: 'Ưu đãi', to: '/deals' }]" current="Thẻ trả trước" />
       <header class="prepaid-hero">
         <div>
           <p class="prepaid-kicker"><Sparkles v-if="!v1 && superVoucher" :size="16" aria-hidden="true" /> {{ v1 ? "DOP MART · GIFT CARD" : superVoucher ? "DOP MART · SUPER VOUCHER" : "DOP MART · THẺ TRẢ TRƯỚC" }}</p>
-          <DopTaskHeading v-if="v1" level="h1" id="prepaid-title" :icon="task==='wallet'?Wallet:Gift" :title="task==='wallet'?'Quản lý thẻ trả trước':showroom&&!showroomCompact?'Tặng niềm vui, dùng mỗi ngày.':'Tặng niềm vui'" />
+          <DopTaskHeading v-if="v1" level="h1" id="prepaid-title" :icon="task==='wallet'?Wallet:Gift" :title="task==='wallet'?'Quản lý thẻ trả trước':!showroomCompact?'Tặng niềm vui, dùng mỗi ngày.':'Tặng niềm vui'" />
           <h1 v-else id="prepaid-title">{{ v3 ? "Tặng chút vui." : v2 ? "Tặng niềm vui." : "Thẻ trả trước DOP Mart" }}</h1>
           <p v-if="v1">{{ task==='wallet'?'Theo dõi số dư, thẻ đã mua và lịch sử giao dịch.':'Mua một lần, dùng dần.' }}<span v-if="task!=='wallet'" class="prepaid-v1-hero-long"> Gửi một chút niềm vui đến đồng nghiệp.</span></p>
           <p v-else>{{ superVoucher ? "Mua cho mình hoặc tặng đồng nghiệp. Dùng số dư để mua hàng tại DOP Mart." : "Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá." }}</p>
@@ -896,21 +919,15 @@ function shareLink(code: string) {
           <Sparkles :size="30" class="prepaid-gift-star" />
           <Sparkles :size="19" class="prepaid-gift-star prepaid-gift-star--small" />
         </div>
-        <div v-else-if="v1 && task!=='buy'" class="prepaid-v1-hero-art" aria-hidden="true">
-          <span class="prepaid-v1-hero-card"><Gift :size="28" /><b>DOP Gift</b></span>
-          <span class="prepaid-v1-hero-card"><Gift :size="28" /><b>DOP Gift</b></span>
-          <Sparkles :size="20" />
+        <div v-if="v1" id="prepaid-v1-showroom-nav" class="prepaid-v1-showroom-nav">
+          <nav class="prepaid-v1-task-tabs" aria-label="Tác vụ thẻ trả trước">
+            <button v-for="item in tasks" :key="item.id" type="button" :aria-pressed="task === item.id"  :disabled="planChecking || purchaseBusy || claimBusy || managing" @click="setTask(item.id)"><WalletCards v-if="item.id === 'buy'" :size="18" aria-hidden="true" /><Gift v-else-if="item.id === 'claim'" :size="18" aria-hidden="true" /><Wallet v-else :size="18" aria-hidden="true" /><span>{{ item.label }}</span></button>
+          </nav>
         </div>
-        <div v-if="v1" v-show="showroom" id="prepaid-v1-showroom-nav" class="prepaid-v1-showroom-nav"></div>
         <RouterLink v-if="!v1" :to="{ name: 'account', query: { tab: 'vouchers' } }" class="purchase-text-link prepaid-back">Ví voucher <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
       </header>
 
       <div :class="v1 ? 'prepaid-v1-task-frame' : undefined" :style="v1 ? undefined : { display: 'contents' }">
-      <Teleport v-if="v1" to="#prepaid-v1-showroom-nav" :disabled="!showroom" defer>
-      <nav class="prepaid-v1-task-tabs" aria-label="Tác vụ thẻ trả trước">
-        <button v-for="item in tasks" :key="item.id" type="button" :aria-pressed="task === item.id"  :disabled="planChecking || purchaseBusy || claimBusy || managing" @click="setTask(item.id)"><WalletCards v-if="item.id === 'buy'" :size="18" aria-hidden="true" /><Gift v-else-if="item.id === 'claim'" :size="18" aria-hidden="true" /><Wallet v-else :size="18" aria-hidden="true" /><span>{{ item.label }}</span></button>
-      </nav>
-      </Teleport>
       <p v-if="networkLocked" class="dop-offline-banner" :data-tone="online ? 'info' : 'warning'" role="status">{{ networkMessage }}</p>
       <div class="prepaid-workspace" :data-v1-editor="v1Editor || undefined">
         <section v-if="!v1 || task === 'buy'" class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
@@ -1160,7 +1177,7 @@ function shareLink(code: string) {
       <section v-if="v1 ? task === 'wallet' : connected" class="prepaid-panel prepaid-wallet" aria-labelledby="prepaid-wallet-title" :aria-busy="loadingWallet">
         <header class="prepaid-wallet-head">
           <div><p class="prepaid-kicker">VÍ VOUCHER / THẺ TRẢ TRƯỚC</p><DopTaskHeading v-if="v1" id="prepaid-wallet-title" :icon="Wallet" title="Thẻ của tôi" /><h2 v-else id="prepaid-wallet-title">Thẻ của tôi</h2></div>
-          <RouterLink v-if="v1" to="/prepaid" class="purchase-btn purchase-btn-outline">Mua thẻ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+          <RouterLink v-if="v1" to="/prepaid" class="purchase-btn purchase-btn-outline prepaid-v1-wallet-buy">Mua thẻ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
           <div v-if="wallet" class="prepaid-wallet-balance"><span>{{ v1 && walletError ? "Số dư lần tải gần nhất" : "Số dư khả dụng" }}</span><strong>{{ formatMoney(balance) }}</strong></div>
           <DopAsyncButton v-if="connected&&v1" class="purchase-text-link prepaid-wallet-refresh" variant="ghost" icon="refresh"
              :label="walletReadOrigin==='refresh'?'Đang làm mới…':'Làm mới'" :reserve-labels="['Đang làm mới…', 'Làm mới']" :phase="walletReadOrigin==='refresh'?'checking':'idle'" :disabled="loadingWallet||purchaseBusy||claimBusy||managing||networkLocked" @click="readWalletAction('refresh')"/>

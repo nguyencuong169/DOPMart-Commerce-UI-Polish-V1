@@ -305,3 +305,104 @@ test('V1 Break Club is default and follows persisted concept across refresh, wit
   await expect(showcase.locator('.prepaid-v1-actor-shell')).toHaveCount(0);
   expect(writes).toBe(0);
 });
+
+for (const concept of ['break-club','hero-arena']) test('V1 Gift Design System: readable terms, visible keyboard focus and stable layout · '+concept,async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','gift-design-system-fixture'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let writes=0;
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:concept}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+    if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-design',name:'Nguyệt',email:'qa@example.test'}});
+    if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[{id:'gift-card',name:'Thẻ 300.000đ',faceValue:300000,balance:210000,status:'ACTIVE'}],purchases:[],entries:[]}});
+    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
+    return r.fulfill({json:[]});
+  });
+  const view=page.locator('#prepaid-view'),show=page.locator('.prepaid-v1-showcase'),stage=show.locator('.prepaid-v1-stage-ticket');
+  const flip=show.getByRole('button',{name:'Lật thẻ · Cách sử dụng'});
+  for(const width of [320,390,768,1024,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/prepaid?plan=plan100000&for=gift');
+    await expect(view).toHaveAttribute('data-gift-concept',concept);
+    await expect(stage).toBeVisible();
+    if(width===1440){
+      const arrow=show.getByRole('button',{name:'Mệnh giá trước'});
+      const initial=await arrow.boundingBox();
+      expect(initial!.width>=44&&initial!.height>=44).toBe(true);
+      await page.mouse.move(0,0);
+      const background=await arrow.evaluate(e=>getComputedStyle(e).backgroundColor);
+      await arrow.hover();
+      await expect.poll(()=>arrow.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toBe(background);
+      expect(await arrow.boundingBox()).toEqual(initial);
+      await show.locator('.prepaid-v1-hero-chips button').filter({hasText:'200K'}).click();
+      const badge=view.locator('.prepaid-v1-offer-head>div>span');
+      await expect(badge).toContainText('Tiết kiệm');
+      expect(await badge.evaluate(e=>{
+        const probe=document.createElement('span');
+        probe.style.color='var(--badge-promo-text)';
+        probe.style.backgroundColor='var(--badge-promo-bg)';
+        e.parentElement!.append(probe);const actual=getComputedStyle(e),expected=getComputedStyle(probe);
+        const matches=actual.color===expected.color && actual.backgroundColor===expected.backgroundColor;probe.remove();return matches;
+      })).toBe(true);
+      // Return to the 100K explicit offer for testing its reading contrast.
+      await page.goto('/prepaid?plan=plan100000&for=gift');
+      await expect(view).toHaveAttribute('data-gift-concept',concept);
+      await expect(stage).toBeVisible();
+    }
+    const before=await stage.boundingBox();
+    await flip.click();await expect(stage).toHaveAttribute('data-flipped','true');
+    const label=stage.locator('.prepaid-v1-hero-real > span');
+    const contrast=await label.evaluate(e=>{
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      const l=(color:string)=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((a,v,i)=>a+[.2126,.7152,.0722][i]*v,0)};
+      ctx.canvas.width=ctx.canvas.height=1;
+      const a=l(getComputedStyle(e).color),b=l(getComputedStyle(e.parentElement!).backgroundColor);
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+    expect(contrast,width+' contrast').toBeGreaterThanOrEqual(4.5);
+    expect(await label.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
+    const terms=view.locator('.prepaid-v1-readable-terms');
+    await expect(terms).toContainText('Trừ dần số dư tại DOP Mart');
+    await expect(terms).toContainText('không dùng cho gian hàng liên kết');
+    if(width<=1439){
+      await expect(terms).toBeVisible();
+      expect(await terms.locator('dd').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
+      await expect(stage.locator('.prepaid-v1-hero-terms').first()).toBeHidden();
+    } else {
+      expect(await stage.locator('.prepaid-v1-hero-terms').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
+    }
+    expect(await stage.locator('.prepaid-v1-hero-back').evaluate(e=>e.scrollHeight<=e.clientHeight+2)).toBe(true);
+    if(width<768){
+      const after=await stage.boundingBox();
+      expect(Math.abs(after!.y-before!.y),width+' stage does not jump').toBeLessThanOrEqual(2);
+    }
+    await show.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
+    await expect(view.locator('.prepaid-v1-readable-terms')).toHaveCount(0);
+    await page.getByRole('button',{name:'Chỉ định email →'}).click();
+    await view.locator('.prepaid-v1-task-tabs button').first().focus();
+    for(let i=0;i<20;i++){
+      await page.keyboard.press('Tab');
+      if(await page.evaluate(()=>document.activeElement?.getAttribute('name')==='prepaid-mode'))break;
+    }
+    await expect(page.getByRole('radio',{name:'Gửi tặng',exact:true})).toBeFocused();
+    if(width<=767){
+      await expect.poll(()=>page.evaluate(()=>{
+        const target=document.activeElement!.closest('.prepaid-v1-option')!.getBoundingClientRect();
+        const rail=document.querySelector('.prepaid-v1-summary')!.getBoundingClientRect();
+        return target.bottom-rail.top;
+      })).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole('button',{name:'Nhận quà',exact:true}).click();
+    const seam=()=>page.evaluate(()=>Math.abs(document.querySelector('.prepaid-hero')!.getBoundingClientRect().bottom-document.querySelector('.prepaid-v1-task-frame')!.getBoundingClientRect().top));
+    await expect.poll(seam).toBeLessThanOrEqual(1);
+    await expect(view.locator('.prepaid-hero .prepaid-v1-task-tabs')).toBeVisible();
+    await page.getByRole('button',{name:'Ví thẻ',exact:true}).click();
+    await expect.poll(seam).toBeLessThanOrEqual(1);
+    const buy=view.locator('.prepaid-v1-wallet-buy');
+    await expect(buy).toBeVisible();
+    expect(await buy.evaluate(e=>e.getBoundingClientRect().width)).toBeLessThanOrEqual(180);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  expect(writes).toBe(0);
+});
