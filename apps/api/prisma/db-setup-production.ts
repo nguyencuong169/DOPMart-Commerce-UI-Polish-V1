@@ -1045,7 +1045,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_DDL',
     'cf5a9b856ec179d1de8ede3c86d7848e23980c29ab7e5cf5cad314a5bd7b5c8b');
   const planDml = block(dml,'PREPAID_CARD_PRODUCTION_DML',
-    'e98f0986a1fe930ffd1cbe95d8c62783f39e03021e3068c7bedea9376c0e101d');
+    'cbf3dc15827cb04902da6630a9607bad8f414b6f21b5daaa7becf6ca6629ce9b');
   console.log('1/4 Kiểm tra chỉ đọc %s:%s/%s (OID %s)',target.host,target.port,target.dbName,oid);
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   const backupOnly = process.argv.includes('--backup');

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -17,6 +18,20 @@ function refuse(args, env, expected) {
   assert.equal(result.status, 1, result.error?.message);
   assert.match(result.stderr, expected);
 }
+
+test('reviewed production sync SQL checksums match canonical blocks', () => {
+  const source = readFileSync(setup,'utf8');
+  const guards = [...source.matchAll(/block\((ddl|dml),'([^']+)',\s*'([a-f0-9]{64})'\)/g)];
+  assert.ok(guards.some(([, , name])=>name==='PREPAID_CARD_PRODUCTION_DML'));
+  for(const [,kind,name,expected] of guards) {
+    const sql=readFileSync(join(api,'prisma',kind==='ddl'?'ddl.sql':'dml.production.sql'),'utf8');
+    const [before,rest,...duplicates]=sql.split('-- BEGIN '+name);
+    assert.ok(before && rest && !duplicates.length, name);
+    const [body,after,...extra]=rest.split('-- END '+name);
+    assert.ok(body.trim() && after!==undefined && !extra.length, name);
+    assert.equal(createHash('sha256').update(body.trim().replaceAll('\r\n','\n')).digest('hex'),expected,name);
+  }
+});
 
 test('production bootstrap rejects ambiguous reset, wrong database and implicit remote profiles before connecting', () => {
   refuse(['--reset'], { DATABASE_URL_PRODUCTION: productionUrl }, /Không hỗ trợ reset/);
