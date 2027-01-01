@@ -289,3 +289,132 @@ test('V1 desktop PDP partner identity and stale warning have readable separation
  const n=(await notice.boundingBox())!,p=(await page.locator('.pdp211-price-panel').boundingBox())!;
  expect(p.y-(n.y+n.height)).toBeGreaterThanOrEqual(10);
 });
+
+// M14: the public detail and the independently loaded combo definition are
+// separate observations. An Admin edit between them must not become a sale.
+const m14Parts = ['Mì QA', 'Xúc xích QA', 'Snack QA'].map((name,index)=>({
+  id:'m14-part-'+index, name, category:'snacks', active:true, price:10000, unit:'Gói',
+  inventory:{quantity:20,availableQuantity:20},units:[],
+}));
+const m14Signature='b'.repeat(64);
+const m14Offer={
+  id:'combo:m14',name:'Combo M14',category:'combo',active:true,price:18000,oldPrice:20000,
+  unit:'gói',inventory:{quantity:20,availableQuantity:20},units:[],
+  comboItems:[{productId:m14Parts[0].id,qty:1},{productId:m14Parts[2].id,qty:1}],
+  comboPurchase:{signature:m14Signature,components:[m14Parts[0],m14Parts[2]].map(p=>({
+    productId:p.id,qty:1,unitId:'',multiplier:1,name:p.name,unitName:p.unit,unitPrice:p.price,lineNet:9000,availableBase:20,
+  }))},
+};
+function m14Definition(stale:boolean){
+  const parts=stale?[m14Parts[0],m14Parts[1]]:[m14Parts[0],m14Parts[2]];
+  return {id:'m14',name:m14Offer.name,comboPrice:m14Offer.price,isActive:true,status:'active',
+    offerSignature:stale?'a'.repeat(64):m14Signature,items:parts.map(p=>({productId:p.id,qty:1}))};
+}
+function m14GuestCart(page:Page){
+  return page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]').map((row:{productId:string;qty:number})=>({productId:row.productId,qty:row.qty})));
+}
+for(const mode of ['stale','failed'] as const)test('M14 '+mode+' combo blocks purchase, then exact explicit recheck allows one addition',async({page})=>{
+  let failure=true, reads=0;
+  await page.route('**/api/**',route=>{
+    const path=decodeURIComponent(new URL(route.request().url()).pathname);
+    if(path==='/api/products')return route.fulfill({json:[...m14Parts,m14Offer]});
+    if(path==='/api/products/'+m14Offer.id)return route.fulfill({json:m14Offer});
+    if(path==='/api/combos'){
+      reads++;
+      return route.fulfill(failure&&mode==='failed'?{status:503,json:{}}:{json:[m14Definition(failure&&mode==='stale')]});
+    }
+    if(path==='/api/categories')return route.fulfill({json:[{id:'combo',name:'Combo'}]});
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/product?id='+encodeURIComponent(m14Offer.id)+'&ui=v1');
+  await expect(page.locator('#pdp-view h1')).toHaveText(m14Offer.name);
+  const warning=page.locator('.pdp-detail-freshness');
+  await expect(warning).toBeVisible();
+  await expect(page.locator('.commerce225-combo-grid')).toContainText(m14Parts[2].name);
+  await expect(page.locator('.commerce225-combo-grid')).not.toContainText(m14Parts[1].name);
+  const add=page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).first();
+  await expect(add).toBeDisabled();
+  expect(await m14GuestCart(page)).toEqual([]);
+  failure=false;const beforeReads=reads;
+  await warning.getByRole('button',{name:'Thử lại',exact:true}).click();
+  await expect(add).toBeEnabled();
+  expect(reads).toBeGreaterThan(beforeReads);
+  expect(await m14GuestCart(page)).toEqual([]);
+  await add.click();
+  await expect.poll(()=>m14GuestCart(page)).toEqual([{productId:m14Offer.id,qty:1}]);
+});
+
+test('M14 group combo sends the originally reviewed signature; stale 409 never replays',async({page})=>{
+  let changed=false,qty=0,revision=1, writes=0;
+  const replacement={...m14Offer,comboItems:[{productId:m14Parts[0].id,qty:1},{productId:m14Parts[1].id,qty:1}],
+    comboPurchase:{signature:'c'.repeat(64),components:[m14Parts[0],m14Parts[1]].map(p=>({productId:p.id,qty:1,unitId:'',multiplier:1,name:p.name,unitName:p.unit,unitPrice:p.price,lineNet:9000,availableBase:20}))}};
+  const offer=()=>changed?replacement:m14Offer;
+  const room=()=>({id:'m14-room',inviteCode:'m14',name:'M14 QA',status:'OPEN',revision,expiresAt:new Date(Date.now()+180000).toISOString(),isOwner:true,isMember:true,
+    members:[{id:'me',isMe:true,customer:{id:'me',name:'Tôi'},items:qty?[{productId:offer().id,unitId:'',quantity:qty,product:offer()}]:[],readyAt:null}]});
+  await page.addInitScript(()=>{
+    localStorage.setItem('dop_customer_access_token','m14-owner');
+    localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'m14',mode:'group',target:'m14'}));
+    const base=window.fetch.bind(window);
+    window.fetch=(input,opts)=>{
+      if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/group-orders/m14-room/events'))return base(input,opts);
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(){}}),{headers:{'Content-Type':'text/event-stream'}}));
+    };
+  });
+  await page.route('**/api/**',r=>{
+    const path=decodeURIComponent(new URL(r.request().url()).pathname);
+    if(path==='/api/products')return r.fulfill({json:[...m14Parts,offer()]});
+    if(path==='/api/products/'+m14Offer.id)return r.fulfill({json:offer()});
+    if(path==='/api/combos')return r.fulfill({json:[{...m14Definition(false),offerSignature:offer().comboPurchase.signature,items:offer().comboItems}]});
+    if(path==='/api/categories')return r.fulfill({json:[{id:'combo',name:'Combo'}]});
+    if(path.endsWith('/profile'))return r.fulfill({json:{id:'me',name:'QA',email:'qa@example.test'}});
+    if(path.endsWith('/invite/m14'))return r.fulfill({json:room()});
+    if(path.includes('/group-orders/m14-room/items/')&&r.request().method()==='PUT'){
+      writes++;const payload=r.request().postDataJSON();
+      if(writes===1){expect(payload.expectedOfferSignature).toBe(m14Signature);changed=true;revision++;return r.fulfill({status:409,json:{code:'COMBO_OFFER_CHANGED',message:'Combo vừa thay đổi'}});}
+      expect(payload.expectedOfferSignature).toBe(replacement.comboPurchase.signature);qty=payload.quantity;revision++;return r.fulfill({json:{ok:true}});
+    }
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/product?id='+encodeURIComponent(m14Offer.id)+'&ui=v1');
+  const add=page.getByRole('button',{name:'Thêm vào giỏ nhóm',exact:true});
+  await expect(add).toBeEnabled();await add.click();
+  await expect.poll(()=>writes).toBe(1);expect(qty).toBe(0);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(page.locator('.commerce225-combo-grid')).toContainText(m14Parts[1].name);
+  await expect(add).toBeEnabled();expect(writes).toBe(1);
+  await add.click();await expect.poll(()=>qty).toBe(1);expect(writes).toBe(2);
+});
+
+test('M14 offline and second tab recover the current combo without replaying an add',async({page,context})=>{
+  let stale=false;
+  await context.route('**/api/**',r=>{
+    const path=decodeURIComponent(new URL(r.request().url()).pathname);
+    if(path==='/api/products')return r.fulfill({json:[...m14Parts,m14Offer]});
+    if(path==='/api/products/'+m14Offer.id)return r.fulfill({json:m14Offer});
+    if(path==='/api/combos')return r.fulfill({json:[m14Definition(stale)]});
+    if(path==='/api/categories')return r.fulfill({json:[{id:'combo',name:'Combo'}]});
+    return r.fulfill({json:[]});
+  });
+  const url='/product?id='+encodeURIComponent(m14Offer.id)+'&ui=v1';
+  await page.goto(url);
+  const add=page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).first();
+  await expect(add).toBeEnabled();
+  await context.setOffline(true);
+  await expect(add).toBeDisabled();
+  stale=true;
+  await context.setOffline(false);
+  await expect(page.locator('.pdp-detail-freshness')).toContainText(/thành phần combo/i);
+  await expect(add).toBeDisabled();
+  expect(await m14GuestCart(page)).toEqual([]);
+  const second=await context.newPage();
+  await second.goto(url);
+  await expect(second.getByRole('button',{name:'Thêm vào giỏ',exact:true}).first()).toBeDisabled();
+  stale=false;
+  await page.locator('.pdp-detail-freshness').getByRole('button',{name:'Thử lại',exact:true}).click();
+  await expect(add).toBeEnabled();
+  expect(await m14GuestCart(page)).toEqual([]);
+  await second.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(second.getByRole('button',{name:'Thêm vào giỏ',exact:true}).first()).toBeEnabled();
+  expect(await m14GuestCart(second)).toEqual([]);
+  await second.close();
+});

@@ -43,7 +43,7 @@ import {
   categories,
   loadProducts,
   refreshProducts,
-  error as catalogError, catalogOffline, catalogBrowsePurchaseReason,
+  error as catalogError, loading as catalogLoading, catalogOffline, catalogBrowsePurchaseReason,
   loadCategories,
   comboComposition,
   homeComboPurchaseReason,
@@ -132,6 +132,8 @@ const managedCombo = computed(()=>!v2 && p.value?.category==='combo' && p.value.
 const comboActionEpoch = ref(0);
 const comboReviewReason = computed(()=>{
   if(!managedCombo.value||!p.value)return '';
+  if(catalogError.value)return 'Chưa cập nhật được sản phẩm trong combo';
+  if(catalogLoading.value||detailRecovering.value)return 'Đang cập nhật thành phần combo';
   const current=p.value;
   const catalogProduct=products.find(row=>row.id===current.id);
   if(!current.comboPurchase?.signature || catalogProduct?.comboPurchase?.signature!==current.comboPurchase.signature || catalogProduct?.price!==current.price)
