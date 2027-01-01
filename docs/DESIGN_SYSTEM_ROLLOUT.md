@@ -30,7 +30,7 @@
 | 1 | `apps/storefront/src/pages/HomePage.vue` | `/` | Đợt A — Khám phá & Kệ hàng | Token v2.0, `ProductCard` + `SmartCartButton` (`--v1-cart-slot-width`), `SmartComboCard`, phân cấp CTA `GroupOrderBanner` | `VERIFIED` |
 | 2 | `apps/storefront/src/pages/CatalogPage.vue` | `/products`, `/combos` | Đợt A — Khám phá & Kệ hàng | Single Main Card, Breadcrumbs ngoài card trên Desktop, Form UI Kit cho bộ lọc, `SmartCartButton` & `SmartComboCard` | `VERIFIED` |
 | 3 | `apps/storefront/src/pages/ProductDetailPage.vue` | `/product?id=...` | Đợt A — Khám phá & Kệ hàng | Single Main Card (ảnh + thông tin chia bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartButton` rail & `useCartActionScope` | `VERIFIED` |
-| 4 | `apps/storefront/src/pages/DealsPage.vue` | `/deals` | Đợt A — Khám phá & Kệ hàng | Single Main Card / Section tokens, `VoucherCard` + `VoucherActionButton` (`Lưu mã → Đang lưu… → Đã lưu → Sử dụng`, `lockWidth`) | `PENDING` |
+| 4 | `apps/storefront/src/pages/DealsPage.vue` | `/deals` | Đợt A — Khám phá & Kệ hàng | Single Main Card / Section tokens, `VoucherCard` + `VoucherActionButton` (`Lưu mã → Đang lưu… → Đã lưu → Sử dụng`, `lockWidth`) | `VERIFIED` |
 | 5 | `apps/storefront/src/pages/CartPage.vue` | `/cart` | Đợt B — Giỏ hàng & Thanh toán | Single Main Card (cột món + cột tổng kết ngăn bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartItemCard`, `VoucherProgressMeter`, 1 `btn-primary` | `PENDING` |
 | 6 | `apps/storefront/src/pages/CheckoutEntryPage.vue` | `/checkout` *(entry)* | Đợt B — Giỏ hàng & Thanh toán | Điều phối luồng khách / thành viên đồng bộ token nền `--bg-canvas` / `--bg-surface` & Breadcrumbs ngoài Main Card | `PENDING` |
 | 7 | `apps/storefront/src/pages/CheckoutPage.vue` | `/checkout` | Đợt B — Giỏ hàng & Thanh toán | Single Main Card, Breadcrumbs ngoài card, 100% Form UI Kit + JS/TS inline validation (cấm `<input>/<select>/<textarea>` thô), `PartnerVoucherChooser` `lockWidth`, 1 `btn-primary` | `PENDING` |
@@ -48,6 +48,7 @@
 ---
 
 > QA evidence (01/01/2027): Catalog was verified on `514b49b`; PDP fix candidate based on `7633986` closes the desktop divider and companion radio-group gap. PDP regression and real-browser disposable database checks were rerun after the fix. This is a local candidate sign-off, not a production deployment or a native Windows gate.
+> QA evidence (01/01/2027), Deals: local candidate based on `4dfae39` removes 14 hard-coded Deals-scoped font/width declarations without changing shared Home/Purchase rules or V2/V3 styles; mobile retains full-bleed surfaces and equal intrinsic hero actions. Sizing regression red→green, 741 unit tests, 49 Deals/Voucher regressions, 6 promo/rail checks and 2 real-browser artwork/contrast checks passed. 12/12 seeded packshots decoded at 320/390/1440px; measured solid foreground/background pairs ≥5.09:1. Existing 4 real commerce flows and 2 voucher API/DB suites passed before the CSS-only polish with unchanged business code. Local sign-off, not pushed or production deployment.
 
 
 ## 3. Checklist Gate Bắt buộc cho Mỗi Màn hình trước khi Đánh dấu `VERIFIED`

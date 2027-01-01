@@ -211,3 +211,37 @@ test('V1 deals and catalog filter and order by the actual displayed unit, with e
   await results.first().locator('.product-media').click();
   await expect(page.locator('.pdp25-prices strong')).toHaveText('8.000đ');
 });
+
+test('V1 Deals uses the Catalog panel radius, label scale and equal mobile hero actions', async ({page}) => {
+  await setup(page, singles);
+  await page.goto('/deals?ui=v1');
+  const panel = page.locator('.v1-deals-list-panel');
+  const empty = page.locator('#deals-vouchers .coupon-strip-empty');
+  await expect(panel).toBeVisible();
+  await expect(empty).toBeVisible();
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({width, height:900});
+    const expected = await page.evaluate(() => {
+      const sample = document.createElement('div');
+      sample.style.fontSize = 'var(--text-label)';
+      sample.style.borderRadius = 'var(--v1-task-radius)';
+      document.body.append(sample);
+      const values = {font:getComputedStyle(sample).fontSize, radius:getComputedStyle(sample).borderTopLeftRadius};
+      sample.remove();
+      return values;
+    });
+    await expect(panel).toHaveCSS('border-top-left-radius', width < 768 ? '0px' : expected.radius);
+    await expect(empty).toHaveCSS('font-size', expected.font);
+    if (width < 768) {
+      const actions = await page.locator('.deals-hero-actions .deals-voucher-jump').evaluateAll(links =>
+        links.map(link => ({width:link.getBoundingClientRect().width, height:link.getBoundingClientRect().height, scrollWidth:link.scrollWidth, clientWidth:link.clientWidth})));
+      expect(actions).toHaveLength(2);
+      expect(Math.abs(actions[0]!.width-actions[1]!.width)).toBeLessThanOrEqual(1);
+      for (const action of actions) {
+        expect(action.height).toBeGreaterThanOrEqual(44);
+        expect(action.scrollWidth).toBeLessThanOrEqual(action.clientWidth+1);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
+  }
+});
