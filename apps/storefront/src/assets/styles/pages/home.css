@@ -399,11 +399,11 @@
   background: none;
   clip-path: none;
   padding: 0;
-  color: var(--cta-primary-bg);
-  font: var(--font-bold) var(--text-kicker)/var(--leading-normal) var(--font-body);
+  color: var(--home-shelf-ink, var(--cta-primary-bg));
+  font: var(--font-bold) var(--text-kicker)/var(--leading-snug) var(--font-body);
   text-transform: uppercase;
   letter-spacing: var(--tracking-kicker);
-  margin: 0 0 3px;
+  margin: 0 0 var(--space-1);
 }
 
 #storefront-view.commerce-home .section-heading {

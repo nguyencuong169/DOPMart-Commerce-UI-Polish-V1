@@ -280,51 +280,82 @@
 }
 
 
-/* Shared typography, with a distinct accent for each shelf. */
+/* Interleaved non-adjacent semantic palette per shelf (Blue → Teal → Ruby → Amber → Green → Amethyst). */
 #storefront-view.commerce-home > #categories-bar {
-  --home-shelf-ink: color-mix(in srgb, var(--status-info-text) 72%, var(--bg-inverse));
+  --home-shelf-ink: color-mix(in srgb, var(--status-info-text) 82%, var(--bg-inverse));
+  --home-kicker-paper: var(--status-info-bg);
 }
-#storefront-view.commerce-home > #new-shelf,
-#storefront-view.commerce-home > #personal-shelf,
+#storefront-view.commerce-home > #new-shelf {
+  --home-shelf-ink: var(--v1-gift-jade-deep);
+  --home-kicker-paper: color-mix(in srgb, var(--v1-gift-jade-light) 14%, var(--bg-surface));
+}
 #storefront-view.commerce-home > #sale-shelf {
   --home-shelf-ink: var(--cta-primary-hover);
+  --home-kicker-paper: var(--status-danger-bg);
+}
+#storefront-view.commerce-home > #combo-shelf {
+  --home-shelf-ink: var(--status-warning-text);
+  --home-kicker-paper: var(--status-warning-bg);
 }
 #storefront-view.commerce-home > #best-shelf {
-  --home-shelf-ink: color-mix(in srgb, var(--status-success-text) 78%, var(--bg-inverse));
+  --home-shelf-ink: color-mix(in srgb, var(--status-success-text) 82%, var(--bg-inverse));
   --home-kicker-paper: var(--status-success-bg);
   background: var(--bg-canvas);
 }
+#storefront-view.commerce-home > #personal-shelf {
+  --home-shelf-ink: var(--v1-gift-amethyst-light);
+  --home-kicker-paper: color-mix(in srgb, var(--v1-gift-amethyst-light) 13%, var(--bg-surface));
+}
 #storefront-view.commerce-home .home-shelf-kicker {
-  display: table;
+  --kicker-accent: var(--home-shelf-ink);
+  --kicker-bg: var(--home-kicker-paper);
+  --kicker-ink: var(--home-shelf-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: fit-content;
   margin: 0 0 var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2-5) var(--space-1) var(--space-2);
+  border-radius: 5px 8px 8px 5px;
+  border: 1px solid color-mix(in srgb, var(--home-shelf-ink) 26%, transparent);
+  border-inline-start: 4px solid var(--home-shelf-ink);
   background: var(--home-kicker-paper);
   color: var(--home-shelf-ink);
-  font: var(--font-extrabold) var(--text-kicker)/var(--leading-tight) var(--font-body);
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--home-shelf-ink) 18%, transparent);
+  font: var(--font-bold) var(--text-kicker)/var(--leading-snug) var(--font-body);
   text-transform: uppercase;
   letter-spacing: var(--tracking-kicker);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .section-heading {
+#storefront-view.commerce-home .home-shelf-kicker::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--home-shelf-ink);
+  opacity: 0.55;
+  margin-inline-start: 2px;
+  flex: none;
+}
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .section-heading,
+#storefront-view.commerce-home > :is(#sale-shelf, #combo-shelf) .home-band-head .section-heading {
   margin: 0;
   color: var(--home-shelf-ink);
   font: italic var(--font-bold) clamp(var(--text-xl), 2.6vw, var(--text-2xl))/var(--leading-tight) var(--font-display);
   letter-spacing: var(--tracking-tight);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #best-shelf, #personal-shelf) .section-head .section-heading::before {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #combo-shelf, #best-shelf, #personal-shelf) .section-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > #sale-shelf .home-band-head .section-heading::before {
+#storefront-view.commerce-home > :is(#sale-shelf, #combo-shelf) .home-band-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link,
+#storefront-view.commerce-home > :is(#sale-shelf, #combo-shelf) .home-band-head .inline-link {
   color: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link:focus-visible {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link:focus-visible,
+#storefront-view.commerce-home > :is(#sale-shelf, #combo-shelf) .home-band-head .inline-link:focus-visible {
   outline-color: var(--home-shelf-ink);
-}
-#storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {
-  background: var(--badge-promo-bg);
 }
 
 /* Verified empty, loading and error states are a compact information strip,

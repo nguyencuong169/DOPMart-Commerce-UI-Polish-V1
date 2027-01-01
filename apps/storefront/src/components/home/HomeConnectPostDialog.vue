@@ -438,7 +438,7 @@ const reserveSendCommentLabels=['Đang gửi…','Gửi lại','Gửi bình lu�
 .projector-scroll:focus-visible {outline:2px solid var(--accent);outline-offset:-2px;}
 .projector-content>:not(.projector-header),[data-preview="hover"] .projector-header,.projector-kicker {animation:projector-content-in .24s .44s ease-out both;}
 .projector-header {display:flex;align-items:center;justify-content:space-between;gap:var(--space-2);padding-block-end:var(--space-2);border-bottom:1px solid var(--projector-line);}
-.projector-kicker {display:flex;gap:var(--space-2);align-items:center;margin:0;color:var(--projector-light);font:var(--font-semibold) var(--text-kicker)/var(--leading-normal) var(--font-body);letter-spacing:var(--tracking-kicker);text-transform:uppercase;}
+.projector-kicker {display:inline-flex;gap:var(--space-1-5);align-items:center;margin:0;color:var(--projector-light);font:var(--font-bold) var(--text-kicker)/var(--leading-snug) var(--font-body);letter-spacing:var(--tracking-kicker);text-transform:uppercase;}
 .projector-controls {display:flex;gap:var(--space-1);}
 .projector-close,.projector-photo-nav button {display:inline-grid;place-items:center;width:var(--btn-height-md);height:var(--btn-height-md);border:1px solid color-mix(in srgb,var(--projector-light) 50%,transparent);border-radius:var(--radius-sm);color:var(--text-on-brand);background:color-mix(in srgb,var(--projector-ink) 55%,transparent);cursor:pointer;}
 .projector-close:hover,.projector-photo-nav button:hover:not(:disabled) {background:color-mix(in srgb,var(--status-info-text) 65%,var(--projector-ink));}

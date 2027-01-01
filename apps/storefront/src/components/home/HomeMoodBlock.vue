@@ -442,7 +442,7 @@ const reserveRestartMoodLabels = ['Đang kiểm tra…', 'Đã xem giỏ, chọn
     <div class="container">
       <div class="mood-stage">
         <div class="mood-intro">
-          <p class="mood-kicker"><Sparkles :size="16" aria-hidden="true" /> DOP Mood</p>
+          <p class="mood-kicker dop-kicker"><Sparkles :size="15" aria-hidden="true" /> DOP Mood</p>
           <h2 id="home-mood-heading">Giờ nghỉ này,<br /> <span>chọn gì ngon?</span></h2>
           <p class="mood-sub">Bạn chọn mood, DOP phối món vừa túi.</p>
           <div class="mood-intents" role="group" aria-label="Chọn nhu cầu">
@@ -558,17 +558,8 @@ const reserveRestartMoodLabels = ['Đang kiểm tra…', 'Đã xem giỏ, chọn
   color: var(--text-on-brand);
 }
 .mood-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--badge-promo-text);
-  background: var(--badge-promo-bg);
-  border-radius: var(--radius-pill);
-  padding: var(--space-1) var(--space-3);
-  font: var(--font-extrabold) var(--text-kicker)/var(--leading-tight) var(--font-display);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-kicker);
-  margin: 0;
+  --kicker-accent: var(--badge-promo-bg);
+  --kicker-ink: var(--badge-promo-bg);
 }
 .mood-intro h2 {
   margin: 0;
@@ -804,7 +795,6 @@ const reserveRestartMoodLabels = ['Đang kiểm tra…', 'Đã xem giỏ, chọn
   }
   .mood-intro h2 { font-size:var(--text-xl); }
   .mood-intro h2 br { display:none; }
-  .mood-kicker { font-size:var(--text-kicker); padding:var(--space-1) var(--space-2); letter-spacing:var(--tracking-kicker); }
   .mood-sub { display:none; }
   .mood-intents { gap:var(--space-1); }
   .mood-intents button {

@@ -127,10 +127,10 @@ onBeforeUnmount(()=>{
       <div class="reward-voucher">
         <header class="reward-voucher-heading">
           <div class="reward-heading-copy">
-            <p class="reward-kicker"><TicketPercent :size="16" aria-hidden="true"/> DOP Voucher</p>
+            <p class="reward-kicker dop-kicker"><TicketPercent :size="15" aria-hidden="true"/> DOP Voucher</p>
             <h2 class="reward-title">Săn vé hời, tặng niềm vui</h2>
           </div>
-          <RouterLink v-if="offer||status==='error'" :to="dealPath" class="reward-all" aria-label="Kho mã ưu đãi"><span class="reward-all-label">Kho mã ưu đãi</span><span class="reward-all-short" aria-hidden="true">Kho mã</span> <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+          <RouterLink v-if="offer||status==='error'" :to="dealPath" class="reward-all" aria-label="Kho mã ưu đãi"><span class="reward-all-label">Kho mã ưu đãi</span><span class="reward-all-short" aria-hidden="true">Kho mã</span> <ArrowRight :size="18" aria-hidden="true"/></RouterLink>
         </header>
         <div class="reward-foil">
           <div class="deals-voucher-ticket reward-stub">
@@ -163,7 +163,7 @@ onBeforeUnmount(()=>{
         @mouseenter="paused=true" @mouseleave="paused=false" @focusin="paused=true" @focusout="paused=false">
         <header class="reward-gift-heading">
           <div class="reward-gift-copy">
-            <p class="reward-kicker"><Gift :size="16" aria-hidden="true"/> DOP Gift</p>
+            <p class="reward-kicker dop-kicker"><Gift :size="15" aria-hidden="true"/> DOP Gift</p>
             <h2 class="reward-gift-title">Thẻ quà trả trước</h2>
             <p v-if="confirmedPlan" class="reward-gift-benefit">Thanh toán nhanh hoặc tặng đồng nghiệp.</p>
             <p v-else class="reward-gift-benefit" role="status">
@@ -172,7 +172,7 @@ onBeforeUnmount(()=>{
             </p>
           </div>
           <RouterLink class="reward-all reward-buy-link" :to="{name:'prepaid',...(confirmedPlan?{query:{plan:confirmedPlan.id}}:{})}">
-            Khám phá <ArrowRight :size="16" aria-hidden="true"/>
+            Khám phá <ArrowRight :size="18" aria-hidden="true"/>
           </RouterLink>
         </header>
 
@@ -220,21 +220,23 @@ onBeforeUnmount(()=>{
 .reward-voucher,.reward-gift {display:flex;flex-direction:column;gap:var(--space-3);min-width:0;}
 .reward-voucher {width:100%;justify-content:center;padding-inline-end:var(--space-6);border-inline-end:1px solid color-mix(in srgb,var(--bg-surface) 18%,transparent);}
 .reward-voucher-heading,.reward-gift-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);width:100%;position:relative;z-index:2;}
-.reward-title {margin:0;text-wrap:balance;color:var(--text-on-brand);font:var(--font-bold) clamp(var(--text-lg),1.6vw,var(--text-2xl))/var(--leading-snug) var(--font-heading);}
+.reward-gift-heading {align-items:flex-end;z-index:4;}
+.reward-title {margin:0;text-wrap:balance;color:var(--text-on-brand);font:var(--font-semibold) var(--text-sm)/var(--leading-normal) var(--font-body);}
 .reward-heading-copy,.reward-gift-copy {display:grid;gap:var(--space-1);min-width:0;}
-.reward-gift-copy {max-width:14rem;}
-.reward-kicker {display:flex;align-items:center;gap:var(--space-1);margin:0;color:var(--reward-gold);font:var(--font-bold) var(--text-kicker)/var(--leading-normal) var(--font-body);letter-spacing:var(--tracking-kicker);text-transform:uppercase;}
-.reward-gift-title {margin:0;color:var(--text-on-brand);font:var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-heading);}
-.reward-gift-benefit {margin:0;color:var(--text-on-brand);font:var(--font-regular) var(--text-xs)/var(--leading-snug) var(--font-body);}
-.reward-foil {position:relative;display:grid;grid-template-columns:minmax(5.25rem,.54fr) minmax(0,1.46fr);width:100%;min-height:0;overflow:hidden;border-radius:var(--radius-md);color:var(--reward-ink);background:linear-gradient(115deg,var(--v1-gift-gold-deep),var(--reward-gold) 22%,var(--v1-gift-gold-deep) 40%,var(--badge-promo-bg) 54%,var(--reward-gold) 73%,var(--v1-gift-gold-deep));outline:1px solid color-mix(in srgb,var(--reward-ink) 16%,transparent);outline-offset:-5px;transform:rotate(-1deg);isolation:isolate;margin-inline:0;box-shadow:0 var(--space-3) var(--space-5) color-mix(in srgb,var(--v1-logo-ink) 32%,transparent);}
+.reward-gift-copy {max-width:13.5rem;}
+.reward-kicker {--kicker-accent:var(--reward-gold);--kicker-ink:var(--reward-gold);}
+.reward-gift .reward-kicker {--kicker-accent:var(--reward-gold);--kicker-ink:var(--text-on-brand);}
+.reward-gift-title {margin:0;color:var(--text-on-brand);font:var(--font-semibold) var(--text-sm)/var(--leading-normal) var(--font-body);}
+.reward-gift-benefit {margin:0;color:color-mix(in srgb,var(--text-on-brand) 90%,transparent);font:var(--font-regular) var(--text-label)/var(--leading-normal) var(--font-body);text-wrap:balance;}
+.reward-foil {position:relative;display:grid;grid-template-columns:minmax(5.25rem,.54fr) minmax(0,1.46fr);width:100%;min-height:0;overflow:hidden;border-radius:var(--radius-md);color:var(--reward-ink);background:linear-gradient(115deg,var(--v1-gift-gold-deep),var(--reward-gold) 22%,color-mix(in srgb,var(--v1-gift-gold-deep) 55%,var(--reward-gold)) 40%,var(--badge-promo-bg) 56%,var(--reward-gold) 78%,color-mix(in srgb,var(--v1-gift-gold-deep) 72%,var(--reward-gold)));outline:1px solid color-mix(in srgb,var(--reward-ink) 16%,transparent);outline-offset:-5px;transform:rotate(-1deg);isolation:isolate;margin-inline:0;box-shadow:0 var(--space-3) var(--space-5) color-mix(in srgb,var(--v1-logo-ink) 32%,transparent);}
 .reward-stage .reward-stub {position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:var(--space-1);padding:var(--space-3) var(--space-2);min-width:0;border:0;border-inline-end:2px dashed var(--reward-ink);color:var(--reward-ink);}
 .reward-stub::before,.reward-stub::after {content:'';position:absolute;inset-inline-end:calc(-1 * var(--space-2) - 2px);width:var(--space-5);aspect-ratio:1;background:var(--reward-red);border-radius:50%;top:calc(-1 * var(--space-2) - 2px);z-index:2;}
 .reward-stub::after {top:auto;bottom:calc(-1 * var(--space-2) - 2px);}
-.reward-stage .reward-stub strong {font:var(--font-bold) clamp(var(--text-xl),2.1vw,var(--text-2xl))/1 var(--font-heading);color:var(--reward-ink);letter-spacing:var(--tracking-tight);}
-.reward-stage .reward-stub span {font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-heading);color:var(--reward-ink);overflow-wrap:anywhere;max-width:100%;}
+.reward-stage .reward-stub strong {font:var(--font-bold) clamp(var(--text-xl),2.1vw,var(--text-2xl))/1.1 var(--font-heading);font-variant-numeric:tabular-nums;color:var(--reward-ink);letter-spacing:var(--tracking-tight);}
+.reward-stage .reward-stub span {font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-heading);letter-spacing:0.03em;color:var(--reward-ink);overflow-wrap:anywhere;max-width:100%;}
 .reward-stage .reward-voucher-copy {min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:var(--space-2);padding:var(--space-3);}
 .reward-voucher-copy h3 {margin:0;font:var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-heading);color:var(--reward-ink);}
-.reward-stage .reward-voucher-copy p {margin:0;color:var(--reward-ink);font:var(--font-regular) var(--text-xs)/var(--leading-normal) var(--font-body);}
+.reward-stage .reward-voucher-copy p {margin:0;color:var(--reward-ink);font:var(--font-medium) var(--text-label)/var(--leading-normal) var(--font-body);}
 .reward-stage :is(.reward-cta,.reward-retry,.reward-save) {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-height-md);padding-inline:var(--space-4);border-radius:var(--radius-pill);font:var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-body);text-decoration:none;white-space:normal;}
 .reward-stage .reward-cta {background:var(--reward-ink);color:var(--reward-gold);border:1px solid var(--reward-ink);}
 .reward-stage :deep(.reward-save) {max-width:100%;border-radius:var(--radius-pill);min-height:var(--btn-height-md);}
@@ -242,15 +244,17 @@ onBeforeUnmount(()=>{
    common component's semantic states, not an invented colour. */
 .reward-stage :deep(.reward-save[data-phase=idle]) {background:var(--reward-ink);color:var(--reward-gold);border-color:var(--reward-ink);}
 .reward-stage .reward-cta:hover,.reward-stage :deep(.reward-save[data-phase=idle]:hover) {filter:brightness(1.08);}
-.reward-all {display:inline-flex;align-items:center;gap:var(--space-1);flex:none;min-height:var(--btn-height-md);color:var(--reward-gold);font-size:var(--text-xs);font-weight:var(--font-semibold);text-decoration:none;white-space:nowrap;}
+.reward-all {display:inline-flex;align-items:center;gap:var(--space-1);flex:none;min-height:var(--btn-height-md);color:var(--reward-gold);font-size:var(--text-sm);font-weight:var(--font-bold);line-height:var(--leading-snug);text-decoration:none;white-space:nowrap;transition:opacity var(--motion-fast,160ms) ease,transform var(--motion-fast,160ms) ease;}
 .reward-all-short {display:none;}
-.reward-all:hover {text-decoration:underline;}
+.reward-all:hover {text-decoration:underline;text-underline-offset:3px;}
+.reward-all:hover svg {transform:translateX(2px);}
+.reward-all svg {transition:transform var(--motion-fast,160ms) ease;}
 .reward-gift-retry {display:inline-flex;align-items:center;min-height:var(--btn-height-md);margin-inline-start:var(--space-2);background:transparent;border:0;color:var(--reward-gold);text-decoration:underline;font:inherit;cursor:pointer;}
 .reward-gift {position:relative;justify-content:space-between;}
-.reward-fan {--fan-step:48%;--fan-arc:14px;--fan-tilt-step:9.5deg;position:relative;z-index:3;flex:1 1 auto;min-height:10.5rem;perspective:1200px;isolation:isolate;}
+.reward-fan {--fan-step:50%;--fan-arc:13px;--fan-tilt-step:9deg;position:relative;z-index:3;flex:1 1 auto;min-height:10.5rem;perspective:1200px;isolation:isolate;}
 .reward-gift-card {
   --gift-deep:var(--status-info-text);--gift-light:var(--status-info-text);--gift-on:var(--text-on-brand);
-  position:absolute;inset-inline-start:50%;top:50%;width:clamp(9rem,34%,18rem);aspect-ratio:1.6;border:0;padding:0;border-radius:var(--radius-md);background:transparent;cursor:pointer;
+  position:absolute;inset-inline-start:50%;top:50%;width:clamp(9rem,33%,17.5rem);aspect-ratio:1.6;border:0;padding:0;border-radius:var(--radius-md);background:transparent;cursor:pointer;
   transform:translate(-50%,-50%) translate(calc(var(--fan-offset) * var(--fan-step)),calc(var(--fan-arc-mul) * var(--fan-arc) - var(--space-3))) rotate(calc(var(--fan-offset) * var(--fan-tilt-step))) scale(calc(1 - var(--fan-abs) * .065));
   z-index:var(--fan-order);transition:transform .72s var(--ease-out),opacity var(--motion-page) ease;
 }
@@ -259,20 +263,21 @@ onBeforeUnmount(()=>{
 .reward-gift-card[data-denomination=ruby] {--gift-deep:var(--v1-gift-ruby-deep);--gift-light:var(--v1-gift-ruby-light);--gift-save-bg:var(--reward-gold);--gift-save-ink:var(--reward-ink);}
 .reward-gift-card[data-denomination=gold] {--gift-deep:var(--v1-gift-gold-deep);--gift-light:var(--v1-gift-gold-light);--gift-on:var(--v1-gift-gold-ink);--gift-save-bg:var(--v1-gift-gold-ink);--gift-save-ink:var(--v1-gift-gold-light);}
 .reward-gift-card[data-denomination=amethyst] {--gift-deep:var(--v1-gift-amethyst-deep);--gift-light:var(--v1-gift-amethyst-light);--gift-save-bg:var(--reward-gold);--gift-save-ink:var(--reward-ink);}
-.reward-gift-card[data-selected=true] {min-block-size:7.5rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-10))) scale(1.22);}
+.reward-gift-card[data-selected=true] {min-block-size:7.5rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-10))) scale(1.2);}
 .reward-gift-face {position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid color-mix(in srgb,var(--bg-surface) 60%,transparent);border-radius:var(--radius-md);overflow:hidden;isolation:isolate;color:var(--gift-on);background:linear-gradient(135deg,var(--gift-deep),var(--gift-light));box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);transition:box-shadow var(--motion-page) var(--ease-out),border-color var(--motion-page) var(--ease-out);}
+.reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-4) var(--space-5);border-color:color-mix(in srgb,var(--reward-gold) 78%,var(--bg-surface));box-shadow:0 32px 54px -10px color-mix(in srgb,var(--v1-logo-ink) 68%,transparent),0 0 var(--space-7) color-mix(in srgb,var(--reward-gold) 52%,var(--bg-surface));}
 .reward-gift-card[data-side=right] .reward-gift-face {align-items:flex-end;text-align:end;}
 .reward-gift-card[data-side=right] .reward-card-head,.reward-gift-card[data-side=right] .reward-card-price {align-items:flex-end;text-align:end;}
 .reward-gift-face::before,.reward-gift-face::after {content:'';position:absolute;right:-12%;top:-35%;width:58%;aspect-ratio:1;border-radius:50%;border:var(--space-4) solid color-mix(in srgb,var(--bg-surface) 18%,transparent);z-index:-1;}
 .reward-gift-face::after {right:9%;top:auto;bottom:-63%;}
-.reward-gift-card[data-selected=true] .reward-gift-face {border-color:color-mix(in srgb,var(--reward-gold) 78%,var(--bg-surface));box-shadow:0 32px 54px -10px color-mix(in srgb,var(--v1-logo-ink) 68%,transparent),0 0 var(--space-7) color-mix(in srgb,var(--reward-gold) 52%,var(--bg-surface));}
-.reward-card-head {display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1);max-width:100%;}
-.reward-gift-face .reward-card-value {font:var(--font-extrabold) clamp(var(--text-xl),2.7vw,var(--text-3xl))/1 var(--font-heading);letter-spacing:var(--tracking-tight);color:var(--gift-on);overflow-wrap:anywhere;}
-.reward-card-save {display:inline-flex;align-items:center;padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--gift-save-bg,var(--reward-gold));color:var(--gift-save-ink,var(--reward-ink));font:var(--font-bold) var(--text-kicker)/var(--leading-snug) var(--font-body);letter-spacing:0.01em;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--v1-logo-ink) 24%,transparent);}
-.reward-card-price {display:flex;flex-direction:column;align-items:flex-start;gap:0;color:var(--gift-on);text-align:start;overflow-wrap:anywhere;}
-.reward-card-price-label {font:var(--font-medium) var(--text-kicker)/var(--leading-snug) var(--font-body);opacity:.88;}
-.reward-card-price-num {font:var(--font-bold) clamp(var(--text-sm),1.1vw,var(--text-md))/var(--leading-tight) var(--font-heading);color:var(--gift-on);}
-.reward-gift-face .reward-card-brand {display:inline-flex;align-items:center;gap:var(--space-1);font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-body);opacity:.9;}
+.reward-card-head {display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-1-5);max-width:100%;}
+.reward-gift-face .reward-card-value {font:var(--font-extrabold) clamp(var(--text-xl),2.5vw,var(--text-3xl))/1.05 var(--font-heading);font-variant-numeric:tabular-nums;letter-spacing:var(--tracking-tight);color:var(--gift-on);overflow-wrap:anywhere;}
+.reward-card-save {display:inline-flex;align-items:center;padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);background:var(--gift-save-bg,var(--reward-gold));color:var(--gift-save-ink,var(--reward-ink));font:var(--font-bold) var(--text-xs)/var(--leading-snug) var(--font-body);font-variant-numeric:tabular-nums;letter-spacing:0.01em;white-space:nowrap;box-shadow:0 2px 6px color-mix(in srgb,var(--v1-logo-ink) 24%,transparent);}
+.reward-card-price {display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-0-5);color:var(--gift-on);text-align:start;overflow-wrap:anywhere;}
+.reward-card-price-label {font:var(--font-medium) var(--text-xs)/var(--leading-snug) var(--font-body);opacity:.9;}
+.reward-card-price-num {font:var(--font-bold) clamp(var(--text-sm),1.15vw,var(--text-md))/var(--leading-tight) var(--font-heading);font-variant-numeric:tabular-nums;color:var(--gift-on);}
+.reward-gift-card[data-selected=true] .reward-card-price-num {font-size:clamp(var(--text-base),1.3vw,var(--text-lg));}
+.reward-gift-face .reward-card-brand {display:inline-flex;align-items:center;gap:var(--space-1);font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-body);opacity:.92;}
 .reward-gift-placeholder {min-height:11rem;display:grid;place-items:center;}
 .reward-gift-placeholder span {display:flex;align-items:center;gap:var(--space-3);color:var(--text-on-brand);border:1px dashed var(--reward-gold);padding:var(--space-6);border-radius:var(--radius-md);background:color-mix(in srgb,var(--reward-red) 82%,var(--bg-surface));font-weight:var(--font-bold);}
 .reward-gift-card:disabled {cursor:default;opacity:.75;}
@@ -291,30 +296,30 @@ onBeforeUnmount(()=>{
 @media(min-width:1001px) {
   /* Keep stage height compact & unchanged while the +20% spotlight card
      soars boldly above the top rim in 3D and the 5-card rainbow arc sweeps corner-to-corner. */
-  .reward-stage:has(.reward-fan) {margin-block-start:clamp(7rem,9vw,10rem);}
+  .reward-stage:has(.reward-fan) {margin-block-start:clamp(6.5rem,8.5vw,9.5rem);}
   /* The floating spotlight occupies the upper rail; keep the heading and
      exact-plan CTA outside that overlapping stack. */
-  .reward-gift:has(.reward-fan) .reward-gift-heading {order:1;}
-  .reward-fan {--fan-step:47%;--fan-arc:16px;--fan-tilt-step:10deg;min-height:10.5rem;margin-block-start:calc(-1 * var(--space-5));}
-  .reward-gift-card {top:34%;width:clamp(11rem,33.5%,23rem);}
-  .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(0,calc(-1 * (var(--space-12) + var(--space-8)))) scale(1.34);}
+  .reward-gift:has(.reward-fan) .reward-gift-heading {order:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;}
+  .reward-gift:has(.reward-fan) .reward-gift-copy {grid-column:2;justify-items:center;text-align:center;max-width:22rem;gap:var(--space-0-5);}
+  .reward-gift:has(.reward-fan) .reward-buy-link {grid-column:3;justify-self:end;}
+  .reward-fan {--fan-step:56%;--fan-arc:13px;--fan-tilt-step:9deg;min-height:10.5rem;margin-block-start:calc(-1 * var(--space-6));}
+  .reward-gift-card {top:45%;width:clamp(10.5rem,30.5%,20.5rem);}
+  .reward-gift-card[data-selected=true] {transform:translate(-50%,-50%) translate(0,calc(-1 * (var(--space-12) + var(--space-6)))) scale(1.26);}
 }
 @media(max-width:1000px) {
-  .reward-title {font-size:var(--text-xl);}
   .reward-stage {grid-template-columns:minmax(0,.84fr) minmax(0,1.16fr);padding:var(--space-4) var(--space-5);gap:var(--space-5);}
   .reward-voucher {padding-inline-end:0;border-inline-end:0;}
   .reward-stage .reward-voucher-copy {padding:var(--space-3);}
-  .reward-fan {--fan-step:42%;--fan-arc:14px;--fan-tilt-step:9deg;min-height:11rem;}
-  .reward-gift-card {width:clamp(8.5rem,38%,13rem);}
-  .reward-gift-card[data-selected=true] {width:clamp(10.5rem,42%,13rem);}
+  .reward-fan {--fan-step:42%;--fan-arc:13px;--fan-tilt-step:8.5deg;min-height:11rem;}
+  .reward-gift-card {width:clamp(8.5rem,36%,13rem);}
+  .reward-gift-card[data-selected=true] {width:clamp(10.5rem,40%,13rem);}
   .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-2) var(--space-3);gap:var(--space-0-5);}
 }
 @media(max-width:767px) {
   .reward-stage {grid-template-columns:minmax(0,1fr);padding:var(--space-4);gap:var(--space-4);}
-  .reward-title {font-size:var(--text-xl);}
   .reward-voucher,.reward-gift {gap:var(--space-2);}
   .reward-voucher-heading .reward-title {text-wrap:pretty;}
-  .reward-voucher-heading .reward-all {font-size:var(--text-xs);gap:var(--space-1);}
+  .reward-voucher-heading .reward-all {font-size:var(--text-sm);gap:var(--space-1);}
   .reward-voucher-heading .reward-all-label {display:none;}
   .reward-voucher-heading .reward-all-short {display:inline;}
   .reward-foil {grid-template-columns:minmax(0,.72fr) minmax(0,1.68fr);min-height:0;transform:none;margin-inline:0;}

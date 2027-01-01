@@ -170,7 +170,7 @@ const filters = [{value:'new',label:'Tin mới'},{value:'hot',label:'Được qu
 <template>
   <div class="connect-board" :data-signal="signal">
     <header class="connect-intro">
-      <p class="connect-brand">DOP Connect</p>
+      <p class="connect-brand dop-kicker">DOP Connect</p>
       <h2 id="community-board-heading">Bàn bên đang <span class="connect-heading-phrase">rao gì?</span></h2>
       <p class="connect-description">Rao vặt nội bộ: mua bán, cho tặng, tìm đồ. Một tin đăng lên, cả văn phòng bắt được sóng.</p>
       <div class="connect-actions">
@@ -254,7 +254,7 @@ const filters = [{value:'new',label:'Tin mới'},{value:'hot',label:'Được qu
   isolation:isolate;
 }
 .connect-intro {display:flex;flex-direction:column;gap:var(--space-4);align-items:start;min-width:0;position:relative;z-index:2;}
-.connect-brand {margin:0;color:var(--connect-light);font:var(--font-bold) var(--text-kicker)/var(--leading-normal) var(--font-body);letter-spacing:var(--tracking-kicker);text-transform:uppercase;}
+.connect-brand {--kicker-accent:var(--accent);--kicker-ink:var(--connect-light);}
 .connect-intro h2 {margin:0;color:var(--text-on-brand);font:var(--font-bold) var(--text-2xl)/var(--leading-snug) var(--font-heading);letter-spacing:var(--tracking-tight);}
 .connect-heading-phrase {display:inline-block;white-space:nowrap;}
 .connect-description {max-width:38ch;margin:0;color:var(--connect-light);font-size:var(--text-base);}
