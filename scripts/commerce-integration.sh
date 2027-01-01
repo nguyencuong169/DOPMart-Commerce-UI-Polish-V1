@@ -205,5 +205,7 @@ if [[ "${DOP_V1_JOURNEY_QA:-}" == 1 ]]; then
     timeout 300 ../../node_modules/.bin/playwright test -c playwright.guest.config.ts guest-checkout.live.spec.ts)
   echo "Running Gift concept settings browser journey"
   timeout 120 node tests/storefront-settings.browser.mjs
+  echo "Running real Gift purchase, claim, checkout and refund browser journey"
+  timeout 180 node tests/prepaid-gift.browser.mjs
   stop_api
 fi

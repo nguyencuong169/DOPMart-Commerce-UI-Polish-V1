@@ -1,6 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
-import { publishDashboardChanges } from './notification-events';
+import { publishCustomerCommerce, publishDashboardChanges } from './notification-events';
 import { planPrepaid } from './prepaid-domain';
 
 export function prepaidReviewRequired() {
@@ -22,15 +22,19 @@ export async function debitPrepaid(tx:Prisma.TransactionClient,ownerCustomerId:s
     if(changed.count!==1)throw prepaidReviewRequired();
     await tx.prepaidEntry.create({data:{cardId:d.cardId,orderId,kind:'DEBIT',amount:-d.amount}});
   }
-  if(debits.length)await publishDashboardChanges(tx,"prepaid");
+  if(debits.length){
+    await publishCustomerCommerce(tx,ownerCustomerId,"prepaid");
+    await publishDashboardChanges(tx,"prepaid");
+  }
 }
 
 export async function refundPrepaid(tx:Prisma.TransactionClient,orderId:string,prepaidAmount:number){
   if(!prepaidAmount)return;
   const debits=await tx.prepaidEntry.findMany({where:{orderId,kind:'DEBIT'},orderBy:{cardId:'asc'},
-    select:{cardId:true,amount:true,card:{select:{balance:true,faceValue:true}}}});
+    select:{cardId:true,amount:true,card:{select:{balance:true,faceValue:true,ownerCustomerId:true}}}});
   const guard=()=>new ConflictException('Không thể đối chiếu khoản trả trước của đơn. Chưa hủy đơn.');
   if(debits.reduce((sum,d)=>sum-d.amount,0)!==prepaidAmount)throw guard();
+  const restoredAccounts=new Set<string>();
   let restored = false;
   for(const d of debits){
     const amount=-d.amount;
@@ -41,7 +45,11 @@ export async function refundPrepaid(tx:Prisma.TransactionClient,orderId:string,p
     const changed=await tx.prepaidCard.updateMany({where:{id:d.cardId,balance:d.card.balance},
       data:{balance:{increment:amount}}});
     if(changed.count!==1)throw guard();
+    if(d.card.ownerCustomerId)restoredAccounts.add(d.card.ownerCustomerId);
     restored = true;
   }
-  if(restored)await publishDashboardChanges(tx,"prepaid");
+  if(restored){
+    for(const owner of restoredAccounts)await publishCustomerCommerce(tx,owner,"prepaid");
+    await publishDashboardChanges(tx,"prepaid");
+  }
 }

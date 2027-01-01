@@ -200,6 +200,19 @@ function completed(text: string) {
   showToast(text, 'neon');
 }
 
+// A successful HTTP status alone is not proof that this exact financial
+// request was settled. Both the mutation and authoritative readback must
+// identify the immutable purchase snapshot before releasing the payment lock.
+function samePurchase(value: Purchase | null | undefined, row: Purchase) {
+  return !!value && value.id === row.id && value.planId === row.planId &&
+    value.faceValue === row.faceValue && value.price === row.price && value.mode === row.mode &&
+    (!value.buyerCustomerId || !row.buyerCustomerId || value.buyerCustomerId === row.buyerCustomerId);
+}
+function confirmedPayment(value: Purchase, row: Purchase) {
+  return samePurchase(value, row) && value.status === 'CONFIRMED' &&
+    typeof value.confirmedAt === 'string' && Number.isFinite(Date.parse(value.confirmedAt)) &&
+    typeof value.paymentReference === 'string' && /^[A-Z0-9][A-Z0-9/._-]{2,79}$/.test(value.paymentReference);
+}
 async function reconcilePurchase(row: Purchase) {
   if (reconciling.value) return;
   reconciling.value = true;
@@ -207,7 +220,8 @@ async function reconcilePurchase(row: Purchase) {
   modalError.value = 'Chưa xác định được kết quả. Chỉ kiểm tra trạng thái, không gửi lại xác nhận.';
   try {
     const fresh = await adminRequest<Purchase>(endpoint('purchases', row.id));
-    if (fresh.status === 'CONFIRMED') {
+    if (!samePurchase(fresh, row)) return;
+    if (confirmedPayment(fresh, row)) {
       completed(fresh.paymentReference === editing.paymentReference.trim().toUpperCase()
         ? 'Đã xác nhận tiền và phát hành thẻ.' : 'Yêu cầu này đã được xác nhận. Kiểm tra lại tham chiếu trong sổ.');
       await reload();
@@ -223,7 +237,7 @@ async function reconcilePurchase(row: Purchase) {
 
 async function handleConfirm() {
   const action = modal.value;
-  if (!action || !writable.value || rebuildPending.value || reconciling.value) return;
+  if (!action || !writable.value || busy.value || rebuildPending.value || reconciling.value) return;
   modalError.value = '';
   let requestPath: string, method = 'POST', payload: object, success: string;
   if (action.kind==='control'){
@@ -259,7 +273,12 @@ async function handleConfirm() {
   }
   busy.value = true;
   try {
-    await adminRequest(requestPath, method, payload);
+    const result = await adminRequest<Purchase>(requestPath, method, payload);
+    if (action.kind === 'payment' && (!confirmedPayment(result, action.row) ||
+      result.paymentReference !== editing.paymentReference.trim().toUpperCase())) {
+      await reconcilePurchase(action.row);
+      return;
+    }
     completed(success);
     if (action.kind === 'plan') await selectSection('plans', true);
     else await reload();

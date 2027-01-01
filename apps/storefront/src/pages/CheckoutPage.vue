@@ -71,7 +71,7 @@ import { isCheckoutQuote, isCheckoutReceipt } from "../utils/checkoutResponse";
 
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
-const reserveRecoveryLabels = ['Đang kiểm tra…', 'Kiểm tra lại'];
+const reserveRecoveryLabels = ['Đang kiểm tra…', 'Kiểm tra lại', 'Kiểm tra đơn hàng'];
 const reserveAddressReloadLabels = ['Đang tải địa chỉ…', 'Tải lại địa chỉ đã lưu'];
 const reserveVoucherApplyLabels = ['Đang kiểm tra…', 'Áp dụng'];
 const reserveSellerVoucherLabels = ['Đang kiểm tra voucher gian hàng…', 'Kiểm tra voucher gian hàng'];
@@ -230,6 +230,7 @@ const voucherRejected = ref(false);
 const linePricesUnverified = computed(() =>
   !v2 && !!serverQuote.value && serverQuote.value.subtotal !== totals.value.subtotal,
 );
+const giftRefreshPending = ref(false);
 const quoteBusy = ref(false),
   quoteFailure = ref(""),
   failure = ref(""),
@@ -317,6 +318,11 @@ const previousPayment = ref<{ due: number; prepaid: number } | null>(null);
 const priceReviewNotice = ref<HTMLElement | null>(null);
 const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
 const recoveryKey = ref("");
+// A committed-but-unacknowledged purchase may already have emptied the
+// basket. Do not replace its recovery action with an ordinary empty state.
+const emptyPendingRecovery = computed(() => !v2 && !selected.value.length &&
+  (!!checkoutDraft.attempt || (recovery.value === "retry" && !!recoveryKey.value)));
+
 let recoveryEpoch = 0;
 let needsReconciliation = false;
 let checkoutAlive = true;
@@ -364,12 +370,16 @@ async function reconcileCheckout(force = needsReconciliation || !!checkoutDraft.
   try {
     await reloadRemoteCart();
     if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
+    // Keep the opaque marker until the order route is committed. An immediate
+    // reload during reconciliation must still be able to find the exact receipt.
+    await router.replace({name: "orders", query: {order: existing.id, ...(existing.status === "cancelled" ? {recovered: "1"} : {created: "1"})}});
+    if (owner !== customer.checkoutOwner.value || router.currentRoute.value.name !== "orders" ||
+        router.currentRoute.value.query.order !== existing.id) return;
     needsReconciliation = false;
     finishCheckout(owner, key);
-    clearCheckoutDraft();
+    if (!checkoutDraft.attempt || checkoutDraft.attempt.key === key) clearCheckoutDraft();
     checkoutState.coupon = null;
     voucherWalletChanged();
-    await router.replace({name: "orders", query: {order: existing.id, ...(existing.status === "cancelled" ? {recovered: "1"} : {created: "1"})}});
   } catch { if (epoch === recoveryEpoch && owner === customer.checkoutOwner.value) recovery.value = "failed"; }
 }
 if (!v2) watch(customer.connected, () => reconcileCheckout(), {immediate: true});
@@ -380,6 +390,7 @@ const canOrder = computed(
     personalCartStatus.value === "ready" &&
     retryAllowed.value &&
     !voucherDirty.value &&
+    !giftRefreshPending.value &&
     !quoteFailure.value &&
     selected.value.length > 0 &&
     !reviewRequired.value &&
@@ -459,11 +470,21 @@ async function retrySavedAddresses() {
 void loadSavedAddresses();
 let quoteAbort: AbortController | null = null;
 let refreshingQuoteCart = false;
+type PendingQuoteRead = { code: string; sellers: Record<string,string>; intent: QuoteIntent; signature: string; choice: string; owner: string | null };
+const giftQuoteChoice = () => JSON.stringify([usePrepaid.value, voucherMode.value, normalizeVoucher(voucher.value),
+  Object.entries(typedSellerVouchers.value).sort(([a],[b])=>a.localeCompare(b))]);
+let activeQuoteRead: PendingQuoteRead | null = null;
+let pendingGiftRead: PendingQuoteRead | null = null;
+let giftRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+let giftRefreshOwner: string | null = null;
+let giftReviewAnchor: { owner: string; signature: string; choice: string; due: number; prepaid: number } | null = null;
+
 function invalidateQuote() {
   quoteSequence++;
   quoteAbort?.abort();
   quoteAbort = null;
   activeQuoteKey = "";
+  activeQuoteRead = null;
   serverQuote.value = null;
   quoteBusy.value = false;
   quoteIntent.value = null;
@@ -489,7 +510,9 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     refreshingQuoteCart ||
     !selected.value.length ||
     reviewRequired.value ||
-    submitting.value
+    submitting.value ||
+    (!v2 && giftRefreshPending.value && (checkoutDraft.attempt || needsReconciliation ||
+      recovery.value === "checking" || recovery.value === "failed"))
   )
     return;
   const prepaid = supportsPrepaid ? usePrepaid.value : undefined;
@@ -499,6 +522,11 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   const controller = new AbortController();
   quoteAbort = controller;
   activeQuoteKey = key;
+  activeQuoteRead = { code: requestedCode, sellers: { ...sellerVoucherCodes }, intent, signature: signature.value, choice: giftQuoteChoice(), owner: customer.checkoutOwner.value };
+  if (!v2 && giftRefreshPending.value && giftRefreshOwner === customer.checkoutOwner.value) {
+    giftRefreshPending.value = false;
+    pendingGiftRead = null;
+  }
   const seq = ++quoteSequence;
   const ids = selected.value.map((i) => i.id);
   serverQuote.value = null;
@@ -549,6 +577,15 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       serverQuote.value = result;
       lastConfirmedQuote.value = { signature: signature.value, quote: result };
       prepaidOffer.value = reviewedPrepaid ?? undefined;
+      if (!v2 && giftReviewAnchor) {
+        const anchor = giftReviewAnchor;
+        giftReviewAnchor = null;
+        if (anchor.owner === customer.checkoutOwner.value && anchor.signature === signature.value &&
+            anchor.choice === giftQuoteChoice() &&
+            (anchor.due !== (result.amountDue ?? result.total) || anchor.prepaid !== (reviewedPrepaid?.applied ?? 0))) {
+          previousPayment.value ??= { due: anchor.due, prepaid: anchor.prepaid };
+        }
+      }
       if (acceptsDopVoucher.value) {
         appliedCode.value = result.appliedVoucherCode ?? code;
         reflectingQuote = true;
@@ -589,6 +626,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       quoteBusy.value = false;
       quoteIntent.value = null;
       activeQuoteKey = "";
+      activeQuoteRead = null;
       if(!v2&&!defaultGiftConsidered&&serverQuote.value&&prepaidOffer.value&&customer.checkoutOwner.value){
         // Only a fresh authoritative quote may choose the initial tender.
         defaultGiftConsidered=true;
@@ -601,12 +639,70 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     }
   }
 }
+// Account-scoped Gift invalidation. It is a read-only signal, never an
+// authorization to submit/retry a purchase. Reuse the existing quote sequence,
+// cancel an older read and reconcile an uncertain checkout before quoting again.
+function queueGiftRefresh() {
+  const owner = customer.checkoutOwner.value;
+  if (v2 || !supportsPrepaid || !checkoutAlive || !owner || !customer.connected.value) return;
+  if (giftRefreshOwner !== owner) {
+    giftReviewAnchor = null;
+    pendingGiftRead = null;
+  }
+  giftRefreshOwner = owner;
+  const stableRead = !activeQuoteRead || ["refresh", "total"].includes(activeQuoteRead.intent.kind);
+  const before = serverQuote.value ??
+    (stableRead && lastConfirmedQuote.value?.signature === signature.value ? lastConfirmedQuote.value.quote : null);
+  if (!giftReviewAnchor && before) {
+    giftReviewAnchor = { owner, signature: signature.value, choice: giftQuoteChoice(),
+      due: before.amountDue ?? before.total, prepaid: before.prepaid?.applied ?? 0 };
+  }
+  if (activeQuoteRead) pendingGiftRead = activeQuoteRead;
+  giftRefreshPending.value = true;
+  prepaidOffer.value = undefined;
+  lastConfirmedQuote.value = null;
+  invalidateQuote();
+  scheduleGiftRefresh();
+}
+function scheduleGiftRefresh() {
+  if (v2 || !giftRefreshPending.value || giftRefreshTimer || !checkoutAlive) return;
+  giftRefreshTimer = setTimeout(() => {
+    giftRefreshTimer = undefined;
+    void drainGiftRefresh();
+  }, 0);
+}
+async function drainGiftRefresh() {
+  const owner = customer.checkoutOwner.value;
+  if (!giftRefreshPending.value || !checkoutAlive || !owner || giftRefreshOwner !== owner ||
+      !customer.connected.value || !online.value || reconnecting.value || submitting.value ||
+      customer.busy.value || recovery.value === "checking" || recovery.value === "failed" ||
+      personalCartStatus.value !== "ready" || reviewRequired.value || !selected.value.length) return;
+  // An event must not race the existing order recovery (including a user
+  // reloading immediately after loss of the write response). The existing
+  // reconnect/explicit recovery owns that key; its successful read or a
+  // definitive rejection releases the pending Gift refresh.
+  if (checkoutDraft.attempt || needsReconciliation) return;
+  const saved = pendingGiftRead;
+  // A voucher form deliberately left unsubmitted is not applied by an event.
+  // If the event interrupted a user-started read, repeat only that read.
+  if (saved && saved.owner === owner && saved.signature === signature.value && saved.choice === giftQuoteChoice()) {
+    await preview(saved.code, saved.sellers, saved.intent);
+  } else if (!voucherDirty.value) {
+    await preview();
+  }
+}
+
 let connectivityEpoch = 0;
 let connectionRecoveryPending = false;
 async function restoreConnection() {
   const epoch = ++connectivityEpoch;
+  if (!online.value) {
+    if (!v2) queueGiftRefresh();
+    invalidateQuote();
+    reconnecting.value = false;
+    return;
+  }
   invalidateQuote();
-  if (!online.value) { reconnecting.value = false; return; }
   if (submitting.value) { connectionRecoveryPending = true; return; }
   connectionRecoveryPending = false;
   reconnecting.value = true;
@@ -627,8 +723,40 @@ async function restoreConnection() {
   if (!voucherDirty.value) await preview();
 }
 if (!v2) watch(online, () => { void restoreConnection(); }, {flush:"sync"});
+if (!v2) {
+  const stopGiftEvents = customer.subscribeCustomerCommerce(kind => {
+    if (kind === "customer-prepaid" ||
+        (kind === "customer-resync" && (serverQuote.value || quoteBusy.value || prepaidOffer.value || giftRefreshPending.value)))
+      queueGiftRefresh();
+  });
+  watch([online, reconnecting, personalCartStatus, reviewRequired, submitting, customer.busy, recovery, voucherDirty,
+    giftRefreshPending], scheduleGiftRefresh);
+  watch(customer.checkoutOwner, (owner, previous) => {
+    if (owner === previous) return;
+    clearTimeout(giftRefreshTimer);
+    giftRefreshTimer = undefined;
+    giftRefreshOwner = null;
+    giftRefreshPending.value = false;
+    pendingGiftRead = null;
+    giftReviewAnchor = null;
+    if (previous) {
+      prepaidOffer.value = undefined;
+      lastConfirmedQuote.value = null;
+      previousPayment.value = null;
+      invalidateQuote();
+    }
+  }, { flush: "sync" });
+  onUnmounted(() => {
+    stopGiftEvents();
+    clearTimeout(giftRefreshTimer);
+    giftRefreshPending.value = false;
+    pendingGiftRead = null;
+    giftReviewAnchor = null;
+  });
+}
 function selectPrepaid(enabled: boolean) {
   if (!online.value || reconnecting.value || !supportsPrepaid || submitting.value || quoteBusy.value || checkoutDraft.attempt || enabled === usePrepaid.value) return;
+  giftReviewAnchor = null;
   usePrepaid.value = enabled;
   checkoutDraft.usePrepaid = enabled;
   // Selecting Gift replaces voucher selection, rather than adding a second discount.
@@ -973,13 +1101,13 @@ async function submit() {
         <CircleAlert :size="18" aria-hidden="true" />
         <span><strong>Chưa tìm thấy đơn trước.</strong> Hãy kiểm tra thông tin và tổng tiền trước khi xác nhận lại.</span>
       </p>
-      <section v-if="recovery === 'checking' || recovery === 'failed'" class="purchase-panel checkout-v1-recovery">
+      <section v-if="recovery === 'checking' || recovery === 'failed' || emptyPendingRecovery" class="purchase-panel checkout-v1-recovery">
         <div role="status">
-          <strong>{{ recovery === 'checking' ? 'Đang kiểm tra giao dịch trước…' : 'Chưa kiểm tra được giao dịch trước' }}</strong>
+          <strong>{{ recovery === 'checking' || (emptyPendingRecovery && submitting) ? 'Đang kiểm tra giao dịch trước…' : 'Chưa kiểm tra được giao dịch trước' }}</strong>
           <p v-if="recovery === 'failed'">Hãy kiểm tra lại để tránh đặt trùng.</p>
         </div>
         <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
-          :label="recovery==='checking'?'Đang kiểm tra…':'Kiểm tra lại'" :reserve-labels="reserveRecoveryLabels" :phase="recovery==='checking'?'checking':'recovery'" :disabled="!online || reconnecting" @click="reconcileCheckout()"/>
+          :label="recovery==='checking'||submitting?'Đang kiểm tra…':emptyPendingRecovery&&recovery!=='failed'?'Kiểm tra đơn hàng':'Kiểm tra lại'" :reserve-labels="reserveRecoveryLabels" :phase="recovery==='checking'||submitting?'checking':'recovery'" :disabled="!online || reconnecting || submitting" @click="reconcileCheckout(true)"/>
         <button v-else-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout()">Kiểm tra lại</button>
       </section>
       <CartReadNotice v-else-if="personalCartStatus !== 'ready'"

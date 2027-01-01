@@ -137,20 +137,23 @@ try {
   const initialSummary=(await ok(admin,adminPrefix)).summary;
   const body={planId:plan.id,mode:'self',key:randomUUID()};
   await status(400,buyer.token,prefix+'/purchases','POST',{...body,price:1});
-  const [managerStream,floorStream,buyerStream]=await Promise.all([
-    observe('/admin',admin),observe('/admin',floor),observe('/commerce',buyer.token),
+  const [managerStream,floorStream,buyerStream,rivalStream]=await Promise.all([
+    observe('/admin',admin),observe('/admin',floor),observe('/commerce',buyer.token),observe('/commerce',rival.token),
   ]);
   await managerStream.until('dashboard-resync',1);
   await wait(80);
   const beforeStreams=[managerStream.count('sync'),floorStream.count('sync'),buyerStream.count('sync')];
   const beforePrepaid=managerStream.count('dashboard-prepaid');
+  const beforeBuyerGift=buyerStream.count('customer-prepaid'), beforeRivalGift=rivalStream.count('customer-prepaid');
   const firsts=await Promise.all([ok(buyer.token,prefix+'/purchases','POST',body),ok(buyer.token,prefix+'/purchases','POST',body)]);
   await Promise.all([managerStream.until('sync',beforeStreams[0]+1),buyerStream.until('sync',beforeStreams[2]+1),
-    managerStream.until('dashboard-prepaid',beforePrepaid+1)]);
+    managerStream.until('dashboard-prepaid',beforePrepaid+1),buyerStream.until('customer-prepaid',beforeBuyerGift+1)]);
   await wait(120);
   assert.equal(floorStream.count('sync'),beforeStreams[1],'floor staff get no prepaid request event');
   assert.equal(floorStream.count('dashboard-prepaid'),0);
-  for(const stream of [managerStream,floorStream,buyerStream])stream.close();
+  assert.equal(buyerStream.count('customer-prepaid'),beforeBuyerGift+1,'same-key request emits one scoped Gift invalidation');
+  assert.equal(rivalStream.count('customer-prepaid'),beforeRivalGift,'unrelated customer receives no Gift invalidation');
+  for(const stream of [managerStream,floorStream,buyerStream,rivalStream])stream.close();
 
   const self=firsts[0];
   assert.equal(firsts[1].id,self.id);

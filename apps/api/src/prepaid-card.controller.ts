@@ -85,6 +85,9 @@ async function notifyCard(tx: Prisma.TransactionClient, customerId: string, titl
   target: 'purchase' | 'card', id: string) {
   await tx.customerNotification.create({data:{customerId,kind:'prepaid',title,body,href:prepaidHref(target,id)}});
   await publishCustomerInbox(tx,[customerId]);
+  // Notify the account's active commerce views in the same transaction.
+  // Inbox content is not a source of truth for spendable credit.
+  await publishCustomerCommerce(tx,customerId,'prepaid');
 }
 
 async function notifyPurchaseRequested(tx: Prisma.TransactionClient, purchase: Purchase) {
