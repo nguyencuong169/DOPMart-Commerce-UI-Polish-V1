@@ -98,6 +98,15 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
       const editor = page.getByRole('dialog', { name: 'Sửa sản phẩm' });
       const name = editor.getByRole('textbox', { name: 'Tên sản phẩm' });
       await expect(name).toBeFocused();
+      if(version==='v1'){
+        await expect(editor).toHaveClass(/dop-responsive-form-sheet/);
+        await expect(editor).toHaveAttribute('data-sheet-placement','side');
+        expect(await editor.evaluate(el=>el.matches(':modal'))).toBe(true);
+        expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+        await expect(editor).not.toHaveAttribute('data-sheet-preparing',/./);
+        await expect(editor).not.toHaveAttribute('data-sheet-motion',/./);
+      }
+      if(version==='v1'&&width===1440&&process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/seller-product-1440.png',animations:'disabled'});
       const after = await row.boundingBox();
       expect(before).not.toBeNull();
       expect(after).not.toBeNull();
@@ -206,6 +215,33 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     expect(writes).toHaveLength(1);
   });
 
+  test('V1 shared stock editor preserves a draft when desktop changes to mobile and back', async({page})=>{
+    test.skip(version!=='v1');
+    const writes=await sellerFixture(page);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.setViewportSize({width:1440,height:900});await page.goto(sellerUrl());
+    const row=page.locator('.seller-product-row').filter({has:page.getByText(product.name,{exact:true})});
+    await row.getByRole('button',{name:'Điều chỉnh tồn',exact:true}).click();
+    const sheet=page.locator('dialog.dop-responsive-form-sheet[open]');
+    await expect(sheet).toHaveCount(1);
+    await sheet.getByLabel('Số lượng thay đổi').fill('3');
+    await sheet.getByLabel('Lý do').fill('Nhập thêm khi đổi kích thước');
+    for(const width of [390,1440]){
+      await page.setViewportSize({width,height:900});
+      await expect(sheet).toHaveCount(1);
+      await expect(sheet.getByLabel('Số lượng thay đổi')).toHaveValue('3');
+      await expect(sheet.getByLabel('Lý do')).toHaveValue('Nhập thêm khi đổi kích thước');
+      await expect(sheet).toHaveAttribute('data-sheet-placement',width<768?'responsive':'side');
+      expect(await sheet.evaluate(el=>el.matches(':modal'))).toBe(true);
+      expect(writes).toHaveLength(0);
+    }
+    await sheet.getByRole('button',{name:'Xác nhận cập nhật tồn'}).click();
+    await expect(sheet).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+    await expect(row).toContainText('9 khả dụng');
+    expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+  });
+
   test('desktop stock writes once; tab preference never overrides an order link', async ({ page }, info) => {
     test.skip((info.project.use.viewport?.width ?? 1440) < 1024, 'Desktop interaction');
     const writes = await sellerFixture(page);
@@ -213,6 +249,14 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     const row = page.locator('.seller-product-row').filter({ has: page.getByText(product.name, { exact: true }) });
     await row.getByRole('button', { name: 'Điều chỉnh tồn', exact: true }).click();
     const stock = page.getByRole('dialog', { name: 'Điều chỉnh tồn' });
+    await expect(stock).toBeVisible();
+    if(version==='v1'){
+      await expect(stock).toHaveClass(/dop-responsive-form-sheet/);
+      await expect(stock).toHaveAttribute('data-sheet-placement','side');
+      await expect(stock).not.toHaveAttribute('data-sheet-preparing',/./);
+      await expect(stock).not.toHaveAttribute('data-sheet-motion',/./);
+    }
+    if(version==='v1'&&process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/seller-stock-1440.png',animations:'disabled'});
     await stock.getByLabel('Số lượng thay đổi').fill('3');
     await stock.getByLabel('Lý do').fill('Nhập thêm');
     await stock.getByRole('button', { name: 'Xác nhận cập nhật tồn' }).click();

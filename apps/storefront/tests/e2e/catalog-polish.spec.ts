@@ -94,13 +94,18 @@ test('one modal filter works on mobile and desktop', async ({ page }) => {
   const toggle = page.locator('.v1-catalog-filter-toggle');
   const panel = page.locator('#catalog-filter-panel');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await expect(panel).not.toHaveAttribute('role', 'dialog');
+  await expect(panel).toBeHidden();
 
   await toggle.click();
   const dialog = page.getByRole('dialog', { name: 'Bộ lọc' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
+  await expect(dialog).toHaveClass(/dop-responsive-form-sheet/);
+  await expect(dialog).toHaveAttribute('data-sheet-placement','center');
   await expect(page.getByRole('button', { name: 'Đóng bộ lọc' })).toBeFocused();
+  await expect(dialog).not.toHaveAttribute('data-sheet-preparing',/./);
+  await expect(dialog).not.toHaveAttribute('data-sheet-motion',/./);
+  if(process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/catalog-390.png',animations:'disabled'});
 
   // Tab never leaves the dialog, in either direction.
   for (let step = 0; step < 14; step++) {
@@ -113,8 +118,10 @@ test('one modal filter works on mobile and desktop', async ({ page }) => {
   }
 
   // The page behind is hidden from keyboard and screen readers and cannot scroll.
-  expect(await page.evaluate(() => document.querySelector('.site-header')!.closest('[inert]') !== null)).toBe(true);
-  expect(await cards(page).first().evaluate(card => card.closest('[inert]') !== null)).toBe(true);
+  await expect(panel).toHaveJSProperty('open',true);
+  expect(await panel.evaluate(el=>el.matches(':modal'))).toBe(true);
+  await page.evaluate(()=>document.querySelector<HTMLElement>('.site-header a')?.focus());
+  expect(await panel.evaluate(el=>el.contains(document.activeElement))).toBe(true);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
 
   // Escape closes an open select first, then the sheet, and focus returns to the opener.
@@ -122,7 +129,7 @@ test('one modal filter works on mobile and desktop', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(panel).not.toHaveClass(/mobile-open/);
+  await expect(panel).toBeHidden();
   await expect(toggle).toBeFocused();
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(await page.evaluate(() => document.querySelectorAll('[inert]').length)).toBeLessThan(5);
@@ -134,6 +141,19 @@ test('one modal filter works on mobile and desktop', async ({ page }) => {
   await toggle.click();
   await expect(panel).toHaveAttribute('role', 'dialog');
   await expect(panel).toHaveAttribute('aria-modal', 'true');
+  await expect(panel).not.toHaveAttribute('data-sheet-preparing',/./);
+  await expect(panel).not.toHaveAttribute('data-sheet-motion',/./);
+  if(process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/catalog-1280.png',animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate(el=>el.matches(':modal'))).toBe(true);
+  await page.setViewportSize({width:1280,height:900});
+  await expect(panel).toBeVisible();
+  expect(await panel.evaluate(el=>el.matches(':modal'))).toBe(true);
+  await page.mouse.click(8,8);
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
+  expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
 });
 
 test('empty results name their cause and each recovery button changes only what it says', async ({ page }) => {

@@ -128,6 +128,62 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       expect(writes).toBe(0);
     });
 
+    test('V1 extra denomination picker uses the common safe editor lifecycle', async ({page}, info) => {
+      test.skip(design!=='v1');
+      await setup(page);
+      let writes=0;
+      await page.route('**/api/**',route=>{
+        const path=new URL(route.request().url()).pathname;
+        if(route.request().method()==='POST')writes++;
+        const json=path.endsWith('/prepaid/plans')?[{id:'plan-750',name:'Thẻ 750.000đ',faceValue:750000,price:700000,active:true},...plans,
+          {id:'plan-500',name:'Thẻ 500.000đ',faceValue:500000,price:470000,active:true},{id:'plan-1000',name:'Thẻ 1.000.000đ',faceValue:1000000,price:950000,active:true}]
+          :path==='/api/commerce/profile'?{id:'test-owner',name:'QA',email:'fixture@example.test'}
+          :path==='/api/commerce/prepaid'?{cards:[],purchases:[],entries:[]}: [];
+        return route.fulfill({headers:fixtureHeaders,json});
+      });
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.setViewportSize({width:390,height:844});
+      await enter(page,'/prepaid');
+      const trigger=page.getByRole('button',{name:'Đổi mệnh giá',exact:true});
+      await trigger.click();
+      const dialog=page.getByRole('dialog',{name:'Chọn mệnh giá'});
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole('button',{pressed:true})).toBeFocused();
+      await expect(dialog).toHaveClass(/dop-responsive-form-sheet/);
+      await expect(dialog).toHaveAttribute('data-sheet-placement','bottom');
+      expect(await dialog.evaluate(el=>el.matches(':modal'))).toBe(true);
+      expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+      await expect(dialog).not.toHaveAttribute('data-sheet-preparing',/./);
+      await expect(dialog).not.toHaveAttribute('data-sheet-motion',/./);
+      if(process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/gift-390.png',animations:'disabled'});
+      await page.keyboard.press('Escape');await expect(dialog).toBeHidden();await expect(trigger).toBeFocused();
+      await trigger.click();
+      await dialog.getByRole('button',{name:/Thẻ 750.000đ/}).click();
+      await expect(dialog).toBeHidden();await expect(trigger).toBeFocused();
+      await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('700.000đ');
+      expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
+      // Desktop uses the existing showcase rail, never the auxiliary mobile popup.
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await page.setViewportSize({width:1440,height:844});
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toHaveCount(0);
+      const rail=page.locator('.prepaid-v1-hero-chips');
+      await expect(rail.getByRole('button',{pressed:true})).toBeFocused();
+      await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('700.000đ');
+      await rail.getByRole('button',{name:/200.000/}).first().click();
+      await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('190.000đ');
+      await expect(page.getByRole('button',{name:'Mệnh giá trước'})).toBeVisible();
+      await expect(page.getByRole('button',{name:'Mệnh giá tiếp theo'})).toBeVisible();
+      await rail.getByRole('button',{name:/750.000/}).click();
+      await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('700.000đ');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('.prepaid-v1-showcase')).toHaveAttribute('data-phase','idle');
+      await page.evaluate(()=>window.scrollTo(0,0));
+      if(process.env.CAPTURE_SHEET_STAGE)await page.screenshot({path:process.env.CAPTURE_SHEET_STAGE+'/gift-1440-inline.png',animations:'disabled'});
+      expect(writes).toBe(0);
+    });
+
     test('financial notification body is readable, never clipped, and routes to exact target', async ({ page }) => {
       await setup(page);
       const body = "Đơn của bạn đang chờ DOP Mart xác nhận. Đã dùng 143.750đ từ thẻ. Đã dùng hết số dư thẻ khả dụng. Còn trả 26.250đ khi nhận hàng.";

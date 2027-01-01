@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopResponsiveFormSheet from "../components/common/DopResponsiveFormSheet.vue";
 import { usePrepaidCatalogue } from "../composables/usePrepaidCatalogue";
 import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import { useCheckoutConnectivity } from "../composables/useCheckoutConnectivity";
@@ -92,7 +93,7 @@ const connected = customer.connected;
 type GiftTask = "buy" | "claim" | "wallet";
 const task = ref<GiftTask>(route.name === "prepaid-wallet" || route.query.view === "wallet" ? "wallet" : route.query.view === "claim" ? "claim" : "buy");
 const tasks: { id: GiftTask; label: string }[] = [{id:"buy",label:"Mua thẻ"},{id:"claim",label:"Nhận quà"},{id:"wallet",label:"Ví thẻ"}];
-const amountDialog = ref<HTMLDialogElement>();
+const amountOpen = ref(false);
 const amountTrigger = ref<HTMLButtonElement>();
 const emailOpen = ref(false);
 const recipientValidation = useFieldValidation(['recipient'] as const, () => {
@@ -101,29 +102,33 @@ const recipientValidation = useFieldValidation(['recipient'] as const, () => {
 }, () => document.getElementById('prepaid-recipient-input'));
 function setTask(next: GiftTask) {
   if (task.value === next || planChecking.value || purchaseBusy.value || claimBusy.value || managing.value) return;
-  amountDialog.value?.close();
+  amountOpen.value=false;
   task.value = next;
   if (v1 && next === 'wallet' && route.name !== 'prepaid-wallet') void router.push({name:'prepaid-wallet'});
   else if (v1 && route.name === 'prepaid-wallet' && next !== 'wallet') void router.push({name:'prepaid',query:next==='claim'?{view:'claim'}:{}});
 }
 watch([()=>route.name,()=>route.query.view],()=>{
   if(!v1)return;
+  amountOpen.value=false;
   if(route.name==='prepaid-wallet'||route.query.view==='wallet')task.value='wallet';
   else if(route.query.view==='claim')task.value='claim';
   else if(!route.hash&&!route.query.card&&!route.query.purchase)task.value='buy';
 });
-async function showAmounts() {
-  if (purchaseBusy.value || showcaseBusy.value || !amountDialog.value) return;
-  amountDialog.value.showModal();
-  await nextTick();
-  amountDialog.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+function showAmounts() {
+  if (!showroomCompact.value || purchaseBusy.value || showcaseBusy.value) return;
+  amountOpen.value=true;
 }
 function selectAmount(id: string) {
   if (purchaseBusy.value || showcaseBusy.value || !plansById.value.has(id)) return;
   selectOffer(id);
-  amountDialog.value?.close();
+  amountOpen.value=false;
 }
-function restoreAmountFocus() { amountTrigger.value?.focus({preventScroll:true}); }
+function restoreAmountFocus() {
+  if(amountTrigger.value){amountTrigger.value.focus({preventScroll:true});return;}
+  // A resize to desktop removes the auxiliary mobile picker; restore the
+  // selection rail rather than trying to focus its hidden trigger.
+  if(task.value==='buy'&&!showroomCompact.value)document.querySelector<HTMLElement>('#prepaid-view .prepaid-v1-hero-chips button[aria-pressed="true"]')?.focus({preventScroll:true});
+}
 async function toggleEmail() {
   recipientValidation.reset();
   if (emailOpen.value) {
@@ -653,7 +658,7 @@ function revealGiftFocus(event: FocusEvent) {
     else if (rect.top < top) window.scrollBy({ top: rect.top - top, behavior: 'instant' });
   });
 }
-function closeDesktopAmount() { showroomCompact.value=mobileQuery.matches; if (!mobileQuery.matches) amountDialog.value?.close(); }
+function closeDesktopAmount() { showroomCompact.value=mobileQuery.matches; if (!mobileQuery.matches) amountOpen.value=false; }
 useVisibleRefresh(resumePrepaid, {
   online: v1,
   intervalMs: 30_000,
@@ -1095,14 +1100,14 @@ function shareLink(code: string) {
             <div class="prepaid-v1-showcase-column">
               <component v-if="V1GiftShowcase" :is="V1GiftShowcase" :plans="visiblePlans" :concept="giftConcept" :model-value="choice" :disabled="purchaseBusy||planChecking" @update:model-value="selectOffer" @exchange-busy="showcaseBusy=$event"/>
               <p v-if="selectionNotice" class="prepaid-error" role="alert">{{selectionNotice}}</p>
-            <div v-if="visiblePlans.length>4" class="prepaid-v1-change-amount" data-hero-extra-picker>
+            <div v-if="showroomCompact && visiblePlans.length>4" class="prepaid-v1-change-amount" data-hero-extra-picker>
               <span>{{ visiblePlans.length }} mệnh giá</span>
               <button ref="amountTrigger" type="button" class="purchase-text-link" :disabled="purchaseBusy||showcaseBusy" aria-haspopup="dialog" @click="showAmounts">Đổi mệnh giá <ChevronDown :size="14" aria-hidden="true" /></button>
             </div>
-            <dialog ref="amountDialog" class="prepaid-v1-amount-dialog" aria-labelledby="prepaid-v1-dialog-title" @close="restoreAmountFocus">
+            <DopResponsiveFormSheet :open="amountOpen" :enabled="true" modal-placement="bottom" title-id="prepaid-v1-dialog-title" initial-focus='[aria-pressed="true"]' class="prepaid-v1-amount-dialog" :busy="purchaseBusy" @cancel="amountOpen=false" @closed="restoreAmountFocus">
               <div class="prepaid-v1-amount-sheet">
                 <div class="prepaid-v1-sheet-grip" aria-hidden="true"></div>
-                <div class="prepaid-v1-sheet-head"><DopTaskHeading id="prepaid-v1-dialog-title" :icon="WalletCards" title="Chọn mệnh giá" /><button type="button" class="purchase-text-link" aria-label="Đóng" @click="amountDialog?.close()"><X :size="20" aria-hidden="true" /></button></div>
+                <div class="prepaid-v1-sheet-head"><DopTaskHeading id="prepaid-v1-dialog-title" :icon="WalletCards" title="Chọn mệnh giá" /><button type="button" class="purchase-text-link" aria-label="Đóng" @click="amountOpen=false"><X :size="20" aria-hidden="true" /></button></div>
                 <p class="prepaid-muted">Chạm thẻ để chọn · giá mua đã gồm ưu đãi</p>
                 <div class="prepaid-v1-sheet-options">
                   <button v-for="plan in visiblePlans" :key="plan.id" type="button" class="prepaid-v1-sheet-choice" :data-denomination="v1Denomination(plan.faceValue)" :aria-pressed="choice===plan.id" :aria-label="plan.name + ' · Giá mua ' + formatMoney(plan.price)" @click="selectAmount(plan.id)">
@@ -1112,7 +1117,7 @@ function shareLink(code: string) {
                   </button>
                 </div>
               </div>
-            </dialog>
+            </DopResponsiveFormSheet>
             </div>
             <div class="prepaid-v1-lower">
               <div v-if="currentPlan" class="prepaid-v1-offer-head" aria-live="polite">

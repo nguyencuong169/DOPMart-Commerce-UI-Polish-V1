@@ -130,6 +130,7 @@ function settingsOpen(key: SettingsTab){
 }
 function toggleSettings(key: SettingsTab){
   if(!accountMobile.value)return;
+  if(showAddressForm.value&&busy.value&&expandedSettings.value==='addresses')return;
   expandedSettings.value=expandedSettings.value===key?'':key;
 }
 const v2AccountSubpage = computed(() => v2 && tab.value !== "overview" && tab.value !== "notifications");
@@ -443,6 +444,7 @@ async function retryOverviewRebuy(){
 }
 const accountMobile=ref(!v2&&typeof window!=='undefined'&&window.matchMedia('(max-width: 767px)').matches);
 const profileEditorOpen=ref(false), profileReadBusy=ref(false);
+const addressEditorLeaving=ref(false);
 async function retryProfileRead(){
   if(profileReadBusy.value)return;
   profileReadBusy.value=true;
@@ -472,7 +474,10 @@ function closeProfileEditor(){
   if(!profileRecovery.value){
     syncProfile();profileError.value="";profileValidation.reset();
   }
-  void nextTick(()=>document.getElementById('acct-profile-edit')?.focus({preventScroll:true}));
+  void nextTick(restoreProfileSheetFocus);
+}
+function restoreProfileSheetFocus(){
+  if(!profileEditorOpen.value)document.getElementById('acct-profile-edit')?.focus({preventScroll:true});
 }
 let reviewProfileRead:(()=>Promise<void>)|undefined, reviewAddressRead:(()=>Promise<void>)|undefined;
 function clearProfileRecovery(){profileRecovery.value=false;reviewProfileRead=undefined;}
@@ -480,7 +485,7 @@ function clearAddressRecovery(){addressRecovery.value=false;reviewAddressRead=un
 const profilePhase=computed(()=>profileChecking.value?'checking':busyTask.value==='profile'?'pending':profileRecovery.value?'recovery':
   profileNotice.value==="Đã lưu thông tin cá nhân."?'success':profileError.value?'retry':'idle');
 const addressPhase=computed(()=>addressChecking.value?'checking':busyTask.value==='address'?'pending':addressRecovery.value?'recovery':formError.value?'retry':'idle');
-watch(customer.connected,()=>{clearProfileRecovery();clearAddressRecovery();addressNotice.value='';profileEditorOpen.value=false;},{flush:'sync'});
+watch(customer.connected,()=>{clearProfileRecovery();clearAddressRecovery();addressNotice.value='';profileEditorOpen.value=false;addressEditorLeaving.value=false;},{flush:'sync'});
 
 const editing = ref(""),
   showAddressForm = ref(false),
@@ -531,6 +536,7 @@ watch(tab, (current, previous) => {
   profileNotice.value = "";
   addressNotice.value = "";
   showAddressForm.value = false;
+  addressEditorLeaving.value=false;
   profileEditorOpen.value = false;
   confirmDelete.value = "";
   stopSelecting();
@@ -590,9 +596,10 @@ function clearAddressErrors() {
   delete addressFieldErrors.street;
 }
 let addressEditorTrigger: HTMLElement | null = null;
+const addressEditorVisible=computed(()=>showAddressForm.value||addressEditorLeaving.value);
 function openAddress(a?: Address) {
   if(busy.value || (!v2 && showAddressForm.value))return;
-  if(!v2)addressEditorTrigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
+  if(!v2){addressEditorTrigger=document.activeElement instanceof HTMLElement?document.activeElement:null;addressEditorFocusPending=false;addressEditorReturnFocus=null;addressEditorLeaving.value=false;expandedSettings.value='addresses';}
   clearAddressRecovery();addressNotice.value="";
   editing.value = a?.id || "";
   addressBaseline=a?addressFields(a):undefined;
@@ -606,7 +613,10 @@ function openAddress(a?: Address) {
   clearAddressErrors();
   showAddressForm.value = true;
 }
+let addressEditorReturnFocus:HTMLElement|null=null;
+let addressEditorFocusPending=false;
 function closeAddress() {
+  if(!v2&&showAddressForm.value)addressEditorLeaving.value=true;
   clearAddressRecovery();
   showAddressForm.value = false;
   editing.value = "";
@@ -614,14 +624,21 @@ function closeAddress() {
   formError.value = "";
   clearAddressErrors();
   if(!v2){
-    const opener=addressEditorTrigger;addressEditorTrigger=null;
-    void nextTick(()=>{
-      const target=opener?.isConnected&&!opener.matches(':disabled')?opener:
-        document.querySelector<HTMLElement>('#account-view .customer26-address-panel .customer26-section-heading button, #account-view .customer26-address-panel .customer26-inline-empty button')??document.getElementById('acct-addresses-heading');
-      target?.focus({preventScroll:true});
-      target?.scrollIntoView({block:'nearest',behavior:'instant'});
-    });
+    addressEditorReturnFocus=addressEditorTrigger;addressEditorTrigger=null;addressEditorFocusPending=true;
   }
+}
+async function restoreAddressEditorFocus(){
+  if(v2||showAddressForm.value)return;
+  addressEditorLeaving.value=false;
+  if(!addressEditorFocusPending)return;
+  addressEditorFocusPending=false;
+  const opener=addressEditorReturnFocus;addressEditorReturnFocus=null;
+  await nextTick();
+  if(showAddressForm.value||!settingsOpen('addresses'))return;
+  const target=opener?.isConnected&&!opener.matches(':disabled')?opener:
+    document.querySelector<HTMLElement>('#account-view .customer26-address-panel .customer26-section-heading button, #account-view .customer26-address-panel .customer26-inline-empty button')??document.getElementById('acct-addresses-heading');
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'nearest',behavior:'instant'});
 }
 async function saveAddress() {
   if (busy.value) return;
@@ -1704,15 +1721,15 @@ const activeOrderArtwork = computed(() => {
               <p v-if="!profileEditorOpen && profileRecovery" class="purchase-note" role="status">Chưa xác nhận được thay đổi. Mở chỉnh sửa để kiểm tra lại.</p>
               <p v-else-if="!profileEditorOpen && profileNotice" class="customer26-success" role="status"><Check :size="18" aria-hidden="true"/>{{profileNotice}}</p>
             </div>
-            <DopResponsiveFormSheet v-if="v2 || !accountMobile || profileEditorOpen" :key="profileEditorOpen?'profile-editor':'profile-inline'" :enabled="!v2 && profileEditorOpen" title-id="acct-profile-editor-heading" :busy="busy" @cancel="closeProfileEditor">
+            <DopResponsiveFormSheet :open="v2 || !accountMobile || profileEditorOpen" :enabled="!v2 && profileEditorOpen" title-id="acct-profile-editor-heading" :busy="busy" @cancel="closeProfileEditor" @closed="restoreProfileSheetFocus">
             <form class="customer26-form" novalidate @submit.prevent="saveProfile">
-              <DopTaskHeading v-if="!v2 && profileEditorOpen" id="acct-profile-editor-heading" tabindex="-1" :icon="UserRound" title="Chỉnh sửa hồ sơ"/>
+              <DopTaskHeading v-if="!v2 && accountMobile && profileEditorOpen" id="acct-profile-editor-heading" tabindex="-1" :icon="UserRound" title="Chỉnh sửa hồ sơ"/>
               <div class="dop-sheet-body">
               <div v-if="!v2" class="customer26-fields">
                 <DopTextField id="account-prof-name" label="Họ và tên" required v-model="draft.name" :error="profileValidation.errors.name" error-id="account-prof-name-err" :state="busyTask==='profile'?'pending':busy?'disabled':'idle'" autocomplete="name" :maxlength="200" @blur="profileValidation.blur('name')" @change="profileNotice='';profileValidation.change('name')"/>
                 <DopTextField id="account-prof-phone" label="Điện thoại" v-model="draft.phone" :error="profileValidation.errors.phone" error-id="account-prof-phone-err" :state="busyTask==='profile'?'pending':busy?'disabled':'idle'" type="tel" autocomplete="tel" :maxlength="30" @blur="profileValidation.blur('phone')" @change="profileNotice='';profileValidation.change('phone')"/>
                 <DopTextField id="account-prof-email" label="Email" v-model="draft.email" :hint="customer.remote?'Email dùng để đăng nhập, không đổi được.':''" hint-id="v2-account-email-hint" :state="customer.remote?'readonly':'idle'" type="email" autocomplete="email"/>
-                <DopTextField v-if="!customer.remote" id="account-prof-dob" label="Ngày sinh" v-model="draft.dob" placeholder="DD/MM/YYYY" autocomplete="bday"/>
+                <DopTextField v-if="!customer.remote" id="account-prof-dob" label="Ngày sinh" v-model="draft.dob" :disabled="busy" placeholder="DD/MM/YYYY" autocomplete="bday"/>
               </div>
               <div v-else class="customer26-fields">
                 <label
@@ -1765,7 +1782,7 @@ const activeOrderArtwork = computed(() => {
               </p>
               </div>
               <div class="customer26-form-actions dop-sheet-actions">
-                <button v-if="!v2 && profileEditorOpen" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeProfileEditor">{{profilePhase==='success'?'Đóng':'Hủy'}}</button>
+                <button v-if="!v2 && accountMobile && profileEditorOpen" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeProfileEditor">{{profilePhase==='success'?'Đóng':'Hủy'}}</button>
                 <!-- Keep pointer activation stable when an input blur inserts inline feedback. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
                   @pointerdown.prevent
@@ -1784,19 +1801,19 @@ const activeOrderArtwork = computed(() => {
             <AccountAuthMethods v-if="!v2 && isSignedIn" />
           </component>
           <component :is="settingsWorkspace ? 'details' : 'section'" v-if="settingsWorkspace || tab === 'addresses'" id="account-settings-addresses"
-            class="purchase-panel" :class="{ 'customer26-address-panel': !v2, 'v1-settings-item': settingsWorkspace }"
+            :data-address-editing="!v2&&addressEditorVisible||undefined" class="purchase-panel" :class="{ 'customer26-address-panel': !v2, 'v1-settings-item': settingsWorkspace }"
             :open="settingsWorkspace ? settingsOpen('addresses') : undefined" :aria-busy="settingsWorkspace && addressLoading || undefined">
             <summary v-if="settingsWorkspace" class="v1-settings-summary" @click.prevent="toggleSettings('addresses')">
-              <DopTaskHeading level="h2" :icon="MapPin" title="Địa chỉ nhận hàng"/><ChevronDown class="v1-settings-chevron" :size="20" aria-hidden="true"/>
+              <DopTaskHeading level="h2" :icon="MapPin" :id="accountMobile&&showAddressForm?'acct-address-editor-heading':undefined" :tabindex="accountMobile&&showAddressForm?-1:undefined" :title="accountMobile&&showAddressForm?(editing?'Chỉnh sửa địa chỉ':'Thêm địa chỉ mới'):'Địa chỉ nhận hàng'"/><ChevronDown class="v1-settings-chevron" :size="20" aria-hidden="true"/>
             </summary>
             <div class="customer26-section-heading">
               <div>
                 <DopTaskHeading v-if="!v2" v-show="!settingsWorkspace || !accountMobile" id="acct-addresses-heading" tabindex="-1" :level="settingsWorkspace ? 'h2' : 'h1'" :class="{ 'commerce-page-title': !settingsWorkspace }" :icon="MapPin" title="Địa chỉ nhận hàng"/>
                 <h2 v-else id="acct-addresses-heading" tabindex="-1">Địa chỉ nhận hàng</h2>
-                <p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
+                <p v-show="v2 || !addressEditorVisible">Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
               </div>
               <button type="button"
-                v-if="!showAddressForm && (auth.addresses.length || (!v2 && !addressLoading && !addressRetrying && !addressError))"
+                v-if="!(v2?showAddressForm:addressEditorVisible) && (auth.addresses.length || (!v2 && !addressLoading && !addressRetrying && !addressError))"
                 class="purchase-btn purchase-btn-primary" :class="{ 'v1-address-add': !v2 }"
                 :aria-label="!v2 ? 'Thêm địa chỉ' : undefined"
                 :title="!v2 ? 'Thêm địa chỉ' : undefined"
@@ -1816,7 +1833,7 @@ const activeOrderArtwork = computed(() => {
             </p>
             <div
               v-for="a in auth.addresses"
-              :key="a.id"
+              :key="a.id" v-show="v2 || !addressEditorVisible"
               class="customer26-address"
             >
               <MapPin :size="23" aria-hidden="true" />
@@ -1864,7 +1881,7 @@ const activeOrderArtwork = computed(() => {
             </div>
             <div
               v-if="
-                !auth.addresses.length && !addressLoading && !showAddressForm && (v2 || !addressError)
+                !auth.addresses.length && !addressLoading && !(v2?showAddressForm:addressEditorVisible) && (v2 || !addressError)
               "
               class="customer26-inline-empty"
             >
@@ -1880,17 +1897,17 @@ const activeOrderArtwork = computed(() => {
                 <Plus :size="16" aria-hidden="true" /> Thêm địa chỉ
               </button>
             </div>
-            <DopResponsiveFormSheet v-if="showAddressForm" :enabled="!v2" title-id="acct-address-editor-heading" :busy="busy" @cancel="closeAddress">
+            <DopResponsiveFormSheet :open="showAddressForm" :enabled="!v2" :inline="!v2" title-id="acct-address-editor-heading" :busy="busy" @cancel="closeAddress" @closed="restoreAddressEditorFocus">
             <form
               class="customer26-form"
               novalidate
               @submit.prevent="saveAddress"
             >
-              <DopTaskHeading v-if="!v2" id="acct-address-editor-heading" tabindex="-1" level="h2" :icon="MapPin" :title="editing ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ mới'"/>
-              <h3 v-else>{{ editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới" }}</h3>
+              <DopTaskHeading v-if="!v2 && !accountMobile" id="acct-address-editor-heading" tabindex="-1" level="h2" :icon="MapPin" :title="editing ? 'Chỉnh sửa địa chỉ' : 'Thêm địa chỉ mới'"/>
+              <h3 v-else-if="v2">{{ editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới" }}</h3>
               <div class="dop-sheet-body">
               <div v-if="!v2" class="customer26-fields">
-                <DopTextField v-if="!customer.remote" id="account-addr-label" label="Tên địa chỉ" v-model="address.label" :maxlength="100" placeholder="Ví dụ: Văn phòng"/>
+                <DopTextField v-if="!customer.remote" id="account-addr-label" label="Tên địa chỉ" v-model="address.label" :disabled="busy" :maxlength="100" placeholder="Ví dụ: Văn phòng"/>
                 <DopTextField id="account-addr-name" required label="Người nhận" v-model="address.name" :error="addressValidation.errors.name" error-id="account-addr-name-err"
                   :state="busyTask==='address'&&editing?'pending':busy?'disabled':'idle'" autocomplete="name" :maxlength="200"
                   @blur="addressValidation.blur('name')" @change="addressValidation.change('name')"/>
@@ -1955,7 +1972,7 @@ const activeOrderArtwork = computed(() => {
               </div>
               <div class="customer26-form-actions dop-sheet-actions">
                 <!-- DOM and visual order agree: secondary left, primary submit right. -->
-                <button v-if="!v2" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeAddress">Hủy</button>
+                <button v-if="!v2" type="button" class="purchase-btn purchase-btn-outline v1-address-cancel" title="Hủy chỉnh sửa và quay lại sổ địa chỉ" :disabled="busy" @pointerdown.prevent @click="closeAddress">Hủy</button>
                 <!-- Avoid a blur-inserted inline error moving the submit target mid-pointer. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @pointerdown.prevent
                   :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :reserve-labels="addressSaveReserveLabels" :phase="addressPhase" :disabled="busy"/>

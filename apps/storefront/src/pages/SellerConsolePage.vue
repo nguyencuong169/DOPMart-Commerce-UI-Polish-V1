@@ -274,12 +274,33 @@ function submitVoucher() {
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
   useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
-const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock } = useSellerDesktopWorkspace(seller, {
+const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock, editorClosed } = useSellerDesktopWorkspace(seller, {
   preferenceKey: () => shop.value && auth.profile.email
     ? 'dop-v1-seller-tab:' + JSON.stringify([auth.profile.email, shop.value.id]) : null,
   hasOrderLink: () => Boolean(route.query.order),
   reloadButtonId: 'v1-seller-refresh',
+  commonEditor:v1,
 });
+// Keep just the responsive stock host alive for its short leave animation;
+// draft/save/discard state itself still closes synchronously.
+const stockSheetLeaving=ref(false);
+let stockSheetReturnFilter=false;
+watch(stockProduct,(value,previous)=>{
+  if(value){stockSheetLeaving.value=false;stockSheetReturnFilter=false;return;}
+  if(v1&&previous&&!value&&!desktop.value&&tab.value==='products'){
+    stockSheetLeaving.value=true;
+    stockSheetReturnFilter=!!saving.value;
+  }
+},{flush:'sync'});
+watch([tab,desktop],()=>{if(tab.value!=='products'||desktop.value){stockSheetLeaving.value=false;stockSheetReturnFilter=false;}});
+function cancelSellerSurface(event?:Event){event?.preventDefault();requestCloseDraft();}
+function closeStockSheetMotion(){
+  stockSheetLeaving.value=false;
+  if(stockSheetReturnFilter&&!stockProduct.value&&!needsRefresh.value&&tab.value==='products'){
+    void nextTick(()=>document.getElementById('seller-stock-filter')?.focus());
+  }
+  stockSheetReturnFilter=false;
+}
 </script>
 
 <template>
@@ -485,9 +506,11 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <DopAsyncButton v-if="v1" type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="runImportCommit" :label="importCommitBusy?'Đang lưu…':'Xác nhận lưu nháp'" :reserve-labels="reserveImportCommitLabels" :phase="importCommitBusy?'pending':'idle'"/><button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
         </template>
       </section>
-      <component v-if="editorActive" :is="desktop ? 'dialog' : 'div'" ref="editorSurface"
+      <component v-if="v1 || editorActive || stockSheetLeaving" :is="v1 ? DopResponsiveFormSheet : desktop ? 'dialog' : 'div'" ref="editorSurface"
+        v-bind="v1?{open:editorActive||stockSheetLeaving,enabled:desktop,modalPlacement:desktop?'side':'responsive',
+          titleId:'seller-desktop-editor-title',initialFocus:stockProduct?'#seller-stock-delta':'#seller-product-name',busy:saving||loading}:{}"
         class="seller-desktop-editor" :aria-labelledby="desktop ? 'seller-desktop-editor-title' : undefined"
-        :aria-busy="desktop && saving ? true : undefined" @keydown.esc.stop @cancel.prevent="requestCloseDraft">
+        :aria-busy="desktop && saving ? true : undefined" @keydown.esc.stop @cancel="cancelSellerSurface" @closed="editorClosed">
         <header v-if="desktop" class="seller-desktop-editor-head">
           <div>
             <p>Sản phẩm &amp; tồn kho</p>
@@ -548,8 +571,8 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :reserve-labels="reserveProductSaveLabels" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
-        <DopResponsiveFormSheet v-if="v1 && stockProduct" :enabled="!desktop" title-id="v1-seller-stock-heading" :busy="saving||loading" @cancel="requestCloseDraft">
-          <form class="seller-editor seller-stock-form" novalidate @submit.prevent="handleStockSubmit">
+        <DopResponsiveFormSheet v-if="v1" :open="!!stockProduct" :enabled="!desktop" title-id="v1-seller-stock-heading" :busy="saving||loading" @cancel="requestCloseDraft" @closed="closeStockSheetMotion">
+          <form v-if="stockProduct" class="seller-editor seller-stock-form" novalidate @submit.prevent="handleStockSubmit">
             <DopTaskHeading v-if="!desktop" id="v1-seller-stock-heading" tabindex="-1" level="h3" :icon="Package" :title="'Điều chỉnh tồn: '+stockProduct.name" />
             <div class="dop-sheet-body seller-stock-body">
               <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>

@@ -319,6 +319,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
 .seller-page .seller-console div.seller-desktop-editor { display:contents; }
 @media (min-width:1024px) {
   .seller-page .seller-console dialog.seller-desktop-editor {
+    --dop-sheet-backdrop:color-mix(in srgb,var(--commerce-ink) 28%,transparent);
     position:fixed; inset:0 0 0 auto; box-sizing:border-box;
     inline-size:min(35rem,52vw); block-size:100dvh; max-block-size:none;
     margin:0; padding:0; overflow:auto; overscroll-behavior:contain;
@@ -326,7 +327,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
     background:var(--commerce-paper); color:var(--commerce-ink); border-radius:0;
   }
   .seller-page .seller-desktop-editor::backdrop {
-    background:color-mix(in srgb,var(--commerce-ink) 28%,transparent);
+    background:var(--dop-sheet-backdrop);
   }
   .seller-page .seller-desktop-editor-head {
     display:flex; justify-content:space-between; align-items:flex-start; gap:var(--space-3);

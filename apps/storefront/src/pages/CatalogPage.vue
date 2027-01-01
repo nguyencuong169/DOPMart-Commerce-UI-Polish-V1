@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopResponsiveFormSheet from "../components/common/DopResponsiveFormSheet.vue";
 import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent, provide } from "vue";
@@ -128,7 +129,7 @@ async function closeFilters(restoreFocus=true){
   if(!mobileFiltersOpen.value)return;
   mobileFiltersOpen.value=false;
   await nextTick();
-  if(restoreFocus)filterToggle.value?.focus({preventScroll:true});
+  if(restoreFocus&&v2)filterToggle.value?.focus({preventScroll:true});
 }
 // Below 768px the filters open as a bottom sheet: a modal dialog that owns focus,
 // hides the page behind it from Tab and screen readers, and closes on Escape.
@@ -153,6 +154,7 @@ function leaveSheet(){
   releaseSheet=undefined;
 }
 watch(sheetActive,async(active)=>{
+  if(!v2)return; // V1 uses the common native top layer.
   leaveSheet();
   if(!active)return;
   await nextTick();
@@ -667,12 +669,14 @@ const reserveComboRetryLabels = ['Thử lại combo', 'Kiểm tra lại combo', 
             Có thêm {{ hiddenCombos }} combo phù hợp. <button type="button" class="purchase-text-link" @click="category('combo')">Xem combo</button>
           </p>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
-          <div v-show="mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
-          <div v-if="mobileFiltersOpen && (!v3 || sheetActive)" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters()"></div>
-          <div id="catalog-filter-panel" ref="sheetPanel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen,'v3-catalog-filter-panel':v3,'v3-catalog-popup-above':desktopFilterOpen&&popupAbove}"
+          <div v-show="!v2 || mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
+          <div v-if="v2 && mobileFiltersOpen && (!v3 || sheetActive)" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters()"></div>
+          <component :is="!v2 ? DopResponsiveFormSheet : 'div'" id="catalog-filter-panel" ref="sheetPanel" class="catalog-extra-filters"
+            v-bind="!v2?{open:mobileFiltersOpen,enabled:true,modalPlacement:'center',titleId:'catalog-sheet-title',initialFocus:'.catalog-sheet-close',dismissOnBackdrop:true}:{}"
+            @cancel="closeFilters()" @closed="!v2&&filterToggle?.focus({preventScroll:true})" :class="{'mobile-open':!v2||mobileFiltersOpen,'v3-catalog-filter-panel':v3,'v3-catalog-popup-above':desktopFilterOpen&&popupAbove}"
             :style="desktopFilterOpen ? {maxHeight:popupMaxHeight+'px'} : undefined"
-            :role="sheetActive||desktopFilterOpen?'dialog':undefined" :aria-modal="sheetActive||undefined"
-            :aria-labelledby="sheetActive||desktopFilterOpen?'catalog-sheet-title':undefined" :tabindex="sheetActive||desktopFilterOpen?-1:undefined">
+            :role="!v2||sheetActive||desktopFilterOpen?'dialog':undefined" :aria-modal="!v2||sheetActive||undefined"
+            :aria-labelledby="!v2||sheetActive||desktopFilterOpen?'catalog-sheet-title':undefined" :tabindex="!v2||sheetActive||desktopFilterOpen?-1:undefined">
               <div class="catalog-sheet-header">
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
@@ -755,7 +759,7 @@ const reserveComboRetryLabels = ['Thử lại combo', 'Kiểm tra lại combo', 
                 <button v-if="activeFilterCount" type="button" class="purchase-btn purchase-btn-outline catalog-sheet-reset" :class="{ 'btn-secondary': !v2 }" @click="resetSheetFilters"><RotateCcw :size="14" aria-hidden="true"/> Xóa bộ lọc</button>
                 <button ref="sheetDone" type="button" class="purchase-btn purchase-btn-primary commerce225-filter-done" :class="{ 'btn-primary': !v2 }" @click="closeFilters()"><Check :size="17" aria-hidden="true"/> Xem {{filtered.length}} {{ resultNoun }}</button>
               </div>
-            </div>
+            </component>
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
