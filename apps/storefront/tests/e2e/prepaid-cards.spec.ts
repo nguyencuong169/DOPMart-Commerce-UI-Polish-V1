@@ -493,10 +493,12 @@ test('V1 prepaid loading, failed and genuinely empty states never imply an avail
   await page.getByRole('button',{name:'Ví thẻ',exact:true}).click();
   const wallet=page.locator('.prepaid-wallet');
   await expect(wallet.getByRole('alert')).toBeVisible();
-  await expect(wallet.getByText('Bạn chưa có thẻ đang dùng.')).toHaveCount(0);
+  await expect(wallet.locator('.v1-gift-hairline-empty[data-variant=cards]')).toHaveCount(0);
   walletHealthy=true;
   await wallet.getByRole('button',{name:'Làm mới',exact:true}).click();
-  await expect(wallet.getByText('Bạn chưa có thẻ đang dùng.')).toBeVisible();
+  await expect(wallet.locator('.v1-gift-hairline-empty[data-variant=cards]')).toBeVisible();
+  await expect(wallet.getByText('Chưa có thẻ quà tặng đang dùng',{exact:true})).toBeVisible();
+  await expect(wallet.getByRole('button',{name:'Chọn mệnh giá DOP Gift',exact:true})).toBeVisible();
   await expect(wallet.getByText('Chưa có yêu cầu mua.')).toBeVisible();
   await expect(wallet.getByRole('alert')).toHaveCount(0);
   for(const width of [320,375,390,768,1440]){

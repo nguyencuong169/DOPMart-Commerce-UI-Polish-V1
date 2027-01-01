@@ -8,12 +8,25 @@ import ts from 'typescript';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const tags=/<DopAsyncButton\b(?:[^>"']|"[^"]*"|'[^']*')*>/g;
 function sourceFiles(dir:string):string[]{return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?sourceFiles(resolve(dir,e.name)):e.name.endsWith('.vue')?[resolve(dir,e.name)]:[]);}
-function labels(expression:string|undefined):string[]{
+function labels(expression:string|undefined,vueSource=''):string[]{
  if(!expression)return [];
  const source=ts.createSourceFile('labels.ts','('+expression+')',ts.ScriptTarget.Latest,true);
  const statement=source.statements[0];
  if(!statement||!ts.isExpressionStatement(statement)||!ts.isParenthesizedExpression(statement.expression))throw Error('Invalid labels: '+expression);
- const array=statement.expression.expression;
+ let array:ts.Expression=statement.expression.expression;
+ // Resolve a component-local immutable literal declaration without executing
+ // source code. Refactoring an array into a named const cannot evade audit.
+ if(ts.isIdentifier(array)){
+  const name=array.text;
+  const declarations:ts.VariableDeclaration[]=[];
+  for(const block of vueSource.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)){
+   const script=ts.createSourceFile('component.ts',block[1]!,ts.ScriptTarget.Latest,true);
+   for(const stmt of script.statements)if(ts.isVariableStatement(stmt)&&stmt.declarationList.flags&ts.NodeFlags.Const)
+    for(const decl of stmt.declarationList.declarations)if(ts.isIdentifier(decl.name)&&decl.name.text===name)declarations.push(decl);
+  }
+  if(declarations.length===1&&declarations[0]!.initializer&&ts.isArrayLiteralExpression(declarations[0]!.initializer))
+   array=declarations[0]!.initializer;
+ }
  if(!ts.isArrayLiteralExpression(array))throw Error('Expected explicit candidate array: '+expression);
  const result:string[]=[];
  for(const node of array.elements){
@@ -21,7 +34,7 @@ function labels(expression:string|undefined):string[]{
   else {
    // Contextual props are stable within an active operation. Exercise
    // representative long values and bounded progress/amount alternatives.
-   const value=node.getText(source);
+   const value=node.getText();
    if(value==='actionLabel')result.push('Tải lại danh sách sản phẩm');
    else if(value==='confirmLabel')result.push('Xác nhận hủy yêu cầu');
    else if(value==='visibleLabel')result.push('Đổi logo gian hàng');
@@ -53,7 +66,7 @@ function inventory(){
   return [...source.matchAll(tags)].filter(m=>m[0].includes(':reserve-labels=')).map(m=>{
    const tag=m[0],get=(name:string)=>tag.match(new RegExp('(?:^|\\s)'+name+'="([^"]*)"'))?.[1];
    const id=file.slice(root.length)+':'+source.slice(0,m.index).split('\n').length;
-   const desktop=labels(get(':reserve-labels')),mobile=labels(get(':reserve-mobile-labels'));
+   const desktop=labels(get(':reserve-labels'),source),mobile=labels(get(':reserve-mobile-labels'),source);
    for(const text of literalBranches(get(':label')))if(!desktop.includes(text))throw Error(id+' missing desktop state label: '+text);
    for(const text of literalBranches(get(':mobile-label')))if(!(mobile.length?mobile:desktop).includes(text))throw Error(id+' missing mobile state label: '+text);
    return {id,labels:desktop,mobileLabels:mobile,
