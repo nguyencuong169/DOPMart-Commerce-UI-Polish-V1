@@ -475,24 +475,37 @@ onUnmounted(settleRewardMotion);
 }
 @media(max-width:767px) {
   .reward-sheen,.reward-sparkle {display:none;}
-  .reward-stage {grid-template-columns:minmax(0,1fr);padding:var(--space-4);gap:var(--space-4);}
+  .reward-stage {grid-template-columns:minmax(0,1fr);padding:var(--space-3-5,0.875rem) var(--space-4);gap:var(--space-3);}
   .reward-voucher,.reward-gift {gap:var(--space-2);}
-  .reward-voucher-heading .reward-title {text-wrap:pretty;}
-  .reward-voucher-heading .reward-all {font-size:var(--text-sm);gap:var(--space-1);}
+  .reward-voucher-heading {align-items:center;}
+  .reward-voucher-heading .reward-title {text-wrap:pretty;font-size:var(--text-xs);}
+  .reward-voucher-heading .reward-all,.reward-gift-heading .reward-all {font-size:var(--text-sm);gap:var(--space-1);min-height:2rem;}
   .reward-voucher-heading .reward-all-label {display:none;}
   .reward-voucher-heading .reward-all-short {display:inline;}
-  .reward-foil {grid-template-columns:minmax(0,.72fr) minmax(0,1.68fr);min-height:0;transform:none;margin-inline:0;}
-  .reward-stage .reward-stub {padding:var(--space-2);}
-  .reward-stage .reward-voucher-copy {padding:var(--space-3);gap:var(--space-2);}
-  .reward-stage .reward-voucher-copy p {font-size:var(--text-label);}
-  .reward-voucher-copy h3 {font-size:var(--text-base);}
-  .reward-fan {--fan-step:34%;--fan-arc:11px;--fan-tilt-step:8.5deg;min-height:clamp(10.5rem,36vw,13.5rem);margin-block-start:var(--space-3);}
-  .reward-gift-card {width:min(45%,12.5rem);}
-  /* The spotlight must contain its real price and savings at 320px.
-     Let only the active face grow; preserve the surrounding fan. */
-  .reward-gift-card[data-selected=true] {width:min(60%,13rem);min-block-size:7rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-4))) scale(1.06);}
-  .reward-gift-face {padding:var(--space-2) var(--space-3);}
-  .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-1-5) var(--space-2);gap:var(--space-0-5);}
+  /* 1. Compact mobile voucher proportions (~2.6:1 horizontal ticket) */
+  .reward-foil {grid-template-columns:minmax(4.75rem,.56fr) minmax(0,1.84fr);min-height:0;transform:none;margin-inline:0;}
+  .reward-stage .reward-stub {padding:var(--space-2) var(--space-1-5);gap:2px;}
+  .reward-stage .reward-stub strong {font-size:var(--text-lg);line-height:1.05;}
+  .reward-stage .reward-stub span {font-size:0.6875rem;}
+  .reward-stage .reward-voucher-copy {padding:var(--space-2) var(--space-3);gap:var(--space-1);}
+  .reward-voucher-copy h3 {font-size:var(--text-sm);line-height:var(--leading-snug);}
+  .reward-stage .reward-voucher-copy p {font-size:var(--text-xs);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .reward-stage :is(.reward-cta,.reward-retry,.reward-save),.reward-stage :deep(.reward-save) {min-height:2rem;padding:0.25rem var(--space-3-5,0.875rem);font-size:var(--text-xs);}
+  /* 3. Keep master kicker style, sync gold ink & 1-line subtitle with DOP Voucher */
+  .reward-gift-heading {align-items:center;}
+  .reward-gift-copy {gap:var(--space-1);max-width:none;}
+  .reward-gift-title {text-wrap:pretty;font-size:var(--text-xs);}
+  .reward-gift-benefit:not([role="status"]) {display:none;}
+  .reward-gift .reward-kicker {--kicker-ink:var(--reward-gold);}
+  /* 2. Show 3-card fan only + larger spotlight gift card balanced with voucher */
+  .reward-fan {--fan-step:48%;--fan-arc:14px;--fan-tilt-step:11deg;min-height:clamp(11rem,42vw,13rem);margin-block-start:var(--space-1);}
+  .reward-gift-card {top:55%;width:min(50%,11rem);}
+  .reward-gift-card:not([data-slot="-1"]):not([data-slot="0"]):not([data-slot="1"]) {opacity:0;pointer-events:none;visibility:hidden;}
+  .reward-gift-card[data-selected=true] {width:min(66%,14.25rem);min-block-size:8.25rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-2))) scale(1.04);}
+  .reward-gift-face {padding:var(--space-2) var(--space-2-5,0.625rem);}
+  .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-2-5,0.625rem) var(--space-3);gap:var(--space-1);}
+  .reward-gift-card[data-selected=true] .reward-card-value {font-size:clamp(1.375rem,5.8vw,1.65rem);}
+  .reward-gift-card[data-selected=true] .reward-card-price-num {font-size:clamp(1rem,4.2vw,1.2rem);}
 }
 @media(max-width:359px){.reward-gift-face .reward-card-price {font-size:var(--text-xs);}.reward-gift-face .reward-card-brand svg {display:none;}.reward-stage .reward-cta,.reward-stage .reward-save {padding-inline:var(--space-2);}}
 @media(hover:hover) and (min-width:768px) and (prefers-reduced-motion:no-preference){
