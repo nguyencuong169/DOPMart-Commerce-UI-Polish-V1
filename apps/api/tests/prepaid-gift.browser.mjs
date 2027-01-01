@@ -414,6 +414,8 @@ try {
   assert.equal((await cardRow(purchase.id)).suspended,true);assert.equal((await cardRow(purchase.id)).balance,288000);
   await peer.bringToFront();
   await expect(peer.locator('.prepaid-wallet-balance strong')).toHaveText('0đ');
+  await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveCount(0);
+  await peer.getByRole('button',{name:'Tạm khóa',exact:true}).click();
   await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveAttribute('data-status','SUSPENDED');
   const frozenAttempt=await fetch(api+'/commerce/checkout',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+buyerToken},
     body:JSON.stringify({key:randomUUID(),recipient:'Khách Gift QA',phone:'0900000001',address:'Tầng 14, bàn QA',payment:'cod',
@@ -430,6 +432,9 @@ try {
   await adminControl('Mở khóa');
   assert.equal((await cardRow(purchase.id)).suspended,false);assert.equal((await cardRow(purchase.id)).balance,288000);
   await peer.bringToFront();await expect(peer.locator('.prepaid-wallet-balance strong')).toHaveText('288.000đ');
+  await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveCount(0);
+  await peer.getByRole('button',{name:'Khả dụng',exact:true}).click();
+  await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveAttribute('data-status','ACTIVE');
   await q.bringToFront();await expect(q.locator('.purchase-rail-amount strong')).toHaveText('0đ');
   assert.equal((await ledger(issued.id)).length,finalEntries.length);
   const reviewAgain=q.getByRole('button',{name:'Đã xem lại tổng tiền',exact:true});
