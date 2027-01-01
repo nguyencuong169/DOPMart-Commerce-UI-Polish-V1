@@ -82,7 +82,9 @@ export function useNativeDialogMotion(options: Options) {
           const reduced = !!conditions?.reduce;
           const duration = reduced ? .12 : entering ? .26 : .18;
           const ease = entering ? 'power3.out' : 'power2.in';
-          const timeline = core.timeline({ onComplete: () => queueMicrotask(finish) });
+          // A native dialog can close or switch motion preferences mid-frame.
+          // Do not let GSAP's deferred first render repaint reverted styles.
+          const timeline = core.timeline({ defaults: { lazy: false }, onComplete: () => queueMicrotask(finish) });
           dialog.dataset.dialogMotion = entering ? 'enter' : 'leave';
           if (entering) {
             // Native modal focus must work even on the first frame; opacity

@@ -529,7 +529,16 @@ test('V1 dialog completes when reduced-motion changes mid-enter',async({page})=>
   await expect(dialog).toHaveAttribute('data-dialog-motion','enter');
   await page.emulateMedia({reducedMotion:'reduce'});
   await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
-  expect(await dialog.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+  // Reversion must stay settled across paint frames, not just at cleanup.
+  const transforms=await dialog.evaluate(async e=>{
+    const samples:string[]=[];
+    for(let i=0;i<5;i++){
+      samples.push(getComputedStyle(e).transform);
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    }
+    return samples;
+  });
+  expect(transforms).toEqual(Array(5).fill('none'));
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
