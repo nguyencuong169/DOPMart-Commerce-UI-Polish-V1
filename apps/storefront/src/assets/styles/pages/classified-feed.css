@@ -217,6 +217,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-comment.is-reply { margin-inline-start:42px; }
 .cf-comment.is-reply .cf-avatar { background:var(--commerce-muted); }
 .cf-cmeta { flex-wrap:wrap; }
+.cf-cmeta .cf-link { min-inline-size:var(--commerce-touch); justify-content:center; }
 .cf-clike { display:inline-flex; align-items:center; gap:var(--space-1); }
 .cf-clike.is-on { color:var(--commerce-action); font-weight:700; }
 .cf-clike.is-on svg { fill:currentColor; }

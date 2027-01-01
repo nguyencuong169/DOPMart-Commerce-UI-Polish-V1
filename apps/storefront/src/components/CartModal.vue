@@ -37,7 +37,7 @@ function onGotoShelf() { close(); switchView('storefront'); }
   <div class="modal-box">
     <div class="modal-head">
       <h3 class="modal-title">Giỏ hàng DOP Mart</h3>
-      <button class="modal-close" @click="close">×</button>
+      <button type="button" class="modal-close" aria-label="Đóng" @click="close">×</button>
     </div>
     <div id="cart-body">
       <CartListContent v-if="m === 'cart'" :items="commerce.cart" :applied="checkoutState.coupon ?? null" @change="onChange" @order="onPlaceOrder" @close="close" @gotoShelf="onGotoShelf"></CartListContent>

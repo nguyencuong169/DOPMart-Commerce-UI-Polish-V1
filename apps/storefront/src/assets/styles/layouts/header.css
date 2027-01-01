@@ -154,7 +154,7 @@
   background-color: var(--surface-search);
   font-size: var(--text-sm);
   color: var(--text-main);
-  outline: none;
+  outline: 2px solid transparent;
   transition: border-color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out);
 }
 
@@ -248,7 +248,7 @@
 .site-header .search-field:focus {
   border-color: var(--primary);
   box-shadow: var(--focus-ring);
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .site-header .search-field {
@@ -950,7 +950,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   .commerce-header .commerce-search .search-field:focus-visible {
     background: var(--commerce-paper);
     border-color: var(--commerce-action);
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--commerce-action) 16%, transparent);
   }
   .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search .search-field {
@@ -962,7 +962,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search .search-field:focus-visible {
     background: var(--commerce-paper);
     border-color: var(--commerce-paper);
-    outline: none;
+    outline: 2px solid transparent;
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--commerce-paper) 34%, transparent);
   }
   .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-search .search-field::placeholder {

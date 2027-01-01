@@ -230,7 +230,7 @@
   padding: 0 34px 0 12px;
   font-size: 13px;
   font-weight: 600;
-  outline: none;
+  outline: 2px solid transparent;
 }
 
 .catalog-sort-select:focus-visible,
@@ -1806,8 +1806,8 @@
   font-size: 12px;
 }
 
-#catalog-view #catalog-results:focus {
-  outline: none;
+#catalog-view #catalog-results:focus:not(:focus-visible) {
+  outline-color: transparent;
 }
 
 /* The product cards already carry their own frame, so the outer results panel is dropped on wide screens too. */

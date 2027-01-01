@@ -43,7 +43,7 @@ function measureBody(){const el=bodyEl.value;if(el&&!expanded.value)bodyOverflow
 watch(bodyEl,el=>{resizeBody?.disconnect();if(el&&typeof ResizeObserver!=='undefined'){resizeBody=new ResizeObserver(measureBody);resizeBody.observe(el);}void nextTick(measureBody);});
 function measureScroll(){const el=scrollRegion.value;hasMoreScroll.value=!!el&&el.scrollHeight-el.clientHeight-el.scrollTop>4;}
 watch(scrollRegion,el=>{resizeThread?.disconnect();if(el&&typeof ResizeObserver!=='undefined'){resizeThread=new ResizeObserver(measureScroll);resizeThread.observe(el);}void nextTick(measureScroll);});
-watch([comments,expanded,post,()=>props.hoverPreview,writeMessage],()=>void nextTick(measureScroll),{deep:true});
+watch(()=>[comments.value.length,expanded.value,post.value?.id,post.value?.body,props.hoverPreview,writeMessage.value],()=>void nextTick(measureScroll));
 function toggleBody(){expanded.value=!expanded.value;if(props.hoverPreview)emit('pin');void nextTick(()=>{measureBody();measureScroll();});}
 
 const positioned=ref<Record<string,string>>({});

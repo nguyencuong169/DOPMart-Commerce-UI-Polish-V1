@@ -33,7 +33,7 @@ function onGotoDeals() { close(); switchView('deals'); }
   <div class="modal-box">
     <div class="modal-head">
       <h3 class="modal-title">{{ modalTitle }}</h3>
-      <button class="modal-close" @click="close">×</button>
+      <button type="button" class="modal-close" aria-label="Đóng" @click="close">×</button>
     </div>
     <div id="account-modal-body">
       <CouponModalContent v-if="m === 'coupon'" :applied="checkoutState.coupon ?? null" @apply="onApplyCoupon" @close="close"></CouponModalContent>

@@ -7,7 +7,7 @@ const { backdropClose, closeModal } = actions;
 <div class="modal-box">
 <div class="modal-head">
 <h3 id="detail-title" class="modal-title">Chi tiết sản phẩm</h3>
-<button class="modal-close" @click="closeModal('detail-modal')">×</button>
+<button type="button" class="modal-close" aria-label="Đóng" @click="closeModal('detail-modal')">×</button>
 </div>
 <div id="detail-body"></div>
 </div>

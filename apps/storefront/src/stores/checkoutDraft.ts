@@ -84,7 +84,7 @@ export function restoreVoucherSelection(owner:string){
     checkoutDraft.sellerVouchers=gift?undefined:safeSellerCodes(value.sellers);
   }catch{/* Malformed or denied storage cannot create a quote. */}
 }
-if(v1)watch(()=>[checkoutDraft.voucher,checkoutDraft.voucherMode,checkoutDraft.sellerVouchers,checkoutDraft.usePrepaid],persistVoucherSelection,{deep:true,flush:'post'});
+if(v1)watch(()=>[checkoutDraft.voucher,checkoutDraft.voucherMode,Object.entries(checkoutDraft.sellerVouchers??{}).map(([k,v])=>`${k}=${v}`).sort().join('&'),checkoutDraft.usePrepaid],persistVoucherSelection,{flush:'post'});
 export function saveDeliveryDraft(fields:DeliveryFields){
   checkoutDraft.delivery={name:fields.name,phone:fields.phone,street:fields.street};
 }
