@@ -79,3 +79,5 @@ Dọn 41 dòng CSS legacy route-leave chỉ từng được bundle V1; styleshee
 
 Hệ thống dialog V1: đúng một `data-dialog-cta="primary"` nổi bật bằng token brand, nút phụ neutral hoặc danger tint. Các guard mất nháp chọn action giữ lại làm CTA chính; các xác nhận nghiệp vụ chọn action xác nhận. Test thực tế kiểm tra màu token, hover, tương phản 4.5:1, focus và không đổi nghiệp vụ.
 Kiểm chứng CTA: 19 ca Playwright đạt (1 skip V3 theo phạm vi), 2 retest pending đạt, 761 unit. Các host Account/Group/Gift/Seller/Rao vặt đều kiểm tra action chính; V3 vẫn giữ nút legacy. Đo computed token, hover, text contrast >=4.5:1 và pending giữ kích thước/khóa thao tác tại 320/390/1280/1440px.
+
+Polish nhịp mở GroupReady V1: icon .72→1 trong 300ms với back.out(1.2), bắt đầu 120ms; chỉ tổng tiền/cảnh báo vào nhẹ 160ms, stagger 35ms từ 140ms. Tổng timeline 420ms thay vì 770ms. Tiêu đề và CTA không có stagger/transform riêng, sẵn sàng cùng khung. Mở/đóng confirmation chung giữ 260/180ms; reduced motion 120ms fade, không đổi logic focus, pending, Escape và API.
