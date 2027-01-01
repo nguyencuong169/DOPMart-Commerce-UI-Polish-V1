@@ -43,9 +43,10 @@ import {
   categories,
   loadProducts,
   refreshProducts,
-  error as catalogError, catalogOffline, catalogBrowsePurchaseReason,
+  error as catalogError, loading as catalogLoading, catalogOffline, catalogBrowsePurchaseReason,
   loadCategories,
   comboComposition,
+  homeComboPurchaseReason,
   comboCardArtwork,
   catalog,
   filtered,
@@ -72,6 +73,8 @@ import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product, ProductUnit } from "../types";
 import { groupStageEntry } from "../utils/groupLifecycle";
+import { resolveComboComposition } from "../utils/comboComponents";
+import { comboCardPackshots } from "../../../combo-card-packshots";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
 function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], select: (id: string) => void) {
@@ -125,7 +128,19 @@ const detailReading=ref(false),detailUnverified=ref(false),detailSelectionReview
 const detailOffline=ref(!v2&&typeof navigator!=="undefined"&&!navigator.onLine);
 const detailRecovering = ref(detailOffline.value);
 if(!v2)catalogOffline.value=detailOffline.value;
-const detailReason=computed(()=>v2?'':detailOffline.value?'Mất kết nối mạng':detailReading.value?'Đang cập nhật giá và tồn kho':detailUnverified.value?'Chưa xác nhận được giá và tồn kho':detailSelectionReview.value?'Quy cách đã thay đổi':'');
+const managedCombo = computed(()=>!v2 && p.value?.category==='combo' && p.value.id.startsWith('combo:'));
+const comboActionEpoch = ref(0);
+const comboReviewReason = computed(()=>{
+  if(!managedCombo.value||!p.value)return '';
+  if(catalogError.value)return 'Chưa cập nhật được sản phẩm trong combo';
+  if(catalogLoading.value||detailRecovering.value)return 'Đang cập nhật thành phần combo';
+  const current=p.value;
+  const catalogProduct=products.find(row=>row.id===current.id);
+  if(!current.comboPurchase?.signature || catalogProduct?.comboPurchase?.signature!==current.comboPurchase.signature || catalogProduct?.price!==current.price)
+    return 'Chưa xác nhận được thành phần combo';
+  return homeComboPurchaseReason(current);
+});
+const detailReason=computed(()=>v2?'':detailOffline.value?'Mất kết nối mạng':detailReading.value?'Đang cập nhật giá và tồn kho':detailUnverified.value?'Chưa xác nhận được giá và tồn kho':detailSelectionReview.value?'Quy cách đã thay đổi':comboReviewReason.value);
 if(!v2)provide('catalog-browse-purchase-reason',computed(()=>detailReason.value||catalogBrowsePurchaseReason.value));
 const missingStage = computed(() => v2 && !loading.value && !p.value && !loadError.value);
 const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : v2 ? "Món này không có trên kệ." : "Không tìm thấy sản phẩm");
@@ -184,9 +199,13 @@ const currentUnitPrice = computed(
 const currentUnitOldPrice = computed(
   () => selectedUnit.value ? selectedUnit.value.oldPrice ?? null : p.value?.oldPrice ?? null,
 );
-const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, step, forGroup, target } = useBrowseBasket();
+const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, step, forGroup, target, groupPlan } = useBrowseBasket({
+  reviewed:()=>managedCombo.value,
+  available:()=>!managedCombo.value||!detailReason.value,
+  epoch:()=>comboActionEpoch.value,
+});
 const plan = computed(() =>
-  purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
+  managedCombo.value && p.value ? groupPlan(p.value, qty.value, selectedUnit.value) : purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
 );
 // Show the quantity used by the subtotal even if a cached product loads with the same stock.
 const visibleQuantity = computed({
@@ -385,14 +404,18 @@ const sameShelf = computed(() => {
   const shelf = [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))];
   return shelf.slice(0,4);
 });
-const comboLines = computed(() =>
-  p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
-);
+const comboLines = computed(() => {
+  if(!p.value)return [];
+  if(!managedCombo.value||!comboReviewReason.value)return comboComposition.value.get(p.value.id)??[];
+  // Do not let a stale independent /combos definition replace the exact
+  // component identities from the detail response. Keep read-only preview.
+  return resolveComboComposition([...products.filter(row=>row.id!==p.value!.id),p.value],[]).get(p.value.id)??[];
+});
 const comboTotalQty = computed(() =>
   comboLines.value.reduce((sum, line) => sum + line.quantity, 0),
 );
 // Keep V1 detail and zoom on the same physical-pack artwork contract as its cards.
-const detailComboArtwork = computed(() => (!v2 || v3) && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
+const detailComboArtwork = computed(() => (!v2 || v3) && p.value ? (managedCombo.value && comboReviewReason.value ? comboCardPackshots(comboLines.value) : comboCardArtwork.value.get(p.value.id)) : undefined);
 const comboArt = computed(() => detailComboArtwork.value?.items ?? comboLines.value.map((line) => line.product));
 const comboNavigation = computed(() => {
   if(p.value?.category!=='combo') return { previous: undefined, next: undefined };
@@ -495,7 +518,7 @@ function refreshVisibleDetail(event?:Event){
   if(detailReading.value&&confirmedDetailRequest!==requestId&&event?.type!=='online')return;
   detailRefreshQueued=true;drainDetailRefresh();
 }
-function markDetailOffline(){detailOffline.value=true;detailRecovering.value=true;catalogOffline.value=true;}
+function markDetailOffline(){comboActionEpoch.value++;detailOffline.value=true;detailRecovering.value=true;catalogOffline.value=true;}
 if(!v2)watch(pending,busy=>{if(!busy)drainDetailRefresh();});
 async function refreshVerifiedDetail(){
   const id=productId.value,seq=requestId;
@@ -517,7 +540,7 @@ async function refreshVerifiedDetail(){
       const index=products.findIndex(item=>item.id===id);
       if(index>=0)products.splice(index,1);
     }
-    if(next?.category==='combo')void loadCombos(true);
+    if(next?.category==='combo')await loadCombos(true);
   }catch{
     if(seq===requestId&&!v2){detailUnverified.value=true;if(!p.value)loadError.value=true;}
   }finally{
@@ -562,6 +585,7 @@ function switchVariant(targetId: string) {
 }
 async function loadProduct() {
   const seq = ++requestId;
+  comboActionEpoch.value++;
   const id = productId.value;
   if(!v2){detailReading.value=!!id;detailUnverified.value=false;detailSelectionReview.value="";detailRefreshQueued=false;}
 
@@ -618,6 +642,7 @@ async function loadProduct() {
       };
       upsert();
       recordProductView(result.id);
+      if(!v2 && result.category==='combo'){await snapshot;if(seq!==requestId)return;upsert();await loadCombos(true);}
       // Detail is authoritative for this product even when the catalog list was still loading.
       void snapshot.then(() => {
         if (seq === requestId) upsert();
@@ -994,7 +1019,7 @@ void refreshComboContents();
             <p v-if="!v2" id="pdp-quiet-status" class="sr-only" role="status">{{ quietDetailRefresh ? 'Đang cập nhật giá và tồn kho…' : '' }}</p>
             <div v-if="!v2 && detailReason && !quietDetailRefresh" class="commerce214-stale pdp-detail-freshness" role="status"
               :data-tone="detailReading&&!detailOffline?'info':'warning'">
-              <span>{{ detailOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':detailReading?'Đang cập nhật giá và tồn kho…':detailUnverified?'Chưa xác nhận được giá và tồn kho. Bạn đang xem dữ liệu gần nhất.':'Quy cách “'+detailSelectionReview+'” không còn khả dụng. Kiểm tra và xác nhận quy cách đang hiển thị trước khi mua.' }}</span>
+              <span>{{ detailOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':detailReading?'Đang cập nhật giá và tồn kho…':detailUnverified?'Chưa xác nhận được giá và tồn kho. Bạn đang xem dữ liệu gần nhất.':comboReviewReason?comboReviewReason+'. Vui lòng thử lại trước khi mua.':'Quy cách “'+detailSelectionReview+'” không còn khả dụng. Kiểm tra và xác nhận quy cách đang hiển thị trước khi mua.' }}</span>
               <button type="button" class="purchase-text-link" :disabled="detailReading||detailOffline" :aria-busy="detailReading||undefined" @click="retryDetail">{{ detailReading?'Đang tải…':detailSelectionReview&&!detailUnverified?'Xác nhận quy cách':'Thử lại' }}</button>
             </div>
             <div class="pdp211-price-panel">
@@ -1212,7 +1237,7 @@ void refreshComboContents();
             </p>
           </div>
           <p v-if="comboContentsLoading && !comboLines.length" role="status">Đang tải các món trong combo…</p>
-          <p v-else-if="!comboLines.length" role="status">Chưa tải được thành phần combo. <button type="button" class="purchase-text-link" @click="refreshComboContents">Thử lại</button></p>
+          <p v-else-if="!comboLines.length" role="status">Chưa tải được thành phần combo. <button type="button" class="purchase-text-link" :disabled="managedCombo && (detailReading || detailOffline)" @click="managedCombo ? retryDetail() : refreshComboContents()">Thử lại</button></p>
           <div v-if="comboLines.length" class="commerce225-combo-grid">
             <RouterLink
               v-for="line in comboLines"

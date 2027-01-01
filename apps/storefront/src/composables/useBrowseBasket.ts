@@ -16,12 +16,12 @@ import type { CartItem, Product, ProductUnit } from '../types';
 const personalCatalogBasket=computed(()=>personalBasketProjection(products,commerce.cart));
 
 // Only discovery surfaces use this cart. /cart, checkout and reorders remain personal.
-export function useBrowseBasket(guard?: { available: () => boolean; epoch: () => number }) {
+export function useBrowseBasket(guard?: { available: () => boolean; epoch: () => number; reviewed?: () => boolean }) {
   const currentRoute=useRoute();
   const home=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='storefront';
   const catalogBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='catalog';
   const dealsBrowse=()=>__STOREFRONT_DESIGN__==='v1' && currentRoute.name==='deals';
-  const guardedBrowse=()=>!!guard && __STOREFRONT_DESIGN__==='v1' && !home();
+  const guardedBrowse=()=>!!guard && (guard.reviewed?.() ?? true) && __STOREFRONT_DESIGN__==='v1' && !home();
   const reviewedBrowse=()=>catalogBrowse()||dealsBrowse()||guardedBrowse();
   const verifiedBrowse=()=>home()||reviewedBrowse();
   const personalReason=computed(()=>!verifiedBrowse() || !remote ? '' :
