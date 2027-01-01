@@ -241,6 +241,7 @@ for (const [width, terminal] of [[390, 'completed'], [1440, 'cancelled']] as con
     await page.goto('/');
     await expect(personal('Giỏ hàng')).toBeVisible();
     await expect(groupCart(0)).toHaveCount(0);
+    const ordinaryDockHeight=width<768?(await nav.boundingBox())!.height:0;
     // Simulate a user opening their invite on this same window.
     await page.goto('/group-order/lunch');
     // The accessory has a separate group cart link and exact room management button.
@@ -281,12 +282,39 @@ for (const [width, terminal] of [[390, 'completed'], [1440, 'cancelled']] as con
     await expect(groupCart(1)).toBeVisible();
     await expect(mode).toHaveText('Chưa thể thêm món vào nhóm');
     await api.setPhase('ORDERED', 'shipping');
-    await expect.poll(() => page.evaluate(() => !!document.querySelector('[data-shopping-group]'))).toBe(true);
-    await expect(groupCart(1)).toBeVisible();
+    await expect(mode).toHaveCount(0);
+    if (width < 768) {
+      await expect(nav.locator('.bnav-group-accessory')).toHaveCount(0);
+      await expect(nav).not.toHaveClass(/mobile-bnav--accessory/);
+      await expect.poll(async()=>Math.abs((await nav.boundingBox())!.height-ordinaryDockHeight)).toBeLessThanOrEqual(1);
+      await expect(personal('Giỏ hàng')).toBeVisible();
+      const community = page.getByRole('button',{name:'Menu cộng đồng',exact:true});
+      await community.click();
+      const tracking = page.locator('#mobile-community-menu').getByRole('link',{name:'Theo dõi đơn nhóm',exact:true});
+      await expect(tracking).toHaveAttribute('href','/group-order/lunch');
+      await tracking.click();
+      await expect(page).toHaveURL(/group-order\/lunch/);
+      await expect(nav.locator('.bnav-group-accessory')).toHaveCount(0);
+      await community.click();await expect(tracking).toHaveAttribute('aria-current','page');
+      await page.getByRole('button',{name:'Đóng menu cộng đồng'}).click();
+      await page.getByRole('link',{name:'DOP Mart — Trang chủ'}).click();
+      await expect(mode).toHaveCount(0);
+      await expect(nav.locator('.bnav-group-accessory')).toHaveCount(0);
+      await page.reload();await expect(personal('Giỏ hàng')).toBeVisible();
+      await community.click();await expect(tracking).toBeVisible();
+      await page.getByRole('button',{name:'Đóng menu cộng đồng'}).click();
+    } else {
+      await expect(groupCart(1)).toBeVisible();
+    }
     await api.setPhase('ORDERED', terminal);
     await expect(groupCart(1)).toHaveCount(0);
     await expect(personal('Giỏ hàng')).toBeVisible();
     await expect(mode).toHaveCount(0);
+    if(width<768){
+      await page.getByRole('button',{name:'Menu cộng đồng',exact:true}).click();
+      await expect(page.locator('#mobile-community-menu').getByRole('link',{name:'Theo dõi đơn nhóm',exact:true})).toHaveCount(0);
+      await page.getByRole('button',{name:'Đóng menu cộng đồng'}).click();
+    }
     await page.reload();
     await expect(personal('Giỏ hàng')).toBeVisible();
     await expect(mode).toHaveCount(0);

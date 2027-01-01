@@ -45,7 +45,11 @@ const isAccountMenu = (item: NavigationItem) =>
 const hasActiveGroup = computed(
   () => groupMenuVisible.value && !!activeGroup.value && (!isV1 || (connected.value && activeGroup.value.isMember)),
 );
-const groupAccessory = computed(() => isV1 && hasActiveGroup.value ? activeGroup.value : null);
+// A placed order is not a shopping task. Keep tracking available inside the
+// existing Community menu, without a second fixed navigation row.
+const orderedGroupShortcut = computed(() => isV1 && hasActiveGroup.value && activeGroup.value?.status === 'ORDERED' ? activeGroup.value : null);
+const groupAccessory = computed(() => isV1 && hasActiveGroup.value && !orderedGroupShortcut.value ? activeGroup.value : null);
+const trackingCurrent = computed(() => !!orderedGroupShortcut.value && route.name === 'group-order' && String(route.params.code || '') === orderedGroupShortcut.value.inviteCode);
 const clock = ref(Date.now());
 let clockTimer: ReturnType<typeof setInterval> | undefined;
 watch(groupAccessory, group => {
@@ -58,7 +62,6 @@ const groupAccessoryStatus = computed(() => {
   const group = groupAccessory.value;
   if (!group) return '';
   if (!groupFresh.value) return 'Đang đồng bộ';
-  if (group.status === 'ORDERED') return 'Theo dõi đơn nhóm';
   if (group.status === 'LOCKED') return 'Đã chốt nhóm';
   const remaining = Math.max(0, Math.ceil((Date.parse(group.expiresAt) - clock.value) / 60000));
   return Number.isFinite(remaining) && remaining > 0 ? `Còn ${remaining} phút` : 'Hết thời gian';
@@ -79,7 +82,7 @@ type NavigationItem = {
 };
 
 const items = computed<NavigationItem[]>(() => {
-  const activeGroupVisible = hasActiveGroup.value;
+  const activeGroupVisible = isV1 ? !!groupAccessory.value : hasActiveGroup.value;
   const navigation: NavigationItem[] = [
     {
       to: "/products",
@@ -333,8 +336,12 @@ function handleItemClick(item: NavigationItem) {
       <div class="account-sheet-head"><h2 id="mobile-community-title">Cộng đồng</h2><button type="button" aria-label="Đóng menu cộng đồng" autofocus @click="closeCommunityMenu"><X :size="20" aria-hidden="true"/></button></div>
       <div class="customer26-nav">
         <RouterLink v-for="section in communitySections" :key="section.to" :to="section.to"
-          :aria-current="route.name===section.route || (section.route==='group-orders' && route.name==='group-order') ? 'page' : undefined" @click="closeCommunityMenu">
+          :aria-current="route.name===section.route || (section.route==='group-orders' && route.name==='group-order' && !trackingCurrent) ? 'page' : undefined" @click="closeCommunityMenu">
           <component :is="section.icon" :size="22" aria-hidden="true"/><span>{{ section.label }}</span><ChevronRight :size="16" aria-hidden="true"/>
+        </RouterLink>
+        <RouterLink v-if="orderedGroupShortcut" :to="{ name:'group-order', params:{ code:orderedGroupShortcut.inviteCode } }"
+          :aria-current="trackingCurrent?'page':undefined" @click="closeCommunityMenu">
+          <Clock3 :size="22" aria-hidden="true"/><span>Theo dõi đơn nhóm</span><ChevronRight :size="16" aria-hidden="true"/>
         </RouterLink>
       </div>
     </dialog>

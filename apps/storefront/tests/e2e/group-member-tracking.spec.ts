@@ -79,6 +79,18 @@ for(const design of ['v1','v3']){
       await page.goto('/group-order/qa-group?ui='+design);
       await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
       await expect(page.getByTestId('group-order-status')).toBeVisible();
+      if(design==='v1'&&width<768){
+        const nav=page.getByRole('navigation',{name:'Điều hướng di động'});
+        await expect(nav.locator('.bnav-group-accessory')).toHaveCount(0);
+        await expect(nav).not.toHaveClass(/mobile-bnav--accessory/);
+        await nav.getByRole('button',{name:'Menu cộng đồng',exact:true}).click();
+        const menu=page.locator('#mobile-community-menu');
+        await expect(menu.getByRole('link',{name:'Theo dõi đơn nhóm',exact:true})).toHaveAttribute('aria-current','page');
+        await expect(menu.locator('[aria-current="page"]')).toHaveCount(1);
+        if(process.env.CAPTURE_ORDERED_DOCK)await page.screenshot({path:process.env.CAPTURE_ORDERED_DOCK+'/community-'+width+'.png'});
+        await menu.getByRole('button',{name:'Đóng menu cộng đồng'}).click();
+        if(process.env.CAPTURE_ORDERED_DOCK)await page.screenshot({path:process.env.CAPTURE_ORDERED_DOCK+'/tracking-'+width+'.png'});
+      }
       if(process.env.GROUP_TRACK_BEFORE){
         await page.screenshot({path:`/tmp/group-track-before-${design}-${width}.png`});return;
       }
