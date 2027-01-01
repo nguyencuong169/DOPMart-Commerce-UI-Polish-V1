@@ -6,7 +6,7 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { assertDemoTarget, assertExperienceTarget } from './demo-target';
 import { verifyDemoCatalog } from './demo-catalog-check';
-import { createDemoLoginReport } from './demo-login-report';
+import { createDemoLoginReport, ensureLocalMirrorAccounts } from './demo-login-report';
 import { ensureSetupClient } from './setup-client';
 import { syncDemoOpeningOffers } from './demo-opening-offers';
 import { seedExperience, verifyExperience, experienceMarker } from './demo-experience';
@@ -124,26 +124,36 @@ async function main() {
       if(target.name!==name || !target.local || !target.owned || !target.utf8 || !target.locked)
         throw new Error('Sai DB test/local hoặc đang setup. Không ghi dữ liệu.');
       if(target.marker===experienceMarker) {
-        // Rerun is intentionally non-destructive: keep purchases, edited data and credentials.
-        console.table(await verifyExperience(db,false));
-        await db.query('COMMIT');
+        // Rerun is intentionally non-destructive: keep purchases, edited data and credentials,
+        // and ensure the 7 production-parity local accounts exist.
+        const mirror=await ensureLocalMirrorAccounts(db,name);
+        try {
+          console.table(await verifyExperience(db,false));
+          mirror.stage();
+          await db.query('COMMIT');
+        } catch(error) { mirror.discard(); throw error; }
+        mirror.publish();
         console.log('Experience dataset already initialized; existing data preserved.');
         return;
       }
       if(target.populated || (target.marker!==null && target.marker!=='standard public schema'))
         throw new Error('DB đã có dữ liệu; không reset. Chọn DB experience mới, giữ DB cũ nguyên vẹn.');
       const report=createDemoLoginReport(name);
+      let mirror:Awaited<ReturnType<typeof ensureLocalMirrorAccounts>>|undefined;
       try {
         await db.query(readFileSync(resolve('prisma/ddl.sql'),'utf8'));
         await db.query("COMMENT ON SCHEMA public IS 'DOP Mart disposable experience database v1'");
         await db.query("SELECT set_config('dopmart.demo_password_hashes',$1,true)",[JSON.stringify(report.hashes)]);
         await db.query("SELECT set_config('dopmart.experience_seed','v1',true)");
         await seedExperience(db);
+        mirror=await ensureLocalMirrorAccounts(db,name);
         console.table(await verifyExperience(db,true));
         report.stage();
+        mirror.stage();
         await db.query('COMMIT');
-      } catch(error) { report.discard(); throw error; }
+      } catch(error) { report.discard(); mirror?.discard(); throw error; }
       report.publish();
+      mirror.publish();
       console.log('Experience DB ready: '+name);
       execFileSync(process.execPath,['--import','tsx','prisma/db-smoke-check.ts'],{cwd:process.cwd(),stdio:'inherit'});
     } catch(error) { await db.query('ROLLBACK').catch(()=>undefined); throw error; }

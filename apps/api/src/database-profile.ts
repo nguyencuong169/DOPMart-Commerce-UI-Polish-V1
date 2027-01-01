@@ -51,7 +51,7 @@ export function selectDatabase(file: Record<string, string>, env: NodeJS.Process
     const sameServer = old.hostname === parsed.hostname && (old.port || '5432') === (parsed.port || '5432');
     const name = databaseName(override);
     const stale = sameServer && (override === other ||
-      (profile === 'production' && ['dopmart', 'dopmart-local', PRODUCTION_DATABASE].includes(name)));
+      ['dopmart', 'dopmart-local', 'dopmart_demo_experience', PRODUCTION_DATABASE].includes(name));
     if (!stale) throw new Error('DATABASE_URL terminal khác profile đã chọn. Dừng để tránh nhầm DB; bỏ biến cũ hoặc chọn profile đúng. QA dùng DOPMART_DB_PROFILE=environment.');
   }
   return {url, source: 'profile', ignoredOverride: override !== undefined && override !== url};
