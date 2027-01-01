@@ -3476,7 +3476,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 }
 
 .customer26 .customer26-search input {
-  min-height: calc(var(--commerce-touch) - 2px);
+  min-height: var(--commerce-touch);
   font-size: inherit;
   color: var(--commerce-ink);
 }

@@ -918,7 +918,18 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const selected=await backupState(active);
     assert.match(sync(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),selected);
-    await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='lac-quay',revision=3 WHERE id=1`);
+    await query(`ALTER TABLE "StorefrontSettings" DROP CONSTRAINT "StorefrontSettings_gift_concept"; ALTER TABLE "StorefrontSettings" DROP COLUMN "giftConcept"`);
+    assert.match(setup(['--sync','--check']),/DOP Break Club/);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    const settings=await query(`SELECT "notFoundDesign", "giftConcept", revision FROM "StorefrontSettings"`);
+    assert.equal(settings[0].notFoundDesign,'smart-recovery');
+    assert.equal(settings[0].giftConcept,'break-club');
+    assert.equal(settings[0].revision,2);
+    await query(`UPDATE "StorefrontSettings" SET "giftConcept"='hero-arena' WHERE id=1`);
+    const saved=await backupState(active);
+    assert.match(sync(),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),saved);
+    await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='lac-quay',"giftConcept"='break-club',revision=3 WHERE id=1`);
   });
   await t.test('explicit opening sync: activate only untouched valid offers, audit, preserve ledger, and never reactivate',async()=>{
     const before=await backupState(active), previousOid=(await databases())[active], loginBefore=read(report), profileBefore=read(profile);

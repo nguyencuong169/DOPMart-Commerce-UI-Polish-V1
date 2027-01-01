@@ -23,9 +23,7 @@ import {
   ShoppingCart,
   ShoppingBag,
   ArrowRight,
-  Check,
   Truck,
-  CheckCircle2,
   RefreshCw,
   X,
   Copy,
@@ -34,7 +32,6 @@ import {
   ListChecks,
   Store,
   Banknote,
-  CircleX,
 } from "@lucide/vue";
 import {
   orderState,
@@ -168,7 +165,16 @@ const status = ref(initialStatus()),
   ),
   rebuying = ref(""),
   rebuyMessage = ref("");
-const product = (id: string) => products.find((p) => p.id === id);
+const breadcrumbParents = [{ label: "Tài khoản", to: "/account" }];
+const sortOptions = [
+  { value: "new", label: "Mới nhất" },
+  { value: "old", label: "Cũ nhất" },
+];
+const refreshReserveLabels = ["Đang tải…", "Làm mới trạng thái"];
+const recoveryReserveLabels = ["Đang kiểm tra…", "Thử lại yêu cầu"];
+const rebuyReserveLabels = ["Đang thêm…", "Thêm món đã chọn"];
+const productsById = computed(() => new Map(products.map((p) => [p.id, p])));
+const product = (id: string) => productsById.value.get(id);
 function orderArtwork(row: {id:string;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null;name?:string;unavailableUnit?:boolean}) {
   const item = product(row.id);
   return item ? recordedUnitArtwork(item,row) : {
@@ -281,13 +287,14 @@ function toggleRebuyItem(id: string, checked: boolean) {
     ? excluded.value.filter((x) => x !== id)
     : [...new Set([...excluded.value, id])];
 }
+const excludedSet = computed(() => new Set(excluded.value));
 const rebuyAvailableKeys = computed(() =>
   rebuyPlan.value.filter((row) => row.quantity > 0).map((row) => row.key),
 );
 const allRebuyChecked = computed(
   () =>
     rebuyAvailableKeys.value.length > 0 &&
-    rebuyAvailableKeys.value.every((key) => !excluded.value.includes(key)),
+    rebuyAvailableKeys.value.every((key) => !excludedSet.value.has(key)),
 );
 function toggleAllRebuy() {
   manuallyExcluded.value = allRebuyChecked.value
@@ -369,21 +376,24 @@ async function copyOrder(id: string) {
 }
 
 const searchQuery = computed(() => v2 ? search.value.trim() : orderReferenceSearch(search.value));
-const filtered = computed(() =>
-  serverPaged.value ? orderState.orders : orderState.orders
+const filtered = computed(() => {
+  if (serverPaged.value) return orderState.orders;
+  const q = normalizeSearch(searchQuery.value);
+  return orderState.orders
     .filter(
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
-        normalizeSearch(
-          [o.id, o.groupOrder?.name||'', ...(o.groupOrder?.memberAllocations??[]).flatMap(m=>[m.customerName,...m.items.map(i=>i.productName)]), ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
-        ).includes(normalizeSearch(searchQuery.value)),
+        (!q ||
+          normalizeSearch(
+            [o.id, o.groupOrder?.name||'', ...(o.groupOrder?.memberAllocations??[]).flatMap(m=>[m.customerName,...m.items.map(i=>i.productName)]), ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
+          ).includes(q)),
     )
     .sort((a, b) =>
       sort.value === "old"
         ? a.isoDate.localeCompare(b.isoDate)
         : b.isoDate.localeCompare(a.isoDate),
-    ),
-);
+    );
+});
 const resultOrder = computed(() =>
   (route.query.created === "1" || route.query.recovered === "1") && typeof route.query.order === "string"
     ? orderState.orders.find((o) => o.id === route.query.order)
@@ -491,14 +501,23 @@ watch(pages, (n) => (page.value = Math.min(page.value, n)));
 watch(page, () => {closeRebuy();void loadCurrentPage();});
 const count = (key: string) =>
   serverPaged.value ? (orderCounts.value[key]??0) : orderState.orders.filter((o) => matchesOrderStatus(o.statusKey, key)).length;
+const statusSelectOptions = computed(() =>
+  tabs.map(([key, label]) => ({ value: key, label: `${label} (${count(key)})` })),
+);
 function orderedItemGroups(order: Order) {
   if(!sellerCommerce || !order.sellerOrders?.length) return [{id:'default',name:'',items:order.items}];
-  const groupIds = new Set(order.sellerOrders.map(seller=>seller.id));
-  const result = order.sellerOrders.map(seller=>({
-    id:seller.id,name:seller.sellerName,
-    items:order.items.filter(item=>item.sellerOrderId===seller.id)
-  })).filter(group=>group.items.length);
-  const unattributed = order.items.filter(item=>!item.sellerOrderId||!groupIds.has(item.sellerOrderId));
+  const bySeller = new Map<string, Order['items']>();
+  for (const seller of order.sellerOrders) bySeller.set(seller.id, []);
+  const unattributed: Order['items'] = [];
+  for (const item of order.items) {
+    const bucket = item.sellerOrderId ? bySeller.get(item.sellerOrderId) : undefined;
+    if (bucket) bucket.push(item);
+    else unattributed.push(item);
+  }
+  const result = order.sellerOrders.flatMap(seller => {
+    const groupItems = bySeller.get(seller.id);
+    return groupItems?.length ? [{ id: seller.id, name: seller.sellerName, items: groupItems }] : [];
+  });
   if(unattributed.length) result.push({id:'unattributed',name:'',items:unattributed});
   return result;
 }
@@ -695,7 +714,7 @@ onUnmounted(() => {
 <template>
   <main id="orders-view" class="account-view active customer26 purchase-page" :class="{ 'v2-orders': v2 }">
     <div class="container">
-      <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
+      <BreadcrumbTrail :parents="breadcrumbParents" current="Đơn hàng" />
       <p v-if="!v2 && pendingAttempt && !pendingHere" class="customer26-error" role="status">
         Có yêu cầu mua lại chưa xác nhận.
         <RouterLink :to="{name:'orders',query:{order:pendingAttempt.orderId,rebuy:'1'}}" class="purchase-text-link">Kiểm tra yêu cầu</RouterLink>
@@ -755,7 +774,7 @@ onUnmounted(() => {
             </header>
             <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
-              :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
+              :options="statusSelectOptions"
               @change="status=String($event)">
               <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
             </DopSelect>
@@ -787,10 +806,7 @@ onUnmounted(() => {
                   <X :size="17" aria-hidden="true" /></button></label
               ><DopSelect
                 :model-value="sort"
-                :options="[
-                  { value: 'new', label: 'Mới nhất' },
-                  { value: 'old', label: 'Cũ nhất' },
-                ]"
+                :options="sortOptions"
                 label="Sắp xếp đơn hàng"
                 :class="{ 'v1-select-toolbar v1-mobile-toolbar-icon': !v2, 'v1-mobile-toolbar-selected': !v2 && sort !== 'new' }"
                 :show-label="false"
@@ -805,7 +821,7 @@ onUnmounted(() => {
                 {{ serverPaged ? ordersTotal : filtered.length }} đơn hàng
               </p>
               <DopAsyncButton v-if="remote && !v2" class="purchase-text-link order-refresh-action" variant="ghost" icon="refresh"
-                :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :reserve-labels="['Đang tải…', 'Làm mới trạng thái']" mobile-icon-only :phase="manualOrderRead?'checking':'idle'"
+                :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :reserve-labels="refreshReserveLabels" mobile-icon-only :phase="manualOrderRead?'checking':'idle'"
                 :disabled="ordersLoading || orderOffline" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
               <button type="button"
                 v-else-if="remote"
@@ -955,7 +971,7 @@ onUnmounted(() => {
                   :key="it.id+':'+index"
                   :is="product(it.id) ? RouterLink : 'div'"
                   :to="
-                    product(it.id) ? orderProductLink(it) : {}
+                    product(it.id) ? orderProductLink(it) : undefined
                   "
                   class="customer26-order-product"
                   :aria-label="v2 ? (it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán') : undefined"
@@ -1054,7 +1070,7 @@ onUnmounted(() => {
                 <p v-if="orderOffline" class="purchase-note" role="status">Mất kết nối mạng. Giữ nguyên lựa chọn; kiểm tra lại khi có mạng.</p>
                 <div v-if="pendingHere" class="purchase-note order-rebuy-recovery" role="status">
                   Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
-                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :reserve-labels="['Đang kiểm tra…', 'Thử lại yêu cầu']" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected||orderOffline" @click="rebuy(o)"/>
+                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :reserve-labels="recoveryReserveLabels" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected||orderOffline" @click="rebuy(o)"/>
                   <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
                 </div>
                 <p v-else-if="!v2 && toGroup && !groupTargetValid && !rebuyReading" class="customer26-error" role="status">
@@ -1064,7 +1080,7 @@ onUnmounted(() => {
                 <p v-else-if="catalogLoading || rebuyReading" class="purchase-note" :role="v2 ? undefined : 'status'">
                   Đang kiểm tra sản phẩm…
                 </p>
-                <p v-else-if="catalogError || rebuyReadError" class="customer26-error">
+                <p v-else-if="catalogError || rebuyReadError" class="customer26-error" role="alert">
                   {{ rebuyReadError ? "Chưa xác nhận được giỏ hàng." : "Chưa xác nhận được tồn kho." }}
                   <button type="button" class="purchase-text-link" :disabled="orderOffline || rebuyReading" @click="refreshRebuy">
                     Thử lại
@@ -1094,7 +1110,7 @@ onUnmounted(() => {
                     <input
                       type="checkbox"
                       :aria-label="'Mua lại ' + row.name + (row.unitName ? ' · ' + row.unitName : '')"
-                      :checked="row.quantity > 0 && !excluded.includes(row.key)"
+                      :checked="row.quantity > 0 && !excludedSet.has(row.key)"
                       :disabled="row.quantity === 0 || !!rebuying"
                       @change="
                         toggleRebuyItem(
@@ -1151,7 +1167,7 @@ onUnmounted(() => {
                       ><small>Chưa gồm phí giao hàng và ưu đãi.</small>
                     </div>
                     <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying===o.id?'Đang thêm…':'Thêm món đã chọn'"
-                      :reserve-labels="['Đang thêm…', 'Thêm món đã chọn']" :phase="rebuying===o.id?'pending':'idle'" :disabled="orderOffline||!connected||!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
+                      :reserve-labels="rebuyReserveLabels" :phase="rebuying===o.id?'pending':'idle'" :disabled="orderOffline||!connected||!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
                     <button v-else
                       type="button"
                       class="purchase-btn purchase-btn-primary"

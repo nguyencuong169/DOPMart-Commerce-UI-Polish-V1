@@ -19,8 +19,6 @@ import {
   LockKeyhole,
   Store,
   AlertCircle,
-  Plus,
-  Check,
 } from "@lucide/vue";
 import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock, guestRecoveryRevision } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
@@ -43,8 +41,7 @@ import * as customer from "../services/customer";
 import SmartCartItemCard, { type SmartCartItemView } from "../components/cart/SmartCartItemCard.vue";
 import VoucherProgressMeter from "../components/common/VoucherProgressMeter.vue";
 import { useCartActionScope } from "../composables/useCartActionScope";
-import PriceDisplay from "../components/common/PriceDisplay.vue";
-import { stockLimit, readGuestTransfer, readGuestClaim, readGuestCart } from "../utils/guestCart";
+import { readGuestTransfer, readGuestClaim, readGuestCart } from "../utils/guestCart";
 import { readGuestAttempt, readGuestHandoff, readSharedGuestCheckout } from "../utils/guestCheckout";
 import {
   computeVoucherProgress,
@@ -132,7 +129,8 @@ const promotionSubtotal = computed(() => selected.value.filter(row => isDopVouch
 
 const acceptsDopVoucher = computed(() => !hasPartnerSelection.value || dopSubtotal.value > 0);
 
-const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
+const cartQtyById = computed(() => new Map(commerce.cart.map((i) => [i.id, i.qty])));
+const rawQty = (id: string) => cartQtyById.value.get(id) ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>
   needsCartQuantityReview(rawQty(id), stock);
 const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
@@ -143,8 +141,12 @@ function quantityLimit(row: (typeof enriched.value)[number]) {
   const unit=row.unitId ? row.product.units?.find(unit=>unit.id===row.unitId) : undefined;
   return Math.min(row.stock,purchasePlan(row.product,commerce.cart,1,unit).limit);
 }
+const enrichedIds = computed(() => new Set(enriched.value.map((item) => item.id)));
+const productNameById = computed(() => new Map(products.map((p) => [p.id, p.name])));
+const unavailableItemName = (item: { id: string; productId?: string; product?: { name?: string } }, fallback = "Sản phẩm không khả dụng") =>
+  item.product?.name || productNameById.value.get(item.productId || item.id) || fallback;
 const selectedUnavailable = computed(() => !v2 && commerce.cart.some(
-  row => row.checked !== false && !enriched.value.some(item=>item.id===row.id)));
+  row => row.checked !== false && !enrichedIds.value.has(row.id)));
 const reviewRequired = computed(() =>
   !!stockConflict.value || selectedUnavailable.value ||
   selected.value.some((i) => quantityNeedsReview(i.id, i.stock)),
@@ -284,7 +286,7 @@ const partlyChecked = computed(
   () => selected.value.length > 0 && !allChecked.value,
 );
 const unavailable = computed(() =>
-  commerce.cart.filter((i) => !enriched.value.some((x) => x.id === i.id)),
+  commerce.cart.filter((i) => !enrichedIds.value.has(i.id)),
 );
 const cartScope = useCartActionScope();
 const pending = ref(false);
@@ -293,20 +295,42 @@ const busy = computed(() => pending.value || customer.busy.value || personalCart
 const checkoutBlocked = computed(() => reviewRequired.value || !!cartPositiveReason.value);
 const quietCheckoutRecheck = computed(() => quietCartOfferRead.value && !reviewRequired.value);
 
+const smartCartItemById = computed(() => {
+  const map = new Map<string, SmartCartItemView>();
+  for (const item of enriched.value) {
+    const unitPrice = item.unitPrice ?? item.product.price;
+    const lineState = cartScope.getLineState(item.id);
+    map.set(item.id, {
+      id: item.id,
+      productId: item.productId || item.id,
+      name: item.product.name,
+      product: item.product,
+      unitId: item.unitId,
+      unitName: item.unitName,
+      unitPrice,
+      oldUnitPrice: itemOldPrice(item),
+      qty: rawQty(item.id),
+      optimisticQty: lineState.optimisticQty,
+      lineTotal: item.lineTotal,
+      stock: item.stock,
+      maxLimit: quantityLimit(item),
+      checked: item.checked,
+    });
+  }
+  return map;
+});
 function toSmartCartItem(item: (typeof enriched.value)[number]): SmartCartItemView {
-  const unitPrice = item.unitPrice ?? item.product.price;
-  const lineState = cartScope.getLineState(item.id);
-  return {
+  return smartCartItemById.value.get(item.id) ?? {
     id: item.id,
     productId: item.productId || item.id,
     name: item.product.name,
     product: item.product,
     unitId: item.unitId,
     unitName: item.unitName,
-    unitPrice,
+    unitPrice: item.unitPrice ?? item.product.price,
     oldUnitPrice: itemOldPrice(item),
     qty: rawQty(item.id),
-    optimisticQty: lineState.optimisticQty,
+    optimisticQty: cartScope.getLineState(item.id).optimisticQty,
     lineTotal: item.lineTotal,
     stock: item.stock,
     maxLimit: quantityLimit(item),
@@ -635,16 +659,11 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             >
               <label v-if="!v2" class="purchase-check cart-unavailable-check">
                 <input type="checkbox" :checked="item.checked !== false" :disabled="busy"
-                  :aria-label="'Chọn ' + (item.product?.name || products.find(p=>p.id===(item.productId || item.id))?.name || 'món không khả dụng')"
+                  :aria-label="'Chọn ' + unavailableItemName(item, 'món không khả dụng')"
                   @change="actions.toggleCartItemCheck(item.id)" />
-                <span>{{ item.product?.name || products.find(p=>p.id===(item.productId || item.id))?.name || "Sản phẩm không khả dụng" }} · × {{ item.qty }}</span>
+                <span>{{ unavailableItemName(item) }} · × {{ item.qty }}</span>
               </label>
-              <span v-else>{{
-                item.product?.name ||
-                products.find((p) => p.id === item.id)?.name ||
-                "Sản phẩm không khả dụng"
-              }}</span
-              >
+              <span v-else>{{ unavailableItemName(item) }}</span>
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" lock-width class="purchase-text-link cart25-remove-unavailable"
                 :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'"
                 :phase-labels="{ idle: 'Xóa', pending: 'Đang xóa…' }"
@@ -905,14 +924,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
       <DiscoveryShelf
         v-if="personalCartStatus === 'ready' && !enriched.length"
         :items="cartSuggestions"
-        :title="
-          enriched.length ? 'Mua kèm cho giờ nghỉ' : 'Món ngon dành cho bạn'
-        "
-        :description="
-          enriched.length
-            ? 'Gợi ý dựa trên các món trong giỏ hàng của bạn.'
-            : 'Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart.'
-        "
+        title="Món ngon dành cho bạn"
+        description="Khám phá những món nổi bật và gợi ý phù hợp tại DOP Mart."
       />
       <CartGroupEntry v-if="v2" />
     </div>
@@ -932,6 +945,6 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
   margin-top: 0;
 }
 .cart-voucher-meter-slot {
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2-5);
 }
 </style>

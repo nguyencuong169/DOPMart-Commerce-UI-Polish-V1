@@ -779,6 +779,7 @@ model PrepaidEntry {
 model StorefrontSettings {
   id Int @id @default(1)
   notFoundDesign String @default("lac-quay")
+  giftConcept String @default("break-club")
   revision Int @default(1)
   updatedAt DateTime @default(now()) @updatedAt
 }

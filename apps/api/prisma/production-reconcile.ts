@@ -144,6 +144,7 @@ export async function snapshot(db: Client, tables: string[], legacy: boolean, ex
     if (!exact && table === 'Promotion') row = "jsonb_build_object('dailyAccountGroup',null,'accountLimit',0) || to_jsonb(t)";
     if (!exact && table === 'PartnerVoucher') row = "jsonb_build_object('accountLimit',0) || to_jsonb(t)";
     if (!exact && table === 'PrepaidCard') row = "jsonb_build_object('fullPriceOnly',false) || to_jsonb(t)";
+    if (!exact && table === 'StorefrontSettings') row = "jsonb_build_object('giftConcept','break-club') || to_jsonb(t)";
     if (!exact && table === 'Order') row = `jsonb_build_object('prepaidAmount',0,'promotionDailyAccountGroup',null) || to_jsonb(t)`;
     if (legacy && table === 'PrepaidPurchase') row += " - ARRAY['recipientId','expiresAt']";
     if (legacy && table === 'PrepaidCard') row = "("+row+") - ARRAY['linkIssuedAt','revision','suspended','reversed']";

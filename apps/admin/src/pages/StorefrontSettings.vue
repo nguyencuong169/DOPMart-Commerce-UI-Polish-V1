@@ -8,23 +8,30 @@ import PosSkeleton from '../components/common/PosSkeleton.vue';
 import { useToast } from '../composables/useToast';
 import { defaultNotFoundDesign, isNotFoundDesign, notFoundDesigns, type NotFoundDesign } from '../../../storefront-404-designs';
 
-type Settings = { notFoundDesign: NotFoundDesign; revision: number };
+const giftConcepts = [
+  { id: 'break-club', label: 'DOP Break Club', description: 'Typography knockout, nền sáng theo màu thẻ và đồ họa thương hiệu DOP.' },
+  { id: 'hero-arena', label: 'Hero Arena', description: 'Sân khấu điện ảnh, thẻ và nhân vật đại diện.' },
+] as const;
+type GiftConcept = typeof giftConcepts[number]['id'];
+type Settings = { notFoundDesign: NotFoundDesign; giftConcept: GiftConcept; revision: number };
 const endpoint = '/storefront-settings';
 const { showToast } = useToast();
 const confirmed = ref<Settings | null>(null);
 const selected = ref<NotFoundDesign>(defaultNotFoundDesign);
+const gift = ref<GiftConcept>('break-club');
 const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
 const needsReload = ref(false);
 const controller = new AbortController();
-const dirty = computed(() => !!confirmed.value && selected.value !== confirmed.value.notFoundDesign);
+const dirty = computed(() => !!confirmed.value && (selected.value !== confirmed.value.notFoundDesign || gift.value !== confirmed.value.giftConcept));
 const currentLabel = computed(() => notFoundDesigns.find(item => item.id === confirmed.value?.notFoundDesign)?.label);
-const valid = (value: Settings) => isNotFoundDesign(value?.notFoundDesign) && Number.isInteger(value.revision) && value.revision >= 1;
+const valid = (value: Settings) => isNotFoundDesign(value?.notFoundDesign) && giftConcepts.some(c => c.id === value?.giftConcept) && Number.isInteger(value.revision) && value.revision >= 1;
 function accept(value: Settings) {
   if (!valid(value)) throw new Error('Invalid settings');
   confirmed.value = value;
   selected.value = value.notFoundDesign;
+  gift.value = value.giftConcept;
   needsReload.value = false;
 }
 async function load() {
@@ -44,12 +51,13 @@ async function load() {
 async function save() {
   if (!confirmed.value || !dirty.value || saving.value || loading.value || needsReload.value) return;
   const desired = selected.value;
+  const desiredGift = gift.value;
   const revision = confirmed.value.revision;
   saving.value = true;
   error.value = '';
   try {
-    accept(await adminRequest<Settings>(endpoint, 'PATCH', { notFoundDesign: desired, revision }, controller.signal));
-    if (!controller.signal.aborted) showToast('Đã lưu giao diện 404', 'neon');
+    accept(await adminRequest<Settings>(endpoint, 'PATCH', { notFoundDesign: desired, giftConcept: desiredGift, revision }, controller.signal));
+    if (!controller.signal.aborted) showToast('Đã lưu cài đặt Storefront V1', 'neon');
   } catch (failure) {
     if (controller.signal.aborted) return;
     if (failure instanceof AdminRequestError && failure.status === 409) {
@@ -60,9 +68,9 @@ async function save() {
       // reporting the outcome; never automatically send another PATCH.
       try {
         const server = await adminRequest<Settings>(endpoint, 'GET', undefined, controller.signal);
-        if (valid(server) && server.notFoundDesign === desired) {
+        if (valid(server) && server.notFoundDesign === desired && server.giftConcept === desiredGift) {
           accept(server);
-          showToast('Đã xác nhận giao diện 404 được lưu', 'neon');
+          showToast('Đã xác nhận cài đặt được lưu', 'neon');
         } else {
           needsReload.value = true;
           error.value = 'Chưa xác nhận lưu thành công. Tải lại để kiểm tra cài đặt hiện tại.';
@@ -83,14 +91,14 @@ onBeforeUnmount(() => controller.abort());
 <template>
   <section class="pos-workspace settings-workspace">
     <section class="receipt-ticket settings-panel" :aria-busy="loading || saving">
-      <PosPanelHead title="Giao diện trang 404" subtitle="Áp dụng cho Storefront V1. Khách truy cập nhận mẫu đã lưu khi mở trang không tồn tại."
+      <PosPanelHead title="Giao diện Storefront V1" subtitle="Cấu hình đồng bộ cho mọi khách truy cập Storefront V1. Không ảnh hưởng V3/V43."
         :tag-label="confirmed ? 'Đang dùng: ' + currentLabel : ''" />
       <PosError :message="error" />
       <PosSkeleton v-if="loading && !confirmed" :lines="0" :blocks="2" aria-hidden="true" />
       <p v-if="loading && !confirmed" role="status">Đang tải cài đặt…</p>
       <form v-if="confirmed" @submit.prevent="save">
         <fieldset class="settings-choices" :disabled="loading || saving || needsReload">
-          <legend class="settings-legend">Chọn 1 trong 4 mẫu</legend>
+          <legend class="settings-legend">Trang 404 · Chọn 1 trong 4 mẫu</legend>
           <label v-for="item in notFoundDesigns" :key="item.id" class="settings-choice" :class="{ 'is-selected': selected === item.id }">
             <span class="settings-art"><img :src="item.artwork" :alt="item.description" :width="item.width" :height="item.height" /></span>
             <span class="settings-choice-detail">
@@ -100,6 +108,20 @@ onBeforeUnmount(() => controller.abort());
                 <small>{{ item.description }}</small>
                 <span v-if="confirmed.notFoundDesign === item.id" class="settings-current">Đang sử dụng</span>
                 <span v-else-if="defaultNotFoundDesign === item.id" class="settings-default">Mặc định hệ thống</span>
+              </span>
+            </span>
+          </label>
+        </fieldset>
+        <fieldset class="settings-choices gift-choices" :disabled="loading || saving || needsReload">
+          <legend class="settings-legend">Thẻ trả trước · Concept hiển thị V1</legend>
+          <label v-for="item in giftConcepts" :key="item.id" class="settings-choice" :class="{ 'is-selected': gift === item.id }">
+            <span class="settings-choice-detail">
+              <input v-model="gift" type="radio" name="gift-concept" :value="item.id" />
+              <span class="settings-choice-text">
+                <strong>{{ item.label }}</strong>
+                <small>{{ item.description }}</small>
+                <span v-if="confirmed.giftConcept === item.id" class="settings-current">Đang sử dụng</span>
+                <span v-else-if="item.id === 'break-club'" class="settings-default">Mặc định hệ thống</span>
               </span>
             </span>
           </label>
@@ -118,6 +140,7 @@ onBeforeUnmount(() => controller.abort());
 <style scoped>
 .settings-panel { min-width: 0; padding: 20px; }
 .settings-choices { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 16px; }
+.gift-choices { margin-top: 24px; }
 .settings-legend { margin-bottom: 12px; color: var(--text-ink); font-weight: 700; }
 .settings-choice { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line-crisp); border-radius: 12px; overflow: hidden; cursor: pointer; }
 .settings-choice.is-selected { border-color: var(--neon); outline: 1px solid var(--neon); }
@@ -139,7 +162,7 @@ onBeforeUnmount(() => controller.abort());
   .settings-choice-detail input { width: 17px; height: 17px; }
   .settings-choice-text strong { font-size: var(--fs-xs); }
   /* The image alt already describes the illustration; keep all four choices compact on phones. */
-  .settings-choice-text small { display: none; }
+  .settings-choices:not(.gift-choices) .settings-choice-text small { display: none; }
   .settings-art img { inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
 }
 @media(max-width: 767px) {

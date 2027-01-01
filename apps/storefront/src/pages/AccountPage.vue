@@ -39,13 +39,11 @@ import {
   ShoppingBag,
   Plus,
   Banknote,
-  Bell,
   Search,
   SlidersHorizontal,
   ArrowDownUp,
   Check,
   Ticket,
-  Store,
   RefreshCw,
 } from "@lucide/vue";
 import { auth, showNotificationPreferences } from "../stores/auth";
@@ -92,12 +90,20 @@ import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue, wallet
 import { chooseCheckoutVoucher, chooseCheckoutPartnerVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { groupSnapshotLines } from "../stores/groupShopping";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
+import { contentArtwork, recordedUnitArtwork } from "../utils/productArtwork";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const isSignedIn = computed(() => customer.connected.value);
-import { contentArtwork, recordedUnitArtwork } from "../utils/productArtwork";
+const emptyParents: { label: string; to: string }[] = [];
+const accountBreadcrumbParents = [{ label: "Tài khoản", to: "/account" }];
+const logoutReserveLabels = ["Đang đăng xuất…", "Đăng xuất"];
+const retryReserveLabels = ["Đang tải…", "Thử lại"];
+const reloadReserveLabels = ["Đang tải…", "Tải lại"];
+const bulkAddReserveLabels = ["Đang thêm…", "Thêm vào giỏ nhóm", "Thêm vào giỏ cá nhân"];
+const profileSaveReserveLabels = ["Đang kiểm tra…", "Đang lưu…", "Kiểm tra lại", "Đã lưu", "Lưu thay đổi"];
+const addressSaveReserveLabels = ["Đang kiểm tra…", "Đang lưu…", "Kiểm tra lại", "Lưu địa chỉ"];
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
   wishlist: "Sản phẩm yêu thích",
@@ -134,8 +140,10 @@ const v2AccountDescriptions: Record<string, string> = {
   vouchers: "Xem lại những mã bạn đã lưu để dùng khi đặt món.",
   payments: "Xem cách thanh toán cho đơn hàng tại DOP Mart.",
 };
+const productsById = computed(() => new Map(products.map((p) => [p.id, p])));
+const wishlistIdSet = computed(() => new Set(commerce.wishlist));
 const wishes = computed(() =>
-  products.filter((p) => commerce.wishlist.includes(p.id)).map(wishlistDisplay),
+  products.filter((p) => wishlistIdSet.value.has(p.id)).map(wishlistDisplay),
 );
 const search = ref(""),
   sort = ref("saved"),
@@ -145,6 +153,7 @@ const wishFilters: [WishlistFilter, string][] = [
   ["available", "Có thể mua"],
   ["sale", "Đang giảm giá"],
 ];
+const wishFilterOptions = wishFilters.map(([value, label]) => ({ value, label }));
 const wishSortOptions = [
   { value: "saved", label: "Mới lưu" },
   { value: "price-asc", label: "Giá tăng" },
@@ -162,11 +171,21 @@ const selecting = ref(false),
   wishLoading = ref(false),
   wishError = ref("");
 const { lines: basketLines, forGroup, blocked: groupBasketBlocked, add: addToBasket, target: basketTarget } = useBrowseBasket();
+const selectedIdSet = computed(() => new Set(selectedIds.value));
 const selectedPlan = computed(() =>
   planWishlistSelection(selectedIds.value, wishes.value, basketLines.value),
 );
-const eligible = (id: string) =>
-  planWishlistSelection([id], wishes.value, basketLines.value).eligible.length > 0;
+const eligibleWishIds = computed(
+  () =>
+    new Set(
+      planWishlistSelection(
+        wishes.value.map((p) => p.id),
+        wishes.value,
+        basketLines.value,
+      ).eligible.map((p) => p.id),
+    ),
+);
+const eligible = (id: string) => eligibleWishIds.value.has(id);
 function selectWish(id: string, checked: boolean) {
   if (checked && eligible(id)) {
     selectedIds.value = [...new Set([...selectedIds.value, id])];
@@ -240,10 +259,13 @@ const walletSourceUnknown=computed(()=>issuerWallet&&(
   (walletIssuer.value!=='dop'&&!!dealsState.partnerError)));
 const walletSourceLoading=computed(()=>dealsState.walletLoading||
   (issuerWallet&&walletIssuer.value!=='dop'&&dealsState.partnerLoading));
-const walletRows=computed(()=>[
-  ...visibleWalletCodes.value.map(code=>({key:'dop:'+code,code,issuer:'DOP Mart',partner:null as PartnerOffer|null,offer:dealsState.offers.get(code),issue:voucherIssue(code),saved:dealsState.saved.includes(code)})),
-  ...visiblePartnerCodes.value.map(p=>({key:'partner:'+p.id,code:p.code,issuer:p.issuerName,partner:p as PartnerOffer|null,offer:p,issue:partnerVoucherIssue(p),saved:!!p.saved})),
-]);
+const walletRows=computed(()=>{
+  const savedSet=new Set(dealsState.saved);
+  return [
+    ...visibleWalletCodes.value.map(code=>({key:'dop:'+code,code,issuer:'DOP Mart',partner:null as PartnerOffer|null,offer:dealsState.offers.get(code),issue:voucherIssue(code),saved:savedSet.has(code)})),
+    ...visiblePartnerCodes.value.map(p=>({key:'partner:'+p.id,code:p.code,issuer:p.issuerName,partner:p as PartnerOffer|null,offer:p,issue:partnerVoucherIssue(p),saved:!!p.saved})),
+  ];
+});
 type WalletRow=(typeof walletRows.value)[number];
 const { checking: choosingWallet, problem: walletChoiceProblem, check: checkWalletChoice, use: useWalletChoice }=useVoucherCardAction();
 const walletTarget=(row:WalletRow)=>({code:row.code,id:row.partner?.id});
@@ -314,7 +336,7 @@ async function removePartnerOffer(p:PartnerOffer){
 function choosePartnerOffer(p:PartnerOffer){
   if(partnerVoucherIssue(p))return;
   chooseCheckoutPartnerVoucher(p.partnerStoreId,p.code);
-  const represented=commerce.cart.some(line=>products.find(prod=>prod.id===line.productId)?.partnerStoreId===p.partnerStoreId);
+  const represented=commerce.cart.some(line=>line.productId!==undefined&&productsById.value.get(line.productId)?.partnerStoreId===p.partnerStoreId);
   void router.push(represented?'/cart':{name:'partner-market',query:{shop:p.partnerStoreId}});
 }
 let focusedVoucher: string | undefined;
@@ -348,23 +370,16 @@ function chooseVoucher(code: string) {
 }
 
 const filteredWishes = computed(() => {
+  const q = normalizeSearch(search.value.trim());
   const rows = filterWishProducts(
     wishes.value,
     wishFilter.value,
     basketLines.value,
-  ).filter((p) =>
-    normalizeSearch(p.name + " " + p.brand).includes(
-      normalizeSearch(search.value.trim()),
-    ),
-  );
-  return sort.value === "price-asc"
-    ? rows.sort((a, b) => a.price - b.price)
-    : sort.value === "price-desc"
-      ? rows.sort((a, b) => b.price - a.price)
-      : rows.sort(
-          (a, b) =>
-            commerce.wishlist.indexOf(b.id) - commerce.wishlist.indexOf(a.id),
-        );
+  ).filter((p) => !q || normalizeSearch(p.name + " " + p.brand).includes(q));
+  if (sort.value === "price-asc") return rows.sort((a, b) => a.price - b.price);
+  if (sort.value === "price-desc") return rows.sort((a, b) => b.price - a.price);
+  const wishOrder = new Map(commerce.wishlist.map((id, i) => [id, i]));
+  return rows.sort((a, b) => (wishOrder.get(b.id) ?? -1) - (wishOrder.get(a.id) ?? -1));
 });
 // V1 overview shares the history/receipt display reference; links keep the full ID.
 const orderRef = (id: string) => v2 ? id : compactOrderReference(id);
@@ -1064,16 +1079,27 @@ const repeatCards = computed(() => {
     : accountRebuyCards(orderState.orders,products,basket,v2?4:2,options);
 });
 const activeOrderArtwork = computed(() => {
-  if (!activeOrders.value[0]) return [];
-  const catalog = new Map(products.map(product => [product.id, product]));
-  return activeOrders.value[0].items.flatMap(item => {
+  const firstActive = activeOrders.value[0];
+  if (!firstActive) return [];
+  const catalog = productsById.value;
+  const seen = new Set<string>();
+  const result: { key: string; product: ReturnType<typeof recordedUnitArtwork> | (typeof products)[number] }[] = [];
+  for (const item of firstActive.items) {
+    const key = item.id + ':' + (item.unitId ?? '');
+    if (seen.has(key)) continue;
     const product = catalog.get(item.id);
-    if (!product) return [];
+    if (!product) continue;
+    seen.add(key);
     const unit = product.units?.find(u => u.id === item.unitId);
-    return [{ key: item.id + ':' + (item.unitId ?? ''), product: !v2 ? recordedUnitArtwork(product,item) : unit
-      ? { ...product, imagePath: unit.imagePath ?? product.imagePath }
-      : product }];
-  }).filter((item, index, rows) => rows.findIndex(row=>row.key===item.key)===index).slice(0,3);
+    result.push({
+      key,
+      product: !v2 ? recordedUnitArtwork(product, item) : unit
+        ? { ...product, imagePath: unit.imagePath ?? product.imagePath }
+        : product,
+    });
+    if (result.length === 3) break;
+  }
+  return result;
 });
 </script>
 <template>
@@ -1081,7 +1107,7 @@ const activeOrderArtwork = computed(() => {
     :class="{ 'v2-account-overview': v2 && tab === 'overview', 'v2-notifications-view': v2 && tab === 'notifications', 'v2-account-subpage': v2AccountSubpage }"
     :data-account-section="v2AccountSubpage ? tab : undefined">
     <div class="container">
-      <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
+      <BreadcrumbTrail :parents="tab === 'overview' ? emptyParents : accountBreadcrumbParents"
         :current="tab === 'overview' ? 'Tài khoản' : settingsWorkspace ? 'Hồ sơ & cài đặt' : titles[tab]" />
 
       <div class="customer26-layout">
@@ -1091,7 +1117,7 @@ const activeOrderArtwork = computed(() => {
           </template>
           <template v-if="!v2 && isSignedIn" #footer>
             <DopAsyncButton class="acct-logout" variant="ghost" icon="none" icon-position="start" :disabled="busy"
-              :label="logoutBusy ? 'Đang đăng xuất…' : 'Đăng xuất'" :reserve-labels="['Đang đăng xuất…', 'Đăng xuất']"
+              :label="logoutBusy ? 'Đang đăng xuất…' : 'Đăng xuất'" :reserve-labels="logoutReserveLabels"
               :phase="logoutBusy?'pending':'idle'" @click="logout"><template #icon><LogOut :size="18" aria-hidden="true"/></template></DopAsyncButton>
           </template>
         </CustomerNav>
@@ -1237,7 +1263,7 @@ const activeOrderArtwork = computed(() => {
                 </div>
                 <div v-if="rebuySummaryError || overviewRebuyRetrying" class="acct-reorder-feedback" role="status">
                   <p>{{ overviewRebuyRetrying ? "Đang kiểm tra gợi ý mua lại…" : rebuySummaryError }}</p><DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh"
-                    :reserve-labels="['Đang tải…', 'Thử lại']" :phase="overviewRebuyRetrying?'checking':'retry'" :label="overviewRebuyRetrying?'Đang tải…':'Thử lại'" :disabled="ordersLoading || overviewRebuyRetrying" @click="retryOverviewRebuy"/>
+                    :reserve-labels="retryReserveLabels" :phase="overviewRebuyRetrying?'checking':'retry'" :label="overviewRebuyRetrying?'Đang tải…':'Thử lại'" :disabled="ordersLoading || overviewRebuyRetrying" @click="retryOverviewRebuy"/>
                 </div>
                 <div v-else-if="repeatCards.length" class="customer26-order-products">
                   <div
@@ -1306,10 +1332,10 @@ const activeOrderArtwork = computed(() => {
                   ><span :class="{'v1-recent-all-label':!v2}">Xem tất cả</span> <ArrowRight :size="16" aria-hidden="true"
                 /></RouterLink>
               </div>
-              <p v-if="ordersLoading" class="customer26-muted">
+              <p v-if="ordersLoading" class="customer26-muted" role="status">
                 Đang tải đơn hàng…
               </p>
-              <p v-else-if="ordersError" class="customer26-error">
+              <p v-else-if="ordersError" class="customer26-error" role="alert">
                 {{ ordersError }}
                 <button type="button" class="purchase-text-link" @click="loadOrders()">
                   Thử lại
@@ -1321,7 +1347,7 @@ const activeOrderArtwork = computed(() => {
                 /></span>
                 <p>Chưa có đơn hàng nào.</p>
                 <RouterLink to="/products" class="purchase-btn purchase-btn-outline"
-                  >Mua sắm ngay <ArrowRight :size="15"
+                  >Mua sắm ngay <ArrowRight :size="15" aria-hidden="true"
                 /></RouterLink>
               </div>
               <RouterLink
@@ -1329,7 +1355,7 @@ const activeOrderArtwork = computed(() => {
                 :key="o.id"
                 :to="{ name: 'orders', query: { order: o.id } }"
                 class="customer26-recent"
-                ><span class="customer26-recent-icon"
+                ><span class="customer26-recent-icon" aria-hidden="true"
                   ><Package :size="20"
                 /></span>
                 <div>
@@ -1357,7 +1383,7 @@ const activeOrderArtwork = computed(() => {
                   </p>
                 </div>
                 <RouterLink to="/products" class="purchase-text-link"
-                  >Xem cửa hàng <ArrowRight :size="16"
+                  >Xem cửa hàng <ArrowRight :size="16" aria-hidden="true"
                 /></RouterLink>
               </div>
               <div
@@ -1396,7 +1422,7 @@ const activeOrderArtwork = computed(() => {
               </div>
               <div v-if="!v2 && wishes.length" class="v1-wish-tools" role="group" aria-label="Điều khiển danh sách yêu thích">
                 <DopSelect class="v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
-                  :options="wishFilters.map(([value, label]) => ({ value, label }))"
+                  :options="wishFilterOptions"
                   :active="wishFilter !== 'all'" :trigger-text="wishFilter === 'all' ? 'Bộ lọc' : undefined"
                   @change="setWishFilter">
                   <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
@@ -1414,7 +1440,7 @@ const activeOrderArtwork = computed(() => {
                   :disabled="wishLoading"
                   @click="refreshWishes"
                 >
-                  <RefreshCw :size="16" /> Làm mới</button
+                  <RefreshCw :size="16" aria-hidden="true" /> Làm mới</button
                 ><button type="button"
                   v-if="wishes.length"
                   class="purchase-btn purchase-btn-outline"
@@ -1436,7 +1462,7 @@ const activeOrderArtwork = computed(() => {
               </button>
             </p>
             <p v-if="wishError" class="customer26-error" role="alert">
-              {{ wishError }} <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="['Đang tải…', 'Thử lại']" :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang tải…':'Thử lại'" @click="refreshWishes"/>
+              {{ wishError }} <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="retryReserveLabels" :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang tải…':'Thử lại'" @click="refreshWishes"/>
             </p>
             <p v-else-if="!v2 && wishLoading && !wishes.length" role="status" class="customer26-muted">Đang tải danh sách đã lưu…</p>
             <div
@@ -1457,7 +1483,7 @@ const activeOrderArtwork = computed(() => {
               <DopSearchField v-if="!v2" v-model="search" class="customer26-search"
                 label="Tìm sản phẩm yêu thích" placeholder="Tìm món" clear-label="Xóa từ khóa tìm món"/>
               <label v-else class="customer26-search"
-                ><Search :size="18" /><input
+                ><Search :size="18" aria-hidden="true" /><input
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món" /></label
@@ -1488,7 +1514,7 @@ const activeOrderArtwork = computed(() => {
               v-else-if="catalogError && !hasCatalogSnapshot"
               class="purchase-empty"
               variant="error"
-              heading-level="h3"
+              :heading-level="v2 ? 'h3' : 'h2'"
               title="Chưa tải được sản phẩm"
               message="Kiểm tra kết nối và thử lại."
               action-label="Thử lại"
@@ -1498,7 +1524,7 @@ const activeOrderArtwork = computed(() => {
               v-else-if="!filteredWishes.length && (v2 || (!wishLoading && !wishError))"
               class="purchase-empty"
               icon="wishlist"
-              heading-level="h3"
+              :heading-level="v2 ? 'h3' : 'h2'"
               :variant="wishes.length ? 'search' : 'empty'"
               :title="
                 wishes.length
@@ -1541,10 +1567,10 @@ const activeOrderArtwork = computed(() => {
                 v-for="p in filteredWishes"
                 :key="p.id"
                 class="customer212-wish-card"
-                :class="{ selected: selectedIds.includes(p.id) }"
+                :class="{ selected: selectedIdSet.has(p.id) }"
               >
                 <CheckboxRoot v-if="!v2 && selecting" class="customer212-select v1-wish-checkbox" :aria-label="'Chọn '+p.name"
-                    :model-value="selectedIds.includes(p.id)" :disabled="bulkBusy || (!eligible(p.id) && !selectedIds.includes(p.id))"
+                    :model-value="selectedIdSet.has(p.id)" :disabled="bulkBusy || (!eligible(p.id) && !selectedIdSet.has(p.id))"
                     @update:model-value="selectWish(p.id, $event === true)">
                   <span class="v1-wish-checkbox-track" aria-hidden="true"><CheckboxIndicator><Check :size="15"/></CheckboxIndicator></span>
                   <span>{{ eligible(p.id) ? "Chọn món" : "Không thể thêm" }}</span>
@@ -1553,10 +1579,10 @@ const activeOrderArtwork = computed(() => {
                   ><input
                     type="checkbox"
                     :aria-label="'Chọn ' + p.name"
-                    :checked="selectedIds.includes(p.id)"
+                    :checked="selectedIdSet.has(p.id)"
                     :disabled="
                       bulkBusy ||
-                      (!eligible(p.id) && !selectedIds.includes(p.id))
+                      (!eligible(p.id) && !selectedIdSet.has(p.id))
                     "
                     @change="
                       selectWish(
@@ -1577,7 +1603,7 @@ const activeOrderArtwork = computed(() => {
                 >
               </div>
               <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="bulkBusy?'Đang thêm…':forGroup?'Thêm vào giỏ nhóm':'Thêm vào giỏ cá nhân'"
-                :reserve-labels="['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ cá nhân']" :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
+                :reserve-labels="bulkAddReserveLabels" :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
               <button type="button" v-else
                 class="purchase-btn purchase-btn-primary"
                 :disabled="
@@ -1594,7 +1620,7 @@ const activeOrderArtwork = computed(() => {
             <div v-if="bulkMessage" class="customer212-feedback" role="status">
               {{ bulkMessage }}
               <RouterLink :to="bulkBasketCode ? { name: 'group-order', params: { code: bulkBasketCode } } : '/cart'"
-                class="purchase-text-link">{{ bulkBasketCode ? "Xem giỏ nhóm" : "Xem giỏ cá nhân" }} <ArrowRight :size="16"
+                class="purchase-text-link">{{ bulkBasketCode ? "Xem giỏ nhóm" : "Xem giỏ cá nhân" }} <ArrowRight :size="16" aria-hidden="true"
               /></RouterLink>
             </div>
             <p
@@ -1669,7 +1695,7 @@ const activeOrderArtwork = computed(() => {
             </div>
             <div v-if="!v2 && accountMobile" class="v1-profile-summary">
               <div v-if="customer.remote && !customer.profileReady.value" class="purchase-note" role="status">
-                Chưa tải được hồ sơ. <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="profileReadBusy?'checking':'retry'" :label="profileReadBusy?'Đang tải…':'Tải lại'" @click="retryProfileRead"/>
+                Chưa tải được hồ sơ. <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :reserve-labels="reloadReserveLabels" :phase="profileReadBusy?'checking':'retry'" :label="profileReadBusy?'Đang tải…':'Tải lại'" @click="retryProfileRead"/>
               </div>
               <dl v-else><div><dt>Họ và tên</dt><dd>{{ auth.profile.name || "Chưa cập nhật" }}</dd></div>
                   <div><dt>Điện thoại</dt><dd>{{ auth.profile.phone || "Chưa cập nhật" }}</dd></div>
@@ -1744,7 +1770,7 @@ const activeOrderArtwork = computed(() => {
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
                   @pointerdown.prevent
                   :label="profileChecking?'Đang kiểm tra…':busyTask==='profile'?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
-                  :reserve-labels="['Đang kiểm tra…', 'Đang lưu…', 'Kiểm tra lại', 'Đã lưu', 'Lưu thay đổi']" :phase="profilePhase" :disabled="busy"/>
+                  :reserve-labels="profileSaveReserveLabels" :phase="profilePhase" :disabled="busy"/>
                 <button v-else
                   type="submit"
                   class="purchase-btn purchase-btn-primary"
@@ -1785,7 +1811,7 @@ const activeOrderArtwork = computed(() => {
             <p v-if="addressError || addressRetrying" :class="addressRetrying?'purchase-note':'customer26-error'" :role="addressRetrying?'status':'alert'">
               {{ addressRetrying ? "Đang kiểm tra sổ địa chỉ…" : addressError }}
               <DopAsyncButton v-if="!v2&&customer.remote&&!confirmDelete" class="purchase-text-link" variant="ghost" icon="refresh"
-                :reserve-labels="['Đang tải…', 'Thử lại']" :phase="addressRetrying?'checking':'retry'" :disabled="busy || addressLoading" :label="addressRetrying?'Đang tải…':'Thử lại'" @click="retryAddresses"/>
+                :reserve-labels="retryReserveLabels" :phase="addressRetrying?'checking':'retry'" :disabled="busy || addressLoading" :label="addressRetrying?'Đang tải…':'Thử lại'" @click="retryAddresses"/>
               <button type="button" v-else-if="v2&&customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button>
             </p>
             <div
@@ -1932,7 +1958,7 @@ const activeOrderArtwork = computed(() => {
                 <button v-if="!v2" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeAddress">Hủy</button>
                 <!-- Avoid a blur-inserted inline error moving the submit target mid-pointer. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @pointerdown.prevent
-                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :reserve-labels="['Đang kiểm tra…', 'Đang lưu…', 'Kiểm tra lại', 'Lưu địa chỉ']" :phase="addressPhase" :disabled="busy"/>
+                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :reserve-labels="addressSaveReserveLabels" :phase="addressPhase" :disabled="busy"/>
                 <button type="submit" v-else
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"

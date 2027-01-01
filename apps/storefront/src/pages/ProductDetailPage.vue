@@ -151,11 +151,21 @@ const favorite = computed(
 const homeUnitId = computed(() => typeof route.query.homeUnit === "string" ? route.query.homeUnit : "");
 const selectedUnitId = ref<string>("");
 // V1 and V3: a pack the stock cannot fill is not offered while another unit still can be.
-function unitShort(u: ProductUnit) {
+const shortUnitIds = computed(() => {
   const item = p.value;
-  if (v2 && !v3 || !item?.inventory || (item.units?.length ?? 0) < 2) return false;
-  return stockLimit(item, u.multiplier) === 0 && item.units!.some(x => stockLimit(item, x.multiplier) > 0);
+  if ((v2 && !v3) || !item?.inventory || (item.units?.length ?? 0) < 2) return new Set<string>();
+  const hasInStock = item.units!.some((x) => stockLimit(item, x.multiplier) > 0);
+  if (!hasInStock) return new Set<string>();
+  const ids = new Set<string>();
+  for (const u of item.units!) {
+    if (stockLimit(item, u.multiplier) === 0) ids.add(u.id);
+  }
+  return ids;
+});
+function unitShort(u: ProductUnit) {
+  return shortUnitIds.value.has(u.id);
 }
+const sellerInfo = computed(() => (p.value ? productSeller(p.value) : null));
 const selectedUnit = computed(() => {
   if (!p.value?.units?.length) return null;
   const pick = (
@@ -263,6 +273,16 @@ const companion = computed(
     pairChoices.value.find(canPair) ??
     pairChoices.value[0],
 );
+const primaryPairArtwork = computed(() => (p.value ? pairArtwork(p.value) : null));
+const pairOptionViews = computed(() =>
+  pairChoices.value.map((option) => ({
+    option,
+    unit: pairUnit(option),
+    price: pairPrice(option),
+    artwork: pairArtwork(option),
+    canAdd: canPair(option),
+  })),
+);
 const pairItems = computed(() => p.value && companion.value ? [p.value, companion.value].map(pairArtwork) : []);
 const pairTones = computed(() => stageTones(pairItems.value));
 const bundle = computed(() => {
@@ -301,13 +321,18 @@ const pairLabel = computed(() => pairPending.value ? "Đang thêm " + Math.min(2
   : pairComplete.value ? "Mở giỏ" : pairAttempt.value ? "Kiểm tra giỏ" : forGroup.value ? "Thêm cả hai vào giỏ nhóm" : "Thêm cả hai");
 const canStartPair = computed(() => !!pairStorageKey.value && !busy.value && !detailReason.value && bundle.value.canAdd &&
   (forGroup.value || personalCartStatus.value === "ready"));
-function attemptedArtwork(pick: PdpPairPick) {
-  const item = products.find(row => row.id === pick.productId);
-  if (!item) return null;
-  const unit = item.units?.find(row => row.id === pick.unitId);
-  if (pick.unitId && !unit) return null;
-  return { ...item, imagePath: imageForSaleUnit(item, unit) };
-}
+const attemptedArtworks = computed(() => {
+  const attempt = pairAttempt.value;
+  if (!attempt) return [];
+  const byId = new Map(products.map((row) => [row.id, row]));
+  return attempt.items.map((pick) => {
+    const item = byId.get(pick.productId);
+    if (!item) return null;
+    const unit = item.units?.find((row) => row.id === pick.unitId);
+    if (pick.unitId && !unit) return null;
+    return { ...item, imagePath: imageForSaleUnit(item, unit) };
+  });
+});
 function attemptedState(pick: PdpPairPick) {
   return pick.state === "confirmed" ? "Đã xác nhận" : pick.state === "uncertain" ? "Chưa xác nhận" : "Chưa thêm";
 }
@@ -362,6 +387,9 @@ const sameShelf = computed(() => {
 });
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
+);
+const comboTotalQty = computed(() =>
+  comboLines.value.reduce((sum, line) => sum + line.quantity, 0),
 );
 // Keep V1 detail and zoom on the same physical-pack artwork contract as its cards.
 const detailComboArtwork = computed(() => (!v2 || v3) && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
@@ -803,6 +831,11 @@ async function addBundle() {
     pendingAction.value = null;
   }
 }
+async function clearDetailViewed() {
+  clearViewed();
+  await nextTick();
+  if (document.activeElement === document.body) detailPage.value?.focus({ preventScroll: true });
+}
 void loadProducts();
 void loadCategories();
 void refreshComboContents();
@@ -949,13 +982,13 @@ void refreshComboContents();
               >
             </div>
             <h1 :class="v2 ? 'v2-pdp-title' : 'commerce-page-title'">{{ p.name }}</h1>
-            <div v-if="!v2" class="v1-seller-byline">
-              <RouterLink v-if="productSeller(p).storeId"
-                :to="{ name: 'catalog', query: { store: productSeller(p).storeId } }" class="purchase-text-link v1-pdp-seller-name">
-                <Store :size="18" aria-hidden="true" />{{ productSeller(p).name }}
+            <div v-if="!v2 && sellerInfo" class="v1-seller-byline">
+              <RouterLink v-if="sellerInfo.storeId"
+                :to="{ name: 'catalog', query: { store: sellerInfo.storeId } }" class="purchase-text-link v1-pdp-seller-name">
+                <Store :size="18" aria-hidden="true" />{{ sellerInfo.name }}
               </RouterLink>
               <strong v-else class="v1-pdp-seller-name"><Store :size="18" aria-hidden="true" />DOP Mart</strong>
-              <span>{{ productSeller(p).storeId && !productSeller(p).selfFulfilled ? 'DOP Mart giao' : productSeller(p).storeId ? 'Gian hàng tự giao' : 'Bán và giao trực tiếp' }}</span>
+              <span>{{ sellerInfo.storeId && !sellerInfo.selfFulfilled ? 'DOP Mart giao' : sellerInfo.storeId ? 'Gian hàng tự giao' : 'Bán và giao trực tiếp' }}</span>
             </div>
             <StageSellerIdentity v-else-if="v3" :product="p" detail />
             <p v-if="!v2" id="pdp-quiet-status" class="sr-only" role="status">{{ quietDetailRefresh ? 'Đang cập nhật giá và tồn kho…' : '' }}</p>
@@ -1174,7 +1207,7 @@ void refreshComboContents();
             <h2 id="combo-contents-heading">Trong combo có gì?</h2>
             <p v-if="comboLines.length">
               {{ comboLines.length }} loại sản phẩm ·
-              {{ comboLines.reduce((sum, line) => sum + line.quantity, 0) }} món
+              {{ comboTotalQty }} món
               mỗi combo
             </p>
           </div>
@@ -1322,7 +1355,7 @@ void refreshComboContents();
               <div v-for="(pick, index) in pairAttempt.items" :key="pick.productId" :class="index === 0 ? 'pdp211-pair-primary' : 'pdp211-pair-choices'">
                 <p class="pdp211-pair-label">{{ index === 0 ? 'Sản phẩm lần thêm trước' : 'Món đi kèm lần thêm trước' }}</p>
                 <div class="pdp25-bundle-item">
-                  <ProductArtworkImage v-if="attemptedArtwork(pick)" :product="attemptedArtwork(pick)!" />
+                  <ProductArtworkImage v-if="attemptedArtworks[index]" :product="attemptedArtworks[index]!" />
                   <div><strong>{{ pick.name }}</strong><small class="pdp211-pair-unit">{{ pick.unitName }}</small>
                     <small>{{ formatMoney(pick.price) }}</small><small>{{ attemptedState(pick) }}</small></div>
                 </div>
@@ -1332,7 +1365,7 @@ void refreshComboContents();
             <div class="pdp211-pair-primary">
               <p class="pdp211-pair-label">Sản phẩm đang xem</p>
               <div class="pdp25-bundle-item">
-                <ProductArtworkImage :product="pairArtwork(p)" />
+                <ProductArtworkImage v-if="primaryPairArtwork" :product="primaryPairArtwork" />
                 <div>
                   <strong>{{ p.name }}</strong><small class="pdp211-pair-unit">{{ pairUnit(p)?.name ?? p.unit }}</small><small>{{
                     formatMoney(pairPrice(p))
@@ -1347,38 +1380,38 @@ void refreshComboContents();
             >
               <p class="pdp211-pair-label">Chọn 1 món đi kèm</p>
               <div
-                v-for="option in pairChoices"
-                :key="option.id"
+                v-for="entry in pairOptionViews"
+                :key="entry.option.id"
                 class="pdp211-pair-option"
                 :class="{
-                  selected: companion?.id === option.id,
-                  unavailable: !canPair(option),
+                  selected: companion?.id === entry.option.id,
+                  unavailable: !entry.canAdd,
                 }"
               >
                 <label>
                   <input
                     type="radio"
                     name="pdp-pair"
-                    :value="option.id"
-                    :checked="companion?.id === option.id"
+                    :value="entry.option.id"
+                    :checked="companion?.id === entry.option.id"
                     :disabled="
-                      busy || !!pairAttempt || !canPair(option)
+                      busy || !!pairAttempt || !entry.canAdd
                     "
-                    @change="selectedPairId = option.id"
+                    @change="selectedPairId = entry.option.id"
                   />
-                  <ProductArtworkImage :product="pairArtwork(option)" alt="" /><span
-                    ><strong>{{ option.name }}</strong
-                    ><small class="pdp211-pair-unit">{{ pairUnit(option)?.name ?? option.unit }}</small
-                    ><small>{{ formatMoney(pairPrice(option)) }}</small
+                  <ProductArtworkImage :product="entry.artwork" alt="" /><span
+                    ><strong>{{ entry.option.name }}</strong
+                    ><small class="pdp211-pair-unit">{{ entry.unit?.name ?? entry.option.unit }}</small
+                    ><small>{{ formatMoney(entry.price) }}</small
                     ><small
-                      v-if="!canPair(option)"
+                      v-if="!entry.canAdd"
                       >Không thể thêm</small
                     ></span
                   > </label
                 ><RouterLink
-                  :to="{ name: 'pdp', query: { id: option.id } }"
+                  :to="{ name: 'pdp', query: { id: entry.option.id } }"
                   class="pdp211-pair-link"
-                  :aria-label="'Xem ' + option.name"
+                  :aria-label="'Xem ' + entry.option.name"
                   ><ChevronRight :size="18" aria-hidden="true"
                 /></RouterLink>
               </div>
@@ -1472,7 +1505,7 @@ void refreshComboContents();
         kind="recent"
         :home-row="!v2"
         clearable
-        @clear="clearViewed"
+        @clear="clearDetailViewed"
       />
     </div>
   </main>

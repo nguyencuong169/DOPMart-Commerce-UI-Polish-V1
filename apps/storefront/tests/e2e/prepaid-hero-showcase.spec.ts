@@ -7,6 +7,7 @@ test('V1 Hero showcase: exact plan, four featured cards, flip/spotlight and prot
   let offers=plans.map(p=>({...p})), writes=0;
   await page.route('**/api/**',r=>{
     const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
     if(path.endsWith('/prepaid/plans'))return r.fulfill({json:offers});
     if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-hero',name:'Nguyệt',email:'qa@example.test'}});
     if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[],purchases:[],entries:[]}});
@@ -15,6 +16,7 @@ test('V1 Hero showcase: exact plan, four featured cards, flip/spotlight and prot
   });
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/prepaid?ui=v1&plan=plan300000&for=gift');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const chips=page.locator('.prepaid-v1-hero-chips button');
   await expect(chips).toHaveCount(4);
   await expect(chips.filter({hasText:'300K'})).toHaveAttribute('aria-pressed','true');
@@ -66,7 +68,8 @@ test('V1 explicit gift plan survives guest login handoff; retired plan never sub
  let writes=0;
  await page.route('**/api/**',r=>{
    const path=new URL(r.request().url()).pathname;
-   if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+   if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
    return r.fulfill({json:[]});
  });
@@ -87,11 +90,13 @@ test('V1 cinematic arrival exchanges one card and locks purchasing until exact p
   let offers=plans.map(p=>({...p})),writes=0;
   await page.route('**/api/**',r=>{
     const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:'hero-arena'}});
     if(path.endsWith('/prepaid/plans'))return r.fulfill({json:offers});
     if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
     return r.fulfill({json:[]});
   });
   await page.goto('/prepaid?ui=v1&plan=plan300000');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const showcase=page.locator('.prepaid-v1-showcase');
   const chips=showcase.locator('.prepaid-v1-hero-chips button');
   const active=showcase.locator('.prepaid-v1-stage-ticket');
@@ -158,10 +163,11 @@ test('V1 cinematic arrival exchanges one card and locks purchasing until exact p
 });
 
 test('V1 showroom joins header, stage and benefits; KOL meets selector rail and spotlight motion keeps flight geometry',async({page})=>{
-  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:[]}));
+  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:new URL(r.request().url()).pathname.endsWith('/storefront/settings')?{giftConcept:'hero-arena'}:[]}));
   await page.setViewportSize({width:1440,height:960});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.goto('/prepaid?plan=plan300000');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept','hero-arena');
   const view=page.locator('#prepaid-view'),show=page.locator('.prepaid-v1-showcase');
   const active=show.locator('.prepaid-v1-stage-ticket'),float=active.locator('.prepaid-v1-spotlight-float');
   const flip=show.getByRole('button',{name:'Lật thẻ · Cách sử dụng'});
@@ -197,11 +203,12 @@ test('V1 showroom joins header, stage and benefits; KOL meets selector rail and 
   await flip.click();await expect(active).toHaveAttribute('data-flipped','true');
 });
 
-test('V1 Gift full-bleed workspace fills the route and its benefits never overlap the stage or purchase content',async({page})=>{
+for(const layoutConcept of ['hero-arena','break-club']) test('V1 Gift full-bleed workspace fills the route and its benefits never overlap the stage or purchase content · '+layoutConcept,async({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:[]}));
+  await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname.endsWith('/prepaid/plans')?plans:new URL(r.request().url()).pathname.endsWith('/storefront/settings')?{giftConcept:layoutConcept}:[]}));
   await page.goto('/prepaid?ui=v1&plan=plan200000');
   await expect(page.locator('#prepaid-view')).toHaveAttribute('data-v1-showroom','true');
+  await expect(page.locator('#prepaid-view')).toHaveAttribute('data-gift-concept',layoutConcept);
   const geometry=()=>page.evaluate(()=>{
     const r=(s:string)=>document.querySelector(s)!.getBoundingClientRect().toJSON();
     const shell=document.querySelector('.prepaid-shell')!;
@@ -231,9 +238,171 @@ test('V1 Gift full-bleed workspace fills the route and its benefits never overla
     }
     if(width<768){
       // The normal-flow benefits remain reachable above the fixed purchase rail.
-      await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-      const scrolled=await geometry();
-      expect(scrolled.benefits.bottom,at+' last benefit above CTA').toBeLessThanOrEqual(scrolled.cta.top+1);
+      // Crossing 768px mounts/measures the mobile dock asynchronously and
+      // can enlarge the document after the first scroll. Re-scroll while it
+      // settles, and require the real bottom and 1px clearance in the same frame.
+      await expect.poll(()=>page.evaluate(async()=>{
+        scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        const bottom=Math.abs(document.documentElement.scrollHeight-innerHeight-scrollY);
+        const benefits=document.querySelector('.prepaid-v1-benefits')!.getBoundingClientRect();
+        const cta=document.querySelector('.prepaid-v1-summary')!.getBoundingClientRect();
+        return Math.max(bottom-2,benefits.bottom-cta.top-1);
+      }),{message:at+' actual bottom and last benefit above CTA'}).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test('V1 Break Club is default and follows persisted concept across refresh, without changing the selected offer or terms',async({page})=>{
+  let concept: string|undefined, status=200, writes=0;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({status,json:{giftConcept:concept}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/prepaid?ui=v1&plan=plan300000&for=gift');
+  const view=page.locator('#prepaid-view'),stage=page.locator('.prepaid-v1-stage-ticket');
+  const showcase=page.locator('.prepaid-v1-showcase'),chips=showcase.locator('.prepaid-v1-hero-chips button');
+  await expect(view).toHaveAttribute('data-gift-concept','break-club');
+  await expect(stage.locator('.prepaid-v1-break-art')).toBeVisible();
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toHaveCount(0);
+  for(const width of [320,390,430,768,1024,1440,1920]){
+    await page.setViewportSize({width,height:900});
+    for(const value of ['200K','300K','500K','1M']){
+      await chips.filter({hasText:value}).click();
+      await expect(stage).toBeVisible();
+      const geometry=await page.evaluate(()=>{
+        const rect=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
+        const card=rect('.prepaid-v1-stage-ticket'),fan=rect('.prepaid-v1-fan'),flip=rect('.prepaid-v1-flip'),rail=rect('.prepaid-v1-hero-controls');
+        return {center:Math.abs((card.left+card.right-fan.left-fan.right)/2),seam:flip.top-card.bottom,clear:rail.top-flip.bottom,overflow:document.documentElement.scrollWidth-innerWidth}
+      });
+      expect(geometry.center,width+' center').toBeLessThanOrEqual(2);
+      expect(geometry.seam,width+' flip').toBeGreaterThanOrEqual(0);
+      expect(geometry.clear,width+' rail').toBeGreaterThanOrEqual(-1);
+      expect(geometry.overflow).toBeLessThanOrEqual(1);
+      await page.getByRole('button',{name:'Lật thẻ · Cách sử dụng'}).click();
+      await expect(stage).toHaveAttribute('data-flipped','true');
+      expect(await stage.locator('.prepaid-v1-hero-back').evaluate(e=>e.scrollHeight<=e.clientHeight+2)).toBe(true);
+      await page.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
+    }
+  }
+  await chips.filter({hasText:'300K'}).click();
+  const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  concept='hero-arena';await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toBeVisible();
+  await expect(chips.filter({hasText:'300K'})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('radio',{name:'Gửi tặng',exact:true})).toBeChecked();
+  await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('280.000đ');
+  status=503;concept='break-club';await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  await page.reload();await expect(view).toHaveAttribute('data-gift-concept','hero-arena');
+  status=200;await refresh();
+  await expect(view).toHaveAttribute('data-gift-concept','break-club');
+  await expect(showcase.locator('.prepaid-v1-actor-shell')).toHaveCount(0);
+  expect(writes).toBe(0);
+});
+
+for (const concept of ['break-club','hero-arena']) test('V1 Gift Design System: readable terms, visible keyboard focus and stable layout · '+concept,async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','gift-design-system-fixture'));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  let writes=0;
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:concept}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+    if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-design',name:'Nguyệt',email:'qa@example.test'}});
+    if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[{id:'gift-card',name:'Thẻ 300.000đ',faceValue:300000,balance:210000,status:'ACTIVE'}],purchases:[],entries:[]}});
+    if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
+    return r.fulfill({json:[]});
+  });
+  const view=page.locator('#prepaid-view'),show=page.locator('.prepaid-v1-showcase'),stage=show.locator('.prepaid-v1-stage-ticket');
+  const flip=show.getByRole('button',{name:'Lật thẻ · Cách sử dụng'});
+  for(const width of [320,390,768,1024,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/prepaid?plan=plan100000&for=gift');
+    await expect(view).toHaveAttribute('data-gift-concept',concept);
+    await expect(stage).toBeVisible();
+    if(width===1440){
+      const arrow=show.getByRole('button',{name:'Mệnh giá trước'});
+      const initial=await arrow.boundingBox();
+      expect(initial!.width>=44&&initial!.height>=44).toBe(true);
+      await page.mouse.move(0,0);
+      const background=await arrow.evaluate(e=>getComputedStyle(e).backgroundColor);
+      await arrow.hover();
+      await expect.poll(()=>arrow.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toBe(background);
+      expect(await arrow.boundingBox()).toEqual(initial);
+      await show.locator('.prepaid-v1-hero-chips button').filter({hasText:'200K'}).click();
+      const badge=view.locator('.prepaid-v1-offer-head>div>span');
+      await expect(badge).toContainText('Tiết kiệm');
+      expect(await badge.evaluate(e=>{
+        const probe=document.createElement('span');
+        probe.style.color='var(--badge-promo-text)';
+        probe.style.backgroundColor='var(--badge-promo-bg)';
+        e.parentElement!.append(probe);const actual=getComputedStyle(e),expected=getComputedStyle(probe);
+        const matches=actual.color===expected.color && actual.backgroundColor===expected.backgroundColor;probe.remove();return matches;
+      })).toBe(true);
+      // Return to the 100K explicit offer for testing its reading contrast.
+      await page.goto('/prepaid?plan=plan100000&for=gift');
+      await expect(view).toHaveAttribute('data-gift-concept',concept);
+      await expect(stage).toBeVisible();
+    }
+    const before=await stage.boundingBox();
+    await flip.click();await expect(stage).toHaveAttribute('data-flipped','true');
+    const label=stage.locator('.prepaid-v1-hero-real > span');
+    const contrast=await label.evaluate(e=>{
+      const ctx=document.createElement('canvas').getContext('2d')!;
+      const l=(color:string)=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}).reduce((a,v,i)=>a+[.2126,.7152,.0722][i]*v,0)};
+      ctx.canvas.width=ctx.canvas.height=1;
+      const a=l(getComputedStyle(e).color),b=l(getComputedStyle(e.parentElement!).backgroundColor);
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+    expect(contrast,width+' contrast').toBeGreaterThanOrEqual(4.5);
+    expect(await label.evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
+    const terms=view.locator('.prepaid-v1-readable-terms');
+    await expect(terms).toContainText('Trừ dần số dư tại DOP Mart');
+    await expect(terms).toContainText('không dùng cho gian hàng liên kết');
+    if(width<=1439){
+      await expect(terms).toBeVisible();
+      expect(await terms.locator('dd').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
+      await expect(stage.locator('.prepaid-v1-hero-terms').first()).toBeHidden();
+    } else {
+      expect(await stage.locator('.prepaid-v1-hero-terms').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(12);
+    }
+    expect(await stage.locator('.prepaid-v1-hero-back').evaluate(e=>e.scrollHeight<=e.clientHeight+2)).toBe(true);
+    if(width<768){
+      const after=await stage.boundingBox();
+      expect(Math.abs(after!.y-before!.y),width+' stage does not jump').toBeLessThanOrEqual(2);
+    }
+    await show.getByRole('button',{name:'Lật về mặt trước',exact:true}).click();
+    await expect(view.locator('.prepaid-v1-readable-terms')).toHaveCount(0);
+    await page.getByRole('button',{name:'Chỉ định email →'}).click();
+    await view.locator('.prepaid-v1-task-tabs button').first().focus();
+    for(let i=0;i<20;i++){
+      await page.keyboard.press('Tab');
+      if(await page.evaluate(()=>document.activeElement?.getAttribute('name')==='prepaid-mode'))break;
+    }
+    await expect(page.getByRole('radio',{name:'Gửi tặng',exact:true})).toBeFocused();
+    if(width<=767){
+      await expect.poll(()=>page.evaluate(()=>{
+        const target=document.activeElement!.closest('.prepaid-v1-option')!.getBoundingClientRect();
+        const rail=document.querySelector('.prepaid-v1-summary')!.getBoundingClientRect();
+        return target.bottom-rail.top;
+      })).toBeLessThanOrEqual(0);
+    }
+    await page.getByRole('button',{name:'Nhận quà',exact:true}).click();
+    const seam=()=>page.evaluate(()=>Math.abs(document.querySelector('.prepaid-hero')!.getBoundingClientRect().bottom-document.querySelector('.prepaid-v1-task-frame')!.getBoundingClientRect().top));
+    await expect.poll(seam).toBeLessThanOrEqual(1);
+    await expect(view.locator('.prepaid-hero .prepaid-v1-task-tabs')).toBeVisible();
+    await page.getByRole('button',{name:'Ví thẻ',exact:true}).click();
+    await expect.poll(seam).toBeLessThanOrEqual(1);
+    const buy=view.locator('.prepaid-v1-wallet-buy');
+    await expect(buy).toBeVisible();
+    expect(await buy.evaluate(e=>e.getBoundingClientRect().width)).toBeLessThanOrEqual(180);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  }
+  expect(writes).toBe(0);
 });

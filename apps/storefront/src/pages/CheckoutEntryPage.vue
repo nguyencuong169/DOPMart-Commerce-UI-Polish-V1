@@ -38,9 +38,10 @@ watch(guestRecoveryRevision,()=>{
 });
 const guestBasket=ref(readGuestCart(localStorage));
 const guestRows=computed(()=>connected.value?guestBasket.value:commerce.cart);
+const productsById=computed(()=>new Map(products.map(p=>[p.id,p])));
 const rows=computed(()=>guestRows.value.filter(row=>row.checked!==false).map(row=>{
   const productId=row.productId||row.id.split(':')[0],unitId=row.unitId||'';
-  const product=products.find(p=>p.id===productId)??row.product,unit=product?.units?.find(u=>u.id===unitId);
+  const product=productsById.value.get(productId)??row.product,unit=product?.units?.find(u=>u.id===unitId);
   const imagePath=product && (!unitId || unit) ? imageForSaleUnit(product,unit) : null;
   return { productId,unitId,quantity:row.qty,name:product?.name??productId,unitPrice:unit?.price??row.unitPrice??product?.price??0,
     unitName:unit?.name??row.unitName,partner:Boolean(product?.partnerStoreId||product?.partnerStore),

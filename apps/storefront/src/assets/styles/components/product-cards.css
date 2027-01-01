@@ -2854,7 +2854,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 .commerce-product-card .card-unit-summary:disabled { opacity:.65;cursor:not-allowed; }
 .commerce-product-card .card-unit-summary:focus-visible,.commerce-product-card .card-unit-trigger:focus-visible { outline:var(--focus-outline);outline-offset:2px; }
 @media (max-width:767px) {
-  .commerce-product-card .commerce-card-copy .commerce-units-tag.card-unit-trigger { justify-content:flex-start; align-items:flex-start; min-block-size:var(--btn-height-md); }
+  .commerce-product-card .commerce-card-copy .commerce-units-tag.card-unit-trigger { position:relative; z-index:2; justify-content:flex-start; align-items:flex-start; min-block-size:var(--btn-height-md); }
 }
 /* Stable action slot: animate the reveal, never the width, type or price rail. */
 .storefront-layout { --v1-cart-slot-width:calc(var(--v1-quantity-hit) * 2 + var(--v1-quantity-count)); }
@@ -3034,7 +3034,8 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     line-height: 1.3;
   }
   .commerce-product-card:is(.commerce-combo-card, [data-partner-card="true"], :not(:has(.product-media img.product-img))) .commerce-card-copy > .product-title {
-    position: static;
+    position: relative;
+    z-index: 1;
     display: block;
     width: 100%;
     height: auto;
@@ -3043,6 +3044,8 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+    padding-block: var(--space-3-5);
+    margin-block: calc(var(--space-3-5) * -1);
     font-size: 13px;
     font-weight: 700;
     line-height: 1.3;

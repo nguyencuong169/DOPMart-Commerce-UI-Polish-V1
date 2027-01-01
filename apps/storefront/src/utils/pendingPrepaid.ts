@@ -29,3 +29,26 @@ export function finishPendingPrepaid(owner: string, key: string) {
   pending.delete(owner);
   try { sessionStorage.removeItem(prefix + owner); } catch { /* subsequent reads still reconcile against wallet */ }
 }
+
+// A claim is recovered only after an explicit attempt. Store the non-secret
+// purchase identity, not the bearer claim code, and scope it to the account.
+const claimPrefix = 'dopmart.prepaid.claim-pending.v1.';
+const pendingClaims = new Map<string, string>();
+export function readPendingClaim(owner: string): string | null {
+  if (!owner) return null;
+  if (pendingClaims.has(owner)) return pendingClaims.get(owner)!;
+  try {
+    const value = sessionStorage.getItem(claimPrefix + owner);
+    return validId(value) ? value : null;
+  } catch { return null; }
+}
+export function markPendingClaim(owner: string, purchaseId: string) {
+  if (!owner || !validId(purchaseId)) return;
+  pendingClaims.set(owner, purchaseId);
+  try { sessionStorage.setItem(claimPrefix + owner, purchaseId); } catch { /* same-tab navigation retains memory */ }
+}
+export function finishPendingClaim(owner: string, purchaseId: string) {
+  if (!owner || readPendingClaim(owner) !== purchaseId) return;
+  pendingClaims.delete(owner);
+  try { sessionStorage.removeItem(claimPrefix + owner); } catch { /* readback remains account-scoped */ }
+}

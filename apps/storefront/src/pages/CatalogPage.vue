@@ -369,9 +369,7 @@ const sortSelectOptions = computed(() => [
   { value: "price-desc", label: "Giá cao đến thấp" },
   { value: "discount-desc", label: "Ưu đãi cao nhất" },
 ]);
-const quickSelectOptions = computed(() =>
-  quick.map((q) => ({ value: q.id, label: q.name })),
-);
+const quickSelectOptions = quick.map((q) => ({ value: q.id, label: q.name }));
 const categorySelectOptions = computed(() => [
   { value: 'all', label: 'Tất cả danh mục' },
   ...catList.value.map(item => ({ value: item.id, label: item.name })),
@@ -420,7 +418,11 @@ const emptyCopy=computed(()=>describeEmptyCatalog({
 }));
 const searchCardTitles = computed(() => catalog.query.trim() ? buildSearchCardTitles(products) : undefined);
 const pages=computed(()=>pageWindow(displayPage.value,totalPages.value));
-const approximate=computed(()=>catalog.query.trim()&&filtered.value.length>0&&searchHits.value.some(hit=>hit.approximate&&filtered.value.some(p=>p.id===hit.product.id)));
+const approximate=computed(()=>{
+  if(!catalog.query.trim()||!filtered.value.length)return false;
+  const filteredIds=new Set(filtered.value.map(p=>p.id));
+  return searchHits.value.some(hit=>hit.approximate&&filteredIds.has(hit.product.id));
+});
 const start = computed(() =>
   filtered.value.length ? (displayPage.value - 1) * PAGE_SIZE + 1 : 0,
 );
@@ -445,6 +447,8 @@ const shelfCombo = computed(() => {
 const stageCount = computed(() => !initialLoading.value && hasCatalogSnapshot.value && !catalog.query.trim() && filtered.value.length
   ? ` · ${filtered.value.length} món${shelfCombo.value ? ' + 1 combo' : ''}` : '');
 const comboSplit = computed(() => shelfCombo.value && mode.value === 'grid' ? 6 : pageItems.value.length);
+const firstGridItems = computed(() => comboSplit.value >= pageItems.value.length ? pageItems.value : pageItems.value.slice(0, comboSplit.value));
+const trailingGridItems = computed(() => pageItems.value.length > comboSplit.value ? pageItems.value.slice(comboSplit.value) : []);
 function category(id:string,toggle=false){void navigate({category:toggle&&catalog.category===id?'all':id});}
 const categoryRail = ref<HTMLElement|null>(null);
 const categoryScroller = ref<HTMLElement|null>(null);
@@ -558,7 +562,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             </div>
           </section>
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3,'v1-catalog-toolbar':!v2}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
-              <h1 v-if="!v2" class="commerce-page-title" :aria-label="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all') ? (isComboView ? 'Tất cả Combo' : 'Tất cả sản phẩm') : undefined"><template v-if="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all')"><span class="catalog-title-prefix">Tất cả </span>{{ isComboView ? 'Combo' : 'sản phẩm' }}</template><template v-else>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm') }}</template></h1>
+              <h1 v-if="!v2" class="commerce-page-title" :aria-label="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all') ? (isComboView ? 'Tất cả Combo' : 'Tất cả sản phẩm') : undefined"><template v-if="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all')"><span class="catalog-title-prefix">Tất cả </span>{{ isComboView ? 'Combo' : 'sản phẩm' }}</template><template v-else>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || currentCategory || 'Tất cả sản phẩm') }}</template></h1>
               <p class="catalog-result-meta" :data-tone="!v2 && (refreshing || categoriesLoading) && !catalogOffline ? 'info' : undefined" aria-live="polite">{{ !v2 && refreshing && !catalogOffline ? 'Đang cập nhật dữ liệu sản phẩm…' : !v2 && categoriesLoading && !catalogOffline ? 'Đang tải danh mục…' : initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
               <span v-if="v2 && refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
@@ -793,14 +797,14 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             </div>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView || v1OnlyCombos }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"
-                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()"
+                  :items="v2Combo ? comboResultItems : firstGridItems" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()"
                   @wish="actions.toggleWish"
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">
                   <p>Combo cùng kệ</p>
                   <SmartComboCard :combo="shelfCombo" @wish="actions.toggleWish" />
                 </section>
-                <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)" :stage-add="v2"
+                <ProductGrid v-if="trailingGridItems.length" :items="trailingGridItems" :stage-add="v2"
                   :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()" @wish="actions.toggleWish" />
               </div>
               <EmptyState v-else variant="search" :title="emptyComboCatalog ? 'Chưa có combo đang bán' : 'Chưa tìm thấy sản phẩm'" :message="emptyComboCatalog ? 'Mời bạn chọn các món lẻ trong lúc chờ combo mới.' : emptyCopy.message">
@@ -822,7 +826,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                     @click="goToPage(displayPage-1)"
                   >
                     ‹</button
-                  ><template v-for="n in pages" :key="n">
+                  ><template v-for="(n, idx) in pages" :key="typeof n === 'number' ? n : 'ellipsis-' + idx">
                     <button type="button" v-if="typeof n==='number'" class="catalog-page-btn" :class="{active:displayPage===n, 'btn-ghost': !v2 && displayPage!==n}" :aria-current="displayPage===n?'page':undefined" :aria-label="'Trang '+n" @click="goToPage(n)">{{n}}</button>
                     <span v-else class="catalog29-ellipsis" aria-hidden="true">…</span>
                   </template><button type="button"

@@ -58,6 +58,7 @@ const dailyVoucherObjects=[
 const voucherAccountObjects=['Promotion.column.accountLimit','Promotion.constraint.Promotion_accountLimit_nonnegative',
   'PartnerVoucher.column.accountLimit','PartnerVoucher.constraint.PartnerVoucher_accountLimit_nonnegative'];
 const giftScope='PrepaidCard.column.fullPriceOnly';
+const giftConceptObjects=['StorefrontSettings.column.giftConcept','StorefrontSettings.constraint.StorefrontSettings_gift_concept'];
 const isStorefrontSettings=(k:string)=>k.startsWith('StorefrontSettings.');
 const isCartRebuy=(k:string)=>k.startsWith('CartRebuy.');
 const authTables=['CustomerPasskey','CustomerAuthChallenge'];
@@ -112,6 +113,7 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   const allowed = new Set([...bounds, allocation, ...indexes]);
   if(customerAuthAbsent)keys.filter(isCustomerAuth).forEach(k=>allowed.add(k));
   if(settingsAbsent)keys.filter(isStorefrontSettings).forEach(k=>allowed.add(k));
+  if(giftConceptObjects.every(k=>!actual.has(k)))giftConceptObjects.forEach(k=>allowed.add(k));
   if(rebuyAbsent)keys.filter(isCartRebuy).forEach(k=>allowed.add(k));
   if(walletAbsent)keys.filter(isPartnerWallet).forEach(k=>allowed.add(k));
   if (dailyVoucherObjects.every(k=>!actual.has(k))) dailyVoucherObjects.forEach(k=>allowed.add(k));
@@ -137,6 +139,10 @@ export async function migrate(db: Client, shape: Shape, cardSql: string, costAdj
   if(shape.missing.includes('StorefrontSettings.table.StorefrontSettings')){
     await db.query(storefrontSettingsSql);
     await db.query(`INSERT INTO public."StorefrontSettings" ("id") VALUES (1) ON CONFLICT ("id") DO NOTHING`);
+  }
+  else if(shape.missing.includes(giftConceptObjects[0])){
+    await db.query(`ALTER TABLE public."StorefrontSettings" ADD COLUMN "giftConcept" ${expected[giftConceptObjects[0]]};
+      ALTER TABLE public."StorefrontSettings" ADD CONSTRAINT "StorefrontSettings_gift_concept" ${expected[giftConceptObjects[1]]}`);
   }
   if(shape.missing.includes('CustomerPasskey.table.CustomerPasskey'))await db.query(customerAuthSql);
   if(shape.missing.includes('CartRebuy.table.CartRebuy'))await db.query(cartRebuySql);

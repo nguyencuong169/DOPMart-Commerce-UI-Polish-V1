@@ -47,9 +47,20 @@ async function reviewOrderSummary() {
   target?.focus({preventScroll:true});
   target?.scrollIntoView({block:'start',behavior:'instant'});
 }
+const quoteItemsByKey=computed(()=>{
+  const map=new Map<string,NonNullable<GuestQuote['items']>[number]>();
+  for(const item of quote.value?.items??[])map.set(`${item.productId}:${item.unitId}`,item);
+  return map;
+});
 const displayRows=computed(()=>rows.value.map(row=>{
-  const verified=quote.value?.items?.find(i=>i.productId===row.productId&&i.unitId===row.unitId);
-  return verified?{...row,...verified}:row;
+  const lineKey=`${row.productId}:${row.unitId}`;
+  const verified=quoteItemsByKey.value.get(lineKey);
+  const merged=verified?{...row,...verified}:row;
+  return {
+    ...merged,
+    lineKey,
+    artwork:{ id:merged.productId,name:merged.name,unit:merged.unitName||'',imagePath:merged.imagePath }
+  };
 }));
 const partner=computed(()=>rows.value.some(r=>r.partner));
 const lines=computed(()=>plainGuestLines(rows.value));
@@ -405,7 +416,7 @@ function leaveReceipt(destination:'back'|'browse'){
     <aside class="guest-checkout-card guest-summary">
       <DopCheckoutDisclosure v-if="v1Rail" title="Đơn hàng" :summary="itemCount+' món'" :icon="ShoppingBag" controls="guest-products-panel" :expanded="productsPanelOpen" @toggle="productsPanelOpen=!productsPanelOpen"/>
       <h2 :class="{'dop-checkout-desktop-heading':v1Rail}" :id="v1Rail ? 'guest-order-heading' : undefined" ref="summaryHeading" :tabindex="v1Rail ? -1 : undefined">Đơn hàng <small>{{itemCount}} món</small></h2>
-      <ul :id="v1Rail?'guest-products-panel':undefined" class="guest-items" :class="{'dop-checkout-collapsible-items':v1Rail}" :data-expanded="v1Rail?productsPanelOpen:undefined"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><div v-if="v1Artwork" class="transaction-product-thumb"><CatalogProductArtwork :product="{ id:row.productId,name:row.name,unit:row.unitName||'',imagePath:row.imagePath }" alt="" /></div><img v-else-if="row.image" :key="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><template v-if="v1Artwork"><small>{{row.unitName||'sản phẩm'}}</small><small class="checkout-line-calculation">{{formatMoney(row.unitPrice)}} × {{row.quantity}} =</small></template><small v-else>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
+      <ul :id="v1Rail?'guest-products-panel':undefined" class="guest-items" :class="{'dop-checkout-collapsible-items':v1Rail}" :data-expanded="v1Rail?productsPanelOpen:undefined"><li v-for="row in displayRows" :key="row.lineKey"><div v-if="v1Artwork" class="transaction-product-thumb"><CatalogProductArtwork :product="row.artwork" alt="" /></div><img v-else-if="row.image" :key="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><template v-if="v1Artwork"><small>{{row.unitName||'sản phẩm'}}</small><small class="checkout-line-calculation">{{formatMoney(row.unitPrice)}} × {{row.quantity}} =</small></template><small v-else>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
       <p v-if="v1Rail&&!online" class="guest-summary-help" role="status">Mất kết nối mạng. Giá sẽ được kiểm tra lại khi có mạng.</p>
       <p v-if="quoteBusy" role="status" :class="{'guest-quote-checking':v1Rail}">Đang kiểm tra giá và tồn kho…</p>
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>

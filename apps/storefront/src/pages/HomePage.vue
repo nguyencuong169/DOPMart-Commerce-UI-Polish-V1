@@ -93,6 +93,9 @@ const showEmptyCatalog = computed(
     !error.value &&
     !hasCatalogItems.value,
 );
+const firstPopulatedShelfId = computed(
+  () => shelves.value.find((item) => item.items.length)?.id ?? null,
+);
 
 const historyNotice = ref("");
 async function clearHomeViewed() {
@@ -433,7 +436,7 @@ async function clearHomeViewed() {
                 :items="shelf.items"
                 :loading="loading"
                 :skeleton-count="shelf.limit"
-                :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
+                :eager-count="firstPopulatedShelfId === shelf.id ? 4 : 0"
                 :shelf-context="shelf.id === 'new' ? 'new' : 'default'"
                 smallest-unit
                 :empty-action-label="'Khám phá sản phẩm'"

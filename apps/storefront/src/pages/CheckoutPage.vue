@@ -37,7 +37,6 @@ import {
   retryPersonalCart,
   usePersonalCartRefresh,
 } from "../runtime/storefront";
-import { auth } from "../stores/auth";
 import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
 import { findServerOrder, rememberServerOrder } from "../stores/orders";
 import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
@@ -141,13 +140,15 @@ const appliedSellerVouchers = computed(() => selectedSellerVoucherCodes(selected
 const sellerVoucherDirty = computed(() => JSON.stringify(typedSellerVouchers.value) !== JSON.stringify(appliedSellerVouchers.value));
 
 const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
+const cartQtyById = computed(() => new Map(commerce.cart.map((row) => [row.id, row.qty])));
+const selectedIds = computed(() => new Set(selected.value.map((item) => item.id)));
 const selectedUnavailable = computed(() => !v2 ? commerce.cart.filter(
-  row => row.checked !== false && !selected.value.some(item=>item.id===row.id)) : []);
+  row => row.checked !== false && !selectedIds.value.has(row.id)) : []);
 const reviewRequired = computed(() =>
   !!stockConflict.value || selectedUnavailable.value.length > 0 ||
   selected.value.some((i) =>
     needsCartQuantityReview(
-      commerce.cart.find((x) => x.id === i.id)?.qty ?? 0,
+      cartQtyById.value.get(i.id) ?? 0,
       i.stock,
     ),
   ),
@@ -247,16 +248,34 @@ const savedAddresses = ref<
 >([]);
 const addressId = ref("");
 const addressLoading = ref(false);
-const savedAddressOptions = computed(() => savedAddresses.value.map((address, index, list) => {
-  const sharedAddress = list.some((other, otherIndex) => otherIndex !== index && other.address.trim() === address.address.trim());
-  const phoneSuffix = address.phone.replace(/\D/g, "").slice(-4);
-  return {
-    value: address.id,
-    label: sharedAddress
-      ? [address.address, address.recipient, phoneSuffix ? `•••• ${phoneSuffix}` : ""].filter(Boolean).join(" · ")
-      : address.address,
-  };
-}));
+const savedAddressOptions = computed(() => {
+  const counts = new Map<string, number>();
+  for (const row of savedAddresses.value) {
+    const key = row.address.trim();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return savedAddresses.value.map((address) => {
+    const sharedAddress = (counts.get(address.address.trim()) ?? 0) > 1;
+    const phoneSuffix = address.phone.replace(/\D/g, "").slice(-4);
+    return {
+      value: address.id,
+      label: sharedAddress
+        ? [address.address, address.recipient, phoneSuffix ? `•••• ${phoneSuffix}` : ""].filter(Boolean).join(" · ")
+        : address.address,
+    };
+  });
+});
+const savedAddressSelectOptions = computed(() => [
+  { value: "", label: "Nhập địa chỉ mới" },
+  ...savedAddressOptions.value,
+]);
+const sellerOrderById = computed(() => {
+  const map = new Map<string, NonNullable<customer.Quote["sellerOrders"]>[number]>();
+  for (const part of serverQuote.value?.sellerOrders ?? []) {
+    if (part.partnerStoreId) map.set(part.partnerStoreId, part);
+  }
+  return map;
+});
 const touched = new Set<keyof DeliveryFields>();
 const signature = computed(() =>
   JSON.stringify(
@@ -264,7 +283,7 @@ const signature = computed(() =>
       i.id,
       i.qty,
       i.unitPrice ?? i.product.price,
-      commerce.cart.find((x) => x.id === i.id)?.qty,
+      cartQtyById.value.get(i.id),
       i.stock,
       ...(sellerCommerce ? [productSeller(i.product).storeId] : []),
     ]),
@@ -497,10 +516,13 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
         return;
       }
       // Matching totals alone do not prove the selected quantities and unit prices match.
+      const quoteCartLineById = Array.isArray(result.cartLines)
+        ? new Map(result.cartLines.filter((item) => item?.id).map((item) => [item.id, item]))
+        : null;
       if (!v2 && result.cartLines !== undefined &&
-        (!Array.isArray(result.cartLines) || result.cartLines.length !== selected.value.length ||
+        (!quoteCartLineById || result.cartLines.length !== selected.value.length ||
           selected.value.some(row => {
-            const line = result.cartLines!.find(item => item?.id === row.id);
+            const line = quoteCartLineById.get(row.id);
             return !line || line.quantity !== row.qty || line.unitPrice !== row.unitPrice ||
               (line.unitName !== undefined && line.unitName !== (row.unitName ?? "")) ||
               (line.unitMultiplier !== undefined && line.unitMultiplier !== row.unitMultiplier);
@@ -1035,10 +1057,7 @@ async function submit() {
               </div>
               <DopSelect v-else
                 :model-value="addressId"
-                :options="[
-                  { value: '', label: 'Nhập địa chỉ mới' },
-                  ...savedAddressOptions,
-                ]"
+                :options="savedAddressSelectOptions"
                 label="Địa chỉ đã lưu"
                 trigger-id="checkout-saved-address"
                 :show-label="false"
@@ -1352,16 +1371,16 @@ async function submit() {
                   @keydown.enter="applySellerVouchers"
                 />
               </div>
-              <small v-if="!v2 && !v3 && serverQuote?.sellerOrders?.some(part=>part.partnerStoreId===seller.storeId && part.voucherEligibleSubtotal!==undefined)" class="purchase-note">
-                Món lẻ nguyên giá tại quầy: {{formatMoney(serverQuote!.sellerOrders!.find(part=>part.partnerStoreId===seller.storeId)!.voucherEligibleSubtotal!)}}.
+              <small v-if="!v2 && !v3 && sellerOrderById.get(seller.storeId!)?.voucherEligibleSubtotal !== undefined" class="purchase-note">
+                Món lẻ nguyên giá tại quầy: {{formatMoney(sellerOrderById.get(seller.storeId!)!.voucherEligibleSubtotal!)}}.
               </small>
               <PartnerVoucherChooser v-if="!v2 || v3" :store-id="seller.storeId!" :code="sellerVoucherInput[seller.storeId!]"
                 :disabled="quoteControlsLocked" :error="sellerVoucherError?.storeId===seller.storeId?sellerVoucherError?.message:undefined"
                 :checking-code="!v2 ? sellerQuoteAction(seller.storeId!) : undefined"
                 :error-id="!v2 ? 'v1-voucher-error-'+seller.storeId : undefined"
                 @pick="selectSellerVoucher(seller.storeId!,$event)" @clear="selectSellerVoucher(seller.storeId!,'')" />
-              <small v-if="serverQuote?.sellerOrders?.some(part => part.partnerStoreId === seller.storeId && part.voucherCode && part.discount > 0)"
-                class="checkout25-voucher-status" role="status">Đã áp dụng {{serverQuote!.sellerOrders!.find(p=>p.partnerStoreId===seller.storeId)!.voucherCode}} · giảm {{formatMoney(serverQuote!.sellerOrders!.find(p=>p.partnerStoreId===seller.storeId)!.discount)}}</small>
+              <small v-if="sellerOrderById.get(seller.storeId!)?.voucherCode && (sellerOrderById.get(seller.storeId!)?.discount ?? 0) > 0"
+                class="checkout25-voucher-status" role="status">Đã áp dụng {{sellerOrderById.get(seller.storeId!)!.voucherCode}} · giảm {{formatMoney(sellerOrderById.get(seller.storeId!)!.discount)}}</small>
             </div>
             <DopAsyncButton v-if="!v2 && voucherSellers.length && (sellerVoucherDirty || quoteAction('seller-check'))"
               class="purchase-btn purchase-btn-outline market-seller-voucher-slot" variant="outline" icon="none"
@@ -1524,7 +1543,7 @@ async function submit() {
             <AlertCircle :size="17" aria-hidden="true" />{{ failure }}
           </p>
           <RouterLink v-if="failure && !checkExistingOrder" to="/orders" class="purchase-text-link"
-            >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
+            >Kiểm tra đơn hàng của tôi <ArrowRight :size="16" aria-hidden="true"
           /></RouterLink>
           <div
             v-if="(!v2 && (deliveryNeedsAttention || !priceReady)) || (v2 && reviewSnapshot)"
@@ -1583,7 +1602,7 @@ async function submit() {
             v-if="v2 && checkoutDraft.attempt && !retryAllowed && !failure"
             to="/orders"
             class="purchase-text-link"
-            >Kiểm tra đơn hàng <ArrowRight :size="16"
+            >Kiểm tra đơn hàng <ArrowRight :size="16" aria-hidden="true"
           /></RouterLink>
           </div>
           <div class="purchase-action-bar purchase-mobile-rail">

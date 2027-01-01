@@ -158,6 +158,12 @@ onUnmounted(() => {
   border: 0;
   border-radius: 6px;
 }
+@media (max-width: 767px), (pointer: coarse) {
+  .cart-line-name__toggle {
+    inline-size: var(--btn-height-md);
+    block-size: var(--btn-height-md);
+  }
+}
 .cart-line-name__toggle:hover,
 .cart-line-name__toggle:focus-visible { color: var(--commerce-action); }
 .cart-line-name__toggle:focus-visible {

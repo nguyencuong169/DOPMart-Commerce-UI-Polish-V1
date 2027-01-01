@@ -30,3 +30,23 @@ it('keeps the pending intent for same-tab navigation when storage is unavailable
   finishPendingPrepaid('memory-owner',attempt.key);
   expect(readPendingPrepaid('memory-owner')).toBeNull();
 });
+
+it('keeps only a non-secret claim identity scoped to the verified owner and ignores old completion', async()=>{
+  const {readPendingClaim,markPendingClaim,finishPendingClaim}=await import('../src/utils/pendingPrepaid');
+  markPendingClaim('claim-owner','gift-123');
+  expect(readPendingClaim('claim-owner')).toBe('gift-123');
+  expect(readPendingClaim('other-claim-owner')).toBeNull();
+  expect(storage.get('dopmart.prepaid.claim-pending.v1.claim-owner')).toBe('gift-123');
+  markPendingClaim('claim-owner','gift-456');
+  finishPendingClaim('claim-owner','gift-123');
+  expect(readPendingClaim('claim-owner')).toBe('gift-456');
+  finishPendingClaim('claim-owner','gift-456');
+  expect(readPendingClaim('claim-owner')).toBeNull();
+});
+it('restores claim identity from tab storage and rejects a stored credential',async()=>{
+  const {readPendingClaim}=await import('../src/utils/pendingPrepaid');
+  storage.set('dopmart.prepaid.claim-pending.v1.claim-reload','gift-123');
+  storage.set('dopmart.prepaid.claim-pending.v1.claim-corrupt','gift-123.'+'X'.repeat(43));
+  expect(readPendingClaim('claim-reload')).toBe('gift-123');
+  expect(readPendingClaim('claim-corrupt')).toBeNull();
+});
