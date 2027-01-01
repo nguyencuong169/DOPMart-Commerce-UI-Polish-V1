@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import gsap from "gsap";
 import { HERO_SLIDES } from "../../data/homeData";
 import { activeHeroTheme } from "../../stores/home";
 import { actions } from "../../runtime/storefront";
@@ -23,17 +24,18 @@ import drinksCompact from "../../assets/banner/compact/premium-drinks-v2-mobile.
 import ribbonCompact from "../../assets/banner/compact/premium-noodle-ribbon-mobile.webp";
 import iceCompact from "../../assets/banner/compact/premium-ice-arc-mobile.webp";
 
-defineProps<{ loading?: boolean }>();
+const props = defineProps<{ loading?: boolean }>();
 
 const hero = ref<HTMLElement | null>(null);
 const inView = ref(true),
   pageVisible = ref(true);
 const index = ref(0);
+const displayIndex = ref(0);
 const paused = ref(false);
 const motionPaused = computed(
   () => paused.value || !inView.value || !pageVisible.value,
 );
-const slide = computed(() => HERO_SLIDES[index.value]!);
+const slide = computed(() => HERO_SLIDES[displayIndex.value]!);
 const isV2 = __STOREFRONT_DESIGN__ !== "v1";
 const v1CompactCta = { brand: "Chọn món", break: "Đồ uống", value: "Mì ly" } as const;
 const mobileCopy = {
@@ -120,7 +122,7 @@ function recoverCampaignImage(event: Event) {
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
   () => !motionPaused.value,
   () => {
-    index.value = (index.value + 1) % HERO_SLIDES.length;
+    select(index.value + 1, 1);
   },
 );
 let reduceMotion: MediaQueryList | undefined;
@@ -199,9 +201,392 @@ function visibilityChanged() {
   else warmNext();
 }
 
-function select(i: number) {
+// === GSAP Animation Engine (gsap-core, gsap-timeline, gsap-utils, gsap-performance) ===
+let gsapCtx: gsap.Context | undefined;
+let gsapMm: gsap.MatchMedia | undefined;
+let entranceTl: gsap.core.Timeline | undefined;
+let transitionTl: gsap.core.Timeline | undefined;
+let ambientTl: gsap.core.Timeline | undefined;
+let transitionToken = 0;
+let isDesktopParallax = false;
+let isReducedMotion = false;
+let motionScale = 1;
+
+type QuickSetter = (value: number) => gsap.core.Tween;
+let parallaxSetters: Array<{
+  x: QuickSetter;
+  y: QuickSetter;
+  ampX: number;
+  ampY: number;
+}> = [];
+
+function queryHeroLayers() {
+  const root = hero.value;
+  if (!root) return null;
+  // Exclude .campaign-glow: DefaultLayout measures its rect for the unified
+  // header+hero .campaign-surface-glow and hides it via CSS visibility:hidden.
+  const decor = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      ".campaign-burst, .campaign-floor, .campaign-ingredient",
+    ),
+  );
+  const visualEls = Array.from(
+    root.querySelectorAll<HTMLElement>(".campaign-pack, .campaign-condensation"),
+  );
+  const copyEls = Array.from(
+    root.querySelectorAll<HTMLElement>(
+      ".campaign-eyebrow, .campaign-title, .campaign-description, .campaign-cta, .campaign-signature",
+    ),
+  );
+  return { decor, visualEls, copyEls };
+}
+
+function clearParallaxSetters() {
+  parallaxSetters = [];
+}
+
+function bindParallaxTargets() {
+  clearParallaxSetters();
+  if (!isDesktopParallax || isReducedMotion || !hero.value) return;
+  const art = hero.value.querySelector<HTMLElement>(".campaign-art");
+  if (art) {
+    parallaxSetters.push({
+      x: gsap.quickTo(art, "x", { duration: 0.5, ease: "power3.out" }),
+      y: gsap.quickTo(art, "y", { duration: 0.5, ease: "power3.out" }),
+      ampX: 10,
+      ampY: 8,
+    });
+  }
+  const bursts = hero.value.querySelectorAll<HTMLElement>(".campaign-burst");
+  bursts.forEach((el) => {
+    parallaxSetters.push({
+      x: gsap.quickTo(el, "x", { duration: 0.5, ease: "power3.out" }),
+      y: gsap.quickTo(el, "y", { duration: 0.5, ease: "power3.out" }),
+      ampX: -6,
+      ampY: -5,
+    });
+  });
+  const pieces = hero.value.querySelectorAll<HTMLElement>(".campaign-ingredient");
+  pieces.forEach((el, i) => {
+    const depth = i % 2 === 0 ? 12 : -9;
+    parallaxSetters.push({
+      x: gsap.quickTo(el, "x", { duration: 0.5, ease: "power3.out" }),
+      y: gsap.quickTo(el, "y", { duration: 0.5, ease: "power3.out" }),
+      ampX: depth,
+      ampY: Math.round(depth * 0.8),
+    });
+  });
+}
+
+function handleHeroPointerMove(event: PointerEvent) {
+  if (!isDesktopParallax || isReducedMotion || !hero.value || !parallaxSetters.length) return;
+  const rect = hero.value.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const nx = gsap.utils.clamp(-1, 1, ((event.clientX - rect.left) / rect.width) * 2 - 1);
+  const ny = gsap.utils.clamp(-1, 1, ((event.clientY - rect.top) / rect.height) * 2 - 1);
+  for (const setter of parallaxSetters) {
+    setter.x(nx * setter.ampX);
+    setter.y(ny * setter.ampY);
+  }
+}
+
+function handleHeroPointerLeave() {
+  for (const setter of parallaxSetters) {
+    setter.x(0);
+    setter.y(0);
+  }
+}
+
+function stopAmbient() {
+  ambientTl?.kill();
+  ambientTl = undefined;
+}
+
+function startAmbient() {
+  stopAmbient();
+  if (isReducedMotion || !hero.value || props.loading) return;
+  const root = hero.value;
+  const run = () => {
+    const tl = gsap.timeline({ paused: motionPaused.value });
+    const packs = root.querySelectorAll<HTMLElement>(".campaign-pack, .campaign-condensation");
+    const floor = root.querySelector<HTMLElement>(".campaign-floor");
+    const bursts = root.querySelectorAll<HTMLElement>(".campaign-burst");
+    const pieces = root.querySelectorAll<HTMLElement>(".campaign-ingredient");
+
+    if (packs.length) {
+      tl.to(
+        packs,
+        {
+          y: -8 * motionScale,
+          duration: 3,
+          ease: "sine.inOut",
+          repeat: -1,
+          yoyo: true,
+        },
+        0,
+      );
+    }
+    if (floor) {
+      tl.to(
+        floor,
+        {
+          scaleX: 1.08,
+          scaleY: 0.72,
+          autoAlpha: 0.65,
+          duration: 3,
+          ease: "sine.inOut",
+          repeat: -1,
+          yoyo: true,
+        },
+        0,
+      );
+    }
+    if (bursts.length) {
+      tl.to(
+        bursts,
+        {
+          rotation: 1.7 * motionScale,
+          scale: 1.035,
+          duration: 3.6,
+          ease: "sine.inOut",
+          repeat: -1,
+          yoyo: true,
+        },
+        0,
+      );
+    }
+    pieces.forEach((el, i) => {
+      const piece = visual.value.pieces[i];
+      const baseTilt = piece?.tilt ?? 0;
+      const dur = (piece?.duration ?? 4.6) / 2;
+      gsap.set(el, { rotation: baseTilt });
+      tl.to(
+        el,
+        {
+          y: -14 * motionScale,
+          rotation: baseTilt + 16 * motionScale,
+          duration: dur,
+          ease: "sine.inOut",
+          repeat: -1,
+          yoyo: true,
+        },
+        (i % 4) * 0.25,
+      );
+    });
+    ambientTl = tl;
+  };
+  if (gsapCtx) gsapCtx.add(run); else run();
+}
+
+function playEntrance() {
+  if (!hero.value || props.loading) return;
+  entranceTl?.kill();
+  transitionTl?.kill();
+  stopAmbient();
+  const run = () => {
+    const layers = queryHeroLayers();
+    if (!layers) return;
+    const { decor, visualEls, copyEls } = layers;
+    const tl = gsap.timeline({
+      defaults: { ease: "power3.out", overwrite: "auto" },
+      onComplete: () => {
+        bindParallaxTargets();
+        startAmbient();
+      },
+    });
+
+    if (isReducedMotion) {
+      tl.fromTo(
+        [...decor, ...visualEls, ...copyEls],
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.25, ease: "power1.out" },
+      );
+      entranceTl = tl;
+      return;
+    }
+
+    // Lớp 1 (Nền & Khối trang trí)
+    if (decor.length) {
+      tl.fromTo(
+        decor,
+        { scale: 1.04, autoAlpha: 0 },
+        { scale: 1, autoAlpha: 1, duration: 0.6 },
+        0,
+      );
+    }
+    // Lớp 2 (Hình ảnh sản phẩm / Hero visual chính)
+    if (visualEls.length) {
+      tl.fromTo(
+        visualEls,
+        { y: 24 * motionScale, scale: 0.94, autoAlpha: 0 },
+        {
+          y: 0,
+          scale: 1,
+          autoAlpha: 1,
+          duration: 0.55,
+          ease: "back.out(1.25)",
+        },
+        "-=0.4",
+      );
+    }
+    // Lớp 3 (Badge/Tag, Tiêu đề chính, Mô tả ngắn, Nút CTA, Signature)
+    if (copyEls.length) {
+      tl.fromTo(
+        copyEls,
+        { y: 16 * motionScale, autoAlpha: 0 },
+        { y: 0, autoAlpha: 1, stagger: 0.06, duration: 0.45 },
+        "-=0.35",
+      );
+    }
+    entranceTl = tl;
+  };
+  if (gsapCtx) gsapCtx.add(run); else run();
+}
+
+function playSlideTransition(nextIndex: number, direction: 1 | -1) {
+  const token = ++transitionToken;
+  entranceTl?.kill();
+  transitionTl?.kill();
+  stopAmbient();
+  clearParallaxSetters();
+
+  const swapAndEnter = async () => {
+    if (token !== transitionToken) return;
+    displayIndex.value = nextIndex;
+    await nextTick();
+    if (token !== transitionToken || !hero.value || props.loading) return;
+
+    const runEnter = () => {
+      const layers = queryHeroLayers();
+      if (!layers) return;
+      const { decor, visualEls, copyEls } = layers;
+      const tl = gsap.timeline({
+        defaults: { ease: "power3.out", overwrite: "auto" },
+        onComplete: () => {
+          if (token !== transitionToken) return;
+          bindParallaxTargets();
+          startAmbient();
+        },
+      });
+
+      if (isReducedMotion) {
+        tl.fromTo(
+          [...decor, ...visualEls, ...copyEls],
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: "power1.out" },
+        );
+        transitionTl = tl;
+        return;
+      }
+
+      const shift = 32 * direction * motionScale;
+      if (decor.length) {
+        tl.fromTo(
+          decor,
+          { scale: 1.03, autoAlpha: 0 },
+          { scale: 1, autoAlpha: 1, duration: 0.36 },
+          0,
+        );
+      }
+      if (visualEls.length) {
+        tl.fromTo(
+          visualEls,
+          {
+            x: shift,
+            scale: 0.93,
+            rotation: 3.5 * direction * motionScale,
+            autoAlpha: 0,
+          },
+          {
+            x: 0,
+            scale: 1,
+            rotation: 0,
+            autoAlpha: 1,
+            duration: 0.42,
+            ease: "power3.out",
+          },
+          0,
+        );
+      }
+      if (copyEls.length) {
+        tl.fromTo(
+          copyEls,
+          { x: shift, autoAlpha: 0 },
+          { x: 0, autoAlpha: 1, duration: 0.36, stagger: 0.04 },
+          0.04,
+        );
+      }
+      transitionTl = tl;
+    };
+    if (gsapCtx) gsapCtx.add(runEnter); else runEnter();
+  };
+
+  const layers = queryHeroLayers();
+  if (!layers || props.loading) {
+    void swapAndEnter();
+    return;
+  }
+
+  const { decor, visualEls, copyEls } = layers;
+  const runExit = () => {
+    const tl = gsap.timeline({
+      defaults: { ease: "power2.in", overwrite: "auto" },
+      onComplete: () => {
+        void swapAndEnter();
+      },
+    });
+
+    if (isReducedMotion) {
+      tl.to([...decor, ...visualEls, ...copyEls], {
+        autoAlpha: 0,
+        duration: 0.16,
+        ease: "power1.in",
+      });
+      transitionTl = tl;
+      return;
+    }
+
+    const exitShift = -32 * direction * motionScale;
+    if (copyEls.length) {
+      tl.to(
+        copyEls,
+        { x: exitShift, autoAlpha: 0, duration: 0.24 },
+        0,
+      );
+    }
+    if (visualEls.length) {
+      tl.to(
+        visualEls,
+        {
+          x: exitShift,
+          scale: 0.96,
+          rotation: -2.5 * direction * motionScale,
+          autoAlpha: 0,
+          duration: 0.24,
+        },
+        0,
+      );
+    }
+    if (decor.length) {
+      tl.to(decor, { autoAlpha: 0, scale: 0.98, duration: 0.2 }, 0);
+    }
+    transitionTl = tl;
+  };
+  if (gsapCtx) gsapCtx.add(runExit); else runExit();
+}
+
+function select(i: number, explicitDir?: 1 | -1) {
   cancelPrefetch();
-  index.value = (i + HERO_SLIDES.length) % HERO_SLIDES.length;
+  const total = HERO_SLIDES.length;
+  const nextIndex = ((i % total) + total) % total;
+  if (nextIndex === index.value) {
+    startTimer();
+    return;
+  }
+  const direction: 1 | -1 =
+    explicitDir ?? (nextIndex > index.value ? 1 : -1);
+  index.value = nextIndex;
+  playSlideTransition(nextIndex, direction);
   startTimer();
 }
 // Keyboard focus pauses rotation, including on the carousel controls.
@@ -238,6 +623,22 @@ function primary() {
   );
 }
 
+watch(motionPaused, (isPaused) => {
+  if (!ambientTl) return;
+  if (isPaused) ambientTl.pause();
+  else if (!isReducedMotion) ambientTl.resume();
+});
+
+watch(
+  () => props.loading,
+  async (isLoading, wasLoading) => {
+    if (wasLoading && !isLoading) {
+      await nextTick();
+      playEntrance();
+    }
+  },
+);
+
 onMounted(() => {
   reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   paused.value = reduceMotion.matches;
@@ -259,11 +660,55 @@ onMounted(() => {
     );
     observer.observe(hero.value);
   }
+  if (hero.value) {
+    gsapCtx = gsap.context(() => {
+      gsapMm = gsap.matchMedia();
+      gsapMm.add(
+        {
+          isDesktop: "(min-width: 1024px) and (hover: hover)",
+          isMobile: "(max-width: 1023px)",
+          reduceMotion: "(prefers-reduced-motion: reduce)",
+        },
+        (context) => {
+          const { isDesktop, isMobile, reduceMotion: reduced } =
+            context.conditions!;
+          isReducedMotion = Boolean(reduced);
+          isDesktopParallax = Boolean(isDesktop && !reduced);
+          motionScale = isMobile ? 0.5 : 1;
+
+          const el = hero.value;
+          if (isDesktopParallax && el) {
+            bindParallaxTargets();
+            el.addEventListener("pointermove", handleHeroPointerMove, {
+              passive: true,
+            });
+            el.addEventListener("pointerleave", handleHeroPointerLeave, {
+              passive: true,
+            });
+          }
+
+          return () => {
+            clearParallaxSetters();
+            el?.removeEventListener("pointermove", handleHeroPointerMove);
+            el?.removeEventListener("pointerleave", handleHeroPointerLeave);
+          };
+        },
+      );
+    }, hero.value);
+    if (!props.loading) playEntrance();
+  }
   startTimer();
   if (hero.value?.querySelector<HTMLImageElement>(".campaign-pack")?.complete)
     warmNext();
 });
 onUnmounted(() => {
+  transitionToken++;
+  entranceTl?.kill();
+  transitionTl?.kill();
+  stopAmbient();
+  gsapMm?.revert();
+  gsapCtx?.revert();
+  clearParallaxSetters();
   stopTimer();
   activeHeroTheme.value = "brand";
   reduceMotion?.removeEventListener("change", motionPreferenceChanged);
@@ -482,8 +927,8 @@ onUnmounted(() => {
               class="campaign-chapters"
               role="group"
               aria-label="Trạng thái ba slide"
-              @keydown.left.prevent="select(index - 1)"
-              @keydown.right.prevent="select(index + 1)"
+              @keydown.left.prevent="select(index - 1, -1)"
+              @keydown.right.prevent="select(index + 1, 1)"
             >
               <button v-for="(item, i) in HERO_SLIDES" :key="item.id" type="button"
                 class="campaign-dot campaign-tab" :class="{ 'is-active': i === index }"
@@ -500,10 +945,10 @@ onUnmounted(() => {
                 <svg v-if="paused" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m9 5 11 7-11 7Z" /></svg>
                 <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z" /></svg>
               </button>
-              <button type="button" class="campaign-arrow" aria-label="Slide trước" @click="select(index - 1)">
+              <button type="button" class="campaign-arrow" aria-label="Slide trước" @click="select(index - 1, -1)">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
-              <button type="button" class="campaign-arrow" aria-label="Slide sau" @click="select(index + 1)">
+              <button type="button" class="campaign-arrow" aria-label="Slide sau" @click="select(index + 1, 1)">
                 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
             </div>
@@ -543,14 +988,14 @@ onUnmounted(() => {
             </button>
             <div
               class="campaign-pagination"
-              @keydown.left.prevent="select(index - 1)"
-              @keydown.right.prevent="select(index + 1)"
+              @keydown.left.prevent="select(index - 1, -1)"
+              @keydown.right.prevent="select(index + 1, 1)"
             >
               <button
                 type="button"
                 class="campaign-arrow"
                 aria-label="Slide trước"
-                @click="select(index - 1)"
+                @click="select(index - 1, -1)"
               >
                 <svg
                   width="19"
@@ -587,7 +1032,7 @@ onUnmounted(() => {
                 type="button"
                 class="campaign-arrow"
                 aria-label="Slide sau"
-                @click="select(index + 1)"
+                @click="select(index + 1, 1)"
               >
                 <svg
                   width="19"
@@ -718,7 +1163,6 @@ onUnmounted(() => {
   font-kerning: normal;
   margin-bottom: 16px;
   color: var(--campaign-accent);
-  animation: campaign-copy-enter 300ms var(--ease-out) 0ms both;
 }
 .campaign-title {
   font-family: var(--font-heading);
@@ -731,7 +1175,6 @@ onUnmounted(() => {
   color: var(--hero-campaign-ink-white);
   margin: 0;
   text-shadow: 0 3px 28px var(--hero-campaign-title-shadow);
-  animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
 }
 .campaign-title span {
   display: block;
@@ -748,7 +1191,6 @@ onUnmounted(() => {
   color: var(--campaign-muted);
   font-weight: 500;
   text-wrap: pretty;
-  animation: campaign-copy-enter 340ms var(--ease-out) 90ms both;
 }
 .campaign-cta {
   display: inline-flex;
@@ -768,9 +1210,7 @@ onUnmounted(() => {
   transition:
     background-color 180ms var(--ease-out),
     color 180ms var(--ease-out),
-    transform 180ms var(--ease-out),
     box-shadow 180ms var(--ease-out);
-  animation: campaign-copy-enter 340ms var(--ease-out) 135ms both;
 }
 .campaign-cta svg {
   transition: transform 180ms var(--ease-out);
@@ -779,19 +1219,15 @@ onUnmounted(() => {
   .campaign-cta:hover {
     background: var(--commerce-neutral);
     color: var(--commerce-action-hover);
-    transform: translateY(-2px);
+    box-shadow: 0 12px 24px var(--hero-campaign-cta-shadow);
   }
   .campaign-cta:hover svg {
     transform: translateX(3px);
   }
 }
-.campaign-cta:active {
-  transform: translateY(1px) scale(0.985);
-}
 .campaign-signature {
   display: grid;
   gap: 5px;
-  animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
 }
 .campaign-note {
   margin: 0;
@@ -826,7 +1262,6 @@ onUnmounted(() => {
   pointer-events: none;
   overflow: visible;
   margin-left: -2%;
-  animation: campaign-art-enter 380ms var(--ease-out) both;
 }
 .campaign-glow {
   position: absolute;
@@ -845,14 +1280,12 @@ onUnmounted(() => {
   pointer-events: none;
   z-index: 1;
   opacity: 1;
-  animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
 .campaign-burst--value {
   inset: -3% -7% -5%;
   width: 114%;
   max-width: none;
   height: 108%;
-  animation-duration: 8s;
 }
 /* Only the lower strands cross the foreground; never cover product labels. */
 .campaign-burst--front {
@@ -876,7 +1309,6 @@ onUnmounted(() => {
   inset: -5% -5% -3%;
   width: 110%;
   height: 108%;
-  animation-duration: 6s;
   /* The product artwork already includes a clear splash. Keep this moving
      arc secondary so it frames, rather than competes with, the three cans. */
   opacity: 0.72;
@@ -889,7 +1321,6 @@ onUnmounted(() => {
   height: 15%;
   background: radial-gradient(ellipse at center, var(--hero-campaign-floor-shadow), transparent 68%);
   filter: blur(12px);
-  animation: campaign-shadow 6s ease-in-out infinite;
 }
 .campaign-pack {
   position: absolute;
@@ -899,7 +1330,6 @@ onUnmounted(() => {
   z-index: 3;
   object-fit: contain;
   filter: drop-shadow(0 9px 14px var(--hero-campaign-pack-shadow));
-  animation: campaign-float 6s ease-in-out infinite;
   will-change: transform;
 }
 /* Center the noodle cups inside the original orbit; the front arc
@@ -922,8 +1352,6 @@ onUnmounted(() => {
   background-repeat: no-repeat;
   clip-path: inset(3%);
   filter: drop-shadow(2px 5px 3px var(--hero-campaign-pack-shadow));
-  animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay)
-    ease-in-out infinite;
 }
 .campaign-ingredient--ice {
   background-size: 200% 200%;
@@ -939,7 +1367,6 @@ onUnmounted(() => {
   aspect-ratio: 4 / 3;
   translate: -50% 0;
   pointer-events: none;
-  animation: campaign-float 6s ease-in-out infinite;
 }
 .campaign-droplet {
   position: absolute;
@@ -990,15 +1417,7 @@ onUnmounted(() => {
     opacity: 0;
   }
 }
-@keyframes campaign-ingredient-drift {
-  0%,
-  100% {
-    transform: translate(-8%, 3%) rotate(var(--piece-tilt));
-  }
-  50% {
-    transform: translate(10%, -28%) rotate(calc(var(--piece-tilt) + 24deg));
-  }
-}
+
 .campaign-navigation {
   position: absolute;
   right: max(
@@ -1095,62 +1514,8 @@ onUnmounted(() => {
   outline: 2px solid var(--hero-campaign-ink-white);
   outline-offset: 3px;
 }
-@keyframes campaign-copy-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-@keyframes campaign-art-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(14px, 0, 0) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-@keyframes campaign-float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-1.6%);
-  }
-}
-@keyframes campaign-shadow {
-  0%,
-  100% {
-    opacity: 0.95;
-    transform: scale(1, 0.75);
-  }
-  50% {
-    opacity: 0.65;
-    transform: scale(1.12, 0.7);
-  }
-}
-@keyframes campaign-burst-drift {
-  0% {
-    transform: translate3d(-0.7%, 1%, 0) rotate(-1.7deg) scale(1.02);
-  }
-  100% {
-    transform: translate3d(1.1%, -1%, 0) rotate(1.7deg) scale(1.045);
-  }
-}
-[data-motion-paused="true"] .campaign-pack,
-[data-motion-paused="true"] .campaign-burst,
-[data-motion-paused="true"] .campaign-floor,
-[data-motion-paused="true"] .campaign-ingredient,
-[data-motion-paused="true"] .campaign-condensation,
 [data-motion-paused="true"] .campaign-droplet {
   animation-play-state: paused;
-  will-change: auto;
 }
 @media (min-width: 768px) and (max-width: 1050px) {
   .campaign-banner {
@@ -1327,21 +1692,8 @@ onUnmounted(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .campaign-eyebrow,
-  .campaign-title,
-  .campaign-description,
-  .campaign-cta,
-  .campaign-signature,
-  .campaign-art,
-  .campaign-pack,
-  .campaign-burst,
-  .campaign-floor,
-  .campaign-ingredient,
-  .campaign-condensation,
   .campaign-droplet {
     animation: none;
-  }
-  .campaign-droplet {
     opacity: 0.75;
   }
   .campaign-hero button,
