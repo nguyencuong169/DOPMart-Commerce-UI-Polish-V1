@@ -107,7 +107,15 @@ function hasMorePreviewProducts(store: PartnerStorePublic) {
 }
 
 const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
-const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
+const closedBoothCount = computed(() => partnerStores.length - openBoothCount.value);
+const boothFilterOptions = computed(() => [
+  { value: 'all', label: 'Tất cả · ' + partnerStores.length },
+  { value: 'open', label: 'Đang nhận đơn · ' + openBoothCount.value },
+  { value: 'closed', label: 'Chưa nhận đơn · ' + closedBoothCount.value },
+]);
+const previewLimits = [3, 4, 5] as const;
+const partnerMarketRoute = { name: 'partner-market' };
+const sellerRoute = { name: 'seller' };
 const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
 const filteredBooths = computed(() => partnerStores.filter(store => {
   if (requestedShop.value) return store.id === requestedShop.value;
@@ -116,6 +124,8 @@ const filteredBooths = computed(() => partnerStores.filter(store => {
   const text = normalizeSearch([store.name, store.tagline].filter(Boolean).join(' '));
   return searchTerms.value.every(term => text.includes(term));
 }));
+const filteredBoothIds = computed(() => new Set(filteredBooths.value.map(st => st.id)));
+const hasVoucherEligibleBooth = computed(() => filteredBooths.value.some(st => st.voucherEligible !== false));
 function resetFilters() {
   shopQuery.value = '';
   boothFilter.value = 'all';
@@ -268,11 +278,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           </label>
           <DopSelect v-if="v1" class="v1-market-filter-menu v1-select-toolbar v1-mobile-toolbar-icon"
             label="Lọc trạng thái gian hàng" :show-label="false" :active="boothFilter !== 'all'"
-            :model-value="boothFilter" :options="[
-              {value:'all', label:'Tất cả · '+partnerStores.length},
-              {value:'open', label:'Đang nhận đơn · '+openBoothCount},
-              {value:'closed', label:'Chưa nhận đơn · '+closedBoothCount},
-            ]"
+            :model-value="boothFilter" :options="boothFilterOptions"
             @change="boothFilter = $event as 'all' | 'open' | 'closed'">
             <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
           </DopSelect>
@@ -282,11 +288,11 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
         <h2 v-if="stage || v1" class="commerce27-sr-only">Danh sách gian hàng</h2>
         <div v-if="requestedShop" class="v2-seller-market-return">
-          <RouterLink  :to="v1?{name:'partner-market'}:stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          <RouterLink :to="v1 ? partnerMarketRoute : stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
         <p v-if="partnerStores.length && !requestedShop && (!v3 || boothFilter !== 'all' || searchTerms.length)"
           class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
-        <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
+        <p v-if="addFeedback && !filteredBoothIds.has(addFeedback.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
         <p v-if="v1 && marketLocked && (hasPartnerStoresSnapshot || !online || partnerStoresError || catalogError)" class="dop-offline-banner market-stale" :data-tone="online?'info':'warning'" role="status">{{ networkMessage }}
           <button v-if="online && (partnerStoresError || catalogError) && partnerStores.length" type="button" class="purchase-text-link" @click="retryMarket">Thử lại</button>
         </p>
@@ -294,7 +300,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" :class="v1 ? 'purchase-text-link' : undefined" @click="loadPartnerStores(true)">Thử lại</button>
         </p>
 
-        <p v-if="v1 && dealsState.partnerError && filteredBooths.some(st => st.voucherEligible !== false)" class="purchase-note" role="status">
+        <p v-if="v1 && dealsState.partnerError && hasVoucherEligibleBooth" class="purchase-note" role="status">
           {{ dealsState.partnerError }} <button type="button" class="purchase-text-link" :disabled="!online || dealsState.partnerLoading" @click="retryMarket">Thử lại</button>
         </p>
         <div v-if="(partnerStoresLoading || (v1 && online && !marketReady && !partnerStoresError && !catalogError)) && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'info' : undefined" role="status">
@@ -311,7 +317,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           <p>{{ (v1 || v3) && requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Hiện chưa có gian hàng liên kết nào mở kệ.' }}</p>
           <RouterLink
             v-if="(v1 || v3) && hasPartnerStoresSnapshot && !requestedShop && !marketLocked"
-            :to="{ name: 'seller' }"
+            :to="sellerRoute"
             class="market-register"
             :class="v1 ? 'purchase-btn purchase-btn-primary' : 'v2-office-action'"
           >
@@ -351,7 +357,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
               <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" :market-locked="voucherLocked" :market-epoch="networkEpoch" hide-load-error />
-              <template v-for="limit in [3, 4, 5]" :key="limit">
+              <template v-for="limit in previewLimits" :key="limit">
                 <p v-if="st.previewProducts.length && Math.min(limit, st.previewProducts.length) < st.activeProductCount"
                   class="market-preview-label pm1-preview-count" :data-preview-limit="limit">Xem trước {{ Math.min(limit, st.previewProducts.length) }} / {{ st.activeProductCount }} món</p>
               </template>

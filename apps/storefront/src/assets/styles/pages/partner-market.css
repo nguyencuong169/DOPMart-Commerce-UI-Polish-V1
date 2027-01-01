@@ -22,7 +22,7 @@
 .market-v1 .market-tools, .market-v1 .v2-booth-filters { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
 .market-v1 .market-tools { justify-content:space-between; margin-block-end:12px; }
 .market-v1 .market-search { display:flex; align-items:center; gap:var(--space-2); padding:0 var(--space-3); min-height:var(--commerce-touch); }
-.market-v1 .market-search input { flex:1; min-inline-size:0; min-height:calc(var(--commerce-touch) - 2px); background:transparent; border:0; font:400 var(--commerce-body-size)/1.5 var(--font-body); }
+.market-v1 .market-search input { flex:1; min-inline-size:0; min-height:var(--commerce-touch); background:transparent; border:0; font:400 var(--commerce-body-size)/1.5 var(--font-body); }
 @media (min-width:768px) {
   .market-v1 .market-search { flex:1 1 180px; min-inline-size:0; }
 }
