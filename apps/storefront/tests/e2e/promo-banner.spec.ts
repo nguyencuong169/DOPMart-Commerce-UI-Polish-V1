@@ -428,8 +428,47 @@ for(const width of [390,1440]) test('Home Reward ScrollTrigger reveals once with
   console.log('home reward motion',width,JSON.stringify(stats));
 });
 
-test('Home Reward live reduced motion settles a running timeline and does not replay',async({page})=>{
+test('Home Reward ignores a stale cached scroll boundary after an upstream layout shift',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.goto('/?ui=v1');
+  const stage=page.locator('.reward-stage');
+  await expect(stage.locator('.reward-gift')).toHaveAttribute('data-gift-status','ready');
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  await page.evaluate(()=>document.fonts.ready);
+  const stale=await stage.evaluate(async el=>{
+    const url=performance.getEntriesByType('resource').map(e=>e.name).find(name=>/ScrollTrigger[^/]*\.js(?:\?|$)/.test(name));
+    if(!url)throw new Error('Expected ScrollTrigger chunk');
+    const {ScrollTrigger}=await import(/* @vite-ignore */ url);
+    const trigger=ScrollTrigger.getById('home-rewards-stage');
+    if(!trigger)throw new Error('Expected armed trigger');
+    trigger.refresh();
+    const oldStart=trigger.start;
+    // Reproduce a late upstream section changing position before the next
+    // ResizeObserver/RAF refresh. Make the cached trigger update synchronously.
+    const spacer=document.createElement('div');
+    spacer.setAttribute('data-qa-reward-layout-shift','');
+    spacer.style.height='240px';
+    const section=el.closest('#home-voucher-break')!;
+    section.before(spacer);
+    scrollTo({top:oldStart+12,behavior:'instant'});
+    const top=el.getBoundingClientRect().top;
+    trigger.update();
+    return {top,limit:innerHeight*.8,state:(el as HTMLElement).dataset.rewardMotion};
+  });
+  expect(stale.top).toBeGreaterThan(stale.limit+50);
+  expect(stale.state).toBe('armed');
+  await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.70,behavior:'instant'}));
+  await expect(stage).toHaveAttribute('data-reward-motion','playing');
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  expect(await stage.locator('[data-reward-reveal]').evaluateAll(els=>els.every(el=>getComputedStyle(el).opacity==='1'))).toBe(true);
+});
+
+for(const width of [390,1440]) test('Home Reward live reduced motion settles a running timeline and does not replay '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
   await page.emulateMedia({reducedMotion:'no-preference'});
   await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
   await page.goto('/?ui=v1');const stage=page.locator('.reward-stage');

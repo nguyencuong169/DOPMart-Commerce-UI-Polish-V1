@@ -2,6 +2,7 @@
 import { ArrowRight, Gift, TicketPercent } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { gsap } from 'gsap';
+import type { ScrollTrigger as ScrollTriggerInstance } from 'gsap/ScrollTrigger';
 import { RouterLink } from 'vue-router';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
 import VoucherActionButton from '../deals/VoucherActionButton.vue';
@@ -70,6 +71,9 @@ let motionContext:gsap.Context|undefined;
 let preference:MediaQueryList|undefined;
 const motionState=ref<'idle'|'armed'|'playing'|'settled'>('idle');
 function clearRewardMotionPaint(root:HTMLElement) {
+  // Publish the terminal DOM state synchronously, before reverting paint.
+  // Vue's reactive patch and Chromium's media restyle can occur in different frames.
+  root.dataset.rewardMotion='settled';
   // GSAP can revert a MatchMedia context mid-frame. Remove only inline
   // properties owned by the entrance; do not touch fan/card CSS variables.
   for(const el of root.querySelectorAll<HTMLElement>('[data-reward-reveal],[data-reward-accent]')){
@@ -118,10 +122,21 @@ async function prepareRewardMotion() {
         const stopIfHidden=()=>{if(document.hidden&&motionState.value==='playing')settle();};
         // Snapshot only current, real DOM when entering. Future catalogue
         // refreshes render immediately without replaying the entrance.
-        const trigger=ScrollTrigger.create({
-          id:'home-rewards-stage',trigger:root,start:'top 80%',once:true,toggleActions:'play none none none',
-          onEnter:()=>{
+        const requestRefresh=(trigger:ScrollTriggerInstance)=>{
+          if(motionState.value!=='armed'||refreshFrame)return;
+          refreshFrame=requestAnimationFrame(()=>{
+            refreshFrame=0;
+            if(motionState.value==='armed')trigger.refresh();
+          });
+        };
+        const enter=(trigger:ScrollTriggerInstance)=>{
             if(motionState.value!=='armed'||!alive)return;
+            // ScrollTrigger caches document offsets. An upstream section can
+            // move the stage before the observer's coalesced refresh executes.
+            // Never consume the one-shot until the live 80% boundary is crossed.
+            if(root.getBoundingClientRect().top>window.innerHeight*.8+1){
+              requestRefresh(trigger);return;
+            }
             motionState.value='playing';
             resizeObserver?.disconnect();
             if(refreshFrame){cancelAnimationFrame(refreshFrame);refreshFrame=0;}
@@ -161,14 +176,19 @@ async function prepareRewardMotion() {
                 timeline.to(glints,{opacity:0,duration:.30,ease:'power2.out'},.96);
               }
             });
+            // One validated entrance, even if a previous cached crossing was
+            // rejected. The GSAP scope also owns the trigger on route exit.
+            trigger.kill(false);
+        };
+        const trigger=ScrollTrigger.create({
+          id:'home-rewards-stage',trigger:root,start:'top 80%',
+          toggleActions:'play none none none',onEnter:enter,onUpdate:self=>{
+            if(self.progress>0)enter(self);
           },
         });
         // Resize/async catalog above the stage can move its scroll anchor.
         // Refresh only this armed trigger, at most once per animation frame.
-        resizeObserver=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(()=>{
-          if(motionState.value!=='armed'||refreshFrame)return;
-          refreshFrame=requestAnimationFrame(()=>{refreshFrame=0;if(motionState.value==='armed')trigger.refresh();});
-        });
+        resizeObserver=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(()=>requestRefresh(trigger));
         resizeObserver?.observe(root);
         const pageRoot=root.closest('main');
         if(pageRoot)resizeObserver?.observe(pageRoot);
@@ -427,6 +447,8 @@ onUnmounted(settleRewardMotion);
 @media(prefers-reduced-motion:no-preference){
   .reward-stage:is([data-reward-motion=armed],[data-reward-motion=playing]) [data-reward-reveal] {opacity:0;}
 }
+/* Do not depend on a media style refresh to restore the first settled frame. */
+.reward-stage[data-reward-motion=settled] :is([data-reward-reveal],[data-reward-accent]) {opacity:1!important;transform:none!important;transition:none;}
 .reward-stage :is(a,button):focus-visible {outline:3px solid var(--reward-gold);outline-offset:3px;}
 .reward-foil :is(a,button):focus-visible {outline-color:var(--reward-ink);}
 @media(min-width:1001px) {
