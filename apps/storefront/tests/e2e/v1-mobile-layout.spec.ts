@@ -606,6 +606,13 @@ for (const width of [320,390,430]) {
     await expect(deals).toHaveClass(/bnav-item--selected/);
     await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await deals.boundingBox())!.x-(await deals.boundingBox())!.width/2)).toBeLessThan(2);
     expect((await track.boundingBox())!.x).toBeGreaterThan(initial!.x);
+    // The dock track and the sheet have separate entrance animations.
+    // Wait for the sheet's final edge (same strict 0.5px assertion), not
+    // an intermediate frame while the track is already aligned.
+    await expect.poll(async()=>{
+      const sheet=await dealDialog.boundingBox();
+      return sheet?Math.abs(sheet.y+sheet.height-844):Infinity;
+    }).toBeLessThan(.5);
     const sheet=await inside(page,dealDialog);
     expect(sheet.y+sheet.height).toBeCloseTo(844,0);
     await page.keyboard.press('Escape');

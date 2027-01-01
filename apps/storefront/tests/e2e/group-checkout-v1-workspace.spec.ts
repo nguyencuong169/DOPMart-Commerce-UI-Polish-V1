@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expectVerticalRowGap } from './visualFixture';
+import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expectVerticalRowGap, expectJoinedDisclosure } from './visualFixture';
 
 const products = [
   {id:'sku-04990', name:'Red Bull', unit:'Lốc 6 lon 250ml', price:70700, imagePath:'uploads/products/sku-04990/pack.webp', category:'drinks'},
@@ -232,6 +232,11 @@ test('V1 group delivery saved address uses common select and fills the existing 
  await page.route('**/api/commerce/addresses',r=>r.fulfill({json:[{id:'qa-address',recipient:'Thanh QA',phone:'0900000000',address:'Bàn QA tầng 14'}]}));
  await page.goto('/group-order/qa-group?ui=v1');
  const dropdown=page.getByRole('button',{name:/^Địa chỉ đã lưu:/});
+ await expect(dropdown).toBeVisible();
+ const label=page.locator('.gs-address-choice .dop-select-label'),name=page.locator('label[for="gs-recipient"]');
+ const l=(await label.boundingBox())!,d=(await dropdown.boundingBox())!,n=(await name.boundingBox())!;
+ expect(Math.abs(d.y-l.y-l.height-8)).toBeLessThanOrEqual(1);
+ expect(Math.abs(n.y-d.y-d.height-12)).toBeLessThanOrEqual(1);
  await dropdown.click();
  await page.getByRole('option',{name:'Bàn QA tầng 14'}).click();
  await expect(page.locator('#gs-recipient')).toHaveValue('Thanh QA');
@@ -351,13 +356,15 @@ test('V1 group mobile independent panels keep member products and validate close
   const delivery=page.locator('#gs-delivery-panel-toggle'),payment=page.locator('#gs-payment-panel-toggle'),products=page.locator('#group-cart-items-toggle');
   await expect(delivery).toBeVisible();await expect(payment).toHaveAttribute('aria-expanded','false');
   await expect(products).toHaveAttribute('aria-expanded','true');
+  await expectJoinedDisclosure(page,'gs-delivery-panel');
+  await expectJoinedDisclosure(page,'group-cart-items');
   await delivery.click();await expect(page.locator('#gs-recipient')).toBeHidden();
   await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
   await expect(delivery).toHaveAttribute('aria-expanded','true');await expect(page.locator('#gs-recipient')).toBeFocused();
   await page.locator('#gs-recipient').fill('Thanh');
   await page.locator('#gs-phone').fill('0900000000');
   await page.locator('#gs-address').fill('Văn phòng DOP');
-  await delivery.click();await payment.click();await expect(page.locator('#gs-payment-panel')).toBeVisible();await payment.click();
+  await delivery.click();await payment.click();await expect(page.locator('#gs-payment-panel')).toBeVisible();await expectJoinedDisclosure(page,'gs-payment-panel');await payment.click();
   await products.click();await expect(page.locator('#group-cart-items')).toBeHidden();await products.click();
   await expect(page.locator('#group-cart-items .gs-member')).toHaveCount(2);
   for(const member of await page.locator('#group-cart-items .gs-member').all())await expectVerticalRowGap(member.locator('.gs-photo-tile'),16);

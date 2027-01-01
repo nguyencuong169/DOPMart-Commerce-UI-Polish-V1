@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import DopCheckoutPanelBody from "../components/common/DopCheckoutPanelBody";
 import DopCheckoutDisclosure from "../components/common/DopCheckoutDisclosure.vue";
+import DopCheckoutCard from "../components/common/DopCheckoutCard";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import { readPrepaidQuote } from "../../../prepaid-commerce";
@@ -1155,7 +1156,7 @@ async function submit() {
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
             </button>
           </section>
-          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-delivery'">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-delivery dop-checkout-card'">
             <DopCheckoutDisclosure v-if="!v2" title="Thông tin giao hàng" :summary="deliveryProgress===3?'Đầy đủ':deliveryProgress+'/3 mục · Cần bổ sung'" :invalid="deliveryProgress!==3" :icon="MapPin" controls="checkout-delivery-panel" :expanded="deliveryPanelOpen" @toggle="deliveryPanelOpen=!deliveryPanelOpen"/>
             <div class="purchase-panel-heading checkout25-heading" :class="{'dop-checkout-desktop-heading':!v2}">
               <MapPin :size="23" aria-hidden="true" />
@@ -1177,7 +1178,7 @@ async function submit() {
             </div>
             <DopCheckoutPanelBody id="checkout-delivery-panel" :enabled="!v2" :expanded="deliveryPanelOpen">
             <div v-if="savedAddresses.length" class="checkout25-field">
-              <span :id="v2 ? 'v2-saved-addresses-label' : undefined" class="checkout25-field-label" :class="{ 'sr-only': v2 }">Địa chỉ đã lưu</span>
+              <span v-if="v2" id="v2-saved-addresses-label" class="checkout25-field-label sr-only">Địa chỉ đã lưu</span>
               <div v-if="v2" class="v2-checkout-addresses" role="group" aria-labelledby="v2-saved-addresses-label">
                 <button v-for="address in savedAddresses" :key="address.id" type="button"
                   :aria-pressed="addressId === address.id" :disabled="submitting"
@@ -1194,7 +1195,7 @@ async function submit() {
                 :options="savedAddressSelectOptions"
                 label="Địa chỉ đã lưu"
                 trigger-id="checkout-saved-address"
-                :show-label="false"
+                class="dop-form-select"
                 size="lg"
                 :disabled="submitting"
                 @change="selectSavedAddress(String($event))"
@@ -1222,7 +1223,7 @@ async function submit() {
               <DopFormField id="chk-street" label="Địa chỉ nhận hàng" required class="checkout25-field full"
                 :error="fieldErrors.street" :state="submitting?'disabled':'idle'" v-slot="{attrs}">
                 <textarea v-bind="attrs" :rows="2" class="checkout-input" autocomplete="street-address" maxlength="500" required
-                  v-model="form.street" placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..."
+                  v-model="form.street" placeholder="Tầng, bàn, phòng hoặc địa chỉ"
                   :disabled="submitting" @input="updateField('street')" @blur="validateField('street')"/>
               </DopFormField>
             </div>
@@ -1320,7 +1321,7 @@ async function submit() {
             </p>
             </DopCheckoutPanelBody>
           </section>
-          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-payment'">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-payment dop-checkout-card'">
             <DopCheckoutDisclosure v-if="!v2" title="Phương thức thanh toán" :summary="usePrepaid?'Thẻ Gift':'COD · Khi nhận hàng'" :icon="Banknote" controls="checkout-payment-panel" :expanded="paymentPanelOpen" @toggle="paymentPanelOpen=!paymentPanelOpen"/>
             <div class="purchase-panel-heading checkout25-heading" :class="{'dop-checkout-desktop-heading':!v2}">
               <Banknote :size="23" aria-hidden="true" />
@@ -1371,7 +1372,7 @@ async function submit() {
             </DopCheckoutPanelBody>
           </section>
           <Teleport :disabled="!v2" defer :to="v2 ? '#v2-checkout-voucher-slot' : 'body'">
-          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'checkout-v1-vouchers'">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'checkout-v1-vouchers dop-checkout-card'">
             <div v-if="v2" class="purchase-panel-heading checkout25-heading">
               <Ticket :size="23" aria-hidden="true" />
               <div>
@@ -1547,6 +1548,7 @@ async function submit() {
           <div ref="summaryBody" class="checkout-v1-summary-body" :style="v2 ? { display: 'contents' } : undefined"
             :tabindex="summaryScrollable ? 0 : undefined" :role="summaryScrollable ? 'region' : undefined"
             :aria-label="summaryScrollable ? 'Chi tiết đơn hàng và ưu đãi' : undefined">
+          <DopCheckoutCard :enabled="!v2">
           <DopCheckoutDisclosure v-if="!v2" title="Đơn hàng của bạn" :summary="selectedCount+' sản phẩm'" :icon="ShoppingBag" controls="checkout-products-panel" :expanded="productsPanelOpen" @toggle="productsPanelOpen=!productsPanelOpen"/>
           <div :id="!v2?'checkout-products-panel':undefined" class="checkout25-order-list" :class="{'dop-checkout-collapsible-items':!v2}" :data-expanded="!v2?productsPanelOpen:undefined">
             <template v-for="sellerGroup in sellerGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
@@ -1581,6 +1583,7 @@ async function submit() {
             </div>
             </template>
           </div>
+          </DopCheckoutCard>
           <div v-if="v2" id="v2-checkout-voucher-slot"></div>
           <p
             v-if="

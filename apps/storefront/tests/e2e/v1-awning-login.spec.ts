@@ -473,7 +473,9 @@ test('V1 auth polish: actual Passkey, contrast, touch targets, desktop alignment
       const eye=px(el.querySelector('.login-eye-btn')!),link=px(el.querySelector('.acc-action-link')!);
       const start=px(el.querySelector('h1')!),end=px(el.querySelector('.register-callout-box')!);
       const header=px(document.querySelector('.header-inner')!),footer=px(document.querySelector('.v1-desktop-footer-inner')!),facade=px(document.querySelector('.v1-store-facade')!);
-      return {weight:ph.fontWeight,placeholder:ratio(ph.color,style.backgroundColor),border:ratio(ps.borderTopColor,ps.backgroundColor==='rgba(0, 0, 0, 0)'?style.backgroundColor:ps.backgroundColor),eye:[eye.width,eye.height],link:[link.width,link.height],balance:Math.abs((start.top-card.top)-(card.bottom-end.bottom)),header:[header.left,header.right],footer:[footer.left,footer.right],facade:[facade.left,facade.right],overflow:document.documentElement.scrollWidth>innerWidth};
+      const container=document.querySelector('#login-view > .container')!, shell=px(container), shellStyle=getComputedStyle(container);
+      const main=px(document.querySelector('#login-view')!), photo=px(document.querySelector('.v1-store-window-frame')!);
+      return {weight:ph.fontWeight,placeholder:ratio(ph.color,style.backgroundColor),border:ratio(ps.borderTopColor,ps.backgroundColor==='rgba(0, 0, 0, 0)'?style.backgroundColor:ps.backgroundColor),eye:[eye.width,eye.height],link:[link.width,link.height],balance:Math.abs((start.top-card.top)-(card.bottom-end.bottom)),header:[header.left,header.right],footer:[footer.left,footer.right],facade:[facade.left,facade.right],shell:[shell.left+parseFloat(shellStyle.paddingLeft),shell.right-parseFloat(shellStyle.paddingRight)],formWidth:card.width,photoHeight:photo.height,workspaceEndGap:main.bottom-facade.bottom,overflow:document.documentElement.scrollWidth>innerWidth};
     });
     expect(measured.weight).toBe('400');
     expect(measured.placeholder).toBeGreaterThanOrEqual(4.5);
@@ -483,8 +485,12 @@ test('V1 auth polish: actual Passkey, contrast, touch targets, desktop alignment
     expect(measured.overflow).toBe(false);
     if(width>=960){
       await expect(page.locator('.v1-store-header,.v1-store-awning')).toHaveCount(0);
-      // The latest requirement fixes both titles at the same top anchor; exact symmetry of unequal content is no longer required.
-      for(let i=0;i<2;i++){ expect(Math.abs(measured.header[i]-measured.facade[i])).toBeLessThanOrEqual(2);expect(Math.abs(measured.footer[i]-measured.facade[i])).toBeLessThanOrEqual(2); }
+      // The authentication workspace now uses the common page rail; the approved
+      // shared masthead and footer retain their own aligned navigation rail.
+      for(let i=0;i<2;i++){ expect(Math.abs(measured.shell[i]-measured.facade[i])).toBeLessThanOrEqual(2);expect(Math.abs(measured.footer[i]-measured.header[i])).toBeLessThanOrEqual(2); }
+      expect(measured.formWidth).toBeLessThanOrEqual(460);
+      expect(measured.workspaceEndGap).toBeLessThanOrEqual(9);
+      if(width===1920){ expect(measured.facade[1]-measured.facade[0]).toBeGreaterThan(1700); expect(measured.photoHeight).toBeGreaterThan(430); }
     }
     if(width<768){
       const dock=page.locator('.mobile-bnav');

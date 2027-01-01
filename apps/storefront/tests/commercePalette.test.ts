@@ -29,7 +29,7 @@ describe('V2.35 commerce palette',()=>{
   ])('%s stays readable on %s',(ink,bg)=>{
     expect(contrast(ink,bg)).toBeGreaterThanOrEqual(4.5);
   });
-  it.each(['--commerce-action-hover','--commerce-focus','--error','--v1-gift-ruby-deep','--v1-gift-ruby-light'])('%s uses the V1 cart red',(name)=>{
+  it.each(['--commerce-action-hover','--commerce-focus','--error','--cta-primary-bg','--cta-secondary-text','--v1-brand','--v1-gift-ruby-deep','--v1-gift-ruby-light'])('%s uses the V1 cart red',(name)=>{
     expect(tokenColor(name)).toBe(tokenColor('--commerce-action'));
   });
   it.each(['--commerce-field-line','--commerce-focus'])('%s is distinguishable against white',(ink)=>{

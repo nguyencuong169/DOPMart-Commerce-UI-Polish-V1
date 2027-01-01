@@ -257,3 +257,269 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
   }
 
 }
+
+/* V1 route entry rhythm. Compact breadcrumbs inside controls/dialogs and
+   campaign artwork are not page entry chrome. Keep the same 8px gap on
+   either side of the desktop breadcrumb; mobile uses the task heading. */
+@media (min-width:768px) {
+  html[data-storefront-design="v1"] {
+    --commerce-page-entry-space: var(--space-2);
+    --commerce-breadcrumb-gap: var(--space-2);
+  }
+  html[data-storefront-design="v1"] .storefront-content > :is(#catalog-view,#pdp-view.purchase-page,#deals-view,#cart-view.purchase-page,#checkout-view.purchase-page,#group-orders-view.purchase-page,#account-view,#orders-view,.seller-page.purchase-page,#not-found-view.purchase-page,.commerce-community-page) {
+    padding-block-start:var(--commerce-page-entry-space);
+  }
+  html[data-storefront-design="v1"] .storefront-content #group-orders-view .v1-group-page {
+    padding-block-start:0;
+    row-gap:var(--commerce-breadcrumb-gap);
+  }
+  html[data-storefront-design="v1"] .storefront-content #group-orders-view .v1-group-page > .breadcrumb-trail:not(.breadcrumb-trail--compact) {
+    margin-block-end:0;
+  }
+  html[data-storefront-design="v1"] .storefront-content .seller-page > .container > .customer26-layout {
+    margin-block-start:0;
+  }
+  html[data-storefront-design="v1"] .storefront-content > #prepaid-view[data-prepaid-design="v1"] {
+    padding-block-start:var(--commerce-page-entry-space);
+  }
+  html[data-storefront-design="v1"] .storefront-content > #prepaid-view[data-prepaid-design="v1"] .prepaid-shell {
+    padding-block-start:0;
+  }
+}
+
+/* Continuous task paper on mobile: leave the measured dock/action-rail
+   reserve to DefaultLayout. Never use a fixed viewport height for content. */
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .storefront-content > :is(#cart-view.cart-workspace,#checkout-view.checkout-v1,#group-orders-view,.seller-page,#account-view,#orders-view) {
+    background:var(--v1-task-paper);
+  }
+  html[data-storefront-design="v1"] .storefront-content > #checkout-view.checkout-v1:not(:has(.purchase-layout)) {
+    display:flex;
+    flex-direction:column;
+    padding-block-end:0;
+  }
+  html[data-storefront-design="v1"] .storefront-content > #checkout-view.checkout-v1:not(:has(.purchase-layout)) > .container {
+    display:flex;
+    flex-direction:column;
+    flex:1 0 auto;
+    padding-inline:0;
+  }
+  html[data-storefront-design="v1"] .storefront-content > #checkout-view.checkout-v1:not(:has(.purchase-layout)) > .container > .purchase-empty {
+    flex:1 0 auto;
+    margin:0;
+    border-inline:0;
+    border-block-end:0;
+    border-radius:0;
+    box-shadow:none;
+    background:transparent;
+  }
+  html[data-storefront-design="v1"] .storefront-content > #group-orders-view {
+    display:flex;
+    flex-direction:column;
+  }
+  html[data-storefront-design="v1"] .storefront-content #group-orders-view > .v1-group-page {
+    flex:1 0 auto;
+    align-content:stretch;
+    padding-block-end:0;
+  }
+}
+
+/* Legacy modal shell only: keep confirmation dialogs and form sheets in
+   their own established patterns. Use the dynamic viewport for keyboard
+   and browser chrome changes, with usable targets and wrapping titles. */
+html[data-storefront-design="v1"] .modal-box {
+  max-block-size:calc(100dvh - var(--space-6));
+  overscroll-behavior:contain;
+}
+html[data-storefront-design="v1"] .modal-head .modal-title {
+  min-inline-size:0;
+  font:var(--commerce-panel-title-font);
+  overflow-wrap:anywhere;
+}
+html[data-storefront-design="v1"] .modal-head .modal-close {
+  background:transparent;
+  border-color:transparent;
+}
+html[data-storefront-design="v1"] .modal-head .modal-close:hover {
+  background:var(--commerce-action-soft);
+  color:var(--commerce-action);
+}
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .modal-overlay {
+    padding:var(--space-2);
+    padding-block-end:max(var(--space-2),env(safe-area-inset-bottom,0px));
+  }
+  html[data-storefront-design="v1"] .modal-box {
+    padding:var(--v1-task-inset);
+  }
+}
+
+/* Functional form labels and section icons are neutral. Red is an action or
+   an explicit validation state, never decoration for ordinary field text. */
+html[data-storefront-design="v1"] .checkout-v1 .dop-field-label,
+html[data-storefront-design="v1"] .checkout-v1 .dop-field-label span:not(.dop-field-required) {
+  color:var(--text-primary);
+}
+html[data-storefront-design="v1"] .checkout-v1 .dop-field-required {
+  color:var(--text-secondary);
+}
+html[data-storefront-design="v1"] .checkout-v1 :is(.checkout25-heading,.checkout-v1-voucher-title,.purchase-note) > svg {
+  color:var(--text-secondary);
+  background:transparent;
+}
+html[data-storefront-design="v1"] .dop-checkout-disclosure-copy small[data-invalid="true"] {
+  color:var(--status-warning-text);
+}
+
+/* V1 mobile task disclosures: one readable, touch-safe header per section.
+   Neutral closed state; expanded state uses both the selected tint and chevron.
+   The full-bleed page and checkout rail remain unchanged. */
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .v1-settings-workspace-heading > p {
+    display:none;
+  }
+  html[data-storefront-design="v1"] :is(.v1-settings-summary,.dop-checkout-disclosure > button,.gs-v1-voucher-disclosure > summary,.seller-order-detail > summary,.gs-placed-cost-detail > summary) {
+    min-block-size:48px;
+    border-radius:var(--commerce-control-radius);
+    color:var(--text-primary);
+  }
+  html[data-storefront-design="v1"] :is(.dop-checkout-disclosure > button,.gs-v1-voucher-disclosure > summary,.seller-order-detail > summary,.gs-placed-cost-detail > summary) {
+    border:1px solid var(--border-subtle);
+    background:var(--bg-surface);
+    padding:var(--space-2);
+  }
+  html[data-storefront-design="v1"] :is(.v1-settings-item[open] > .v1-settings-summary,.dop-checkout-disclosure > button[aria-expanded="true"],.gs-v1-voucher-disclosure[open] > summary,.seller-order-detail[open] > summary,.gs-placed-cost-detail[open] > summary) {
+    background:var(--selection-bg);
+    border-color:var(--selection-border);
+    color:var(--selection-text);
+  }
+  html[data-storefront-design="v1"] .seller-console .seller-order-detail > summary {
+    inline-size:100%;
+    align-content:center;
+    margin-block-end:var(--space-2);
+  }
+  html[data-storefront-design="v1"] :is(.dop-checkout-disclosure-icon,.dop-checkout-disclosure-chevron,.gs-voucher-icon,.gs-voucher-chevron) {
+    color:var(--text-secondary);
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 :is(.checkout-v1-delivery,.checkout-v1-payment,.checkout-v1-vouchers) {
+    border:0;
+    padding-block-start:0;
+    margin-block:0 var(--space-2);
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-vouchers {
+    margin-block-end:0;
+  }
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-card > .dop-checkout-disclosure:not(:first-child) {
+    margin-block-start:var(--space-2);
+  }
+  html[data-storefront-design="v1"] :is(.dop-checkout-panel-body[data-expanded="true"],.dop-checkout-disclosure + .dop-checkout-collapsible-items[data-expanded="true"]) {
+    padding-block-start:var(--space-2);
+  }
+  html[data-storefront-design="v1"] .dop-checkout-disclosure > button:focus-visible,
+  html[data-storefront-design="v1"] .gs-v1-voucher-disclosure > summary:focus-visible {
+    outline:var(--focus-outline);
+    outline-offset:2px;
+  }
+}
+
+/* V1 disclosure card: one boundary owns both trigger and controlled body.
+   Desktop keeps the original grid/flow; V2/V3 have no extra wrapper. */
+html[data-storefront-design="v1"] div.dop-checkout-card { display:contents; }
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] :is(div,section).dop-checkout-card,
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 :is(.checkout-v1-delivery,.checkout-v1-payment,.checkout-v1-vouchers).dop-checkout-card,
+  html[data-storefront-design="v1"] .group-studio.gs-v1-review .gs-roster.dop-checkout-card {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+    min-inline-size:0;
+    padding:0;
+    border:1px solid var(--border-subtle);
+    border-radius:var(--commerce-control-radius);
+    background:var(--bg-surface);
+  }
+  html[data-storefront-design="v1"] .dop-checkout-card:has(> .dop-checkout-disclosure > button[aria-expanded="true"]),
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .dop-checkout-card:has(> .dop-checkout-disclosure > button[aria-expanded="true"]),
+  html[data-storefront-design="v1"] .group-studio.gs-v1-review .gs-roster.dop-checkout-card:has(> .dop-checkout-disclosure > button[aria-expanded="true"]) {
+    border-color:var(--cta-secondary-border);
+  }
+  html[data-storefront-design="v1"] .dop-checkout-card > h2.dop-checkout-disclosure,
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .dop-checkout-card > h2.dop-checkout-disclosure {
+    margin:0;
+  }
+  html[data-storefront-design="v1"] .dop-checkout-disclosure > button {
+    grid-template-columns:18px minmax(0,1fr) 16px;
+    gap:var(--space-1-5);
+    padding:var(--space-2);
+    min-height:48px;
+  }
+  html[data-storefront-design="v1"] .dop-checkout-disclosure-icon { inline-size:18px; block-size:18px; }
+  html[data-storefront-design="v1"] .dop-checkout-disclosure-chevron { inline-size:16px; block-size:16px; }
+  html[data-storefront-design="v1"] .dop-checkout-card > .dop-checkout-disclosure > button {
+    border:0;
+    border-radius:calc(var(--commerce-control-radius) - 1px);
+  }
+  html[data-storefront-design="v1"] .dop-checkout-card > .dop-checkout-disclosure > button[aria-expanded="true"] {
+    border-radius:calc(var(--commerce-control-radius) - 1px) calc(var(--commerce-control-radius) - 1px) 0 0;
+    border-block-end:1px solid var(--cta-secondary-border);
+  }
+  html[data-storefront-design="v1"] .dop-checkout-card > :is(.dop-checkout-panel-body,.dop-checkout-collapsible-items)[data-expanded="true"],
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .dop-checkout-card > .checkout25-order-list[data-expanded="true"],
+  html[data-storefront-design="v1"] .group-studio.gs-v1-review .dop-checkout-card > :is(.gs-checkout-cod,.gs-reviewed-delivery,.gs-v1-review-items)[data-expanded="true"] {
+    margin:0;
+    border:0;
+    border-radius:0 0 calc(var(--commerce-control-radius) - 1px) calc(var(--commerce-control-radius) - 1px);
+    min-inline-size:0;
+    padding:var(--space-2);
+    background:var(--bg-surface);
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary-body > .dop-checkout-card { margin-block-end:var(--space-2); }
+  html[data-storefront-design="v1"] .group-studio.gs-v1-review .gs-roster.dop-checkout-card > :not(.dop-checkout-disclosure,.dop-checkout-collapsible-items,.dop-checkout-desktop-heading) {
+    padding-inline:var(--space-2);
+  }
+}
+@media(max-width:359px) {
+  /* Fit standard Vietnamese task titles at 320px without ellipsis or clipping;
+     larger text/longer content may still wrap for accessibility. */
+  html[data-storefront-design="v1"] :is(.dop-checkout-disclosure-title,.v1-settings-summary .dop-task-heading) {
+    font-size:var(--text-base);
+    line-height:1.3;
+  }
+}
+
+/* V1 form rhythm: one grid gap between fields, one label/control gap.
+   A nested field grid must not add an independent top margin. */
+html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-delivery .dop-checkout-panel-body {
+  display:grid;
+  row-gap:var(--v1-form-row-gap);
+}
+html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-delivery .checkout25-fields {
+  gap:var(--v1-form-row-gap);
+  margin-block-start:0;
+}
+html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-delivery .dop-checkout-panel-body > .checkout25-field {
+  gap:var(--v1-form-label-gap);
+}
+html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-delivery .dop-checkout-panel-body > .purchase-note {
+  margin-block-start:0;
+}
+html[data-storefront-design="v1"] :is(
+  #account-view .customer26-fields,
+  .seller-page .seller-editor .seller-fields,
+  .seller-page .seller-profile-form .seller-fields,
+  .seller-page .seller-unit-row,
+  .group-studio.gs-v1-review .gs-form,
+  .group-studio.gs-v1-review .dop-checkout-panel-body,
+  .guest-checkout-page .guest-fields,
+  .cf-page .cf-form
+) {
+  row-gap:var(--v1-form-row-gap);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-review .gs-form .dop-field {
+  gap:var(--v1-form-label-gap);
+}
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] #prepaid-view[data-prepaid-design="v1"] .prepaid-claim-form {
+    row-gap:var(--v1-form-row-gap);
+  }
+}

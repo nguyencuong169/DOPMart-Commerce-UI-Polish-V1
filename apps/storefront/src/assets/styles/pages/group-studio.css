@@ -979,3 +979,98 @@ html[data-storefront-design="v1"] .group-studio .gs-v1-load-failure .gs-button {
   font-size: .875rem;
   line-height: 1.5;
 }
+
+/* V1 room: selected accordion headers use the same quiet surface as
+   account settings, not an error/destructive colour. Purchase and quantity
+   mechanics keep their existing handlers, layout and states. */
+html[data-storefront-design="v1"] .group-studio .gs-ready:not(.gs-ready-on) {
+  background:var(--bg-subtle);
+  color:var(--text-secondary);
+}
+html[data-storefront-design="v1"] .group-studio .gs-ready.gs-ready-on {
+  background:var(--status-success-bg);
+  color:var(--status-success-text);
+}
+html[data-storefront-design="v1"] .group-studio[data-presentation="commerce"] .gs-roster-heading h2 svg,
+html[data-storefront-design="v1"] .group-studio .gs-basket-toggle > svg,
+html[data-storefront-design="v1"] .group-studio .gs-flow-cod > svg {
+  color:var(--text-secondary);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room :is(.gs-own-cart:has(.gs-basket-heading),.gs-roster .gs-member:has(.gs-peer-heading)) {
+  border-radius:var(--radius-md);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-basket-toggle {
+  border:1px solid transparent;
+  border-radius:var(--radius-md);
+  color:var(--text-primary);
+  min-height:var(--commerce-touch);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-basket-toggle[aria-expanded="true"] {
+  background:var(--selection-bg);
+  border-color:var(--selection-border);
+  color:var(--selection-text);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-basket-heading .gs-basket-title > strong {
+  font-family:var(--font-heading);
+  font-size:var(--commerce-body-size);
+  font-weight:700;
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-own-cart .gs-basket-title > strong {
+  font-size:var(--text-base);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-own-cart .gs-own-member {
+  border-top:0;
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-peer-basket-content {
+  border-top:0;
+  margin-block-start:var(--space-2);
+}
+html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-roster .gs-member:has(.gs-peer-heading) {
+  margin-block-start:var(--space-2);
+}
+/* Header utility actions remain secondary or ghost; the only filled action
+   is the active decision (browse an empty group, confirm its basket,
+   continue shopping when ready, or checkout as owner). */
+html[data-storefront-design="v1"] .group-studio :is(.gs-continue-shopping,.gs-invite-trigger,.gs-status-actions > .gs-button):not(.gs-primary,:disabled,[aria-busy="true"],.dop-async-button[data-phase]:not([data-phase="idle"])) {
+  background:var(--cta-secondary-bg);
+  border-color:var(--cta-secondary-border);
+  color:var(--cta-secondary-text);
+}
+html[data-storefront-design="v1"] .group-studio :is(.gs-continue-shopping,.gs-invite-trigger,.gs-status-actions > .gs-button):not(.gs-primary,:disabled,[aria-busy="true"],.dop-async-button[data-phase]:not([data-phase="idle"])):hover {
+  background:var(--cta-secondary-hover);
+}
+html[data-storefront-design="v1"] .group-studio :is(.gs-exit-trigger,.gs-member-remove):not(:disabled) {
+  background:transparent;
+  color:var(--cta-ghost-text);
+  border-color:transparent;
+}
+html[data-storefront-design="v1"] .group-studio :is(.gs-exit-trigger,.gs-member-remove):not(:disabled):hover {
+  background:var(--cta-ghost-hover);
+  color:var(--cta-ghost-text);
+}
+html[data-storefront-design="v1"] .group-studio .gs-locked-personal.gs-primary {
+  min-height:var(--commerce-touch);
+}
+html[data-storefront-design="v1"] .group-studio .gs-focus-error {
+  color:var(--status-danger-text);
+  background:var(--status-danger-bg);
+}
+html[data-storefront-design="v1"] .group-studio .gs-delivery-error {
+  color:var(--status-danger-text);
+  border-inline-start-color:var(--status-danger-border);
+}
+@media (max-width:767px) {
+  /* Respect the 320px title/summary fit and the measured bottom rail. */
+  html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-basket-heading .gs-basket-toggle {
+    padding:var(--space-2);
+    gap:var(--space-2);
+  }
+  html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-own-cart .gs-basket-title > strong {
+    font-size:var(--commerce-body-size);
+  }
+  html[data-storefront-design="v1"] .group-studio.gs-v1-cart-room .gs-own-cart > .gs-primary {
+    grid-column:1/-1;
+    justify-self:stretch;
+    width:100%;
+  }
+}

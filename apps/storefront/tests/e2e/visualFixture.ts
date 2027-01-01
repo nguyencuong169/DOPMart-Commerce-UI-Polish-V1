@@ -127,3 +127,27 @@ export async function expectButtonSize(button:Locator,before:{width:number;heigh
  expect(Math.abs(box!.width-before.width)).toBeLessThanOrEqual(1);
  expect(Math.abs(box!.height-before.height)).toBeLessThanOrEqual(1);
 }
+
+/** A mobile accordion has one physical card and a contiguous body, not two
+ * independent sibling surfaces. Measure the rendered text and card geometry. */
+export async function expectJoinedDisclosure(page:Page, id:string) {
+  const toggle=page.locator('#'+id+'-toggle');
+  const body=page.locator('#'+id);
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(body).toBeVisible();
+  const geometry=await toggle.evaluate((el,bodyId)=>{
+    const card=el.closest('.dop-checkout-card')!;
+    const content=document.getElementById(bodyId)!;
+    const title=el.querySelector('.dop-checkout-disclosure-title')!;
+    const range=document.createRange();range.selectNodeContents(title);
+    const h=el.getBoundingClientRect(),b=content.getBoundingClientRect(),c=card?.getBoundingClientRect();
+    return {contained:!!card&&card.contains(content),lineCount:range.getClientRects().length,deltaX:b.x-h.x,deltaWidth:b.width-h.width,seam:b.y-h.bottom,inset:c?h.y-c.y:-1,bottom:c?c.bottom-b.bottom:-1};
+  },id);
+  expect(geometry.contained,id).toBe(true);
+  expect(geometry.lineCount,id).toBe(1);
+  expect(Math.abs(geometry.deltaX),id).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.deltaWidth),id).toBeLessThanOrEqual(1);
+  expect(Math.abs(geometry.seam),id).toBeLessThanOrEqual(1);
+  expect(geometry.inset,id).toBeGreaterThanOrEqual(0);
+  expect(geometry.bottom,id).toBeGreaterThanOrEqual(0);
+}

@@ -5,6 +5,7 @@ For every task affecting DOP Mart Admin (including UI, logic, API, database and 
 Follow the acceptance gate in the contract. Report actual verification and blockers; do not claim tests that were not run. Document approved exceptions and update the contract when shared patterns change. Preserve unrelated Storefront behavior.
 
 ## Storefront color and interaction contract
+For every Storefront V1 UI change, follow the mandatory cross-surface layout, typography, spacing, icon/CTA and responsive verification contract in [Design System Rules — Phần 6](docs/DESIGN_SYSTEM_RULES.md#phần-6--hợp-đồng-ui-v1-toàn-bộ-bề-mặt-01012027). Apply it to pages, shared components, modal/drawer/right panel, state surfaces and bottom navigation; preserve documented artwork and other-design exceptions. Follow [Phần 7 — Chuẩn màu, disclosure và masthead](docs/DESIGN_SYSTEM_RULES.md#phần-7--chuẩn-màu-disclosure-và-masthead-01012027): one canonical V1 red, neutral labels/icons, semantic feedback, shared mobile disclosures, compact titles and stable hero/sticky navigation. Follow Phần 8 of docs/DESIGN_SYSTEM_RULES.md for form rhythm, UI Kit adoption/role-based exceptions and full-bleed authentication.
 For every Storefront change, read the Storefront section of [.ui-craft/brief.md](.ui-craft/brief.md). Reuse existing semantic color tokens for every interaction state. Run `npm run lint:colors -- <base> <head>` before handoff. Do not introduce raw color literals or bypass the CI guard. Preserve campaign artwork.
 
 ## Vue 3 + Pure CSS & UI Redesign Rules (Bắt buộc)

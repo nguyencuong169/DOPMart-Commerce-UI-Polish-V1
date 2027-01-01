@@ -434,3 +434,86 @@ for(const width of [320,375,390,430]) test('V1 mobile checkout independent discl
   for(const name of ['delivery','payment','voucher','products']){await expect(toggle(name)).toBeHidden();await expect(body(name)).toBeVisible();}
   await expect(page.locator('#chk-name')).toHaveValue('Nguyễn Minh Anh');
 });
+
+for(const width of [320,390,1440]) test('V1 checkout labels and disclosures use shared semantic roles '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await setup(page);await page.goto('/checkout?ui=v1');
+  await expect(page.locator('#chk-name')).toBeVisible();
+  for(const id of ['chk-name','chk-phone','chk-street']){
+    const label=page.locator('label[for="'+id+'"]');
+    await semanticColor(label.locator('span > span').first(),'color','--text-primary');
+    await semanticColor(label.locator('.dop-field-required'),'color','--text-secondary');
+  }
+  const brand=await page.locator('html').evaluate(el=>{
+    const sample=(token:string)=>{const probe=document.createElement('span');probe.style.color='var('+token+')';el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;};
+    return [sample('--commerce-action'),sample('--cta-primary-bg'),sample('--v1-brand'),sample('--cta-secondary-text')];
+  });
+  expect(new Set(brand).size).toBe(1);
+  if(width<768){
+    const delivery=page.locator('#checkout-delivery-panel-toggle'), payment=page.locator('#checkout-payment-panel-toggle');
+    await expect(delivery).toHaveAttribute('aria-expanded','true');
+    await semanticColor(delivery,'background-color','--selection-bg');
+    await semanticColor(delivery.locator('xpath=../..'),'border-top-color','--cta-secondary-border');
+    await semanticColor(delivery.locator('.dop-checkout-disclosure-icon'),'color','--text-secondary');
+    await expect(payment).toHaveAttribute('aria-expanded','false');
+    await semanticColor(payment,'background-color','--bg-surface');
+    await payment.click();await expect(payment).toHaveAttribute('aria-expanded','true');
+    await semanticColor(payment,'background-color','--selection-bg');
+    const bounds=(await payment.boundingBox())!;
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await delivery.click();await expect(delivery).toHaveAttribute('aria-expanded','false');
+    await semanticColor(delivery,'background-color','--bg-surface');
+    await expect(page.locator('#chk-name')).toBeHidden();
+    await delivery.click();await expect(page.locator('#chk-name')).toBeVisible();
+    // Every visible disclosure title fits one line at standard mobile text size.
+    for(const title of await page.locator('.dop-checkout-disclosure-title:visible').all()){
+      const geometry=await title.evaluate(el=>{
+        const range=document.createRange();range.selectNodeContents(el);
+        const rect=range.getBoundingClientRect(), box=el.getBoundingClientRect();
+        return {lines:range.getClientRects().length,right:rect.right,limit:box.right};
+      });
+      expect(geometry.lines).toBe(1);
+      expect(geometry.right).toBeLessThanOrEqual(geometry.limit+1);
+    }
+    // Expanded control and body must be contained in the same bordered card.
+    for(const id of ['checkout-delivery-panel','checkout-payment-panel']){
+      const header=page.locator('#'+id+'-toggle'),body=page.locator('#'+id),card=header.locator('xpath=../..');
+      await expect(card).toHaveClass(/dop-checkout-card/);
+      const h=(await header.boundingBox())!,b=(await body.boundingBox())!,c=(await card.boundingBox())!;
+      expect(Math.abs(h.y+h.height-b.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(h.x-b.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(h.width-b.width)).toBeLessThanOrEqual(1);
+      expect(c.y).toBeLessThan(h.y);
+      expect(c.y+c.height).toBeGreaterThan(b.y+b.height);
+    }
+  } else {
+    await semanticColor(page.locator('.checkout-v1-delivery .checkout25-heading > svg'),'color','--text-secondary');
+  }
+  await page.locator('#chk-phone').fill('9');await page.locator('#chk-phone').blur();
+  await expect(page.locator('#chk-phone')).toHaveAttribute('aria-invalid','true');
+  await semanticColor(page.locator('#chk-phone-error'),'color','--status-danger-text');
+  await semanticColor(page.locator('label[for="chk-phone"] span > span').first(),'color','--text-primary');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
+});
+
+for(const width of [320,390]) test('V1 delivery field rhythm is uniform across address select and text fields '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});await setup(page);
+  await page.goto('/checkout?ui=v1');
+  const fields=[
+    [page.locator('.checkout-v1-delivery .dop-form-select .dop-select-label'),page.locator('#checkout-saved-address')],
+    [page.locator('label[for="chk-name"]'),page.locator('#chk-name')],
+    [page.locator('label[for="chk-phone"]'),page.locator('#chk-phone')],
+    [page.locator('label[for="chk-street"]'),page.locator('#chk-street')]
+  ] as const;
+  for(let i=0;i<fields.length;i++){
+    const [label,input]=fields[i];
+    await expect(label).toBeVisible();await expect(input).toBeVisible();
+    const l=(await label.boundingBox())!,a=(await input.boundingBox())!;
+    expect(Math.abs(a.y-l.y-l.height-8)).toBeLessThanOrEqual(1);
+    if(i>0){
+      const before=(await fields[i-1][1].boundingBox())!;
+      expect(Math.abs(l.y-before.y-before.height-12)).toBeLessThanOrEqual(1);
+    }
+  }
+  await expect(page.locator('.checkout25-fields')).toHaveCSS('row-gap','12px');
+});

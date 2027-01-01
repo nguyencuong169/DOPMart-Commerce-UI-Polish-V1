@@ -88,6 +88,91 @@ html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-heade
   html[data-storefront-design="v1"] .commerce-search-submit-label { display: none; }
   html[data-storefront-design="v1"] .commerce-search-submit .commerce-search-submit-icon { display: block; }
 }
+/* Pro Max masthead refinement: three short visual groups, one search field,
+   and independent 44px utility targets. The campaign remains a transparent
+   stage (no extra backdrop); the sticky masthead keeps the same geometry. */
+@media (min-width: 960px) {
+  html[data-storefront-design="v1"] .storefront-layout .site-header.saas-header .commerce-primary-nav {
+    border-radius: var(--radius-pill);
+    background: var(--commerce-neutral);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    transition: background-color var(--motion-base) var(--ease-out), box-shadow var(--motion-base) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .site-header.saas-header .commerce-primary-nav {
+    background: color-mix(in srgb, var(--campaign-masthead-ink, var(--v1-nav-accent)) 24%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--commerce-paper) 23%, transparent);
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.saas-header :is(.commerce-primary-nav > a, .commerce-primary-nav .saas-community-button) {
+    min-height: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    transform: none;
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .site-header.saas-header :is(.commerce-primary-nav > a, .commerce-primary-nav .saas-community-button):hover:not([aria-current="page"]):not([data-active]) {
+    background: var(--selection-bg);
+    color: var(--commerce-ink);
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.saas-header :is(.commerce-primary-nav > a, .commerce-primary-nav .saas-community-button):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+  }
+  html[data-storefront-design="v1"] .site-header.saas-header .saas-community-button > svg {
+    transition: rotate var(--motion-fast) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] .site-header.saas-header .saas-community-button[aria-expanded="true"] > svg { rotate: 180deg; }
+}
+@media (min-width: 768px) {
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .search-field {
+    border-radius: var(--radius-pill);
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit {
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+    transition: background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+  }
+  /* The hero search is one light capsule with a quiet separated search icon.
+     Once sticky, the same full-height button adopts the canonical brand red. */
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit {
+    background: var(--commerce-paper);
+    color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+    border-inline-start: 1px solid var(--border-subtle);
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit:is(:hover,:active) {
+    background: var(--commerce-neutral);
+    color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+    box-shadow: none;
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit:focus-visible {
+    outline-color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+  }
+}
+@media (max-width: 767px) {
+  /* Match two utility slots on the right with equal reserve on the left, so
+     signed-in logos are truly centred without squeezing the 44px targets. */
+  html[data-storefront-design="v1"] .site-header.commerce-header.has-notifications:not(.mobile-search-active) .header-left {
+    grid-template-columns: 44px 44px minmax(0, 1fr) 44px 44px;
+    column-gap: 0;
+  }
+  html[data-storefront-design="v1"] .site-header.commerce-header.has-notifications:not(.mobile-search-active) .brand-logo { grid-column: 3; }
+  html[data-storefront-design="v1"] .site-header.commerce-header.has-notifications:not(.mobile-search-active) .mobile-search-toggle { grid-column: 5; }
+  html[data-storefront-design="v1"] .site-header.commerce-header.has-notifications:not(.mobile-search-active) .commerce-notification-trigger {
+    inset-inline-end: calc(var(--commerce-page-gutter) + 44px);
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .search-field { border-radius: var(--radius-pill); }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-notification-trigger .notification-count {
+    background: var(--v1-nav-selected-paper);
+    color: var(--v1-nav-accent);
+    border: 1px solid var(--v1-nav-accent);
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-notification-trigger[aria-expanded="true"] .notification-count {
+    background: var(--v1-nav-accent);
+    color: var(--commerce-paper);
+    border-color: var(--commerce-paper);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-storefront-design="v1"] .site-header.saas-header :is(.commerce-primary-nav,.saas-community-button > svg,.commerce-search-submit) { transition: none; }
+}
+
 /* F chrome uses one hover/selected treatment, with inverted tokens on the
    compact red masthead. Header basket icons navigate; they do not buy a SKU. */
 html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .site-header.commerce-header :is(.mobile-menu-btn,.mobile-search-toggle,.commerce-notification-trigger,.commerce-cart-link) {

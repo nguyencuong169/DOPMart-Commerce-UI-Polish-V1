@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import CheckoutPage from './CheckoutPage.vue';
+import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import GuestCheckoutPanel from '../components/checkout/GuestCheckoutPanel.vue';
 import * as customer from '../services/customer';
 import { imageForSaleUnit, resolveProductImageUrl } from '../utils/productArtwork';
@@ -117,6 +118,7 @@ async function reconcile(abandon=false){
   <CheckoutPage v-if="connected && !resumeGuest" />
   <main v-else tabindex="-1" class="guest-checkout-page">
     <div class="container">
+      <BreadcrumbTrail v-if="v1" :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
       <GuestCheckoutPanel :rows="rows" :api-base="apiUrl('')" :ready="ready" :v1-rail="v1"
         :sync-cart="v1 ? refreshGuestCart : undefined"
         :signed-in="connected" :handoff="handoff" :remaining-count="guestBasket.length" :transferring="transferring" :transfer-error="transferError" :foreign-pending="foreignPending" :can-abandon="canAbandon" :claim-login="claimLogin" :pending-claim="pendingClaim"

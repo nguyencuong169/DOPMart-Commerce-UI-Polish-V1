@@ -100,13 +100,13 @@
   --cta-next-bg: var(--accent);
   --cta-next-hover: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
   --cta-next-text: var(--text-primary);
-  --cta-primary-bg: color-mix(in srgb, var(--commerce-action) 86%, var(--accent));
+  --cta-primary-bg: var(--commerce-action);
   --cta-primary-hover: color-mix(in srgb, var(--cta-primary-bg) 84%, var(--gray-700));
   --cta-primary-text: var(--text-on-brand);
   --cta-secondary-bg: var(--bg-surface);
   --cta-secondary-border: color-mix(in srgb, var(--commerce-action) 38%, var(--commerce-control-line));
   --cta-secondary-hover: color-mix(in srgb, var(--commerce-promo-warm) 55%, var(--commerce-paper));
-  --cta-secondary-text: color-mix(in srgb, var(--cta-primary-bg) 92%, var(--gray-700));
+  --cta-secondary-text: var(--commerce-action);
   --focus-outline: 2px solid var(--focus-ring-color);
   --focus-ring-color: var(--cta-primary-bg);
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--focus-ring-color);

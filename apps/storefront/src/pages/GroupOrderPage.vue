@@ -2,6 +2,7 @@
 import { useVisibleRefresh } from "../composables/useVisibleRefresh";
 import DopCheckoutPanelBody from "../components/common/DopCheckoutPanelBody";
 import DopCheckoutDisclosure from "../components/common/DopCheckoutDisclosure.vue";
+import DopCheckoutCard from "../components/common/DopCheckoutCard";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import { copyText } from "../../../clipboard-copy";
@@ -931,7 +932,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
     </template>
     <template v-if="group?.isMember" #tools>
       <div v-if="v1LockedHeader" class="gs-head-tools gs-locked-tools">
-        <RouterLink to="/products" class="gs-locked-personal" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+        <RouterLink to="/products" class="gs-locked-personal" :class="{'gs-button gs-primary':!group.isOwner}" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
         <button v-if="canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger gs-mobile-managed" aria-haspopup="dialog" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> Hủy nhóm</button>
       </div>
       <div v-else-if="stageRoom" class="gs-room-clock">
@@ -943,10 +944,10 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
         </button>
       </div>
       <div v-else class="gs-head-tools" :class="{'gs-flow-tools':stageFlow}">
-        <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping" aria-label="Tiếp tục mua sắm">
-          <ArrowLeft :size="16" aria-hidden="true"/><template v-if="!groupStage && stage==='cart'"><span class="gs-cart-action-label">Tiếp tục mua sắm</span><span class="gs-cart-action-short">Chọn món</span></template><template v-else> Tiếp tục mua sắm</template>
+        <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping" :class="{'gs-primary':openBasketWorkspace&&!groupQuantity}" aria-label="Tiếp tục mua sắm">
+          <ShoppingBag v-if="openBasketWorkspace&&!groupQuantity" :size="16" aria-hidden="true"/><ArrowLeft v-else :size="16" aria-hidden="true"/><template v-if="!groupStage && stage==='cart'"><span class="gs-cart-action-label">Tiếp tục mua sắm</span><span class="gs-cart-action-short">Chọn món</span></template><template v-else> Tiếp tục mua sắm</template>
         </RouterLink>
-        <RouterLink v-else to="/products" class="gs-button gs-head-action" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink>
+        <RouterLink v-else to="/products" class="gs-button gs-head-action" :class="{'gs-primary':openBasketWorkspace&&!!myMember?.readyAt}" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight v-if="!groupStage" :size="16" aria-hidden="true"/></RouterLink>
         <button v-if="isOpen" type="button" class="gs-button gs-head-action gs-invite-trigger gs-mobile-managed" :aria-expanded="inviteOpen" aria-controls="group-invite" aria-label="Mời thành viên"
           @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/><template v-if="!groupStage"><span class="gs-cart-action-label">Mời thành viên</span><span class="gs-cart-action-short">Mời</span></template><template v-else> Mời thành viên</template></button>
         <button v-if="!groupStage&&canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger gs-mobile-managed" aria-haspopup="dialog" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> {{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
@@ -988,7 +989,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
     <p v-if="loading" role="status">Đang tải nhóm…</p>
     <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
       <span role="alert">{{failure}}</span>
-      <RouterLink v-if="inviteUnavailable" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
+      <RouterLink v-if="inviteUnavailable" class="gs-button" :class="{'gs-primary':!groupStage}" :to="inviteHub">Về Nhóm của tôi</RouterLink>
       <DopAsyncButton v-else-if="!groupStage" class="gs-button" variant="outline" icon="refresh" label="Thử lại" phase="retry" :disabled="!checkoutOnline||loading" @click="loadGroup()" />
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
     </div>
@@ -1179,7 +1180,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
               <p v-if="!myMember.items.length" class="gs-muted">Chưa chọn sản phẩm.</p>
             </div>
             <div v-if="!openBasketWorkspace && !groupStage && isOpen && myMember" class="gs-own-subtotal"><small>Tạm tính của bạn</small><strong>{{formatMoney(memberItemTotal(myMember))}}</strong></div>
-            <button v-if="canEdit" v-show="!openBasketWorkspace||ownBasketOpen" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup">
+            <button v-if="canEdit" v-show="!openBasketWorkspace||ownBasketOpen" type="button" class="gs-button" :class="{'gs-primary':groupStage||!!groupQuantity}" :disabled="busy||!groupQuantity" @click="closeGroup">
               <LockKeyhole :size="16" aria-hidden="true"/>Xác nhận chọn xong
             </button>
             <p v-else-if="isOpen&&myMember?.readyAt&&readyCount<group.members.length" :class="stageRoom?'gs-room-ready-note':'gs-muted'" role="status">Bạn đã chốt. Đang chờ các thành viên còn lại.</p>
@@ -1189,7 +1190,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           </section>
           <section v-if="reviewInline" class="gs-desk gs-checkout-delivery" :data-step="v1Review?'2':undefined" aria-labelledby="gs-checkout-delivery-title"
             :data-testid="quote?'group-payment-panel':undefined">
-            <DopCheckoutDisclosure v-if="v1Review" :title="quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'" :summary="quote?'Đã kiểm tra tổng tiền':groupDeliveryComplete?'Đầy đủ':'Cần bổ sung'" :invalid="!groupDeliveryComplete" :icon="MapPin" controls="gs-delivery-panel" :expanded="groupDeliveryOpen" @toggle="groupDeliveryOpen=!groupDeliveryOpen"/>
+
             <header class="gs-checkout-card-title" :class="{'dop-checkout-desktop-heading':v1Review}">
               <h2 id="gs-checkout-delivery-title" ref="reviewHeading" tabindex="-1"><template v-if="v1Review">{{quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'}}</template><template v-else><span v-if="quote" class="sr-only">Kiểm tra · </span>Thông tin nhận hàng</template></h2>
               <span v-if="v1Review&&quote" class="gs-review-stage-label" role="status">Đã kiểm tra tổng tiền</span>
@@ -1197,17 +1198,21 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
                 ? 'Quầy tự vận hành giao và thu tiền cho phần của mình theo thông tin bên dưới.'
                 : 'DOP giao chung một lần theo thông tin bên dưới.' }}</p>
             </header>
+            <DopCheckoutCard v-if="v1Review&&quote" :enabled="true">
+            <DopCheckoutDisclosure v-if="v1Review&&quote" :title="quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'" :summary="quote?'Đã kiểm tra tổng tiền':groupDeliveryComplete?'Đầy đủ':'Cần bổ sung'" :invalid="!groupDeliveryComplete" :icon="MapPin" controls="gs-delivery-panel" :expanded="groupDeliveryOpen" @toggle="groupDeliveryOpen=!groupDeliveryOpen"/>
             <div v-if="v1Review&&quote" id="gs-delivery-panel" class="gs-reviewed-delivery dop-checkout-collapsible-items" :data-expanded="groupDeliveryOpen">
               <div class="gs-reviewed-heading"><h3>Thông tin nhận hàng</h3><button type="button" class="gs-button gs-review-edit" aria-label="Sửa thông tin nhận hàng / voucher" @click="editDelivery"><Pencil :size="14" aria-hidden="true"/> Sửa</button></div>
               <dl><div><dt>Người nhận</dt><dd>{{delivery.recipient}}</dd></div><div><dt>Điện thoại</dt><dd>{{delivery.phone}}</dd></div><div><dt>Địa chỉ</dt><dd>{{delivery.address}}</dd></div><div class="dop-checkout-desktop-heading"><dt>Ưu đãi</dt><dd>{{voucher||'Không dùng mã DOP'}}<template v-if="hasPartnerSale"> · Xem chi tiết bên bán</template></dd></div></dl>
             </div>
+            </DopCheckoutCard>
             <p v-if="v1Review&&!checkoutOnline" class="gs-muted" role="status">Mất kết nối mạng. Kết nối lại và kiểm tra tổng tiền trước khi đặt hàng.</p>
             <form v-show="!v1Review||!quote" id="group-delivery" class="gs-form group-order-checkout" novalidate @submit.prevent="previewQuote">
+              <DopCheckoutCard :enabled="v1Review" class="gs-checkout-wide">
+            <DopCheckoutDisclosure v-if="v1Review&&!quote" :title="quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'" :summary="quote?'Đã kiểm tra tổng tiền':groupDeliveryComplete?'Đầy đủ':'Cần bổ sung'" :invalid="!groupDeliveryComplete" :icon="MapPin" controls="gs-delivery-panel" :expanded="groupDeliveryOpen" @toggle="groupDeliveryOpen=!groupDeliveryOpen"/>
               <DopCheckoutPanelBody :id="quote&&v1Review?'gs-edit-delivery-panel':'gs-delivery-panel'" :enabled="v1Review" :expanded="groupDeliveryOpen" class="gs-checkout-wide">
               <p v-if="v1Review" class="gs-muted dop-checkout-mobile-note">{{hasSelfFulfilledSale?'Quầy tự vận hành giao và thu tiền cho phần của mình.':'DOP giao chung một lần.'}}</p>
               <div v-if="v1Review && savedAddresses.length" class="gs-checkout-wide gs-address-choice">
-                <span>Địa chỉ đã lưu</span>
-                <DopSelect :model-value="addressId" :options="savedAddressSelectOptions" label="Địa chỉ đã lưu" :show-label="false" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
+                <DopSelect class="dop-form-select" :model-value="addressId" :options="savedAddressSelectOptions" label="Địa chỉ đã lưu" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
               </div>
               <p v-if="v1Review && addressFailure" class="gs-muted gs-checkout-wide">Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.</p>
               <DopFormField v-if="v1Review" id="gs-recipient" class="gs-field" label="Người nhận" required error-id="gs-err-name" :error="deliveryErrors.name" :state="busy?'pending':'idle'" v-slot="{attrs}">
@@ -1223,6 +1228,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
               </DopFormField>
               <div v-else class="gs-field gs-checkout-wide"><label for="gs-address"><span><span>Địa chỉ giao hàng</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><textarea id="gs-address" v-model="delivery.address" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.street?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.street?'gs-err-street':undefined" @input="clearDeliveryField('street')" @blur="checkDeliveryField('street')" class="gs-input" rows="2" maxlength="500" autocomplete="street-address"></textarea><small v-if="v1Review&&deliveryErrors.street" id="gs-err-street" class="gs-field-error" role="alert">{{deliveryErrors.street}}</small></div>
               </DopCheckoutPanelBody>
+              </DopCheckoutCard>
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary gs-checkout-wide" :class="{'gs-v1-voucher-disclosure':v1Review}">
                 <summary><Ticket v-if="v1Review" class="gs-voucher-icon" :size="20" aria-hidden="true"/>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}<ChevronDown v-if="v1Review" class="gs-voucher-chevron" :size="18" aria-hidden="true"/></summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
@@ -1254,19 +1260,21 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
                 <p v-else class="gs-muted">{{ hasSelfFulfilledSale ? 'Ghi rõ tầng, bàn hoặc phòng để các bên giao đúng chỗ.' : 'Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.' }}</p>
               </div>
             </form>
+            <DopCheckoutCard :enabled="v1Review">
             <DopCheckoutDisclosure v-if="v1Review" title="Phương thức thanh toán" summary="COD · Trưởng nhóm thanh toán" :icon="Banknote" controls="gs-payment-panel" :expanded="groupPaymentOpen" @toggle="groupPaymentOpen=!groupPaymentOpen"/>
             <div :id="v1Review?'gs-payment-panel':undefined" class="gs-checkout-cod" :data-confirmed="v1Review&&!!quote" :class="{'dop-checkout-collapsible-items':v1Review}" :data-expanded="v1Review?groupPaymentOpen:undefined">
               <h3 :class="{'dop-checkout-desktop-heading':v1Review}">Phương thức thanh toán</h3>
               <p class="gs-flow-cod"><LockKeyhole :size="16" aria-hidden="true"/> Trưởng nhóm thanh toán khi nhận hàng (COD).</p><p v-if="!groupStage||packTones" class="gs-muted">Giỏ cá nhân của trưởng nhóm sẽ được dọn khi đặt đơn thành công.</p>
             </div>
-            <template v-if="v1Review&&quote&&(acceptsDopVoucher||voucherGroups.length)">
+            </DopCheckoutCard>
+            <DopCheckoutCard v-if="v1Review&&quote&&(acceptsDopVoucher||voucherGroups.length)" :enabled="true">
               <DopCheckoutDisclosure title="Voucher" :summary="quote.merchandiseDiscount?'Giảm '+formatMoney(quote.merchandiseDiscount):'Không dùng mã'" :icon="Ticket" controls="gs-reviewed-voucher-panel" :expanded="groupVoucherOpen" @toggle="groupVoucherOpen=!groupVoucherOpen"/>
               <div id="gs-reviewed-voucher-panel" class="dop-checkout-mobile-note dop-checkout-collapsible-items gs-reviewed-voucher" :data-expanded="groupVoucherOpen">
                 <p v-if="acceptsDopVoucher" class="gs-muted">DOP Mart · {{voucher||'Không dùng mã'}}</p>
                 <p v-for="part in quotePartnerOrders" :key="part.partnerStoreId!" class="gs-muted">{{part.sellerName}} · {{part.voucherCode||'Không dùng mã'}}</p>
                 <button type="button" class="gs-link" @click="editGroupVoucher">Sửa voucher</button>
               </div>
-            </template>
+            </DopCheckoutCard>
           </section>
           <section v-if="!reviewInline&&stage==='delivery'" class="gs-desk" aria-label="Thông tin nhận hàng">
             <h2>Nhận hàng</h2>
@@ -1349,7 +1357,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           </section>
         </div>
         <span v-if="groupStage&&!group.isOwner" class="sr-only" role="status">{{stage==='order'?'Đơn nhóm đã được đặt.':''}}</span>
-        <section v-if="!finished||roomWorkspace" class="gs-roster" :style="v1Review&&reviewRosterTop!==null?{'--gs-review-top':reviewRosterTop+'px'}:undefined" data-testid="group-cart-panel" :aria-label="v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'">
+        <section v-if="!finished||roomWorkspace" class="gs-roster" :class="{'dop-checkout-card':v1Review}" :style="v1Review&&reviewRosterTop!==null?{'--gs-review-top':reviewRosterTop+'px'}:undefined" data-testid="group-cart-panel" :aria-label="v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'">
           <DopCheckoutDisclosure v-if="v1Review" title="Đơn hàng nhóm" :summary="group.members.length+' thành viên · '+groupQuantity+' món'" :icon="UsersRound" controls="group-cart-items" :expanded="groupProductsOpen" @toggle="groupProductsOpen=!groupProductsOpen"/>
           <div class="gs-roster-heading" :class="{'dop-checkout-desktop-heading':v1Review}">
             <h2 v-if="roomWorkspace">Thành viên <span>· {{readyCount}}/{{group.members.length}} đã chốt</span></h2>

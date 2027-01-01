@@ -258,3 +258,71 @@ test('V1 desktop account navigation brand roles and contrast',async({page})=>{
   await expect(page.getByRole('heading',{level:1,name:'Hồ sơ & cài đặt'})).toBeVisible();
   await expect(page.getByRole('heading',{level:2,name:'Địa chỉ nhận hàng'})).toBeVisible();
 });
+
+// Match the page-entry rhythm without changing compact breadcrumbs in
+// drawers or the authored homepage/auth artwork.
+for (const width of [768,1440]) {
+  test('V1 desktop breadcrumb entry and card gap '+width, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await fixture(page);
+    const routes = [
+      ['/products','.v1-catalog-panel'],
+      ['/cart','.cart-main-card'],
+      ['/group-orders','.v1-group-workspace'],
+      ['/account?tab=wishlist','.customer26-layout'],
+      ['/orders','.customer26-layout'],
+      ['/my-store','.customer26-layout'],
+    ];
+    for (const [route,workspace] of routes) {
+      await page.goto(route+(route.includes('?')?'&':'?')+'ui=v1');
+      const crumb=page.locator('.storefront-content .breadcrumb-trail:not(.breadcrumb-trail--compact)').first();
+      await expect(crumb).toBeVisible();
+      await expect(page.locator(workspace).first()).toBeVisible();
+      const gap=await crumb.evaluate((el,selector)=>{
+        const root=el.closest('.storefront-content')!;
+        const pageRoot=[...root.children].find(e=>e.contains(el))!;
+        const c=el.getBoundingClientRect(),w=root.querySelector(selector)!.getBoundingClientRect();
+        return [c.top-pageRoot.getBoundingClientRect().top,w.top-c.bottom];
+      },workspace);
+      expect(Math.abs(gap[0]-8),route+' entry').toBeLessThanOrEqual(1);
+      expect(Math.abs(gap[1]-8),route+' card').toBeLessThanOrEqual(1);
+    }
+  });
+}
+
+for (const width of [320,390]) {
+  test('V1 short member checkout uses continuous mobile paper '+width,async({page})=>{
+    await page.setViewportSize({width,height:640});
+    await fixture(page);
+    await page.goto('/checkout?ui=v1');
+    const empty=page.locator('#checkout-view.checkout-v1 .purchase-empty');
+    await expect(empty).toBeVisible();
+    const main=page.locator('#checkout-view.checkout-v1');
+    await semanticColor(main,'background-color','--bg-surface');
+    await expect.poll(async()=>empty.evaluate(el=>{
+      const b=el.getBoundingClientRect(),m=el.closest('#checkout-view')!.getBoundingClientRect();
+      return Math.abs(m.bottom-b.bottom);
+    })).toBeLessThanOrEqual(1);
+    const action=empty.getByRole('link',{name:'Về giỏ hàng'});
+    await action.scrollIntoViewIfNeeded();
+    await expect(action).toBeInViewport();
+    const a=(await action.boundingBox())!,dock=(await page.locator('.mobile-bnav').boundingBox())!;
+    expect(a.y+a.height).toBeLessThanOrEqual(dock.y+1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  });
+}
+
+test('V1 mobile settings keeps compact neutral title, selected accordion and accessible editing',async({page})=>{
+  await page.setViewportSize({width:390,height:900});await fixture(page);
+  await page.goto('/account?tab=profile&ui=v1');
+  await expect(page.locator('.v1-settings-workspace-heading h1')).toBeVisible();
+  await expect(page.locator('.v1-settings-workspace-heading p')).toBeHidden();
+  const profile=page.locator('#account-settings-profile > summary');
+  await semanticColor(profile,'background-color','--selection-bg');
+  await semanticColor(profile.locator('.dop-task-heading-icon'),'color','--text-secondary');
+  const addresses=page.locator('#account-settings-addresses > summary');
+  await addresses.click();
+  await semanticColor(addresses,'background-color','--selection-bg');
+  await page.setViewportSize({width:1440,height:900});
+  await expect(page.locator('.v1-settings-workspace-heading p')).toBeVisible();
+});

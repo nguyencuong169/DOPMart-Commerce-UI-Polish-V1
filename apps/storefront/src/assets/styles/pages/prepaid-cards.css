@@ -1023,3 +1023,160 @@
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-mini-empty small{display:none}
   #prepaid-view[data-prepaid-design="v1"] :is(.prepaid-v1-option,input,button,a,summary):focus-visible{scroll-margin-block:var(--space-4) calc(var(--commerce-nav-measured,64px) + 5.5rem)}
 }
+
+/* V1 wallet only: one paper workspace, a clear purchase CTA, neutral amounts,
+   and semantic status. A ledger summary is a disclosure, not a primary action. */
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-hero {
+  min-block-size:0;
+  padding-block:var(--space-4);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-wallet-head {
+  gap:var(--space-3) var(--space-2);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-wallet-buy {
+  min-block-size:44px;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-wallet-head:has(.prepaid-wallet-balance)::before {
+  background:var(--bg-subtle);
+  border-color:var(--border-subtle);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-wallet-balance strong {
+  color:var(--text-primary);
+  font-size:var(--commerce-title-size);
+  font-weight:750;
+  overflow-wrap:anywhere;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-wallet-balance[data-stale="true"] span {
+  color:var(--status-warning-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-wallet-refresh:not(:disabled) {
+  color:var(--cta-ghost-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-wallet-column h3 {
+  color:var(--text-primary);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-filters {
+  gap:var(--space-2);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-filters button {
+  border:1px solid var(--border-subtle);
+  background:var(--bg-surface);
+  color:var(--text-primary);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-filters button[aria-pressed="true"] {
+  border-color:var(--selection-border);
+  background:var(--selection-bg);
+  color:var(--selection-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records {
+  gap:var(--space-2);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records > li:has(> details) {
+  padding:0;
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-md);
+  background:var(--bg-surface);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records > li:has(> details[open]) {
+  border-color:var(--selection-border);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records summary {
+  padding:var(--space-3);
+  border-radius:var(--radius-md);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records details[open] > summary {
+  background:var(--selection-bg);
+  color:var(--selection-text);
+  border-radius:calc(var(--radius-md) - 1px) calc(var(--radius-md) - 1px) 0 0;
+  border-block-end:1px solid var(--border-subtle);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-owned-amount {
+  display:grid;
+  justify-items:end;
+  min-inline-size:0;
+  gap:var(--space-1);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-owned-amount small {
+  font-size:var(--commerce-caption-size);
+  color:var(--text-secondary);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records details[open] > :not(summary) {
+  margin-inline:var(--space-3);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records details[open] > :last-child {
+  margin-block-end:var(--space-3);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] [data-status="SUSPENDED"] .prepaid-v1-card-state {
+  color:var(--status-danger-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-requests > li {
+  display:grid;
+  gap:var(--space-2);
+  align-content:start;
+  justify-items:start;
+  border:1px solid var(--border-subtle);
+  border-radius:var(--radius-md);
+  padding:var(--space-3);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-requests .prepaid-request-row {
+  inline-size:100%;
+  padding:0;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-request-row > div {
+  font-size:var(--commerce-body-size);
+  line-height:1.5;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-request-row > b {
+  color:var(--text-primary);
+  font-size:var(--text-base);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-request-status {
+  display:table;
+  font-weight:600;
+  border-radius:var(--radius-sm);
+  background:var(--bg-subtle);
+  color:var(--text-secondary);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] [data-status="PENDING"] .prepaid-v1-request-status {
+  background:var(--status-warning-bg);
+  color:var(--status-warning-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] [data-status="CONFIRMED"] .prepaid-v1-request-status {
+  display:table;
+  background:var(--status-success-bg);
+  color:var(--status-success-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-requests .prepaid-request-code,
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-request-meta {
+  margin:0;
+  inline-size:100%;
+  min-inline-size:0;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-request-copy {
+  max-inline-size:100%;
+  min-block-size:44px;
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-request-cancel:not(:disabled) {
+  color:var(--status-danger-text);
+}
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-request-rotate:not(:disabled),
+#prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-wallet-link {
+  color:var(--cta-ghost-text);
+}
+@media(max-width:767px) {
+  #prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-wallet-intro {
+    display:none;
+  }
+  #prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-hero {
+    padding-block:var(--space-3);
+  }
+  #prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-records summary {
+    padding:var(--space-2);
+  }
+  #prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-requests > li {
+    padding:var(--space-3);
+  }
+  #prepaid-view[data-prepaid-design="v1"][data-v1-task="wallet"] .prepaid-v1-owned-amount {
+    gap:var(--space-0-5);
+  }
+}

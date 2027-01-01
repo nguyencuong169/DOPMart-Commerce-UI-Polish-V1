@@ -37,8 +37,8 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 ## Phần 2 — Triết lý Bảng màu Brand Mới & Kiểm định WCAG 2.1 AA
 
 ### 2.1 Định hướng: **"Warm Oat Pantry & Spiced Paprika"**
-- **Vì sao đổi từ đỏ rượu lạnh (`#B82D35`) / đỏ coral chói (`#FF5B57`, chỉ đạt `3.01:1` với chữ trắng — RỚT WCAG AA!) sang Đỏ Cam Ớt Nướng Ấm (`#C24234` — Spiced Paprika Terracotta)?**
-  - Trong tâm lý học ẩm thực & bán lẻ F&B văn phòng, dải **Warm Terracotta / Roasted Paprika (`#C24234` → hover `#A93D30`)** kết hợp **Vàng Bơ Mật Ong (`#FFE9BB` / `#6C4610`)** gợi liên tưởng trực tiếp tới đồ nướng giòn, snack cay ấm, trà trái cây và bánh mới ra lò — kích thích vị giác mạnh hơn đỏ rượu lạnh nhưng vẫn giữ đủ độ trầm để đạt **tương phản `5.09:1` → `6.18:1`** với chữ trắng `#FFFFFF`.
+- **Màu đỏ chuẩn V1: `#B82D35` (`--commerce-action`).** Chủ dự án yêu cầu thống nhất màu ngày 01/01/2027. Màu Paprika trước đây là màu pha vàng từ CTA; không còn dùng làm màu brand mặc định. CTA, nav mặc định, link thương hiệu, giá nhấn và icon hành động cùng alias token gốc. Hover/pressed, tint, focus, cảnh báo và lỗi dùng semantic tokens; không biến mọi icon/label thành đỏ.
+  - Chữ trắng trên đỏ chuẩn đạt **6.06:1** theo công thức WCAG; hover CTA là sắc tối dẫn xuất từ cùng đỏ chuẩn, không phải màu thương hiệu thứ hai. Giữ nền văn phòng ấm, màu khuyến mãi vàng và ảnh campaign/packshot đã duyệt.
   - **90% diện tích là nền sáng ấm sạch:** Nền trang **Sữa Yến Mạch (`#F8F4EE`)** tách bạch nhẹ nhàng với mặt thẻ **Sứ Trắng Tinh (`#FFFFFF`)** và khay đặt ảnh sản phẩm **Kem Mè Rang (`#F7F3EA`)**, giúp bao bì snack nhiều màu (đỏ, vàng, xanh lá, tím) nổi bật tự nhiên mà không bị ám màu.
   - **Không dùng màu xanh dương mặc định cho CTA:** Xanh dương (`#215D94` / `#E7F1FD`) bị khóa chặt chỉ dùng cho trạng thái thông tin (`--status-info-*`).
 
@@ -55,13 +55,13 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 | `--text-muted` | `#675F55` | `--bg-canvas` | `#F8F4EE` | **5.73 : 1** | AA |
 | `--text-muted` | `#675F55` | `--bg-subtle` | `#F7F3EA` | **5.67 : 1** | AA |
 | `--text-on-brand` | `#FFFFFF` | `--bg-inverse` | `#22201A` | **16.32 : 1** | AAA |
-| `--text-on-brand` | `#FFFFFF` | `--cta-primary-bg` | `#C24234` | **5.09 : 1** | AA |
-| `--text-on-brand` | `#FFFFFF` | `--cta-primary-hover` | `#A93D30` | **6.18 : 1** | AA |
-| `--cta-secondary-text` | `#B64032` | `--cta-secondary-bg` | `#FFFFFF` | **5.57 : 1** | AA |
-| `--cta-secondary-text` | `#B64032` | `--cta-secondary-hover` | `#FFF7EA` | **5.24 : 1** | AA |
+| `--text-on-brand` | `#FFFFFF` | `--cta-primary-bg` | `#B82D35` | **6.06 : 1** | AA |
+| `--text-on-brand` | `#FFFFFF` | `--cta-primary-hover` | `#A12C31` (xấp xỉ) | **7.22 : 1** | AAA |
+| `--cta-secondary-text` | `#B82D35` | `--cta-secondary-bg` | `#FFFFFF` | **6.06 : 1** | AA |
+| `--cta-secondary-text` | `#B82D35` | `--cta-secondary-hover` | `#FFF7EA` | **5.69 : 1** | AA |
 | `--cta-ghost-text` | `#1F1D1C` | `--cta-ghost-hover` | `#F7F3EA` | **15.16 : 1** | AAA |
-| `--link-default` | `#B64032` | `--bg-surface` / `--bg-canvas` | `#FFFFFF` / `#F8F4EE` | **5.57 : 1 / 5.09 : 1** | AA |
-| `--link-hover` | `#A33C30` | `--bg-canvas` | `#F8F4EE` | **5.90 : 1** | AA |
+| `--link-default` | `#B82D35` | `--bg-surface` / `--bg-canvas` | `#FFFFFF` / `#F8F4EE` | **6.06 : 1 / 5.55 : 1** | AA |
+| `--link-hover` | `#9B2B30` (xấp xỉ) | `--bg-canvas` | `#F8F4EE` | **6.90 : 1** | AA |
 | `--status-success-text` | `#216846` | `--status-success-bg` | `#E9F4ED` | **5.95 : 1** | AA |
 | `--status-warning-text` | `#80500C` | `--status-warning-bg` | `#FFF3D8` | **6.21 : 1** | AA |
 | `--status-danger-text` | `#A72C32` | `--status-danger-bg` | `#F9ECED` | **5.98 : 1** | AA |
@@ -69,7 +69,7 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 | `--badge-promo-text` | `#6C4610` | `--badge-promo-bg` | `#FFE9BB` | **6.99 : 1** | AA |
 
 > **Lưu ý vận hành CI Color Guard (`qa/storefront-color-tokens.mjs`):**
-> Hiện tại `src/assets/styles/design-tokens.css` đang biểu diễn toàn bộ bảng màu trên bằng `var(...)` + `color-mix(in srgb, ...)` nên **vượt qua 100% CI Color Guard (`0` raw color literals mới)** ngay cả trước khi sửa guard. Ngay sau khi bạn chốt duyệt bảng màu này, bước tiếp theo sẽ ghi thẳng mã HEX gốc vào `:root` và cập nhật allowlist trong `qa/storefront-color-tokens.mjs` + `apps/storefront/tests/commercePalette.test.ts` trong cùng 1 commit được duyệt.
+> Hiện tại `src/assets/styles/design-tokens.css` đang biểu diễn toàn bộ bảng màu trên bằng `var(...)` + `color-mix(in srgb, ...)` nên **vượt qua 100% CI Color Guard (`0` raw color literals mới)** ngay cả trước khi sửa guard. Màu chuẩn đã có sẵn trong token gốc; dùng alias, không cần bổ sung raw hex hay ngoại lệ Color Guard.
 
 ---
 
@@ -87,7 +87,7 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 | `--text-tertiary`, `--text-placeholder`, `--gray-400`, `--v1-muted` *(caption phụ)* | `--text-muted` | Phụ chú, placeholder, timestamp (`#675F55`, vẫn `>= 5.67:1`) |
 | `--text-inverse`, `--commerce-paper` *(khi làm màu chữ trên nút đỏ/nền tối)* | `--text-on-brand` | Chữ/icon trên Primary CTA hoặc nền `--bg-inverse` (`#FFFFFF`) |
 | `--primary`, `--commerce-action`, `--commerce-red`, `--brand-coral`, `--v1-brand` | `--cta-primary-bg` | Chỉ dùng cho **1 Primary CTA duy nhất** mỗi vùng & giá bán chính |
-| `--primary-hover`, `--commerce-action-hover`, `--v1-brand-hover`, `--v1-brand-deep` | `--cta-primary-hover` | Hover / Active của Primary CTA (`#A93D30`) |
+| `--primary-hover`, `--commerce-action-hover`, `--v1-brand-hover`, `--v1-brand-deep` | `--cta-primary-hover` | Hover / Active của Primary CTA (sắc tối dẫn xuất từ đỏ chuẩn) |
 | `--v1-surface` + `--v1-border-strong` *(trên nút outline)* | `--cta-secondary-bg` + `--cta-secondary-border` + `--cta-secondary-text` | Secondary CTA có viền ấm rõ ràng |
 | `--primary-soft`, `--primary-tint`, `--commerce-action-soft`, `--v1-brand-soft`, `--v1-surface-tinted` | `--cta-secondary-hover` *(cho nút)* hoặc `--bg-subtle` *(cho nền)* | Tách rõ hover của nút phụ với nền tĩnh |
 | `--commerce-disabled-bg` / `--commerce-disabled-ink` | `--cta-disabled-bg` / `--cta-disabled-text` | Trạng thái khóa nút / input |
@@ -187,3 +187,49 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 - **Single Main Card Layout:** All page content (page header, main content, and right-side summary/info column) MUST live inside ONE unified Main Card (`--bg-surface`, `--radius-lg`). Separate internal columns/sections with `1px solid var(--border-subtle)` dividers instead of floating disconnected cards.
 - **Breadcrumbs Placement:** On Desktop, render Breadcrumbs OUTSIDE and directly above the Main Card (right below the Sticky Header), aligned to the Main Card container width.
 - **Form UI Kit & Validation:** Raw HTML `<input>/<select>/<textarea>` are forbidden. Always use the project's UI Component Kit with explicit JS/TS validation rules and inline error messages.
+
+
+---
+
+## Phần 6 — Hợp đồng UI V1 toàn bộ bề mặt (01/01/2027)
+
+Áp dụng bắt buộc cho các page, component dùng chung, trạng thái loading/empty/error/success/recovery, modal, drawer, right panel, mini-cart, overlay, toast và bottom menu của Storefront V1. Bảo toàn API, routing/guard, store, props/emits, idempotency, validation, giá/tồn kho; không áp cứng các quy tắc này sang V2/V3/V43/Admin, artwork hoặc packshot đã duyệt.
+
+| Vai trò | Desktop ≥768px | Mobile <768px |
+|---|---|---|
+| Breadcrumb | Bên ngoài Main Card, thẳng cạnh card. **8px trên + 8px dưới** (cùng `--space-2`); giữ hit area của link. Stepper là một phần nội dung card, không gộp breadcrumb vào stepper. | Ẩn breadcrumb; giữ điều hướng chính/stepper theo nghiệp vụ. |
+| Main workspace | Dùng `--bg-canvas` bên ngoài, `--bg-surface` trong một khung chính. Header/stepper, cột nội dung và right summary thuộc cùng surface, phân cách bằng `1px solid var(--border-subtle)`. Bề rộng theo shell/cap được duyệt, không tạo max-width riêng của page. | Surface nghiệp vụ chính full bleed ngang, không tạo khe màu giữa main/header/bottom dock, không bo góc outer wrapper ở mép màn. Nội dung bên trong dùng padding token, không áp tràn viền lên chữ/control/ảnh. |
+| Chiều cao & cuộn | Khung task ngắn/empty/error/receipt/recovery lấp đầy vùng khả dụng giữa header và footer; dùng flex/grid và min-size, không ép tất cả section/hero/grid thành `100vh`. Nội dung dài tăng chiều cao và cuộn tự nhiên. | Dùng shell `100dvh` + đo header/dock/rail có sẵn, một nguồn reserve safe area. Card ngắn chạm mép trên dock (sai số ≤1px); nội dung dài vẫn cuộn tới CTA cuối, không bị che khi keyboard mở. |
+| Modal/drawer/right panel | Một H1/H2 có tên, close 44px, header/body/footer phân rõ. Panel có body scroll độc lập khi dài; footer CTA không đè nội dung. Right panel chia border semantic, không dùng card trùng lặp chỉ để tạo bóng. | Dùng responsive bottom sheet hoặc drawer đã có; fit viewport/safe area, body scroll, giữ Escape/focus trap/restore, không khóa chiều cao từng trạng thái. Dock/rail bám đáy đúng chức năng, không tạo padding kép hay khe hở màu. |
+| Typography & spacing | H1 28, section 24, panel 20, body 16/14, label 13, caption 12, dùng alias token (không tự phát font size). Icon outline có ý nghĩa, decorative aria-hidden, cách chữ theo token. | H1 24 / 20 ở ≤359px, section 20 /18, panel 18, label/caption ≥12; không ép chữ/mã/giá mất nội dung. Touch target ≥44px, cho phép wrap nội dung/CTA ở màn hẹp. |
+| Hành động & feedback | Một primary mỗi vùng quyết định; secondary bên trái, primary bên phải (DOM và visual đồng thứ tự); destructive dùng danger. Tertiary kiểm tra/copy dùng ghost hoặc icon-only có tên trợ năng; icon không thay thế nhãn khi ý nghĩa mơ hồ. | Giữ thứ tự quyết định, ưu tiên CTA thấy được; xếp cùng hàng khi vừa, xuống dòng tự nhiên khi hẹp. Dùng DopAsyncButton/QuantitySelector, tránh layout shift, lockWidth ≤1px, busy/retry/recovery có ngữ nghĩa. |
+
+### Trạng thái giao dịch và nội dung
+- Step 2 khi đang thanh toán, offline hoặc chưa xác nhận kết quả; step 3 chỉ khi có receipt xác nhận ghi nhận đơn. Trạng thái hủy không hiển thị "thành công" hoặc COD phải trả. Giữ mã đơn đầy đủ/selectable, số tiền/đơn vị/issuer theo dữ liệu authoritative; không tạo đơn mới do thao tác đối soát. Checkout xác nhận dùng lại workspace/stepper và các hành động đã được kiểm chứng; không làm mất khả năng theo dõi đơn hoặc đổi route/receipt contract chỉ vì CSS.
+- Mỗi trạng thái một tiêu đề chính, bỏ kicker lặp và lời nhắc trùng. Phân cấp mã đơn, tổng tiền, status badge, deadline/ghi chú; chỉ sử dụng màu success/warning/danger/info theo ý nghĩa, không dùng màu brand để giả báo thành công.
+- Nút copy/close/filter có icon và tên trợ năng, tooltip/copy feedback khi cần. Kiểm tra focus, vùng chạm, tương phản text ≥4.5:1 (icon/border trạng thái ≥3:1), kể cả frame đổi trạng thái, không giấu thông tin nghiệp vụ.
+- Không thay đổi kích thước ảnh/cấu trúc showroom, carousel, campaign banner, product grid hoặc bố cục trang Home chỉ để ép tất cả div thành một card. Packshot và sản phẩm vẫn là trung tâm. Bề mặt nội bộ có chức năng riêng (voucher ticket, adoption of forms, menu sheet) được giữ phân cấp và layout thích hợp.
+- Form UI Kit: `DopFormField` với native field bên trong slot có wiring label/error là sử dụng kit hợp lệ; dùng DopTextField/DopSelect/Reka radio/checkbox/switch tại các chỗ lựa chọn thực sự, không tạo control giả cho giá trị chỉ đọc. Không thay đổi guard/API để đạt mục tiêu UI.
+
+### Gate bắt buộc cho chỉnh sửa layout
+1. Ghi rõ phạm vi V1, các selector/component và nơi tái sử dụng; nếu component dùng chung các design, opt-in tại V1, không override tràn toàn cục.
+2. Đo computed CSS, box geometry và thực tế browser ở desktop 1440×900, mobile 390×900, 320×640/900 và breakpoint 768. Cần kiểm chứng cả trạng thái ngắn/dài, drawer/modal mở, keyboard/lost connection nếu liên quan. Không có horizontal overflow >1px, clipping chữ, overlap, CTA bị che; breadcrumb trên/dưới bằng nhau, dock không có khe màu; chiều cao không dùng screenshot làm giả pass.
+3. Chụp trước/sau từ cùng route/state và cùng viewport, có dữ liệu demo hợp lệ. Nếu không thay đổi một màn, ghi rõ đã kiểm tra/giữ nguyên; không đánh VERIFIED nghiệp vụ từ kiểm thử CSS hoặc mock.
+4. Typecheck, unit, build V1/V2/V3, Color Guard diff (0 raw màu mới), Graphify sync; chạy hồi quy browser và real API/DB trên fixture disposable khi ảnh hưởng hành trình giao dịch. Báo kết quả thực tế và trường hợp chưa kiểm chứng. Không commit/push/deploy nếu chưa được yêu cầu.
+
+
+## Phần 7 — Chuẩn màu, disclosure và masthead (01/01/2027)
+
+- Một màu brand mặc định: `--commerce-action` = **#B82D35**. `--cta-primary-bg`, `--cta-secondary-text`, `--v1-brand`, navigation accent và link mặc định cùng màu. Sắc tối khi tương tác, tint, success/warning/error/info là trạng thái có nghĩa; giữ artwork hero, voucher ticket và packshot độc lập. Không pha thêm một màu đỏ mặc định cho CTA. Kiểm tra computed color, không chỉ nhìn tên token.
+- Title/label/required marker/icon chức năng mặc định dùng text-primary/secondary. Màu lỗi chỉ hiện khi có lỗi thực sự kèm message/aria-invalid; trạng thái thiếu thông tin chưa thao tác dùng warning hoặc neutral, không dùng đỏ trang trí.
+- Mobile: header accordion 48px trở lên, lề trong token, khoảng cách 8px; trạng thái đóng là paper/neutral, mở là selection-bg + selection-border + chevron đảo, icon neutral. Header là một vùng thao tác, CTA sửa/thêm riêng, không đặt button lồng button. **Mỗi accordion là một card thật:** header và body chung một border/radius, body nằm trong card, có inset 8px và không có khe ngang giữa header/body khi mở. Header một dòng ở 320px/390px với icon và chevron gọn; giảm font title xuống 16px ở ≤359px khi cần, không ellipsis hay clip chữ. Selected header dùng tint; viền card dùng secondary-border nhẹ hơn màu lỗi. Chế độ desktop giữ layout hai cột, V2/V3 không đổi DOM. Nội dung cuộn cùng trang; không dùng accordion cho tất cả nội dung. Giữ trạng thái và điều khiển native/ARIA, focus, reduced motion. Áp dụng từ checkout cá nhân/khách/nhóm, hồ sơ và Gift wallet tới các disclosure cùng vai trò; không biến product cards, campaign artwork, menu action hoặc giao diện pháp lý thành accordion.
+- Mobile bỏ subtitle mô tả lặp dưới H1; giữ thông tin có giá trị (mã, số dư, tiến độ, tồn kho, điều kiện và feedback). Desktop có thể giữ mô tả cần thiết. Header Linked Market nằm chung main workspace trên desktop, title icon trung tính; không tách banner.
+- Header hero default giữ nền stage trong suốt, logo và điều hướng rõ; sticky dùng paper desktop, đỏ chuẩn mobile. Search và nav giữ geometry khi chuyển mode, utility hit-target >=44px, không mất focus/route. Dùng capsule nhóm điều hướng và search; bảo toàn logo, artwork, dark hero contrast, quyền/account/cart.
+- Tham khảo thiết kế và accessibility: [Material Design 3 — Lists](https://m3.material.io/components/lists/guidelines), [Carbon — Accordion (cập nhật 09/2026)](https://www.carbondesignsystem.com/building-blocks/core/components/accordion/guidelines), [Carbon — Accordion accessibility](https://www.carbondesignsystem.com/building-blocks/core/components/accordion/accessibility), [GOV.UK — Accordion](https://design-system.service.gov.uk/components/accordion/); truy vấn local UI UX Pro Max cho hierarchy, navigation, form labels, semantic feedback và Vue. Áp dụng nguyên tắc, không sao chép theme hoặc thêm framework.
+
+## Phần 8 — Nhịp form và phân loại UI Kit (01/01/2027)
+
+- V1 form field stack dùng `--v1-form-row-gap: var(--space-3)` (12px) giữa hai hàng control, `--v1-form-label-gap: var(--space-2)` (8px) giữa label và control. Chỉ một parent quản lý gap; không cộng margin giữa field và grid lồng. Giữ gap trong lỗi/hint riêng; nội dung có feedback phải mở rộng tự nhiên, không cắt hoặc chừa chỗ lỗi giả.
+- Dùng DopFormField/DopTextField/DopPasswordField cho text, textarea và input đặc thù có validation; DopSelect với class `dop-form-select` cho dropdown có label trong form (label dùng cùng typography, không tạo label ngoài trùng). Dropdown toolbar vẫn dùng role riêng. Native input trong slot DopFormField là cấu trúc UI Kit hợp lệ, không cần chuyển đổi chỉ vì type HTML.
+- Form layout giữ nguyên semantics, 44px min touch; không ép spacing của CTA rail, bảng hoặc choice card bằng gap field. Đo gap thực giữa control và label tiếp theo ở 320/390px; kiểm tra overflow và focus desktop/tablet.
+- Auth V1 desktop cùng page rail/cap chuẩn, một workspace hai cột, ảnh cửa hàng là điểm nhìn chính; form có measure dễ đọc ≤460px, lấp chiều cao nội dung nếu đủ chỗ, giữ footer/điều hướng. Login/Register giữ khung và anchor tiêu đề đồng nhất, không xóa Passkey, validation hoặc autofill.

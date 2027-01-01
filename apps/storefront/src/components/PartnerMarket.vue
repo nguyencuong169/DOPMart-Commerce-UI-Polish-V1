@@ -244,6 +244,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
 
 <template>
       <section id="v2-office-shops" class="partner-market" :class="{ 'partner-market--stage': stage }" :aria-busy="partnerStoresLoading || undefined" :aria-labelledby="stage ? 'v2-community-title' : v1 ? 'market-v1-title' : 'v2-office-shops-title'">
+        <slot v-if="v1 && !stage" name="workspace-heading" />
         <header :class="stage ? 'market-banner' : undefined">
           <div :class="stage ? 'market-banner-inner v2-office-wrap' : undefined">
             <div v-if="stage" class="market-banner-story">

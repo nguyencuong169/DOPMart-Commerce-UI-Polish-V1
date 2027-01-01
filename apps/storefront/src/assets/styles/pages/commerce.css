@@ -553,7 +553,9 @@
   color: var(--text-main);
 }
 
-.checkout25-field label span {
+/* Legacy field labels only use a direct span for the required mark.
+   DopFormField wraps both label text and the mark; never tint the entire label. */
+.checkout25-field label:not(.dop-field-label) > span {
   color: var(--primary);
 }
 
@@ -4778,7 +4780,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 .checkout-v1-vouchers { margin-top: var(--space-4); }
 .checkout-v1-vouchers:has(.checkout-v1-voucher-title) { border-top: 1px solid var(--commerce-line); padding-top: var(--space-4); }
 #checkout-view.checkout-v1 .checkout25-heading { align-items: center; gap: var(--space-2-5); margin-bottom: var(--space-3); }
-#checkout-view.checkout-v1 .checkout25-heading > svg { margin-top: 0; width:36px; height:36px; padding:7px; border-radius:var(--commerce-control-radius); }
+#checkout-view.checkout-v1 .checkout25-heading > svg { margin-top:0; width:24px; height:24px; padding:0; background:transparent; color:var(--text-secondary); flex:none; }
 #checkout-view.checkout-v1 :is(.checkout-v1-delivery,.checkout-v1-summary) > .checkout25-heading { padding-bottom:var(--space-3); border-bottom:1px solid var(--commerce-line); }
 #checkout-view.checkout-v1 .checkout25-heading h2 { font: var(--commerce-panel-title-font); }
 #checkout-view.checkout-v1 .checkout25-heading p { margin-top: 3px; }
@@ -4797,14 +4799,15 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 .checkout-v1-tender:has(input:focus-visible) { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 .checkout-v1-tender:has(input:disabled) { cursor: default; }
 .checkout-v1-tender input { width:18px; height:18px; accent-color:var(--commerce-action); margin:0; }
-.checkout-v1-tender > svg { color: var(--commerce-action); flex:none; }
+.checkout-v1-tender > svg { color:var(--text-secondary); flex:none; }
+.checkout-v1-tender-static > svg:last-child { color:var(--status-success-text); }
 .checkout-v1-tender span { display:grid; gap:var(--space-1); min-width:0; }
 .checkout-v1-tender strong { font-size:var(--commerce-body-size); line-height:1.35; overflow-wrap:anywhere; }
 .checkout-v1-tender small { font-size:var(--commerce-caption-size); line-height:1.35; color:var(--commerce-muted); }
 .checkout-v1-tender small b { color:var(--commerce-ink); font-variant-numeric:tabular-nums; white-space:nowrap; }
 .checkout-v1-tender-static { grid-template-columns:24px minmax(0,1fr) 20px; cursor:default; }
 .checkout-v1-voucher-title { display:flex; gap:var(--space-2-5); align-items:center; font:var(--commerce-panel-title-font); color:var(--commerce-ink); margin:0 0 var(--space-3); }
-.checkout-v1-voucher-title svg { width:36px; height:36px; padding:7px; border-radius:var(--commerce-control-radius); color:var(--commerce-action); flex:none; }
+.checkout-v1-voucher-title svg { width:24px; height:24px; color:var(--text-secondary); flex:none; }
 .checkout-v1-vouchers .dop-checkout-panel-body > .purchase-note { margin:0; }
 #checkout-view.checkout-v1 .checkout-v1-vouchers .checkout25-voucher { align-items:stretch; gap:var(--space-2); }
 /* The common field is the grid item; stretch its actual control as well so
@@ -5555,8 +5558,8 @@ html[data-storefront-design="v1"] :is(h2.dop-checkout-disclosure,.dop-checkout-m
   }
   html[data-storefront-design="v1"] .dop-checkout-disclosure button {
     display:grid; grid-template-columns:24px minmax(0,1fr) 18px; align-items:center; gap:var(--space-2-5);
-    width:100%; min-height:52px; text-align:start; padding:var(--space-2) 0;
-    background:transparent; border:0; border-radius:var(--commerce-control-radius);
+    width:100%; min-height:48px; text-align:start; padding:var(--space-2);
+    background:var(--bg-surface); border:1px solid transparent; border-radius:var(--commerce-control-radius);
     color:inherit; cursor:pointer; font:inherit;
   }
   html[data-storefront-design="v1"] .dop-checkout-disclosure button:focus-visible {
@@ -5566,29 +5569,28 @@ html[data-storefront-design="v1"] :is(h2.dop-checkout-disclosure,.dop-checkout-m
   html[data-storefront-design="v1"] .dop-checkout-disclosure-title { font:inherit; overflow-wrap:anywhere; }
   html[data-storefront-design="v1"] .dop-checkout-disclosure-copy small { color:var(--commerce-muted); font-size:var(--commerce-caption-size); font-weight:400; line-height:1.4; overflow-wrap:anywhere; }
   html[data-storefront-design="v1"] .dop-checkout-disclosure-copy small[data-invalid="true"] { color:var(--status-danger-text); }
-  html[data-storefront-design="v1"] .dop-checkout-disclosure-icon { color:var(--commerce-action); }
+  html[data-storefront-design="v1"] .dop-checkout-disclosure-icon { color:var(--text-secondary); }
   html[data-storefront-design="v1"] .dop-checkout-disclosure-chevron { color:var(--commerce-muted); transition:transform 160ms ease; }
   html[data-storefront-design="v1"] .dop-checkout-disclosure button[aria-expanded="true"] .dop-checkout-disclosure-chevron { transform:rotate(180deg); }
   html[data-storefront-design="v1"] :is(.dop-checkout-panel-body,.dop-checkout-collapsible-items)[data-expanded="false"] { display:none !important; }
   html[data-storefront-design="v1"] .dop-checkout-panel-body[data-expanded="true"] { display:grid; gap:var(--space-2-5); padding-block:var(--space-2) var(--space-3); }
   #checkout-view.checkout-v1 :is(.checkout-v1-payment,.checkout-v1-vouchers) {
-    border-block-start:1px solid var(--commerce-line); margin-top:0; padding-top:var(--space-1);
+    border-block-start:0; margin-top:0; padding-top:0;
   }
-  #checkout-view.checkout-v1 .checkout-v1-vouchers:has(.checkout-v1-voucher-title) { padding-top:var(--space-1); }
+  #checkout-view.checkout-v1 .checkout-v1-vouchers:has(.checkout-v1-voucher-title) { padding-top:0; }
   #checkout-view.checkout-v1 .checkout-v1-summary .dop-checkout-disclosure { margin-bottom:var(--space-2); }
-  .guest-checkout-page .guest-checkout-card .dop-checkout-disclosure:not(:first-child) { border-block-start:1px solid var(--commerce-line); }
   .guest-checkout-page .guest-checkout-card .guest-fields { border-block-start:0; padding-block-start:0; }
   .group-studio.gs-v1-review .gs-checkout-cod { margin-top:0; }
   .group-studio.gs-v1-review .gs-reviewed-voucher { display:grid; gap:var(--space-2); }
   .group-studio.gs-v1-review .gs-reviewed-voucher .gs-link { min-height:44px; justify-self:start; }
-  .group-studio.gs-v1-review .gs-checkout-delivery > .dop-checkout-disclosure:not(:first-child) { border-block-start:1px solid var(--commerce-line); }
+  .group-studio.gs-v1-review .gs-checkout-delivery > .dop-checkout-disclosure:not(:first-child) { margin-block-start:var(--space-2); }
 
   .group-studio.gs-v1-review .gs-v1-voucher-disclosure summary { display:flex; align-items:center; gap:var(--space-2-5); min-height:44px; cursor:pointer; }
   .group-studio.gs-v1-review .gs-v1-voucher-disclosure summary::marker { content:''; }
   .group-studio.gs-v1-review .gs-v1-voucher-disclosure summary::-webkit-details-marker { display:none; }
   .group-studio.gs-v1-review .gs-voucher-chevron { margin-inline-start:auto; transition:transform 160ms ease; }
   .group-studio.gs-v1-review .gs-v1-voucher-disclosure[open] .gs-voucher-chevron { transform:rotate(180deg); }
-  .group-studio.gs-v1-review .gs-voucher-icon { color:var(--commerce-action); }
+  .group-studio.gs-v1-review .gs-voucher-icon { color:var(--text-secondary); }
   @media (prefers-reduced-motion:reduce) {
     html[data-storefront-design="v1"] :is(.dop-checkout-disclosure-chevron,.gs-voucher-chevron) { transition:none; }
   }

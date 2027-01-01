@@ -18,6 +18,44 @@
 .market-v1-hero-mark { flex:none; color:var(--commerce-action); }
 @media (max-width:640px) { .market-v1-hero-mark { display:none; } }
 
+/* The directory heading lives inside the actual workspace card. The shared
+   task inset still governs the tools and shelves; the header divider alone
+   reaches the card edge. Preserve the compact illustrated mobile heading. */
+html[data-storefront-design="v1"] .storefront-content > .market-v1 .partner-market > .market-v1-hero {
+  margin-inline:calc(-1 * var(--v1-task-inset));
+  margin-block:calc(-1 * var(--v1-task-inset)) var(--v1-task-inset);
+  border:0;
+  border-block-end:1px solid var(--border-subtle);
+  border-radius:0;
+}
+
+@media (min-width:768px) {
+  html[data-storefront-design="v1"] .storefront-content > .market-v1 {
+    display:flex;
+    flex-direction:column;
+  }
+  html[data-storefront-design="v1"] .market-v1 > .partner-market {
+    flex:1 0 auto;
+  }
+  html[data-storefront-design="v1"] .storefront-content > .market-v1 .partner-market > .market-v1-hero {
+    align-items:flex-start;
+    justify-content:flex-start;
+    gap:var(--space-2);
+    padding:var(--v1-task-inset);
+    background:transparent;
+  }
+  html[data-storefront-design="v1"] .market-v1-hero-awning { display:none; }
+  html[data-storefront-design="v1"] .market-v1-hero-copy { max-inline-size:none; min-inline-size:0; }
+  html[data-storefront-design="v1"] .market-v1-hero h1 { margin-block-end:var(--space-1); }
+  html[data-storefront-design="v1"] .market-v1-hero-mark {
+    order:-1;
+    inline-size:24px;
+    block-size:24px;
+    margin-block-start:var(--space-1);
+    color:var(--commerce-ink);
+  }
+}
+
 .market-v1 .partner-market { scroll-margin-top:90px; }
 .market-v1 .market-tools, .market-v1 .v2-booth-filters { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); }
 .market-v1 .market-tools { justify-content:space-between; margin-block-end:12px; }

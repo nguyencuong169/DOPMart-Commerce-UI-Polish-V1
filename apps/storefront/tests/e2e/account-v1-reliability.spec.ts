@@ -441,6 +441,16 @@ for(const width of [320,375,390,768,1366,1920]){
    await expect(label).toHaveCSS('font-size','13px');await expect(label.locator('.dop-field-required')).toBeVisible();
   }
   expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  await expect(panel.locator('.customer26-fields')).toHaveCSS('row-gap','12px');
+  if(width<768){
+    // Measure the fields in a single frame after the editor's entrance transition.
+    await expect.poll(()=>panel.evaluate(el=>{
+      const control=(id:string)=>el.querySelector('#account-addr-'+id)!.getBoundingClientRect();
+      const label=(id:string)=>el.querySelector('label[for="account-addr-'+id+'"]')!.getBoundingClientRect();
+      return Math.max(Math.abs(label('phone').top-control('name').bottom-12),
+        Math.abs(label('street').top-control('phone').bottom-12));
+    })).toBeLessThanOrEqual(1);
+  }
   await name.fill('');await phone.fill('abc');await street.fill('');
   await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
   await expect(name).toBeFocused();

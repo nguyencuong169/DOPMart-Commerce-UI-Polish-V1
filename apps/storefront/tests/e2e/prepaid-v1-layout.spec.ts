@@ -48,11 +48,30 @@ for(const width of [320,390,430,768,1024,1440,1920]){
   await tabs.getByRole('button',{name:'Ví thẻ',exact:true}).click();
   await expect(page.locator('.prepaid-wallet-balance')).toContainText('476.000đ');
   await expect(page.locator('#prepaid-wallet-title > .dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+  const walletBuy=page.locator('.prepaid-v1-wallet-buy'),walletAmount=page.locator('.prepaid-wallet-balance strong');
+  await expect(walletBuy).toHaveClass(/purchase-btn-primary/);
+  expect((await box(walletBuy)).height).toBeGreaterThanOrEqual(44);
+  const walletIntro=page.locator('.prepaid-v1-wallet-intro');
+  if(width<768)await expect(walletIntro).toBeHidden();else await expect(walletIntro).toBeVisible();
+  async function usesToken(el:Locator,property:'color'|'backgroundColor'|'borderColor',token:string){
+   return el.evaluate((e,{property,token})=>{
+    const probe=document.createElement('span');probe.style[property]='var('+token+')';e.append(probe);
+    const actual=getComputedStyle(e)[property],expected=getComputedStyle(probe)[property];probe.remove();return actual===expected;
+   },{property,token});
+  }
+  expect(await usesToken(walletAmount,'color','--text-primary')).toBe(true);
+  expect(await usesToken(walletBuy,'backgroundColor','--cta-primary-bg')).toBe(true);
   await page.locator('#prepaid-card-card-b summary').click();await expect(page.locator('#prepaid-card-card-b')).toContainText('24.000đ');
   const summary=page.locator('#prepaid-card-card-b summary');
   const copy=await box(summary.locator('.prepaid-v1-owned-copy')),balance=await box(summary.locator('.prepaid-v1-owned-balance'));
   expect(copy.x+copy.width).toBeLessThanOrEqual(balance.x+1);
   expect((await box(summary)).height).toBeGreaterThanOrEqual(44);
+  expect(await usesToken(summary,'backgroundColor','--selection-bg')).toBe(true);
+  const pending=page.locator('#prepaid-purchase-pending-a');
+  expect(await usesToken(pending.locator('.prepaid-v1-request-status'),'color','--status-warning-text')).toBe(true);
+  const copyRequest=pending.locator('.prepaid-v1-request-copy');
+  await expect(copyRequest).toHaveClass(/purchase-btn-outline/);
+  expect((await box(copyRequest)).height).toBeGreaterThanOrEqual(44);
   for(const surface of await page.locator('.prepaid-v1-task-frame,.prepaid-v1-wallet-column,.prepaid-records summary').all()){
     const dimensions=await surface.evaluate(el=>({className:el.className,node:el.tagName,id:el.id,scroll:el.scrollWidth,client:el.clientWidth,children:[...el.querySelectorAll('*')].filter(c=>c.getBoundingClientRect().right>el.getBoundingClientRect().right+1).slice(0,6).map(c=>[c.tagName,c.className,c.getBoundingClientRect().right])}));expect(dimensions.scroll<=dimensions.client+1,JSON.stringify(dimensions)).toBe(true);
   }

@@ -86,14 +86,14 @@
 @media (min-width: 960px) {
   #login-view.commerce-login:not(.v2-login).purchase-page,
   .commerce-login:not(.v2-login).login-view {
-    padding: 8px 0 18px !important;
+    padding: var(--space-2) 0 var(--space-2) !important;
   }
 
   #login-view.commerce-login:not(.v2-login) > .container {
-    width: min(calc(100% - 2 * var(--commerce-page-gutter)), var(--commerce-masthead-width, 1200px)) !important;
-    max-width: var(--commerce-masthead-width, 1200px) !important;
+    width: 100% !important;
+    max-width: var(--container-max-width) !important;
     margin-inline: auto !important;
-    padding-inline: 0 !important;
+    padding-inline: var(--commerce-page-gutter) !important;
   }
 
   .commerce-login:not(.v2-login) .breadcrumb-trail {
@@ -105,7 +105,10 @@
     position: relative;
     width: 100% !important;
     max-width: 100% !important;
-    margin: auto 0 !important;
+    margin: 0 !important;
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
     border-radius: 18px !important;
     background: var(--awning-cream) !important;
     border: 2.5px solid var(--awning-red-dark) !important;
@@ -131,7 +134,9 @@
 
   .commerce-login:not(.v2-login) .login-grid.v1-store-body {
     display: grid !important;
-    grid-template-columns: minmax(0, 56fr) minmax(0, 44fr) !important;
+    grid-template-columns: minmax(0, 1fr) minmax(min(44%, 420px), 40%) !important;
+    flex: 1 0 auto;
+    min-width: 0;
     gap: 0 !important;
     max-width: 100% !important;
     align-items: stretch !important;
@@ -307,13 +312,13 @@
 #login-view.commerce-login:not(.v2-login) .v1-login-fields {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--v1-form-row-gap);
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-field-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--v1-form-label-gap);
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-input-wrap {
@@ -467,7 +472,7 @@
   }
 
   #login-view.commerce-login:not(.v2-login) .v1-login-fields {
-    gap: 9px;
+    gap: var(--v1-form-row-gap);
   }
 
 }
@@ -550,11 +555,11 @@
   }
 
   #login-view.commerce-login:not(.v2-login) .v1-login-fields {
-    gap: 11px;
+    gap: var(--v1-form-row-gap);
   }
 
   #login-view.commerce-login:not(.v2-login) .v1-field-group {
-    gap: 5px;
+    gap: var(--v1-form-label-gap);
   }
 
   #login-view.commerce-login:not(.v2-login) .v1-login-actions {
@@ -594,14 +599,14 @@
 /* V1 authentication only: a calm shopfront with a single awning and stable door. */
 #login-view.commerce-login:not(.v2-login) {
   --auth-field-height: 44px;
-  --auth-fields-gap: 12px;
+  --auth-fields-gap: var(--v1-form-row-gap);
   --auth-input-font-size: 14px;
   --auth-title-size: 28px;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main {
   justify-content: center;
   /* Reserve the full group symmetrically on desktop and tablet. */
-  min-block-size: calc(466px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
+  min-block-size: calc(482px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
   /* Return instructions can wrap to a second line at 14px / 1.5. */
@@ -643,9 +648,9 @@
 
 @media (min-width:960px) {
   .commerce-login:not(.v2-login) .login-shell-card.v1-store-facade {
-    border-width:1px !important;
-    border-radius:20px !important;
-    box-shadow:0 12px 36px color-mix(in srgb,var(--commerce-ink) 11%,transparent) !important;
+    border:1px solid var(--border-subtle) !important;
+    border-radius:var(--commerce-panel-radius) !important;
+    box-shadow:none !important;
     margin:0 auto !important;
   }
   .v1-store-fascia {
@@ -655,26 +660,40 @@
     box-shadow:none;
   }
   .commerce-login:not(.v2-login) .login-shell-card .v1-store-window-bay {
-    padding: var(--space-6);
+    padding: clamp(var(--space-4), 2.5vw, var(--space-8));
     gap: var(--space-4);
     background: var(--awning-cream);
+    border: 0;
     justify-content: space-between;
   }
   .v1-store-window-frame {
     border:1px solid var(--awning-cream-border);
     box-shadow:none;
     min-height:260px;
-    max-height: 430px;
+    max-height: none;
     background:var(--awning-cream);
   }
   .v1-store-window-glare { display:none; }
+  .v1-showcase-grid {
+    gap: 0 var(--space-4);
+  }
+  .v1-showcase-pill {
+    padding: var(--space-3) 0;
+    border: 0;
+    border-radius: 0;
+    border-block-start: 1px solid var(--border-subtle);
+    background: transparent;
+  }
+  .v1-showcase-icon { color: var(--commerce-action); }
   #login-view.commerce-login:not(.v2-login) .v1-login-fields .v1-field-group .commerce-auth-field {
-    margin-bottom: 2px;
+    margin-bottom: 0;
   }
   .v1-store-door-bay {
-    background:var(--awning-red-dark);
-    border-left:0;
-    padding:var(--space-6);
+    background:var(--commerce-paper);
+    border-inline-start:1px solid var(--border-subtle);
+    padding:clamp(var(--space-4), 3vw, var(--space-9));
+    justify-content: center;
+    align-items: center;
   }
   .v1-store-door-bay::before { display:none; }
   #login-view.commerce-login:not(.v2-login) .v1-login-main {
@@ -682,17 +701,22 @@
     justify-content: flex-start;
   }
   .commerce-login:not(.v2-login) .login-card.v1-login-card {
-    padding:var(--space-6);
+    padding:0;
+    max-width:460px;
+    height:auto;
+    margin:0;
     justify-content:center;
     border:0;
-    border-radius:14px;
+    border-radius:0;
     box-shadow:none;
+    background:var(--commerce-paper);
+    overflow:visible;
   }
 }
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) {
     --auth-field-height:46px;
-    --auth-fields-gap:12px;
+    --auth-fields-gap:var(--v1-form-row-gap);
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description { justify-content:center; text-align:center; }
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {

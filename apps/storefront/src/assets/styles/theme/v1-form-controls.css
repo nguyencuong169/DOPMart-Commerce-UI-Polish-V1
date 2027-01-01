@@ -1,7 +1,26 @@
 /* V1 reusable field and async-action presentation. Business state stays in each owning feature. */
+html[data-storefront-design="v1"] {
+  --v1-form-row-gap:var(--space-3);
+  --v1-form-label-gap:var(--space-2);
+}
+html[data-storefront-design="v1"] .dop-field {
+  gap:var(--v1-form-label-gap);
+}
+html[data-storefront-design="v1"] .dop-form-select.dop-select {
+  gap:var(--v1-form-label-gap);
+}
+html[data-storefront-design="v1"] .dop-form-select .dop-select-label {
+  font-size:var(--text-label);
+  font-weight:600;
+  line-height:1.45;
+  letter-spacing:normal;
+  color:var(--text-primary);
+  white-space:normal;
+}
+
 
 .dop-field { display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
-.dop-field-required { color:var(--status-danger-text); }
+.dop-field-required { color:var(--text-secondary); }
 .dop-field-label { font-size:var(--text-label); font-weight:600; line-height:1.45; color:var(--text-primary); }
 .dop-field-control { position:relative; display:flex; align-items:center; min-width:0; }
 .dop-field-control > :is(input,select,textarea) {

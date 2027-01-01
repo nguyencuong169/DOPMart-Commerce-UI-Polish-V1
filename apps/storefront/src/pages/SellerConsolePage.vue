@@ -504,7 +504,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <DopTextField v-if="v1" id="seller-product-name" label="Tên sản phẩm" :error="sellerErrors.productName" error-id="seller-err-product-name" :state="saving?'pending':'idle'" v-model="productDraft.name" :maxlength="160" required @change="delete sellerErrors.productName" @blur="productDraft.name=productDraft.name.trim()" />
             <label v-else>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" :aria-invalid="sellerErrors.productName ? 'true' : undefined" :aria-describedby="sellerErrors.productName ? 'seller-err-product-name' : undefined" @input="delete sellerErrors.productName" /><small v-if="sellerErrors.productName" id="seller-err-product-name" class="seller-error" role="alert">{{ sellerErrors.productName }}</small></label>
             <div class="seller-select-field">
-              <DopSelect label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
+              <DopSelect :class="{'dop-form-select':v1}" label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
                 :options="categorySelectOptions" :disabled="loading || saving || (!v1 && needsRefresh)"
                 size="lg" :invalid="categoryInvalid" :described-by="categoryInvalid ? 'seller-product-category-error' : undefined"
                 @change="productDraft.category=String($event)" />
@@ -638,7 +638,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <fieldset class="seller-fields" :disabled="loading || saving || (!v1 && needsRefresh)">
           <DopTextField v-if="v1" id="seller-voucher-code" label="Mã voucher" :error="sellerErrors.voucherCode" error-id="seller-err-voucher-code" :state="saving?'pending':voucherDraft.id?'readonly':'idle'" v-model="voucherDraft.code" :maxlength="32" required @change="delete sellerErrors.voucherCode" autocapitalize="none" :spellcheck="false" @blur="voucherDraft.code=voucherDraft.code.trim()" />
           <label v-else>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" :aria-invalid="sellerErrors.voucherCode ? 'true' : undefined" :aria-describedby="sellerErrors.voucherCode ? 'seller-err-voucher-code' : undefined" @input="delete sellerErrors.voucherCode" /><small v-if="sellerErrors.voucherCode" id="seller-err-voucher-code" class="seller-error" role="alert">{{ sellerErrors.voucherCode }}</small></label>
-          <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || (!v1 && needsRefresh)"
+          <DopSelect :class="{'dop-form-select':v1}" label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || (!v1 && needsRefresh)"
             :options="voucherKindOptions" @change="voucherDraft.kind=$event as 'fixed' | 'percent'" />
           <DopFormField v-if="v1" id="seller-voucher-value" required label="Giá trị giảm" :error="sellerErrors.voucherValue" error-id="seller-err-voucher-value" :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required @input="delete sellerErrors.voucherValue" />
