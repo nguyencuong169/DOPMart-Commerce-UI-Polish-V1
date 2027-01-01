@@ -57,7 +57,7 @@ stop_api() {
   fi
   if [[ -n "${image_root:-}" ]]; then
     [[ "$image_root" == /tmp/dopmart-image-qa.* ]] && rm -rf -- "$image_root"
-    unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT
+    unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT CLASSIFIED_IMAGES_ROOT
   fi
 }
 wait_for_api() {
@@ -114,7 +114,7 @@ if [[ "${DOP_PASSKEY_QA:-}" == 1 ]]; then
 fi
 
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
-  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create home-cart-stock group-cancel rate-limit product-image-lifecycle; do
+  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create home-cart-stock group-cancel rate-limit product-image-lifecycle classifieds; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md
@@ -141,11 +141,21 @@ for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-
     export DOP_DISPOSABLE_IMAGE_QA=1 DOP_IMAGE_QA_EMAIL="$ADMIN_EMAIL" DOP_IMAGE_QA_PASSWORD="$ADMIN_PASSWORD"
     export DOP_IMAGE_QA_ORIGIN=http://127.0.0.1:3000 PRODUCT_IMAGES_ROOT="$image_root"
   fi
+  if [[ "$suite" == classifieds ]]; then
+    image_root=$(mktemp -d /tmp/dopmart-image-qa.XXXXXX)
+    DOP_CLASSIFIEDS_DENIED_EMAIL=$(awk -F'`' '/^\| WAREHOUSE_STAFF \|/{print $2; exit}' "$report")
+    DOP_CLASSIFIEDS_DENIED_PASSWORD=$(awk -F'`' '/^\| WAREHOUSE_STAFF \|/{print $4; exit}' "$report")
+    [[ -n "$DOP_CLASSIFIEDS_DENIED_EMAIL" && -n "$DOP_CLASSIFIEDS_DENIED_PASSWORD" ]]
+    export DOP_CLASSIFIEDS_FIXTURE=1 DOP_CLASSIFIEDS_API="$DOP_PREPAID_API" CLASSIFIED_IMAGES_ROOT="$image_root"
+    export DOP_CLASSIFIEDS_ADMIN_EMAIL="$ADMIN_EMAIL" DOP_CLASSIFIEDS_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+    export DOP_CLASSIFIEDS_DENIED_EMAIL DOP_CLASSIFIEDS_DENIED_PASSWORD
+  fi
   if [[ "$suite" == staff-access ]]; then
     export DOP_STAFF_ACCESS_FIXTURE=1 DOP_STAFF_ACCESS_API="$DOP_PREPAID_API" QA_PASSWORD="$ADMIN_PASSWORD"
   fi
   run_integration "$suite"
   unset DOP_STAFF_ACCESS_FIXTURE DOP_STAFF_ACCESS_API QA_PASSWORD
+  unset DOP_CLASSIFIEDS_FIXTURE DOP_CLASSIFIEDS_API DOP_CLASSIFIEDS_ADMIN_EMAIL DOP_CLASSIFIEDS_ADMIN_PASSWORD DOP_CLASSIFIEDS_DENIED_EMAIL DOP_CLASSIFIEDS_DENIED_PASSWORD
 done
 
 # The address fixture refuses populated schemas, including the seller demo DB.

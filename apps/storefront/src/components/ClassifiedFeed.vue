@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCheckoutConnectivity } from '../composables/useCheckoutConnectivity';
 import { useVisibleRefresh } from '../composables/useVisibleRefresh';
 import DopAsyncButton from "./common/DopAsyncButton.vue";
 import DopFormField from "./common/DopFormField.vue";
@@ -136,6 +137,21 @@ const stageBoard = __STOREFRONT_DESIGN__ === 'v3';
 // V1 only: one colour per colleague everywhere, quiet zero counts, earned Hot flags and topics, no live count chatter.
 const v1Board = redesignedBoard && !stageBoard;
 const v1Select = __STOREFRONT_DESIGN__ === 'v1';
+const online = useCheckoutConnectivity(v1Board);
+const reconnecting = ref(v1Board && !online.value);
+const networkRefreshBusy = ref(false);
+const mutationsInFlight = computed(() => saving.value || !!busyId.value || !!reacting.size || !!likingComment.size || Object.values(threads).some(t => t.busy));
+let networkEpoch = 0;
+const networkLocked = computed(() => v1Board && (!online.value || reconnecting.value || loadFailed.value));
+// A browser online event alone is not evidence that the board is current.
+const networkMessage = computed(() => !online.value
+  ? 'Đang mất kết nối. Bạn có thể đọc tin đã tải và tiếp tục soạn nháp.'
+  : networkRefreshBusy.value || mutationsInFlight.value ? 'Đang kiểm tra lại bảng tin…'
+    : loadFailed.value && loaded.value ? 'Chưa tải được bảng tin mới. Đang giữ nội dung đã tải.'
+      : 'Chưa xác nhận được bảng tin mới. Tải lại để tiếp tục tương tác.');
+function canWrite(epoch = networkEpoch) {
+  return !v1Board || (online.value && !reconnecting.value && !loadFailed.value && epoch === networkEpoch);
+}
 /** Polite note for the reader after the user's own reaction; counts that change from polling stay silent. */
 const reactionNote = ref('');
 let composerTrigger: HTMLElement | null = null;
@@ -198,8 +214,8 @@ async function syncImages(id: string): Promise<number> {
 }
 
 // V1 keeps failed photos in the editor. A successful read-back consumes the same shot and replacement slot.
-async function syncImagesV1(id: string, current: () => boolean): Promise<boolean> {
-  while (shots.value.length && current()) {
+async function syncImagesV1(id: string, current: () => boolean, epoch: number): Promise<boolean> {
+  while (shots.value.length && current() && canWrite(epoch)) {
     const shot = shots.value[0]!;
     if (shot.replaceId === undefined) shot.replaceId = removedImages.value[0] ?? null;
     const replaceId = shot.replaceId ?? undefined;
@@ -208,7 +224,7 @@ async function syncImagesV1(id: string, current: () => boolean): Promise<boolean
     let result: ClassifiedImage | null = null;
     try {
       shot.prepared ??= await prepareImage(shot.file);
-      if (!current()) return false;
+      if (!current() || !canWrite(epoch)) return false;
       result = await classifiedsApi.addImage(id, shot.prepared, replaceId, key);
     } catch {
       if (!current()) return false;
@@ -220,7 +236,7 @@ async function syncImagesV1(id: string, current: () => boolean): Promise<boolean
     URL.revokeObjectURL(shot.preview);
     shots.value = shots.value.filter(x => x.key !== shot.key);
   }
-  while (removedImages.value.length && current()) {
+  while (removedImages.value.length && current() && canWrite(epoch)) {
     const imageId = removedImages.value[0]!;
     try { await classifiedsApi.removeImage(id, imageId); }
     catch {
@@ -234,7 +250,7 @@ async function syncImagesV1(id: string, current: () => boolean): Promise<boolean
     removedImages.value = removedImages.value.filter(x => x !== imageId);
     keptImages.value = keptImages.value.filter(img => img.id !== imageId);
   }
-  return current();
+  return current() && !shots.value.length && !removedImages.value.length;
 }
 
 // Full-screen viewer for a post's photos.
@@ -317,13 +333,14 @@ function showWaiting() {
     mainColumn.value?.scrollIntoView({ block: 'start', behavior: 'instant' });
   });
 }
-async function load(quiet = true) {
-  if (!connected.value || (quiet && (readingRevision === revision || (v1Board && manualLoadBusy.value)))) return;
+async function load(quiet = true, force = false) {
+  if (!online.value || !connected.value || (quiet && !force && (readingRevision === revision || (v1Board && manualLoadBusy.value)))) return;
   const mine = ++revision;
+  const epoch = networkEpoch;
   readingRevision = mine;
   try {
     const next = await classifiedsApi.list();
-    if (mine !== revision) return;
+    if (mine !== revision || epoch !== networkEpoch) return false;
     if (!Array.isArray(next?.entries) || !Array.isArray(next?.mine)) throw new Error('Invalid classified snapshot');
     const held = redesignedBoard && quiet && loaded.value ? holdNewPosts(snapshot.value, next) : null;
     snapshot.value = held?.snapshot ?? next;
@@ -334,20 +351,59 @@ async function load(quiet = true) {
     loaded.value = true;
     loadFailed.value = false;
     if (v1Board) for (const post of new Map([...snapshot.value.entries, ...snapshot.value.mine].map(row => [row.id,row])).values()) refreshOpen(post);
+    return true;
   } catch {
-    if (mine === revision) loadFailed.value = true;
+    if (mine === revision && epoch === networkEpoch) loadFailed.value = true;
+    return false;
   } finally {
     if (readingRevision === mine) readingRevision = undefined;
   }
 }
 async function retryFeed() {
   if (!v1Board) { await load(false); return; }
-  if (manualLoadBusy.value || !connected.value) return;
+  if (!online.value || manualLoadBusy.value || !connected.value) return;
+  if (networkLocked.value) { await refreshConnection(); return; }
   manualLoadBusy.value = true;
   try { await load(false); } finally { manualLoadBusy.value = false; }
 }
+async function refreshConnection() {
+  if (!v1Board || !mounted || !online.value || !connected.value || !networkLocked.value ||
+    networkRefreshBusy.value || mutationsInFlight.value || linkedChecking || linkedOpening.value) return;
+  const epoch = networkEpoch, session = sessionRevision();
+  const current = () => mounted && online.value && epoch === networkEpoch && session === sessionRevision();
+  reconnecting.value = true;
+  networkRefreshBusy.value = true;
+  try {
+    if (!await load(true, true) || !current()) return;
+    if (linkedTarget.value && !linkedPost.value) {
+      await openLinked(true);
+      if (linkedRetry.value || !current()) return;
+    } else if (linkedPost.value && !await recheckLinked()) return;
+    if (!current()) return;
+    const visibleIds = new Set([...snapshot.value.entries, ...snapshot.value.mine, ...(linkedPost.value ? [linkedPost.value] : [])].map(p => p.id));
+    for (const id of openThreads.value) {
+      if (visibleIds.has(id) && !await loadThread(id)) return;
+      if (!current()) return;
+    }
+    // Uncertain writes are reconciled through existing exact read-back paths, never replayed.
+    await recheckBoardActions();
+    if (current()) reconnecting.value = false;
+  } finally { networkRefreshBusy.value = false; }
+}
+watch(online, ok => {
+  if (!v1Board || !mounted) return;
+  if (!ok) {
+    networkEpoch++;
+    reconnecting.value = true;
+    revision++;
+    linkedRevision++;
+    linkedOpening.value = false;
+    for (const t of Object.values(threads)) if (!t.busy) t.revision++;
+  } else void refreshConnection();
+});
 function visibleRefresh() {
-  if (!mounted || !connected.value || document.hidden) return;
+  if (!mounted || !connected.value || document.hidden || !online.value) return;
+  if (networkLocked.value) { void refreshConnection(); return; }
   void load();
   void recheckLinked();
   void recheckBoardActions();
@@ -367,6 +423,7 @@ useVisibleRefresh(visibleRefresh);
 onMounted(() => {
   mounted = true;
   if (connected.value) start();
+  if (v1Board) watch(mutationsInFlight, busy => { if (!busy && reconnecting.value) void refreshConnection(); });
   window.addEventListener('dop:classified-notification-open', reopenLinked);
   void openLinked();
   consumeComposeIntent();
@@ -380,7 +437,7 @@ onUnmounted(() => {
 });
 watch(connected, ok => {
   if (!mounted) return;
-  if (ok) start();
+  if (ok) { start(); if (reconnecting.value) void refreshConnection(); }
   else {
     stop();
     snapshot.value = empty();
@@ -449,20 +506,23 @@ function forgetLinked(id: string) {
   openThreads.value = openThreads.value.filter(open => open !== id);
 }
 async function recheckLinked() {
-  const post = linkedPost.value, revision = linkedRevision, reactionRevision = linkedReactionRevision;
+  const post = linkedPost.value, revision = linkedRevision, reactionRevision = linkedReactionRevision, epoch = networkEpoch;
   const threadRevision = post ? threads[post.id]?.revision : undefined;
-  if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy || (v1Board && reactionInFlight(post.id))) return;
+  if (!post || !online.value || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy || (v1Board && reactionInFlight(post.id))) return;
   linkedChecking = true;
   try {
     const next = await classifiedsApi.detail(post.id);
-    if (mounted && linkedRevision === revision && linkedReactionRevision === reactionRevision && next.id === post.id) {
+    if (mounted && epoch === networkEpoch && linkedRevision === revision && linkedReactionRevision === reactionRevision && next.id === post.id) {
       if (view.value === 'new' && !isArchivedLink(post) && isArchivedLink(next)) view.value = 'mine';
       if (threads[post.id]?.revision !== threadRevision || threads[post.id]?.busy) next.commentCount = linkedPost.value?.commentCount ?? next.commentCount;
       linkedPost.value = next;
       if (v1Board && !snapshot.value.entries.some(row => row.id === next.id) && !snapshot.value.mine.some(row => row.id === next.id)) refreshOpen(next);
+      return true;
     }
+    return false;
   } catch (error) {
-    if (mounted && linkedRevision === revision && (error as { status?: number }).status === 404) forgetLinked(post.id);
+    if (mounted && epoch === networkEpoch && linkedRevision === revision && (error as { status?: number }).status === 404) { forgetLinked(post.id); return true; }
+    return false;
   } finally {
     linkedChecking = false;
   }
@@ -470,7 +530,7 @@ async function recheckLinked() {
 function reopenLinked() { void openLinked(); }
 watch([connected, linkedTarget], () => { if (mounted) void openLinked(); });
 async function openLinked(manualRetry = false) {
-  if (v1Board && manualRetry && linkedOpening.value) return;
+  if (v1Board && (!online.value || (manualRetry && linkedOpening.value))) return;
   const revision = ++linkedRevision, target = linkedTarget.value;
   const current = () => mounted && connected.value && linkedRevision === revision;
   linkedPost.value = null;
@@ -665,7 +725,7 @@ function closeForm() {
 }
 async function loadLatestEdit() {
   const current = editing.value;
-  if (!current || loadingLatest.value) return;
+  if (!current || loadingLatest.value || networkLocked.value) return;
   loadingLatest.value = true;
   setFormError('');
   try {
@@ -700,7 +760,7 @@ const uncertainError = (error: unknown) => {
   const status = (error as { status?: number })?.status;
   return status === undefined || status >= 500;
 };
-async function createV1(owner: string, intent: ClassifiedDraft, current: () => boolean): Promise<Classified | null> {
+async function createV1(owner: string, intent: ClassifiedDraft, current: () => boolean, epoch: number): Promise<Classified | null> {
   let pending = readPendingCreate(owner);
   const verify = async () => {
     const state = await classifiedsApi.createdRequest(pending!.requestId);
@@ -749,6 +809,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
     }
   }
   try {
+    if (!current() || !canWrite(epoch)) return null;
     const created = await classifiedsApi.create(pending.draft, pending.requestId);
     if (!current()) return null;
     clearPendingCreate(owner, pending.requestId);
@@ -766,7 +827,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
   }
 }
 let pendingEdit: { id: string; version: number; intent: ClassifiedDraft } | null = null;
-async function editV1(post: Classified, intent: ClassifiedDraft, current: () => boolean): Promise<Classified | null> {
+async function editV1(post: Classified, intent: ClassifiedDraft, current: () => boolean, epoch: number): Promise<Classified | null> {
   const verify = async (attempt: NonNullable<typeof pendingEdit>) => {
     const state = await classifiedsApi.operationState(post.id);
     if (!current()) return null;
@@ -783,14 +844,14 @@ async function editV1(post: Classified, intent: ClassifiedDraft, current: () => 
     try {
       const result = await verify(pendingEdit);
       if (result === null) return null;
-      if (result) return sameDraft(draftFromPost(result), intent) ? result : await editV1(result, intent, current);
+      if (result) return sameDraft(draftFromPost(result), intent) ? result : await editV1(result, intent, current, epoch);
     } catch (error) {
       if (!uncertainError(error)) throw error;
       setFormError('Chưa xác nhận được lần lưu trước. Bấm Lưu bài để kiểm tra lại.', 'recovery');
       return null;
     }
   }
-  if (!current()) return null;
+  if (!current() || !canWrite(epoch)) return null;
   if (sameDraft(draftFromPost(post), intent)) return post;
   pendingEdit = { id: post.id, version: post.version, intent };
   try {
@@ -812,7 +873,7 @@ async function editV1(post: Classified, intent: ClassifiedDraft, current: () => 
   }
 }
 async function submitV1() {
-  const owner = draftOwner(), session = sessionRevision(), intent = trimDraft(draft), original = editing.value;
+  const owner = draftOwner(), session = sessionRevision(), intent = trimDraft(draft), original = editing.value, epoch = networkEpoch;
   const current = () => mounted && connected.value && sessionRevision() === session && formOpen.value;
   if (original && !pendingEdit && sameDraft(draftFromPost(original), intent) && (shots.value.length || removedImages.value.length)) {
     const state = await classifiedsApi.operationState(original.id);
@@ -826,14 +887,14 @@ async function submitV1() {
       return;
     }
   }
-  const saved = original ? await editV1(original, intent, current) : await createV1(owner, intent, current);
+  const saved = original ? await editV1(original, intent, current, epoch) : await createV1(owner, intent, current, epoch);
   if (!saved || !current()) return;
   const wasNew = !original;
   if (wasNew) { requestId = newClassifiedRequestId(); dropDraft(owner); }
   editing.value = saved;
   // The confirmed text is the new baseline. Only unconfirmed photos remain in the editor.
   const hasPhotos = shots.value.length || removedImages.value.length;
-  if (hasPhotos && !await syncImagesV1(saved.id, current)) {
+  if (hasPhotos && !await syncImagesV1(saved.id, current, epoch)) {
     if (!current()) return;
     editing.value = { ...saved, images: [...keptImages.value] };
     setFormError('Đã lưu nội dung bài. Còn ảnh chưa xác nhận; bấm Lưu bài để kiểm tra lại.', 'recovery');
@@ -854,16 +915,16 @@ async function submitV1() {
   view.value = 'new'; clearFilters(); closeForm(); await load(false);
 }
 async function submit() {
-  if (saving.value || editConflict.value || validatingForm.value) return;
+  if (saving.value || editConflict.value || validatingForm.value || networkLocked.value) return;
   setFormError('');
   offerPendingDraft.value = false;
   formSubmitted.value = true;
   if (v1Board) {
-    const session = sessionRevision();
+    const session = sessionRevision(), epoch = networkEpoch;
     validatingForm.value = true;
     try {
       if (!await fieldValidation.validateAll(draftFields) || !mounted || !connected.value ||
-        sessionRevision() !== session || !formOpen.value) return;
+        sessionRevision() !== session || !formOpen.value || !canWrite(epoch)) return;
     } finally { validatingForm.value = false; }
   } else if (Object.keys(fieldErrors.value).length) {
     await nextTick();
@@ -1012,7 +1073,7 @@ async function changeV1(post: Classified, action: 'finish' | 'renew' | 'delete')
   }, 'Chưa thực hiện được. Thử lại sau.');
 }
 async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
-  if (busyId.value) return;
+  if (busyId.value || networkLocked.value) return;
   busyId.value = post.id;
   busyAction.value=action;
   try {
@@ -1031,7 +1092,7 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
   }
 }
 async function sendReport(post: Classified) {
-  if (busyId.value) return;
+  if (busyId.value || networkLocked.value) return;
   busyId.value = post.id;
   busyAction.value='report';
   try {
@@ -1059,7 +1120,7 @@ async function sendReport(post: Classified) {
 }
 async function restoreHidden() {
   if (v1Board) {
-    if (busyId.value) return;
+    if (busyId.value || networkLocked.value) return;
     busyId.value = 'restore-hidden';
     try {
       await boardAction('restore-hidden', () => classifiedsApi.restore(),
@@ -1108,7 +1169,7 @@ const commentLikeCheckMessage = 'Chưa xác nhận được lượt thích. Bấ
 const commentLikeFailureMessage = 'Chưa cập nhật được lượt thích. Thử lại.';
 const hasReactions = (p: Classified) => p.likeCount > 0;
 async function react(post: Classified, kind: ClassifiedReactionKind) {
-  if (reactionInFlight(post.id)) return;
+  if (reactionInFlight(post.id) || networkLocked.value) return;
   const owner = sessionRevision();
   const checking = v1Board && uncertainReactions.get(post.id) === owner;
   const operation = beginToggle(post.id, reacting, checking);
@@ -1208,11 +1269,11 @@ async function reconcileCommentCount(post: Classified, t: Thread, count: unknown
   } catch { /* The next normal feed refresh will verify the total. */ }
 }
 async function loadThread(id: string, quiet = false) {
-  const t = thread(id), pendingAtRead = t.pending;
-  if (t.busy || (quiet && threadReads.get(t) === t.revision)) return;
+  const t = thread(id), pendingAtRead = t.pending, epoch = networkEpoch;
+  if (!online.value || t.busy || (quiet && threadReads.get(t) === t.revision)) return;
   const readRevision = ++t.revision;
   threadReads.set(t, readRevision);
-  const current = () => threads[id] === t && t.revision === readRevision && !t.busy && t.pending === pendingAtRead;
+  const current = () => epoch === networkEpoch && threads[id] === t && t.revision === readRevision && !t.busy && t.pending === pendingAtRead;
   try {
     const focus = linkedTarget.value?.postId === id ? linkedTarget.value.commentId : undefined;
     const { comments, commentCount } = await classifiedsApi.comments(id, focus);
@@ -1222,8 +1283,10 @@ async function loadThread(id: string, quiet = false) {
     t.loaded = true;
     if (!t.pending && t.error !== commentLikeCheckMessage) t.error = '';
     applyCommentCount(id, commentCount);
+    return true;
   } catch {
     if (current() && !quiet) t.error = 'Chưa tải được bình luận.';
+    return false;
   } finally {
     if (threadReads.get(t) === readRevision) threadReads.delete(t);
   }
@@ -1240,7 +1303,7 @@ async function toggleThread(post: Classified) {
 }
 async function sendComment(post: Classified) {
   const t = thread(post.id), text = t.text.trim();
-  if (!text || t.busy) return;
+  if (!text || t.busy || networkLocked.value) return;
   const parentId = t.replyTo?.id, refs = selectedMentionRefs(post).sort();
   // Both board and Home thread use the exact same idempotency intent.
   const owner = v1Board ? checkoutOwner.value : '';
@@ -1278,7 +1341,7 @@ async function sendComment(post: Classified) {
 const deletingCommentId = ref('');
 async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
-  if (t.busy || (v1Board && commentLikeInFlight(comment.id))) return;
+  if (t.busy || networkLocked.value || (v1Board && commentLikeInFlight(comment.id))) return;
   t.busy = true;t.operation='remove';
   t.revision++;
   t.error = '';
@@ -1345,7 +1408,7 @@ async function startReply(post: Classified, comment: ClassifiedComment) {
   document.getElementById(`cf-reply-${post.id}`)?.focus();
 }
 async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
-  if (commentLikeInFlight(comment.id)) return;
+  if (commentLikeInFlight(comment.id) || networkLocked.value) return;
   const t = thread(post.id), owner = sessionRevision();
   if (v1Board && t.busy) return;
   const checking = v1Board && uncertainCommentLikes.get(comment.id) === owner;
@@ -1685,12 +1748,13 @@ function askDeleteComment(postId: string, id: string) {
                 <p>Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu bài, nội dung trong form sẽ thay bản đang đăng.</p>
                 <button type="button" class="cf-btn" @click="continueWithDraft">Tiếp tục với bản nháp</button>
               </div>
-              <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :reserve-labels="['Đang tải…', 'Tải bản mới để đối chiếu']" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" @click="loadLatestEdit"/>
+              <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :reserve-labels="['Đang tải…', 'Tải bản mới để đối chiếu']" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" :disabled="networkLocked" @click="loadLatestEdit"/>
               <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
             </section>
+            <div v-if="networkLocked" class="dop-offline-banner" :data-tone="online ? 'info' : 'warning'" role="status"><span>{{ networkMessage }}</span></div>
             <p v-if="formError" class="cf-error" :data-feedback="v1Board ? formFeedback : undefined" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
-              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :reserve-labels="['Đang lưu…', 'Lưu bài', 'Đăng bài', 'Đang tải ảnh '+CLASSIFIED_IMAGE_MAX+'/'+CLASSIFIED_IMAGE_MAX+'…', 'Đang cập nhật ảnh…']" :phase="saving?'pending':formError && formFeedback==='recovery'?'recovery':'idle'" :disabled="saving||editConflict"/>
+              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :reserve-labels="['Đang lưu…', 'Lưu bài', 'Đăng bài', 'Đang tải ảnh '+CLASSIFIED_IMAGE_MAX+'/'+CLASSIFIED_IMAGE_MAX+'…', 'Đang cập nhật ảnh…']" :phase="saving?'pending':formError && formFeedback==='recovery'?'recovery':'idle'" :disabled="saving||editConflict||networkLocked"/>
               <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <template v-if="!v1Board && discarding">
                 <span class="cf-ask">Bỏ các thay đổi?</span>
@@ -1704,26 +1768,29 @@ function askDeleteComment(postId: string, id: string) {
           </form>
         </div>
 
+        <div v-if="networkLocked && (loaded || linkedPost || !online)" class="dop-offline-banner" :data-tone="online ? 'info' : 'warning'" :role="loadFailed && online && !networkRefreshBusy ? 'alert' : 'status'"><span>{{ networkMessage }}</span>
+          <DopAsyncButton v-if="online && !networkRefreshBusy && !mutationsInFlight && (loaded || linkedPost)" variant="ghost" icon="none" label="Tải lại" @click="retryFeed"/>
+        </div>
         <p v-if="notice" class="cf-notice" :data-feedback="v1Board ? noticeFeedback : undefined" role="status">{{ notice }}</p>
         <p v-if="snapshot.hiddenCount && view !== 'mine'" class="cf-hidden">
           Bạn đã ẩn {{ snapshot.hiddenCount }} bài.
-          <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" :disabled="!!busyId" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
+          <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" :disabled="!!busyId||networkLocked" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
           <button v-else type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
         </p>
 
         <p v-if="linkedMessage" id="cf-linked-message" class="cf-thread-note" role="status" tabindex="-1">
-          {{ linkedMessage }} <DopAsyncButton v-if="v1Board&&linkedRetry" variant="ghost" icon="none" class="cf-link" :disabled="linkedOpening" :label="linkedOpening?'Đang kiểm tra…':'Thử lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lại']" :phase="linkedOpening?'checking':'retry'" @click="openLinked(true)"/>
+          {{ linkedMessage }} <DopAsyncButton v-if="v1Board&&linkedRetry" variant="ghost" icon="none" class="cf-link" :disabled="linkedOpening||networkLocked" :label="linkedOpening?'Đang kiểm tra…':'Thử lại'" :reserve-labels="['Đang kiểm tra…', 'Thử lại']" :phase="linkedOpening?'checking':'retry'" @click="openLinked(true)"/>
           <button v-else-if="linkedRetry" type="button" class="cf-link" @click="openLinked(true)">Thử lại</button>
         </p>
-        <p v-if="loadFailed && (loaded || linkedPost)" class="cf-notice" role="alert">
-          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
+        <p v-if="loadFailed && !networkLocked && (loaded || linkedPost)" class="cf-notice" role="alert">
+          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy||!online||networkRefreshBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
           <button v-else type="button" class="cf-link" @click="retryFeed">Tải lại</button>
         </p>
-        <ul v-if="!loaded && !loadFailed && !linkedPost" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
+        <ul v-if="!loaded && !loadFailed && !linkedPost && !networkLocked" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
           <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>
         </ul>
-        <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
-          Chưa tải được bảng tin. <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
+        <p v-else-if="(loadFailed || networkLocked) && !loaded && !linkedPost" class="cf-state" role="alert">
+          {{ !online ? "Chưa có dữ liệu đã tải." : "Chưa tải được bảng tin." }} <DopAsyncButton v-if="v1Board" variant="ghost" icon="none" class="cf-link" :disabled="manualLoadBusy||!online||networkRefreshBusy" :label="manualLoadBusy?'Đang tải…':'Tải lại'" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="manualLoadBusy?'checking':'retry'" @click="retryFeed"/>
           <button v-else type="button" class="cf-link" @click="retryFeed">Tải lại</button>
         </p>
         <div v-else-if="!shown.length" class="cf-state" :class="{ 'cf-state--designed': redesignedBoard }" role="status">
@@ -1769,7 +1836,7 @@ function askDeleteComment(postId: string, id: string) {
                     <span v-if="p.images.length > 1" aria-hidden="true">1/{{ p.images.length }}</span>
                   </button>
                 </div>
-                <ClassifiedPostActions :reaction-phase="v1Board?reactionPhase(p.id):undefined" :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId" :pending-action="v1Board && busyId===p.id?busyAction:undefined"
+                <ClassifiedPostActions :reaction-phase="v1Board?reactionPhase(p.id):undefined" :network-locked="networkLocked" :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId" :pending-action="v1Board && busyId===p.id?busyAction:undefined"
                   @react="kind => react(p, kind)" @thread="toggleThread(p)" @ask="askPoster(p)" @reactors="toggleReactors(p)" @report="startReport(p)"
                   @edit="openForm(p)" @finish="change(p, 'finish')" @renew="change(p, 'renew')" @remove="askDelete(p)" />
                 <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
@@ -1778,7 +1845,7 @@ function askDeleteComment(postId: string, id: string) {
                   <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
                 </div>
                 <V1ConfirmationDialog v-if="v1Board && deletingId === p.id && deletePostReview" title="Xóa bài này?" :message="`Bài “${deletePostReview.title}” sẽ bị gỡ khỏi bảng tin.`"
-                  confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :error="notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
+                  confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :can-confirm="!networkLocked" :error="networkLocked ? networkMessage : notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
                 <div v-else-if="!v1Board && deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
                   <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
@@ -1794,7 +1861,7 @@ function askDeleteComment(postId: string, id: string) {
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </label>
-                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :reserve-labels="['Đang kiểm tra…', 'Đang gửi…', 'Kiểm tra lại', 'Gửi báo cáo']" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId" @click="sendReport(p)"/>
+                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :reserve-labels="['Đang kiểm tra…', 'Đang gửi…', 'Kiểm tra lại', 'Gửi báo cáo']" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId||networkLocked" @click="sendReport(p)"/>
                   <button v-else type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
                   <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
                 </div>
@@ -1882,7 +1949,7 @@ function askDeleteComment(postId: string, id: string) {
 
               <div v-if="openThreads.includes(p.id)" class="cf-thread">
                 <p v-if="linkedTarget?.postId === p.id && linkedCommentMissing" class="cf-thread-note" role="status">{{ missingClassifiedComment }}</p>
-                <p v-if="!thread(p.id).loaded && !thread(p.id).error" class="cf-thread-note" role="status">Đang tải bình luận…</p>
+                <p v-if="!thread(p.id).loaded && !thread(p.id).error" class="cf-thread-note" role="status">{{ !online ? "Chưa tải được bình luận khi mất kết nối." : "Đang tải bình luận…" }}</p>
                 <ul v-if="thread(p.id).items.length" class="cf-comments">
                   <li v-for="row in threadRows(p.id)" :id="`cf-comment-${row.c.id}`" :key="row.c.id" tabindex="-1" class="cf-comment" :class="{ 'is-reply': row.reply }">
                     <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(row.c.author)" aria-hidden="true">{{ initial(row.c.author) }}</span>
@@ -1892,7 +1959,7 @@ function askDeleteComment(postId: string, id: string) {
                       <span class="cf-cmeta">{{ classifiedAgo(row.c.created, now) }}
                         <template v-if="canReact(p)">
                           <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked && (!v1Board || commentLikePhase(row.c.id)==='idle'), 'dop-inline-action':v1Board }" :aria-pressed="v1Board && commentLikePhase(row.c.id)==='recovery'?undefined:row.c.liked" :aria-label="v1Board && commentLikeInFlight(row.c.id)?(commentLikePhase(row.c.id)==='checking'?'Đang kiểm tra lượt thích':'Đang cập nhật lượt thích'):v1Board && commentLikePhase(row.c.id)==='recovery'?'Kiểm tra lượt thích':row.c.likeCount ? `Thích, ${row.c.likeCount} lượt thích` : 'Thích'"
-                            :data-phase="v1Board?commentLikePhase(row.c.id):undefined" :disabled="v1Board && (thread(p.id).busy||commentLikeInFlight(row.c.id))" :aria-busy="v1Board && commentLikeInFlight(row.c.id)||undefined" @click="toggleCommentLike(p, row.c)">
+                            :data-phase="v1Board?commentLikePhase(row.c.id):undefined" :disabled="v1Board && (networkLocked||thread(p.id).busy||commentLikeInFlight(row.c.id))" :aria-busy="v1Board && commentLikeInFlight(row.c.id)||undefined" @click="toggleCommentLike(p, row.c)">
                             <LoaderCircle v-if="v1Board && commentLikeInFlight(row.c.id)" :size="13" aria-hidden="true" class="dop-action-icon"/>
                             <RotateCw v-else-if="v1Board && commentLikePhase(row.c.id)==='recovery'" :size="13" aria-hidden="true"/>
                             <Heart v-else :size="13" aria-hidden="true" />
@@ -1911,7 +1978,7 @@ function askDeleteComment(postId: string, id: string) {
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>
                       <V1ConfirmationDialog v-if="v1Board && deletingCommentId === row.c.id" title="Xóa bình luận?" message="Bình luận và các phản hồi trực tiếp (nếu có) sẽ được gỡ khỏi bài viết."
-                        confirm-label="Xóa" cancel-label="Hủy" :busy="thread(p.id).busy" :error="thread(p.id).error"
+                        confirm-label="Xóa" cancel-label="Hủy" :busy="thread(p.id).busy" :can-confirm="!networkLocked" :error="networkLocked ? networkMessage : thread(p.id).error"
                         @confirm="removeComment(p, row.c)" @cancel="deletingCommentId = ''" />
                     </div>
                   </li>
@@ -1931,7 +1998,7 @@ function askDeleteComment(postId: string, id: string) {
                       <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(person.name)" aria-hidden="true">{{ initial(person.name) }}</span><span>{{ person.name }}<small v-if="person.hint" class="cf-mention-hint">{{ person.hint }}</small></span>
                     </li>
                   </ul>
-                  <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid cf-send" icon-only icon="none" :label="thread(p.id).operation==='send'?'Đang gửi bình luận':'Gửi bình luận'" :phase="thread(p.id).operation==='send'?'pending':'idle'" :disabled="thread(p.id).busy || !thread(p.id).text.trim()"><Send v-if="thread(p.id).operation!=='send'" :size="18" aria-hidden="true"/></DopAsyncButton>
+                  <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid cf-send" icon-only icon="none" :label="thread(p.id).operation==='send'?'Đang gửi bình luận':'Gửi bình luận'" :phase="thread(p.id).operation==='send'?'pending':'idle'" :disabled="networkLocked || thread(p.id).busy || !thread(p.id).text.trim()"><Send v-if="thread(p.id).operation!=='send'" :size="18" aria-hidden="true"/></DopAsyncButton>
                   <button v-else type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>
                 </form>
                 <p v-else class="cf-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>

@@ -117,6 +117,7 @@ export default defineConfig({
       use: {viewport:{width,height:900}},
     })),
     // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.
+    ...[1440,390].map(width => ({name: 'classified-board-'+width, testMatch: 'classified-feed-layout.spec.ts', use: {viewport:{width,height:900}}})),
     { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b|V1 login success remains authenticated|V1 server expiry immediately unmounts/i },
     { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },
     { name: 'hero', testMatch: 'hero.spec.ts' },
