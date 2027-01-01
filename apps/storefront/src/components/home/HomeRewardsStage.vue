@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowRight, Gift, TicketPercent } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue';
+import type { gsap } from 'gsap';
 import { RouterLink } from 'vue-router';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
 import VoucherActionButton from '../deals/VoucherActionButton.vue';
@@ -65,6 +66,123 @@ const catalogue=usePrepaidCatalogue(()=>void refreshPlans());
 const stage=ref<HTMLElement|null>(null), visible=ref(false), paused=ref(false);
 let observer:IntersectionObserver|undefined;
 let rotateTimer:ReturnType<typeof setInterval>|undefined;
+let motionContext:gsap.Context|undefined, motionMedia:gsap.MatchMedia|undefined;
+let preference:MediaQueryList|undefined;
+let motionConsumed=false;
+const rewardMotionContent='.reward-kicker,.reward-title,.reward-gift-title,.reward-stub,.reward-voucher-copy h3,.reward-voucher-description,.reward-gift-reveal,.reward-gift-placeholder';
+function clearRewardMotionPaint(root:HTMLElement) {
+  // GSAP can revert a MatchMedia context mid-frame. Remove only inline
+  // properties owned by the entrance; do not touch fan/card CSS variables.
+  for(const el of root.querySelectorAll<HTMLElement>(rewardMotionContent+',.reward-card-save,.reward-sheen,.reward-sparkles b')){
+    el.style.removeProperty('transform');
+    el.style.removeProperty('opacity');
+    el.style.removeProperty('visibility');
+  }
+  root.dataset.rewardMotion='settled';
+}
+
+// Separate scroll entrance from the approved card-fan selection transforms.
+// No animation changes the plan, voucher eligibility, prices or API controls.
+function settleRewardMotion() {
+  motionConsumed=true;
+  const media=motionMedia, context=motionContext;
+  motionMedia=undefined;motionContext=undefined;
+  media?.revert();context?.revert();
+  if(stage.value)clearRewardMotionPaint(stage.value);
+}
+
+async function prepareRewardMotion() {
+  const root=stage.value;
+  if(!root||motionConsumed)return;
+  // Never hide already-visible or restored-scroll content, or delay content
+  // on a missing animation chunk. Reduced motion stays fully static.
+  if(preference?.matches||root.getBoundingClientRect().top<=window.innerHeight){
+    settleRewardMotion();return;
+  }
+  try {
+    const [{gsap:core},{ScrollTrigger}]=await Promise.all([import('gsap'),import('gsap/ScrollTrigger')]);
+    if(!alive||!root.isConnected||motionConsumed)return;
+    if(preference?.matches||root.getBoundingClientRect().top<=window.innerHeight){settleRewardMotion();return;}
+    core.registerPlugin(ScrollTrigger);
+    motionContext=core.context(()=>{
+      motionMedia=core.matchMedia();
+      motionMedia.add('(prefers-reduced-motion: no-preference)',scope=>{
+        if(motionConsumed)return;
+        root.dataset.rewardMotion='armed';
+        let refreshFrame=0;
+        let resizeObserver:ResizeObserver|undefined;
+        const settle=()=>settleRewardMotion();
+        const stopIfHidden=()=>{if(document.hidden&&root.dataset.rewardMotion==='playing')settle();};
+        // Snapshot only current, real DOM when entering. Future catalogue
+        // refreshes render immediately without replaying the entrance.
+        const trigger=ScrollTrigger.create({
+          id:'home-rewards-stage',trigger:root,start:'top 80%',once:true,toggleActions:'play none none none',
+          onEnter:()=>{
+            if(motionConsumed||!alive)return;
+            motionConsumed=true;
+            resizeObserver?.disconnect();
+            if(refreshFrame){cancelAnimationFrame(refreshFrame);refreshFrame=0;}
+            if(document.hidden||root.getBoundingClientRect().bottom<=0){queueMicrotask(settle);return;}
+            root.dataset.rewardMotion='playing';
+            scope.add(()=>{
+              const timeline=core.timeline({defaults:{lazy:false},onComplete:()=>queueMicrotask(settle)});
+              const headers=root.querySelectorAll('.reward-kicker,.reward-title,.reward-gift-title');
+              const ticket=root.querySelectorAll('.reward-stub,.reward-voucher-copy h3,.reward-voucher-description');
+              const cards=root.querySelectorAll('.reward-gift-reveal,.reward-gift-placeholder');
+              // Opacity (not visibility:hidden) keeps headings/live text and
+              // keyboard targets in the accessibility tree throughout.
+              timeline.fromTo(headers,{y:18,opacity:0},{y:0,opacity:1,duration:.45,ease:'power3.out'},0);
+              timeline.fromTo(ticket,{y:12,opacity:0},{y:0,opacity:1,duration:.45,ease:'power2.out'},.25);
+              if(cards.length)timeline.fromTo(cards,{y:20,opacity:0},{y:0,opacity:1,duration:.45,stagger:.06,ease:'power3.out'},.30);
+              // A finite glint for an actual current offer or real savings,
+              // not invented loyalty points/claimable rewards. Never loop.
+              const glints:Element[]=[];
+              const voucherSheen=root.querySelector('.reward-foil > .reward-sheen');
+              if(props.offer&&voucherSheen)glints.push(voucherSheen);
+              const activeGift=root.querySelector('.reward-gift-card[data-selected=true]');
+              if(confirmedPlan.value&&confirmedPlan.value.price<confirmedPlan.value.faceValue&&activeGift){
+                const sheen=activeGift.querySelector('.reward-sheen');
+                if(sheen)glints.push(sheen);
+                const badge=activeGift.querySelector('.reward-card-save');
+                if(badge)timeline.fromTo(badge,{scale:.96},{scale:1,duration:.30,ease:'back.out(1.3)'},.79);
+                const stars=activeGift.querySelectorAll('.reward-sparkles b');
+                if(stars.length)timeline.fromTo(stars,{scale:.3,opacity:0},{keyframes:[{scale:1,opacity:.85,duration:.15},{scale:.7,opacity:0,duration:.19}],stagger:.06,ease:'power2.out'},.79);
+              }
+              if(glints.length){
+                timeline.fromTo(glints,{xPercent:0,rotation:22},{xPercent:620,rotation:22,duration:.62,ease:'power2.out'},.76);
+                timeline.fromTo(glints,{opacity:0},{opacity:.85,duration:.24,ease:'power2.out'},.76);
+                timeline.to(glints,{opacity:0,duration:.38,ease:'power2.out'},1);
+              }
+            });
+          },
+        });
+        // Resize/async catalog above the stage can move its scroll anchor.
+        // Refresh only this armed trigger, at most once per animation frame.
+        resizeObserver=typeof ResizeObserver==='undefined'?undefined:new ResizeObserver(()=>{
+          if(motionConsumed||refreshFrame)return;
+          refreshFrame=requestAnimationFrame(()=>{refreshFrame=0;if(!motionConsumed)trigger.refresh();});
+        });
+        resizeObserver?.observe(root);
+        const pageRoot=root.closest('main');
+        if(pageRoot)resizeObserver?.observe(pageRoot);
+        root.addEventListener('focusin',settle);
+        root.addEventListener('pointerdown',settle,{passive:true});
+        document.addEventListener('visibilitychange',stopIfHidden);
+        return ()=>{
+          resizeObserver?.disconnect();if(refreshFrame)cancelAnimationFrame(refreshFrame);
+          root.removeEventListener('focusin',settle);root.removeEventListener('pointerdown',settle);
+          document.removeEventListener('visibilitychange',stopIfHidden);
+          // A live preference change must not hide or replay visible content.
+          motionConsumed=true;clearRewardMotionPaint(root);
+        };
+      });
+    },root);
+  }catch {settleRewardMotion();}
+}
+function onMotionPreferenceChange() {
+  if(preference?.matches){stopAutoRotate();settleRewardMotion();}
+  else startAutoRotate();
+}
 
 function stopAutoRotate() {
   if(rotateTimer){clearInterval(rotateTimer);rotateTimer=undefined;}
@@ -72,9 +190,9 @@ function stopAutoRotate() {
 function startAutoRotate() {
   stopAutoRotate();
   if(!alive||!visible.value||paused.value||giftStatus.value!=='ready'||fanPlans.value.length<2)return;
-  if(typeof window!=='undefined'&&window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+  if(preference?.matches||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
   rotateTimer=setInterval(()=>{
-    if(!alive||document.hidden||paused.value||!visible.value||fanPlans.value.length<2)return;
+    if(!alive||document.hidden||paused.value||!visible.value||fanPlans.value.length<2||preference?.matches)return;
     const next=(selectedFanIndex.value+1)%fanPlans.value.length;
     const nextPlan=fanPlans.value[next];
     if(nextPlan)choice.value=nextPlan.id;
@@ -109,16 +227,25 @@ function onOffline(){
 }
 onMounted(()=>{
   void refreshPlans();
+  preference=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  preference?.addEventListener('change',onMotionPreferenceChange);
+  void prepareRewardMotion();
   window.addEventListener('offline',onOffline);
   if(stage.value&&typeof IntersectionObserver!=='undefined'){
-    observer=new IntersectionObserver(entries=>{visible.value=entries.some(e=>e.isIntersecting);});
+    observer=new IntersectionObserver(entries=>{
+      visible.value=entries.some(e=>e.isIntersecting);
+      if(!visible.value&&stage.value?.dataset.rewardMotion==='playing')settleRewardMotion();
+    });
     observer.observe(stage.value);
   }else visible.value=true;
 });
 onBeforeUnmount(()=>{
   alive=false;stopAutoRotate();observer?.disconnect();
+  preference?.removeEventListener('change',onMotionPreferenceChange);
+  settleRewardMotion();
   window.removeEventListener('offline',onOffline);
 });
+onUnmounted(settleRewardMotion);
 </script>
 
 <template>
@@ -145,8 +272,8 @@ onBeforeUnmount(()=>{
           </div>
           <div class="deals-voucher-copy reward-voucher-copy">
             <h3 id="deals-voucher-heading" aria-live="polite">{{ offer?'Ưu đãi món nguyên giá':statusHeading }}</h3>
-            <p v-if="offer">Giảm {{offer.value}}% cho món lẻ nguyên giá từ {{formatMoney(offer.minimum)}}. Mỗi đơn 1 mã DOP, không giảm trên combo hoặc món đã giảm.</p>
-            <p v-else>{{status==='empty'?'Ghé kho mã để khám phá ưu đãi tiếp theo.':status==='error'?'Kết nối chưa xác nhận được mã hiện hành.':status==='available'?'Xem các mã giảm giá đang có tại DOP Mart.':'Đang xác minh ưu đãi hiện hành.'}}</p>
+            <p v-if="offer" class="reward-voucher-description">Giảm {{offer.value}}% cho món lẻ nguyên giá từ {{formatMoney(offer.minimum)}}. Mỗi đơn 1 mã DOP, không giảm trên combo hoặc món đã giảm.</p>
+            <p v-else class="reward-voucher-description">{{status==='empty'?'Ghé kho mã để khám phá ưu đãi tiếp theo.':status==='error'?'Kết nối chưa xác nhận được mã hiện hành.':status==='available'?'Xem các mã giảm giá đang có tại DOP Mart.':'Đang xác minh ưu đãi hiện hành.'}}</p>
             <VoucherActionButton v-if="offer" :target="target" :is-saved="saved" :for-group="shoppingForGroup"
               class-name="reward-save deals-voucher-action" :busy="walletBusy||busy" :disabled="!!issue"
               :saving="voucherAction.active.value===voucherAction.key(target)" :checking="voucherAction.checking.value===voucherAction.key(target)"
@@ -182,7 +309,7 @@ onBeforeUnmount(()=>{
             :data-side="cardSide(index)" :data-slot="relativeSlot(index)"
             :style="cardStyle(plan,index)" :aria-label="'Chọn thẻ '+formatMoney(plan.faceValue)"
             :aria-pressed="choice===plan.id" :disabled="giftStatus!=='ready'" @click="choose(plan.id)">
-            <span class="reward-gift-face">
+            <span class="reward-gift-reveal"><span class="reward-gift-face">
               <span class="reward-card-head">
                 <strong class="reward-card-value">{{denomination(plan.faceValue)}}</strong>
                 <span v-if="giftStatus==='ready'&&plan.faceValue>plan.price" class="reward-card-save">Tiết kiệm {{formatMoney(plan.faceValue-plan.price)}}</span>
@@ -194,7 +321,7 @@ onBeforeUnmount(()=>{
               <span class="reward-card-brand"><Gift :size="15" aria-hidden="true"/> DOP Gift</span>
               <i class="reward-sheen" aria-hidden="true"/>
               <i class="reward-sparkles" aria-hidden="true"><b/><b/><b/></i>
-            </span>
+            </span></span>
           </button>
         </div>
         <div v-else class="reward-gift-placeholder" aria-hidden="true">
@@ -214,7 +341,7 @@ onBeforeUnmount(()=>{
   --reward-ink:var(--v1-gift-gold-ink);
   display:grid;grid-template-columns:minmax(20rem,26rem) minmax(0,1fr);gap:var(--space-6);align-items:stretch;
   border-radius:var(--radius-lg);background:var(--reward-red);padding:var(--space-5) var(--space-6);
-  color:var(--text-on-brand);font:var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-body);
+  color:var(--text-on-brand);font:var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-body);font-variant-numeric:tabular-nums;
   clip-path:inset(-190px 0px 0px 0px round 0 0 var(--radius-lg) var(--radius-lg));
 }
 .reward-voucher,.reward-gift {display:flex;flex-direction:column;gap:var(--space-3);min-width:0;}
@@ -236,7 +363,7 @@ onBeforeUnmount(()=>{
 .reward-stage .reward-stub span {font:var(--font-semibold) var(--text-xs)/var(--leading-snug) var(--font-heading);letter-spacing:0.03em;color:var(--reward-ink);overflow-wrap:anywhere;max-width:100%;}
 .reward-stage .reward-voucher-copy {min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:var(--space-2);padding:var(--space-3);}
 .reward-voucher-copy h3 {margin:0;font:var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-heading);color:var(--reward-ink);}
-.reward-stage .reward-voucher-copy p {margin:0;color:var(--reward-ink);font:var(--font-medium) var(--text-label)/var(--leading-normal) var(--font-body);}
+.reward-stage .reward-voucher-copy p {margin:0;color:var(--reward-ink);font:var(--font-medium) var(--text-label)/var(--leading-normal) var(--font-body);font-variant-numeric:tabular-nums;}
 .reward-stage :is(.reward-cta,.reward-retry,.reward-save) {display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-height-md);padding-inline:var(--space-4);border-radius:var(--radius-pill);font:var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-body);text-decoration:none;white-space:normal;}
 .reward-stage .reward-cta {background:var(--reward-ink);color:var(--reward-gold);border:1px solid var(--reward-ink);}
 .reward-stage :deep(.reward-save) {max-width:100%;border-radius:var(--radius-pill);min-height:var(--btn-height-md);}
@@ -264,6 +391,7 @@ onBeforeUnmount(()=>{
 .reward-gift-card[data-denomination=gold] {--gift-deep:var(--v1-gift-gold-deep);--gift-light:var(--v1-gift-gold-light);--gift-on:var(--v1-gift-gold-ink);--gift-save-bg:var(--v1-gift-gold-ink);--gift-save-ink:var(--v1-gift-gold-light);}
 .reward-gift-card[data-denomination=amethyst] {--gift-deep:var(--v1-gift-amethyst-deep);--gift-light:var(--v1-gift-amethyst-light);--gift-save-bg:var(--reward-gold);--gift-save-ink:var(--reward-ink);}
 .reward-gift-card[data-selected=true] {min-block-size:7.5rem;transform:translate(-50%,-50%) translate(0,calc(-1 * var(--space-10))) scale(1.2);}
+.reward-gift-reveal {position:absolute;inset:0;}
 .reward-gift-face {position:absolute;inset:0;display:flex;flex-direction:column;align-items:start;justify-content:space-between;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:1px solid color-mix(in srgb,var(--bg-surface) 60%,transparent);border-radius:var(--radius-md);overflow:hidden;isolation:isolate;color:var(--gift-on);background:linear-gradient(135deg,var(--gift-deep),var(--gift-light));box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb,var(--v1-logo-ink) 45%,transparent);transition:box-shadow var(--motion-page) var(--ease-out),border-color var(--motion-page) var(--ease-out);}
 .reward-gift-card[data-selected=true] .reward-gift-face {padding:var(--space-4) var(--space-5);border-color:color-mix(in srgb,var(--reward-gold) 78%,var(--bg-surface));box-shadow:0 32px 54px -10px color-mix(in srgb,var(--v1-logo-ink) 68%,transparent),0 0 var(--space-7) color-mix(in srgb,var(--reward-gold) 52%,var(--bg-surface));}
 .reward-gift-card[data-side=right] .reward-gift-face {align-items:flex-end;text-align:end;}
@@ -281,16 +409,18 @@ onBeforeUnmount(()=>{
 .reward-gift-placeholder {min-height:11rem;display:grid;place-items:center;}
 .reward-gift-placeholder span {display:flex;align-items:center;gap:var(--space-3);color:var(--text-on-brand);border:1px dashed var(--reward-gold);padding:var(--space-6);border-radius:var(--radius-md);background:color-mix(in srgb,var(--reward-red) 82%,var(--bg-surface));font-weight:var(--font-bold);}
 .reward-gift-card:disabled {cursor:default;opacity:.75;}
-.reward-sheen {position:absolute;inset-block:-60%;left:-45%;width:28%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--reward-gold) 44%,transparent) 28%,color-mix(in srgb,var(--bg-surface) 92%,transparent) 50%,color-mix(in srgb,var(--reward-gold) 44%,transparent) 72%,transparent);filter:blur(6px);transform:translateX(0) rotate(22deg);pointer-events:none;animation:reward-glint 3.2s ease-in-out infinite;animation-play-state:paused;z-index:1;}
+.reward-sheen {position:absolute;inset-block:-60%;left:-45%;width:28%;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--reward-gold) 44%,transparent) 28%,color-mix(in srgb,var(--bg-surface) 92%,transparent) 50%,color-mix(in srgb,var(--reward-gold) 44%,transparent) 72%,transparent);filter:blur(6px);transform:translateX(0) rotate(22deg);pointer-events:none;opacity:0;z-index:1;}
 .reward-sparkles {position:absolute;inset:0;pointer-events:none;z-index:2;}
-.reward-sparkles b {position:absolute;width:14px;height:14px;background:var(--bg-surface);clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);filter:drop-shadow(0 0 6px var(--reward-gold));opacity:0;transform:scale(.3) rotate(0deg);animation:reward-twinkle 1.8s ease-in-out infinite;animation-play-state:paused;}
-.reward-sparkles b:nth-child(1) {top:14%;right:14%;width:16px;height:16px;animation-delay:0s;}
-.reward-sparkles b:nth-child(2) {top:44%;right:26%;width:11px;height:11px;animation-delay:.6s;}
-.reward-sparkles b:nth-child(3) {bottom:18%;right:10%;width:13px;height:13px;animation-delay:1.2s;}
-.reward-stage[data-visible=true] .reward-sheen,.reward-stage[data-visible=true] .reward-sparkles b {animation-play-state:running;}
+.reward-sparkles b {position:absolute;width:14px;height:14px;background:var(--bg-surface);clip-path:polygon(50% 0%,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0% 50%,38% 38%);filter:drop-shadow(0 0 6px var(--reward-gold));opacity:0;transform:scale(.3) rotate(0deg);}
+.reward-sparkles b:nth-child(1) {top:14%;right:14%;width:16px;height:16px;}
+.reward-sparkles b:nth-child(2) {top:44%;right:26%;width:11px;height:11px;}
+.reward-sparkles b:nth-child(3) {bottom:18%;right:10%;width:13px;height:13px;}
 .reward-gift-card:not([data-selected=true]) .reward-sheen,.reward-gift-card:not([data-selected=true]) .reward-sparkles {display:none;}
-@keyframes reward-glint {0%,15%{transform:translateX(0) rotate(22deg);opacity:0;}30%{opacity:1;}65%,100%{transform:translateX(620%) rotate(22deg);opacity:0;}}
-@keyframes reward-twinkle {0%,100%{opacity:0;transform:scale(.3) rotate(0deg);}50%{opacity:.95;transform:scale(1.15) rotate(45deg);}}
+/* Only pre-arm offscreen content after the motion chunk is ready. The
+   outer card fan and all action hit targets keep their approved CSS geometry. */
+@media(prefers-reduced-motion:no-preference){
+  .reward-stage[data-reward-motion=armed] :is(.reward-kicker,.reward-title,.reward-gift-title,.reward-stub,.reward-voucher-copy h3,.reward-voucher-description,.reward-gift-reveal,.reward-gift-placeholder) {opacity:0;}
+}
 .reward-stage :is(a,button):focus-visible {outline:3px solid var(--reward-gold);outline-offset:3px;}
 .reward-foil :is(a,button):focus-visible {outline-color:var(--reward-ink);}
 @media(min-width:1001px) {
@@ -342,5 +472,9 @@ onBeforeUnmount(()=>{
   .reward-gift-card:not([data-selected=true]):not(:disabled):hover {transform:translate(-50%,-50%) translate(calc(var(--fan-offset) * var(--fan-step)),calc(var(--fan-arc-mul) * var(--fan-arc) - var(--space-10))) rotate(calc(var(--fan-offset) * 4deg)) scale(1.06);z-index:9;}
   .reward-gift-card:not([data-selected=true]):not(:disabled):hover .reward-gift-face {box-shadow:0 26px 40px -6px color-mix(in srgb,var(--v1-logo-ink) 60%,transparent),0 0 var(--space-5) color-mix(in srgb,var(--gift-light) 62%,var(--bg-surface));}
 }
-@media(prefers-reduced-motion:reduce){.reward-sheen,.reward-sparkles {display:none;animation:none;}.reward-gift-card,.reward-gift-face {transition:none;animation:none!important;}}
+@media(prefers-reduced-motion:reduce){
+  .reward-sheen,.reward-sparkles {display:none;animation:none;}
+  .reward-gift-card,.reward-gift-face {transition:none;animation:none!important;}
+  .reward-stage :is(.reward-kicker,.reward-title,.reward-gift-title,.reward-stub,.reward-voucher-copy h3,.reward-voucher-description,.reward-gift-reveal,.reward-gift-placeholder,.reward-card-save) {opacity:1!important;transform:none!important;}
+}
 </style>

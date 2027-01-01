@@ -360,3 +360,160 @@ for(const width of [390,1440])test('Home Reward GSAP save keeps CTA geometry and
   expect(Math.abs((await button.boundingBox())!.width-widthBefore)).toBeLessThanOrEqual(1);expect(writes).toBe(1);
   await page.screenshot({path:testInfo.outputPath('home-reward-next-'+width+'.png')});
 });
+
+// Test the actual V1 homepage, not a manufactured rewards/points fixture.
+for(const width of [390,1440]) test('Home Reward ScrollTrigger reveals once with stable card geometry '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.goto('/?ui=v1');
+  const stage=page.locator('.reward-stage');
+  await expect(stage.locator('.reward-gift')).toHaveAttribute('data-gift-status','ready');
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  await page.evaluate(()=>document.fonts.ready);
+  const scrollToStage=async(ratio:number)=>stage.evaluate((el,ratio)=>{
+    const y=el.getBoundingClientRect().top+scrollY;
+    scrollTo({top:Math.max(0,y-innerHeight*ratio),behavior:'instant'});
+  },ratio);
+  await scrollToStage(.90);
+  await page.evaluate(()=>new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  const sample=page.evaluate(()=>new Promise<Array<{time:number,opacity:number,cardOpacity:number,outerInline:string,ctaOpacity:number}>>(resolve=>{
+    const frames:Array<{time:number,opacity:number,cardOpacity:number,outerInline:string,ctaOpacity:number}>=[];
+    const start=performance.now();
+    let observed=false;
+    const read=(time:number)=>{
+      const stage=document.querySelector<HTMLElement>('.reward-stage');
+      if(stage?.dataset.rewardMotion==='playing'){
+        observed=true;
+        const header=stage.querySelector('.reward-title')!,face=stage.querySelector('.reward-gift-reveal')!,outer=stage.querySelector<HTMLElement>('.reward-gift-card')!;
+        const cta=stage.querySelector('.reward-buy-link')!;
+        frames.push({time,opacity:Number(getComputedStyle(header).opacity),cardOpacity:Number(getComputedStyle(face).opacity),outerInline:outer.style.transform,ctaOpacity:Number(getComputedStyle(cta).opacity)});
+      }else if(observed){resolve(frames);return;}
+      if(time-start>2500){resolve(frames);return;}
+      requestAnimationFrame(read);
+    };
+    requestAnimationFrame(read);
+  }));
+  await scrollToStage(.70);
+  const frames=await sample;
+  expect(frames.length).toBeGreaterThan(5);
+  expect(frames.some(f=>f.opacity<.9)).toBe(true);
+  expect(frames.some(f=>f.cardOpacity<.9)).toBe(true);
+  expect(frames.every(f=>!f.outerInline&&f.ctaOpacity===1)).toBe(true);
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  const geometry=await stage.evaluate(el=>{
+    const targets=[...el.querySelectorAll<HTMLElement>('.reward-gift-reveal,.reward-title,.reward-stub,.reward-card-save,.reward-sheen,.reward-sparkles b')];
+    return {clean:targets.every(n=>!n.style.transform&&!n.style.opacity&&!n.style.visibility),animating:el.querySelectorAll('.reward-sheen,.reward-sparkles b').length>0&&[...el.querySelectorAll('.reward-sheen,.reward-sparkles b')].some(n=>n.getAnimations().some(a=>a.playState==='running')),numeric:getComputedStyle(el.querySelector('.reward-voucher-description')!).fontVariantNumeric};
+  });
+  expect(geometry).toEqual({clean:true,animating:false,numeric:'tabular-nums'});
+  await scrollToStage(1.3);
+  await scrollToStage(.60);
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  expect(await stage.locator('.reward-gift-reveal').first().evaluate(el=>getComputedStyle(el).opacity)).toBe('1');
+  const stats={frames:frames.length,durationMs:Math.round(frames.at(-1)!.time-frames[0].time),maxGapMs:Math.round(Math.max(...frames.slice(1).map((f,i)=>f.time-frames[i].time)))};
+  console.log('home reward motion',width,JSON.stringify(stats));
+});
+
+test('Home Reward live reduced motion settles a running timeline and does not replay',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.goto('/?ui=v1');const stage=page.locator('.reward-stage');
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.55,behavior:'instant'}));
+  await expect(stage).toHaveAttribute('data-reward-motion','playing');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  const samples=await stage.evaluate(async el=>{
+    const values:boolean[]=[];
+    for(let i=0;i<6;i++){
+      values.push([...el.querySelectorAll<HTMLElement>('.reward-title,.reward-gift-reveal,.reward-stub')].every(n=>getComputedStyle(n).transform==='none'&&getComputedStyle(n).opacity==='1'));
+      await new Promise<void>(r=>requestAnimationFrame(()=>r()));
+    }return values;
+  });
+  expect(samples).toEqual(Array(6).fill(true));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await stage.evaluate(el=>{const y=el.getBoundingClientRect().top+scrollY;scrollTo({top:y-innerHeight*1.3,behavior:'instant'});});
+  await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.55,behavior:'instant'}));
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  expect(await stage.locator('.reward-title,.reward-gift-reveal,.reward-stub').evaluateAll(els=>
+    els.every(el=>!(el as HTMLElement).style.transform&&!(el as HTMLElement).style.opacity&&getComputedStyle(el).opacity==='1'))).toBe(true);
+});
+
+test('Home Reward late catalogue remains truthful and does not replay the intro',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+  await page.route('**/api/commerce/prepaid/plans',async r=>{await gate;await r.fulfill({json:giftPlans});});
+  await page.goto('/?ui=v1');const stage=page.locator('.reward-stage');
+  try{
+    await expect(stage).toHaveAttribute('data-reward-motion','armed');
+    await expect(stage.locator('.reward-gift')).toHaveAttribute('data-gift-status','loading');
+    await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.65,behavior:'instant'}));
+    await expect(stage).toHaveAttribute('data-reward-motion','settled');
+    await expect(stage.locator('.reward-gift-card')).toHaveCount(0);
+  }finally{release();}
+  await expect(stage.locator('.reward-gift')).toHaveAttribute('data-gift-status','ready');
+  await expect(stage.locator('.reward-gift-reveal')).toHaveCount(5);
+  expect(await stage.locator('.reward-gift-reveal').evaluateAll(els=>els.every(el=>getComputedStyle(el).opacity==='1'&&getComputedStyle(el).transform==='none'))).toBe(true);
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  await expect(stage.locator('.reward-buy-link')).toHaveAttribute('href','/prepaid?plan=plan300');
+});
+
+test('Home Reward keyboard focus makes the offscreen stage immediately actionable',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.goto('/?ui=v1'); const stage=page.locator('.reward-stage');
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  const card=stage.getByRole('button',{name:'Chọn thẻ 500.000đ',exact:true});
+  await card.focus();
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  await expect(card).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card).toHaveAttribute('aria-pressed','true');
+  await expect(stage.locator('.reward-buy-link')).toHaveAttribute('href','/prepaid?plan=plan500');
+});
+
+test('Home Reward ScrollTrigger is removed on route exit and re-created on a fresh visit',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.goto('/?ui=v1');const stage=page.locator('.reward-stage');
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  const count=()=>page.evaluate(async()=>{
+    const path=performance.getEntriesByType('resource').map(e=>e.name).find(name=>/ScrollTrigger[^/]*\.js(?:\?|$)/.test(name));
+    if(!path)throw new Error('ScrollTrigger chunk was not loaded');
+    const {ScrollTrigger}=await import(/* @vite-ignore */ path);
+    return ScrollTrigger.getAll().filter((trigger:{vars:{id?:string}})=>trigger.vars.id==='home-rewards-stage').length;
+  });
+  expect(await count()).toBe(1);
+  await page.getByRole('link',{name:'Sản phẩm',exact:true}).first().click();
+  await expect(page).toHaveURL(/\/products/);
+  await expect(stage).toHaveCount(0);
+  expect(await count()).toBe(0);
+  await page.goBack();
+  await expect(stage).toHaveAttribute('data-reward-motion','armed');
+  expect(await count()).toBe(1);
+  await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.6,behavior:'instant'}));
+  await expect(stage).toHaveAttribute('data-reward-motion','playing');
+  await page.getByRole('link',{name:'Sản phẩm',exact:true}).first().click();
+  await expect(stage).toHaveCount(0);
+  expect(await count()).toBe(0);
+});
+
+test('Home Reward failed motion chunk remains fully usable without hidden content',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.route('**/api/commerce/prepaid/plans',r=>r.fulfill({json:giftPlans}));
+  await page.route(/ScrollTrigger[^/]*\.js(?:\?|$)/,r=>r.abort('failed'));
+  await page.goto('/?ui=v1');const stage=page.locator('.reward-stage');
+  await expect(stage).toHaveAttribute('data-reward-motion','settled');
+  await expect(stage.locator('.reward-gift')).toHaveAttribute('data-gift-status','ready');
+  const card=stage.getByRole('button',{name:'Chọn thẻ 500.000đ',exact:true});
+  await card.focus();await page.keyboard.press('Enter');
+  await expect(card).toHaveAttribute('aria-pressed','true');
+  await expect(stage.locator('.reward-buy-link')).toHaveAttribute('href','/prepaid?plan=plan500');
+  expect(await stage.locator('.reward-gift-reveal').evaluateAll(els=>els.every(el=>getComputedStyle(el).opacity==='1'))).toBe(true);
+});
