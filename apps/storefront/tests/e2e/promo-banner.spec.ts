@@ -341,7 +341,10 @@ for(const width of [390,1440])test('Home Reward GSAP save keeps CTA geometry and
   });
   await page.goto('/?ui=v1');const button=page.locator('#home-voucher-break .reward-save');
   await expect(button).toBeEnabled();await button.scrollIntoViewIfNeeded();await page.evaluate(()=>document.fonts.ready);
-  await page.waitForTimeout(400);
+  // Measure the same visual hover state before/after the async transition.
+  // The approved desktop foil has an independent 1.5% hover-scale.
+  await button.hover();
+  await expect.poll(()=>button.locator('xpath=ancestor::*[contains(concat(" ",normalize-space(@class)," ")," reward-foil ")][1]').evaluate(el=>el.getAnimations().every(a=>a.playState==='finished'))).toBe(true);
   const widthBefore=(await button.boundingBox())!.width;
   await page.screenshot({path:testInfo.outputPath('home-reward-before-'+width+'.png')});
   try{
