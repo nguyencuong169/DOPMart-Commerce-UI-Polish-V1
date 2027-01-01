@@ -55,7 +55,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-views button[aria-pressed=true] { color:var(--commerce-ink); font-weight:700; border-block-end-color:var(--commerce-action); }
 .cf-views button span { padding:1px 7px; border-radius:999px; background:var(--commerce-neutral); font-size:var(--commerce-caption-size); font-weight:700; font-variant-numeric:tabular-nums; }
 .cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:var(--space-2); flex:0 1 220px; min-block-size:var(--commerce-touch); margin-block:2px; padding-inline:var(--space-3); border:1px solid var(--commerce-field-line); border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); color:var(--commerce-muted); }
-.cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:36px; border:0; outline:0; background:transparent; color:var(--commerce-ink); font:400 .875rem/1.4 var(--font-body); }
+.cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:var(--commerce-touch); border:0; outline:2px solid transparent; background:transparent; color:var(--commerce-ink); font:400 .875rem/1.4 var(--font-body); }
 .cf-search:focus-within { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 
 .cf-cats { display:flex; gap:var(--space-2); overflow-x:auto; padding-block-end:4px; scroll-snap-type:x proximity; scrollbar-width:none; }
@@ -320,7 +320,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-reactors li { display:inline-flex; align-items:center; gap:var(--space-1-5); font-size:.875rem; }
 .cf-mention { color:var(--commerce-action); font-weight:650; }
 .cf-mention-hint { display:block; font-size:var(--commerce-caption-size); color:var(--commerce-muted); margin-block-start:2px; }
-.cf-mentions { position:absolute; inset-inline:44px 54px; inset-block-end:calc(100% + 6px); z-index:5; display:grid; padding:4px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); box-shadow:0 8px 24px color-mix(in srgb, var(--commerce-ink) 14%, transparent); }
+.cf-mentions { position:absolute; inset-inline:44px 54px; inset-block-end:calc(100% + 6px); z-index:var(--z-dropdown); display:grid; padding:4px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); box-shadow:0 8px 24px color-mix(in srgb, var(--commerce-ink) 14%, transparent); }
 .cf-mentions li { display:flex; align-items:center; gap:var(--space-2-5); min-block-size:44px; padding-inline:8px; border-radius:var(--commerce-control-radius); font-size:.875rem; cursor:pointer; }
 .cf-mentions li:hover { background:var(--commerce-neutral); }
 .cf-mentions li.is-on { background:var(--commerce-action-soft); color:var(--commerce-action-hover); }
@@ -749,7 +749,7 @@ body:has(.cf-page .cf) {
 /* Focus is ink on this board: the brand focus red reads as the error red inside a field. The search pill draws the only ring. */
 .cf-page .cf :is(.cf-form, .cf-reply, .cf-reason) :is(input, select, textarea):focus-visible { outline-color:var(--commerce-ink); box-shadow:none; }
 .cf-page .cf-search:focus-within { outline-color:var(--commerce-ink); }
-.cf-page .cf .cf-search input:is(:focus, :focus-visible) { outline:0; box-shadow:none; }
+.cf-page .cf .cf-search input:is(:focus, :focus-visible) { outline:2px solid transparent; box-shadow:none; }
 /* The desktop sidebar scrolls, so an outer ring would be cut at its edge. */
 @media (min-width:1280px) { .cf-page .cf-search:focus-within { outline-offset:-2px; } }
 
@@ -820,7 +820,7 @@ body:has(.cf-page .cf) {
 .cf-page .cf-overflow > .cf-act { min-inline-size:44px; padding-inline:4px; }
 
 /* Popovers of the action row. */
-.cf-page .cf-pop { position:absolute; z-index:6; border:1px solid var(--commerce-line); background:var(--commerce-paper); box-shadow:0 10px 28px color-mix(in srgb, var(--commerce-ink) 16%, transparent); }
+.cf-page .cf-pop { position:absolute; z-index:var(--z-dropdown); border:1px solid var(--commerce-line); background:var(--commerce-paper); box-shadow:0 10px 28px color-mix(in srgb, var(--commerce-ink) 16%, transparent); }
 .cf-page .cf-picker { inset-block-end:calc(100% + 6px); inset-inline-start:0; display:flex; gap:var(--space-0-5); padding:4px; border-radius:999px; }
 .cf-page .cf-picker .cf-react-btn { inline-size:44px; block-size:44px; filter:none; opacity:1; }
 .cf-page .cf-menu { inset-block-start:calc(100% + 6px); inset-inline-end:0; display:grid; min-inline-size:220px; padding:6px; border-radius:var(--commerce-card-radius); }
@@ -834,7 +834,7 @@ body:has(.cf-page .cf) {
 .cf-page .cf-confirm .cf-ask { padding-inline:0 8px; }
 
 /* New posts wait here instead of pushing the feed down; the row takes no height of its own. */
-.cf-page .cf-new-posts { position:sticky; z-index:8; top:80px; display:flex; block-size:0; justify-content:center; }
+.cf-page .cf-new-posts { position:sticky; z-index:calc(var(--z-dropdown) + 1); top:80px; display:flex; block-size:0; justify-content:center; }
 .cf-page .cf-new-posts button { display:inline-flex; align-items:center; gap:var(--space-1-5); flex:none; min-block-size:44px; margin-block-start:8px; padding-inline:16px; border:0; border-radius:999px; background:var(--commerce-ink); color:var(--commerce-paper); font:700 .875rem/1 var(--font-body); box-shadow:0 6px 18px color-mix(in srgb, var(--commerce-ink) 24%, transparent); cursor:pointer; }
 .cf-page .cf-new-posts button:focus-visible { outline-color:var(--commerce-ink); }
 .cf-page .cf .cf-draft-note { padding:8px 12px; border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); color:var(--commerce-ink); font-size:.875rem; }

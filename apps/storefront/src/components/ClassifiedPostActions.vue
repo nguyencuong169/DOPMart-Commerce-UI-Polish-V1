@@ -34,6 +34,9 @@ const open = ref<'' | 'react' | 'menu'>('');
 const copied = ref<'' | 'done' | 'failed'>('');
 const copying = ref(false);
 const v1Board = __STOREFRONT_DESIGN__ === 'v1';
+const reserveEditLabels = ['Đang kết thúc…', 'Sửa'];
+const reserveRenewLabels = ['Đang gia hạn…', 'Gia hạn 7 ngày'];
+const reserveCopyLabels = ['Đang sao chép…', 'Đã sao chép', 'Chưa sao chép được', 'Sao chép liên kết'];
 const copyValue = computed(() => new URL(router.resolve({ path: '/rao-vat', query: { post: props.post.id } }).href, window.location.origin).href);
 /** The menu opens upwards near the bottom of the screen, where the phone navigation would cover it. */
 const menuUp = ref(false);
@@ -123,11 +126,11 @@ async function copyLink(event: MouseEvent) {
         <a v-if="step?.href" class="cf-step" :href="step.href" :title="post.contact" :target="step.href.startsWith('https:') ? '_blank' : undefined" rel="noopener noreferrer">{{ step.label }}<span class="commerce27-sr-only"> cho {{ post.author }}</span></a>
         <button v-else-if="step" type="button" class="cf-step" @click="emit('ask')">{{ step.label }}</button>
         <DopAsyncButton v-else-if="v1Board && post.own && active" class="cf-step cf-step--own" variant="outline" icon="none" icon-position="start"
-          :label="pendingAction==='finish'?'Đang kết thúc…':'Sửa'" :reserve-labels="['Đang kết thúc…', 'Sửa']"
+          :label="pendingAction==='finish'?'Đang kết thúc…':'Sửa'" :reserve-labels="reserveEditLabels"
           :phase="pendingAction==='finish'?'pending':'idle'" :disabled="busy" @click="emit('edit')"><template #icon><Pencil :size="18" aria-hidden="true"/></template></DopAsyncButton>
         <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='finish'?'pending':undefined" :disabled="busy" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
         <DopAsyncButton v-else-if="v1Board && post.own" class="cf-step cf-step--own" variant="outline" icon="none" icon-position="start"
-          :label="pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'" :reserve-labels="['Đang gia hạn…', 'Gia hạn 7 ngày']"
+          :label="pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'" :reserve-labels="reserveRenewLabels"
           :phase="pendingAction==='renew'?'pending':'idle'" :disabled="busy||networkLocked" @click="emit('renew')"><template #icon><Repeat :size="18" aria-hidden="true"/></template></DopAsyncButton>
         <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" :disabled="busy||networkLocked" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
         <div class="cf-overflow">
@@ -135,7 +138,7 @@ async function copyLink(event: MouseEvent) {
           <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">
             <DopAsyncButton v-if="v1Board" variant="ghost" icon="copy" allow-repeat-success icon-position="start" live
               :label="copying?'Đang sao chép…':copied==='done'?'Đã sao chép':copied==='failed'?'Chưa sao chép được':'Sao chép liên kết'"
-              :reserve-labels="['Đang sao chép…','Đã sao chép','Chưa sao chép được','Sao chép liên kết']"
+              :reserve-labels="reserveCopyLabels"
               :phase="copying?'pending':copied==='done'?'success':copied==='failed'?'retry':'idle'" :disabled="copying" @click="copyLink"/>
             <button v-else type="button" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board?(copying?'pending':copied==='done'?'success':copied==='failed'?'retry':undefined):undefined" :disabled="v1Board && copying" :aria-busy="v1Board && copying||undefined" @click="copyLink"><component :is="v1Board && copying?LoaderCircle:copied === 'done' ? Check : Link" :class="{'dop-action-icon':v1Board && copying}" :size="18" aria-hidden="true" /><span role="status">{{ v1Board && copying?'Đang sao chép…':copied === 'done' ? 'Đã sao chép' : copied === 'failed' ? 'Chưa sao chép được' : 'Sao chép liên kết' }}</span></button>
             <input v-if="v1Board && copied==='failed'" :value="copyValue" readonly size="20" aria-label="Liên kết đầy đủ của bài viết" @focus="($event.currentTarget as HTMLInputElement).select()"/>
