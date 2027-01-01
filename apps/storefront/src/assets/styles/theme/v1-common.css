@@ -50,10 +50,46 @@
 }
 
 /* -------------------------------------------------------------------------
-   3. SECTION HEADERS (SectionHeader)
+   3. SECTION HEADERS & UNIFIED SECTION KICKER (.dop-kicker — DOP Best Seller style)
    ------------------------------------------------------------------------- */
+.dop-kicker {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--kicker-ink, var(--kicker-accent, var(--commerce-action)));
+  font: italic var(--font-bold) clamp(var(--text-xl), 2.6vw, var(--text-2xl))/var(--leading-tight) var(--font-display);
+  letter-spacing: var(--tracking-tight);
+  text-transform: none;
+  white-space: nowrap;
+}
+.dop-kicker::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 0.31em;
+  height: 0.82em;
+  margin-inline-end: 0.4em;
+  border-radius: 1em;
+  transform: skew(-12deg);
+  background: var(--kicker-accent, currentColor);
+}
+.dop-kicker svg {
+  display: none;
+}
+@media (max-width: 767px) {
+  .dop-kicker {
+    font-size: clamp(var(--text-lg), 5vw, var(--text-xl));
+  }
+}
+
 .storefront-content .section-head.commerce218-section-head .section-kicker {
-  font-weight: 800;
+  font-weight: var(--font-bold);
 }
 .storefront-content :is(.purchase-panel,.v1-group-panel) > .purchase-panel-heading:not(.checkout25-heading),
 .storefront-content .customer26-content > .purchase-panel > .customer26-section-heading:has(:is(h1,h2)) {

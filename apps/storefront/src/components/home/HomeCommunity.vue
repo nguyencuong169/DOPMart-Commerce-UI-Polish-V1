@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
       <div v-if="isMarket" class="community-market">
         <header class="community-market-heading">
           <div>
-            <p class="community-market-kicker"><Store :size="17" aria-hidden="true" /> DOP COMMUNITY · GIAN HÀNG</p>
+            <p class="community-market-kicker dop-kicker"><Store :size="15" aria-hidden="true" /> DOP Community</p>
             <h2 id="community-market-heading">Gian hàng liên kết<span>.</span></h2>
           </div>
           <div class="community-filters" role="group" aria-label="Lọc món gian hàng">
@@ -569,21 +569,17 @@ onBeforeUnmount(() => {
   color: var(--commerce-ink);
 }
 .community-market-kicker {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 5px;
-  color: var(--commerce-action-hover);
-  font: 750 var(--commerce-caption-size)/1.35 var(--font-body);
-  letter-spacing: .06em;
+  --kicker-accent: var(--status-warning-text);
+  --kicker-ink: var(--status-warning-text);
+  margin-bottom: var(--space-1);
 }
 .community-market-heading h2 {
   margin: 0;
-  font: italic 850 clamp(26px, 2.8vw, 40px)/1.12 var(--font-heading);
-  letter-spacing: -.035em;
+  font: var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-body);
+  color: var(--text-secondary);
 }
-.home-community--v1 .community-market-heading h2 {font:italic var(--font-bold) var(--text-2xl)/var(--leading-tight) var(--font-heading);}
-.home-community--v1 .community-market-kicker {font-weight:var(--font-semibold);}
+.home-community--v1 .community-market-heading h2 {font:var(--font-regular) var(--text-sm)/var(--leading-normal) var(--font-body);}
+.home-community--v1 .community-market-kicker {font-weight:var(--font-bold);}
 .community-market-heading h2 span { color: var(--commerce-action-hover); }
 .community-panel--market {
   --community-ink: var(--commerce-action-hover);
@@ -644,13 +640,14 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg,var(--commerce-paper),color-mix(in srgb,var(--commerce-paper) 75%,var(--commerce-line)));
 }
 .community-stall-kicker {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   margin: 0;
   color: var(--stall-ink);
-  font: 750 var(--commerce-caption-size)/1.3 var(--font-body);
-  letter-spacing: .04em;
+  font: var(--font-bold) var(--text-kicker)/var(--leading-snug) var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-kicker);
 }
 .community-stall-intro h3 {
   margin: 0;
@@ -673,17 +670,17 @@ onBeforeUnmount(() => {
 .community-stall-cta {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-block-size: var(--commerce-touch);
-  margin-block-start: 4px;
-  padding: 0 14px;
+  gap: var(--space-1-5);
+  min-block-size: var(--btn-height-md);
+  margin-block-start: var(--space-1);
+  padding: 0 var(--space-4);
   color: var(--commerce-ink);
   background: var(--commerce-paper);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-decoration: none;
-  font: 750 var(--commerce-caption-size)/1.3 var(--font-body);
+  font: var(--font-semibold) var(--text-sm)/var(--leading-snug) var(--font-body);
 }
-.home-community--v1 .community-stall-kicker {font-weight:var(--font-semibold);}
+.home-community--v1 .community-stall-kicker {font-weight:var(--font-bold);}
 .home-community--v1 .community-stall-intro h3 {font-weight:var(--font-bold);font-size:var(--text-xl);}
 .home-community--v1 .community-stall-description {font-weight:var(--font-regular);}
 .home-community--v1 .community-stall-cta {font-weight:var(--font-semibold);}
@@ -835,14 +832,14 @@ onBeforeUnmount(() => {
   font: 750 clamp(16px, 1.4vw, 21px)/1.25 var(--font-heading);
 }
 .community-all {
-  min-block-size: var(--commerce-touch);
+  min-block-size: var(--btn-height-md);
   display: inline-flex;
-  gap: 4px;
+  gap: var(--space-1);
   align-items: center;
   color: var(--community-ink);
   white-space: nowrap;
   text-decoration: none;
-  font: 700 var(--commerce-caption-size)/1.3 var(--font-body);
+  font: var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-body);
 }
 .community-all:hover { text-decoration: underline; }
 .community-filters {
