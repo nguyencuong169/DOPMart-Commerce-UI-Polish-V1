@@ -386,7 +386,7 @@ for(const width of [390,1440]) test('Home Reward ScrollTrigger reveals once with
       const stage=document.querySelector<HTMLElement>('.reward-stage');
       if(stage?.dataset.rewardMotion==='playing'){
         observed=true;
-        const header=stage.querySelector('.reward-title')!,face=stage.querySelector('.reward-gift-reveal')!,outer=stage.querySelector<HTMLElement>('.reward-gift-card')!;
+        const header=stage.querySelector('[data-reward-reveal=heading]')!,face=stage.querySelector('.reward-gift-reveal')!,outer=stage.querySelector<HTMLElement>('.reward-gift-card')!;
         const cta=stage.querySelector('.reward-buy-link')!;
         frames.push({time,opacity:Number(getComputedStyle(header).opacity),cardOpacity:Number(getComputedStyle(face).opacity),outerInline:outer.style.transform,ctaOpacity:Number(getComputedStyle(cta).opacity)});
       }else if(observed){resolve(frames);return;}
@@ -402,11 +402,24 @@ for(const width of [390,1440]) test('Home Reward ScrollTrigger reveals once with
   expect(frames.some(f=>f.cardOpacity<.9)).toBe(true);
   expect(frames.every(f=>!f.outerInline&&f.ctaOpacity===1)).toBe(true);
   await expect(stage).toHaveAttribute('data-reward-motion','settled');
-  const geometry=await stage.evaluate(el=>{
-    const targets=[...el.querySelectorAll<HTMLElement>('.reward-gift-reveal,.reward-title,.reward-stub,.reward-card-save,.reward-sheen,.reward-sparkles b')];
-    return {clean:targets.every(n=>!n.style.transform&&!n.style.opacity&&!n.style.visibility),animating:el.querySelectorAll('.reward-sheen,.reward-sparkles b').length>0&&[...el.querySelectorAll('.reward-sheen,.reward-sparkles b')].some(n=>n.getAnimations().some(a=>a.playState==='running')),numeric:getComputedStyle(el.querySelector('.reward-voucher-description')!).fontVariantNumeric};
+  const owned=await stage.evaluate(async el=>{
+    const paths=performance.getEntriesByType('resource').map(e=>e.name);
+    const triggerPath=paths.find(p=>/ScrollTrigger[^/]*\.js(?:\?|$)/.test(p));
+    const gsapPath=paths.find(p=>/\/gsap(?:-[^/]+)?\.js(?:\?|$)/.test(p));
+    if(!triggerPath||!gsapPath)throw new Error('Expected runtime motion chunks');
+    const {ScrollTrigger}=await import(/* @vite-ignore */ triggerPath);
+    const {gsap}=await import(/* @vite-ignore */ gsapPath);
+    return {triggers:ScrollTrigger.getAll().filter((t:{vars:{id?:string}})=>t.vars.id==='home-rewards-stage').length,
+      tweens:gsap.globalTimeline.getChildren(true,true,false).filter((t:{targets?:()=>Element[]})=>t.targets?.().some(n=>n instanceof Element&&el.contains(n))).length};
   });
-  expect(geometry).toEqual({clean:true,animating:false,numeric:'tabular-nums'});
+  expect(owned).toEqual({triggers:0,tweens:0});
+  const geometry=await stage.evaluate(el=>{
+    const targets=[...el.querySelectorAll<HTMLElement>('[data-reward-reveal],[data-reward-accent]')];
+    return {clean:targets.every(n=>!n.hasAttribute('style')&&getComputedStyle(n).willChange==='auto'),
+      ornaments:el.querySelectorAll('.reward-sheen,.reward-sparkle').length,
+      numeric:getComputedStyle(el.querySelector('.reward-voucher-description')!).fontVariantNumeric};
+  });
+  expect(geometry).toEqual({clean:true,ornaments:0,numeric:'tabular-nums'});
   await scrollToStage(1.3);
   await scrollToStage(.60);
   await expect(stage).toHaveAttribute('data-reward-motion','settled');
@@ -428,7 +441,7 @@ test('Home Reward live reduced motion settles a running timeline and does not re
   const samples=await stage.evaluate(async el=>{
     const values:boolean[]=[];
     for(let i=0;i<6;i++){
-      values.push([...el.querySelectorAll<HTMLElement>('.reward-title,.reward-gift-reveal,.reward-stub')].every(n=>getComputedStyle(n).transform==='none'&&getComputedStyle(n).opacity==='1'));
+      values.push([...el.querySelectorAll<HTMLElement>('[data-reward-reveal]')].every(n=>getComputedStyle(n).transform==='none'&&getComputedStyle(n).opacity==='1'));
       await new Promise<void>(r=>requestAnimationFrame(()=>r()));
     }return values;
   });
@@ -437,7 +450,7 @@ test('Home Reward live reduced motion settles a running timeline and does not re
   await stage.evaluate(el=>{const y=el.getBoundingClientRect().top+scrollY;scrollTo({top:y-innerHeight*1.3,behavior:'instant'});});
   await stage.evaluate(el=>scrollTo({top:el.getBoundingClientRect().top+scrollY-innerHeight*.55,behavior:'instant'}));
   await expect(stage).toHaveAttribute('data-reward-motion','settled');
-  expect(await stage.locator('.reward-title,.reward-gift-reveal,.reward-stub').evaluateAll(els=>
+  expect(await stage.locator('[data-reward-reveal]').evaluateAll(els=>
     els.every(el=>!(el as HTMLElement).style.transform&&!(el as HTMLElement).style.opacity&&getComputedStyle(el).opacity==='1'))).toBe(true);
 });
 
