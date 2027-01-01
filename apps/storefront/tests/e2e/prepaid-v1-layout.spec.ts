@@ -1,7 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
 const plans=[100000,200000,300000,500000,1000000].map((faceValue,i)=>({id:'plan-'+i,name:'Thẻ '+faceValue.toLocaleString('vi-VN')+'đ',faceValue,price:faceValue-(i===1?10000:0),active:true}));
-const cards=[{id:'card-a',purchaseId:'purchase-a',name:'Thẻ 300.000đ',faceValue:300000,balance:300000,status:'ACTIVE'},{id:'card-b',purchaseId:'purchase-b',name:'Thẻ 200.000đ',faceValue:200000,balance:176000,status:'ACTIVE'}];
-const purchases=[{id:'pending-a',planId:'plan-0',name:'Thẻ 100.000đ',mode:'self',status:'PENDING',faceValue:100000,price:100000,expiresAt:new Date(Date.now()+86400000).toISOString(),createdAt:new Date().toISOString()}];
+const cards=[{id:'card-a',purchaseId:'purchase-a',name:'Thẻ 300.000đ',faceValue:300000,balance:300000,status:'ACTIVE',createdAt:new Date().toISOString()},{id:'card-b',purchaseId:'purchase-b',name:'Thẻ 200.000đ',faceValue:200000,balance:176000,status:'ACTIVE',createdAt:new Date().toISOString()}];
+const purchases=[{id:'pending-a',planId:'plan-0',name:'Thẻ 100.000đ',mode:'self',status:'PENDING',claimed:false,faceValue:100000,price:100000,expiresAt:new Date(Date.now()+86400000).toISOString(),createdAt:new Date().toISOString()}];
 const entries=[{id:'entry-b',cardId:'card-b',orderId:'order-b',kind:'DEBIT',amount:-24000,balanceAfter:176000,createdAt:new Date().toISOString()}];
 async function box(el:Locator){const rect=await el.boundingBox();expect(rect).not.toBeNull();return rect!}
 for(const width of [320,390,430,768,1024,1440,1920]){
@@ -15,7 +15,7 @@ for(const width of [320,390,430,768,1024,1440,1920]){
    if(req.method()==='POST'&&path.includes('/commerce/prepaid/'))writes++;
    if(path.endsWith('/commerce/profile'))return route.fulfill({json:{id:'buyer',name:'Minh Anh',email:'minhanh@example.test'}});
    if(path.endsWith('/commerce/prepaid/plans'))return route.fulfill({json:plans});
-   if(path.endsWith('/commerce/prepaid/cards/card-b'))return route.fulfill({json:{entries,pagination:{page:1,entryCount:1}}});
+   if(path.endsWith('/commerce/prepaid/cards/card-b'))return route.fulfill({json:{card:cards[1],entries,pagination:{page:1,entryCount:1}}});
    if(path.endsWith('/commerce/prepaid'))return route.fulfill({json:{cards,purchases,entries}});
    return route.fulfill({json:[]});
   });

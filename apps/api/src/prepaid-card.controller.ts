@@ -189,6 +189,12 @@ function cardDto(c:Card) {
     createdAt:c.createdAt, claimedAt:c.claimedAt,
   };
 }
+// The ledger is append-only. Count changes even when a debit and refund
+// leave the same balance; revision also covers freeze/resume/rotation.
+function versionedCard(c:Card,entryCount:number) {
+  const dto=cardDto(c);
+  return {...dto,ledgerCount:entryCount,ledgerVersion:digest(JSON.stringify([c.id,c.revision,c.balance,dto.status,entryCount]))};
+}
 function limit(limiter:RateLimiter,key:string) {
   if (!limiter.take(key)) throw new HttpException('Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',HttpStatus.TOO_MANY_REQUESTS);
 }
@@ -220,16 +226,17 @@ export class PrepaidCardController {
     await expirePending(this.db);
     return this.db.$transaction(async tx => {
       const [cards,purchases,entries] = await Promise.all([
-        tx.prepaidCard.findMany({ where:{ownerCustomerId:customerId},include:cardInclude,orderBy:[...newest] }),
+        tx.prepaidCard.findMany({ where:{ownerCustomerId:customerId},include:{...cardInclude,_count:{select:{entries:true}}},orderBy:[...newest] }),
         tx.prepaidPurchase.findMany({ where:{buyerCustomerId:customerId},include:purchaseInclude,orderBy:[...newest] }),
         ledgerRows(tx,{ownerCustomerId:customerId},0,100),
       ]);
-      return {cards:cards.map(cardDto),purchases:purchases.map(p=>purchaseDto(p,true)),entries};
+      return {cards:cards.map(c=>versionedCard(c,c._count.entries)),purchases:purchases.map(p=>purchaseDto(p,true)),entries};
     },{isolationLevel:'RepeatableRead'});
   }
 
   @Get('cards/:id') @ApiBearerAuth()
-  async history(@Headers('authorization') h:string|undefined,@Param('id') rawId:string,@Query('page') rawPage?:string) {
+  async history(@Headers('authorization') h:string|undefined,@Param('id') rawId:string,@Query('page') rawPage?:string,@Query('snapshot') snapshot?:string) {
+    if(snapshot!==undefined&&!/^[a-f0-9]{64}$/.test(snapshot))throw invalid('Phiên lịch sử không hợp lệ.');
     const id=identifier(rawId,'Mã thẻ'), ownerCustomerId=await requireCustomer(this.db,h);
     const {page,pageSize,skip}=pageFrom(rawPage);
     return this.db.$transaction(async tx=>{
@@ -239,7 +246,10 @@ export class PrepaidCardController {
         ledgerRows(tx,{cardId:id},skip,pageSize),
         tx.prepaidEntry.count({where:{cardId:id}}),
       ]);
-      return {card:cardDto(card),entries,pagination:{page,pageSize,entryCount}};
+      const current=versionedCard(card,entryCount);
+      if(snapshot!==undefined&&snapshot!==current.ledgerVersion)
+        throw new ConflictException({code:'PREPAID_HISTORY_CHANGED',message:'Lịch sử thẻ đã thay đổi. Tải lại ví trước khi xem tiếp.'});
+      return {card:current,entries,pagination:{page,pageSize,entryCount,snapshot:current.ledgerVersion}};
     },{isolationLevel:'RepeatableRead'});
   }
 

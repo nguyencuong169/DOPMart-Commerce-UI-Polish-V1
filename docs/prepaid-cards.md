@@ -13,6 +13,12 @@
 - Ghi đơn, trừ số dư, ghi ledger và giữ tồn trong cùng transaction. Một lần gửi lại với cùng checkout key không thể trừ hai lần. Đơn bị hủy hợp lệ thì trả chính xác số đã trừ về từng thẻ; chỉ hủy phía gian hàng không hoàn phần DOP Mart. Đơn được hủy phần DOP vẫn có thể còn COD cho phần gian hàng đang hoạt động. Biên lai Admin hiện số phải thu cho phần DOP, không thu lại tiền đã trả bằng thẻ.
 - Sổ thẻ tách tiền thực thu lúc bán, mệnh giá đã cấp và số dư chưa dùng; không cộng tiền bán thẻ vào doanh thu bán hàng hiện tại. Không chỉnh trực tiếp số dư. Nếu mất phản hồi khi đối soát, Admin tải lại đúng yêu cầu để kiểm tra, không tự gửi lệnh cấp thẻ lần hai. Phạm vi hoàn hiện tại là thao tác hủy đơn theo luồng có sẵn; không thêm quy trình trả hàng sau giao/hoàn giao dịch mua thẻ.
 
+### Đọc ví và lịch sử (V1)
+
+- Ví chỉ thay snapshot đã xác minh khi toàn bộ phản hồi hợp lệ. Khi mất mạng hoặc đọc thất bại, số dư cũ được ghi là lần tải gần nhất; các thao tác sao chép mã thanh toán, hủy và chia sẻ bị khóa đến khi đối chiếu. Hết hạn tại thiết bị chỉ khóa thao tác, trạng thái cuối cùng do API xác nhận.
+- Mỗi thẻ trong ví có `ledgerCount` và `ledgerVersion` (ràng buộc thẻ, revision, số dư, trạng thái, số giao dịch). Đọc lịch sử V1 gửi `snapshot` từ phiên đã đọc. Nếu ledger đổi giữa hai trang, API trả 409; frontend đọc lại ví và bắt đầu ở trang 1, không nối các phiên lịch sử. Cặp DEBIT/REFUND có tổng không đổi vẫn làm phiên thay đổi. Client cũ bỏ query này vẫn đọc được API; không đổi schema hoặc dữ liệu lịch sử.
+- Bộ lọc V1 phân biệt Khả dụng, Tạm khóa và Kết thúc; ở Kết thúc từng thẻ vẫn ghi rõ Đã dùng hết hoặc Đã đảo phát hành. Số dư hiển thị chính xác, không rút gọn giá trị tiền.
+
 ## Cài đặt an toàn
 
 - Trước khi thay đổi database, làm theo [quy trình kiểm tra DB cửa hàng](database-workflow.md#kiem-tra). Nhánh chưa có thẻ, thẻ cũ và schema hiện hành cần xử lý khác nhau.

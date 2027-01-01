@@ -70,3 +70,10 @@ it('opens an exact classified target with an explicit version without accepting 
   for (const url of ['/rao-vat?ui=v1&post=x&ui=v2','/rao-vat?post=x&comment=y&ui=v4','/rao-vat?post=x&comment=y&redirect=z&ui=v1',
     '/rao-vat?post=x%2Fy&ui=v1','/rao-vat?ui=v1&post=x#y','//example.com/rao-vat?post=x&ui=v1']) expect(classifiedPageDestination(url)).toBeNull();
 });
+
+it('W01 accepts exact local wallet row links without widening the notification allow-list',()=>{
+  expect(prepaidPageDestination('/account/prepaid?card=gift_1')).toEqual({kind:'card',id:'gift_1'});
+  expect(prepaidPageDestination('/account/prepaid?ui=v1&purchase=req_1')).toEqual({kind:'purchase',id:'req_1'});
+  expect(prepaidPageDestination('/account/prepaid?card=gift_1&claim=secret')).toBeNull();
+  expect(notificationDestination('/account/prepaid?card=gift_1')).toBeNull();
+});

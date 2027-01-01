@@ -558,7 +558,7 @@
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head:has(.prepaid-wallet-balance)::before { content:""; grid-column:1/-1; grid-row:2; align-self:stretch; background:var(--commerce-canvas); border:1px solid var(--commerce-line); border-radius:var(--commerce-panel-radius); min-inline-size:0; pointer-events:none; }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head .prepaid-wallet-balance { grid-column:1; grid-row:2; position:relative; z-index:1; background:none; border:0; padding:1.05rem 1.2rem; }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-balance span { color:var(--commerce-muted); font-weight:650; font-size:var(--commerce-body-size); }
-#prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-balance strong { color:var(--commerce-action-hover); font-size:clamp(24px,3vw,28px); line-height:1.15; letter-spacing:-.035em; }
+#prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-balance strong { color:var(--commerce-action-hover); font-size:clamp(24px,3vw,28px); line-height:1.15; letter-spacing:-.035em; min-inline-size:0; overflow-wrap:anywhere; }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-refresh { position:relative; z-index:1; grid-column:2; grid-row:2; display:inline-flex; align-items:center; justify-content:center; gap:.35rem; margin-inline-end:1rem; min-block-size:44px; padding:.3rem .55rem; color:var(--commerce-action-hover); }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head:not(:has(.prepaid-wallet-balance)) > .prepaid-wallet-refresh { grid-row:2; }
 #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head:not(:has(.prepaid-wallet-balance)) > div:first-child { grid-column:1; }
@@ -630,8 +630,8 @@
   #prepaid-view[data-prepaid-design="v1"] .prepaid-claim-form { inline-size:100%; align-self:stretch; }
 
   #prepaid-view[data-prepaid-design="v1"] .prepaid-gift-value { min-block-size:7rem; padding:.85rem 1rem; }
-  #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head .prepaid-wallet-balance { padding:.9rem .75rem; }
-  #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-refresh { margin-inline-end:.45rem; padding-inline:.35rem; font-size:var(--commerce-body-size); }
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-head .prepaid-wallet-balance { grid-column:1/-1; padding:.9rem .75rem; padding-inline-end:calc(var(--commerce-touch) + 1.25rem); }
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-wallet-refresh { margin-inline-end:.45rem; padding-inline:0; inline-size:var(--commerce-touch); min-inline-size:var(--commerce-touch); font-size:var(--commerce-body-size); }
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-wallet-grid { grid-template-columns:minmax(0,1fr); gap:1.15rem; }
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-wallet-column + .prepaid-v1-wallet-column { padding-inline-start:0; padding-block-start:1.1rem; }
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-wallet-column .prepaid-records summary { grid-template-columns:48px minmax(0,1fr) auto 14px; gap:.45rem; min-block-size:52px; }

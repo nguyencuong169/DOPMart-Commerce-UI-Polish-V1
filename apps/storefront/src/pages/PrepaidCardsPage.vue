@@ -25,7 +25,7 @@ import {
   type PrepaidCard, type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
 } from "../utils/prepaidCards";
 import { prepaidPageDestination } from '../utils/notificationDestination';
-import { giftInput, giftStates } from '../../../prepaid-commerce';
+import { giftInput, giftStates, readPrepaidWallet, readPrepaidHistory, samePrepaidCard, prepaidCardFilter, type PrepaidCardFilter } from '../../../prepaid-commerce';
 
 const V1GiftEmptyHairline = __STOREFRONT_DESIGN__ === 'v1' ? defineAsyncComponent(() => import('../components/prepaid/V1GiftEmptyHairline.vue')) : undefined;
 const prepaidBreadcrumbParents = [{ label: 'Ưu đãi', to: '/deals' }];
@@ -45,7 +45,7 @@ const reserveCopyCodeLabels = ['Đang sao chép…', 'Đã sao chép', 'Sao ché
 
 const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref(''),manageNotice=ref('')
 async function manage(row:PrepaidPurchase){
-  if(managing.value || networkLocked.value || (v1 && (walletError.value || loadingWallet.value)))return
+  if(managing.value || networkLocked.value || (v1 && (walletError.value || loadingWallet.value || pendingExpired(row,Date.now()))))return
   manageError.value=''
   manageNotice.value=''
   if(confirming.value!==row.id){confirming.value=row.id;return}
@@ -148,6 +148,23 @@ const walletEntriesByCard = computed(() => {
   return byCard;
 });
 const loadingPlans = ref(false), loadingWallet = ref(false);
+const walletClock=ref(Date.now());
+let walletExpiryTimer:ReturnType<typeof setTimeout>|undefined;
+const walletStale=computed(()=>v1 && (!!walletError.value || networkLocked.value));
+function pendingExpired(row:PrepaidPurchase, now=walletClock.value){
+  return v1 && row.status==='PENDING' && !!row.expiresAt && Date.parse(row.expiresAt)<=now;
+}
+function scheduleWalletExpiry(){
+  clearTimeout(walletExpiryTimer);
+  walletClock.value=Date.now();
+  if(!v1 || !alive)return;
+  const deadline=Math.min(...(wallet.value?.purchases??[]).filter(row=>row.status==='PENDING'&&row.expiresAt).map(row=>Date.parse(row.expiresAt!)).filter(t=>t>walletClock.value));
+  if(Number.isFinite(deadline))walletExpiryTimer=setTimeout(()=>{
+    scheduleWalletExpiry();
+    if(!managing.value&&confirmingRequest.value&&pendingExpired(confirmingRequest.value))confirming.value='';
+    requestLiveRefresh();
+  },Math.min(2147483647,Math.max(1,deadline-walletClock.value)));
+}
 const walletReadOrigin=ref<'retry'|'refresh'|null>(null);
 async function readWalletAction(origin:'retry'|'refresh'){
   if(loadingWallet.value||networkLocked.value)return;
@@ -264,14 +281,17 @@ let claimNoticeSnapshot: string|undefined;
 const hasGiftLink = ref(false);
 const claimHeading = ref<HTMLElement>();
 const showUsed = ref(false), visibleGift = ref("");
+const cardFilter=ref<PrepaidCardFilter>('active');
+const walletFilters=[{id:'active',label:'Khả dụng'},{id:'suspended',label:'Tạm khóa'},{id:'closed',label:'Kết thúc'}] as const;
 const historyReadAction=reactive<Record<string,"retry"|"more"|undefined>>(Object.create(null));
 async function readHistoryAction(id:string,origin:"retry"|"more"){
-  if(history[id]?.busy)return;
+  if(history[id]?.busy||walletStale.value)return;
   historyReadAction[id]=origin;
   try{await loadHistory(id);}finally{delete historyReadAction[id];}
 }
-const history = reactive<Record<string, { entries: PrepaidEntry[]; page: number; entryCount: number; busy: boolean; error: boolean }>>(Object.create(null));
-const filterCards = computed(() => (wallet.value?.cards ?? []).filter(card => (card.balance === 0) === showUsed.value));
+type HistoryState={ entries: PrepaidEntry[]; page: number; entryCount: number; busy: boolean; error: boolean; invalidated?:boolean; snapshot?:string };
+const history = reactive<Record<string, HistoryState>>(Object.create(null));
+const filterCards = computed(() => (wallet.value?.cards ?? []).filter(card => v1?prepaidCardFilter(card)===cardFilter.value:(card.balance === 0) === showUsed.value));
 const balance = computed(() => (wallet.value?.cards ?? []).reduce((sum, card) => sum + (card.status === "ACTIVE" ? card.balance : 0), 0));
 const dateText = formatViDateTime;
 const entryName: Record<PrepaidEntry["kind"], string> = { REVERSAL:"Đảo phát hành", ISSUE: "Kích hoạt thẻ", DEBIT: "Thanh toán", REFUND: "Hoàn số dư" };
@@ -407,12 +427,14 @@ async function loadWallet(onFailureCleared = false) {
   if (!v1) walletError.value = "";
   loadingWallet.value = true;
   try {
-    const fresh = await customer.request<PrepaidWallet>("/commerce/prepaid");
+    const response = await customer.request<PrepaidWallet>("/commerce/prepaid");
+    const fresh = v1 ? readPrepaidWallet(response) : response;
     if (alive && requestEpoch === epoch && (!v1 || sameSession(revision))) {
       const before = wallet.value;
       walletError.value = "";
       wallet.value = fresh;
       walletSession = revision;
+      scheduleWalletExpiry();
       if(v1&&claimNotice.value){
         const fingerprint=JSON.stringify(fresh.cards.map(card=>[card.id,card.balance,card.status]).sort());
         if(claimNoticeSnapshot!==undefined&&claimNoticeSnapshot!==fingerprint){
@@ -433,7 +455,7 @@ async function loadWallet(onFailureCleared = false) {
       for (const id of Object.keys(history)) {
         const oldCard = before?.cards.find(card => card.id === id), card = fresh.cards.find(card => card.id === id);
         const newest = (data: PrepaidWallet | null) => data?.entries.find(entry => entry.cardId === id)?.id;
-        if (!card || !oldCard || card.balance !== oldCard.balance || card.status !== oldCard.status || newest(before) !== newest(fresh)) {
+        if (!card || !oldCard || (v1 ? !samePrepaidCard(oldCard,card) : card.balance !== oldCard.balance || card.status !== oldCard.status) || newest(before) !== newest(fresh)) {
           delete history[id];
           if (card && openHistoryIds.has(id)) void loadHistory(id);
         }
@@ -488,6 +510,7 @@ async function focusTarget() {
     const card = wallet.value.cards.find(row => row.id === id);
     if (!card) { targetError.value = 'Không tìm thấy thẻ trong tài khoản của bạn.'; return; }
     showUsed.value = card.balance === 0;
+    if(v1)cardFilter.value=prepaidCardFilter(card);
     if (v1) task.value = "wallet";
   } else {
     if (!wallet.value.purchases.some(row => row.id === id)) {
@@ -495,7 +518,7 @@ async function focusTarget() {
     }
     recentPurchaseId.value = id;
     newPurchase.value = false;
-    if (v1) task.value = "buy";
+    if (v1) task.value = route.name==='prepaid-wallet'?'wallet':'buy';
   }
   await nextTick();
   const el = document.getElementById('prepaid-' + kind + '-' + id);
@@ -511,7 +534,7 @@ async function focusTarget() {
 function followTarget() {
   targetPending = !!target.value;
   targetError.value = '';
-  if (v1 && target.value) task.value = target.value.kind === 'card' ? 'wallet' : 'buy';
+  if (v1 && target.value) task.value = target.value.kind === 'card' || route.name==='prepaid-wallet' ? 'wallet' : 'buy';
   if (connected.value) requestLiveRefresh();
 }
 watch(() => route.fullPath, followTarget, { immediate: true });
@@ -540,6 +563,7 @@ watch(connected, value => {
     claimValidation.reset();
     loadingWallet.value = false;
     wallet.value = null;
+    clearTimeout(walletExpiryTimer);cardFilter.value='active';
     for (const id of Object.keys(history)) delete history[id];
     walletError.value = "";
     visibleGift.value = "";
@@ -580,11 +604,15 @@ watch([online, reconnecting, reconnectRead, purchaseBusy, claimBusy, managing, l
       hasGiftLink.value && claimCode.value ? readGiftValue(claimCode.value) : Promise.resolve(),
     ]);
   } finally {
-    if (alive && online.value && networkEpoch === revision) reconnecting.value = false;
+    if (alive && online.value && networkEpoch === revision) {
+      reconnecting.value = false;
+      if(!walletError.value)for(const id of openHistoryIds)if(!history[id]?.page)void loadHistory(id);
+    }
     reconnectRead.value = false;
   }
 }, { flush: 'post' });
 function resumePrepaid() {
+  scheduleWalletExpiry();
   requestLiveRefresh();
   void refreshGiftConcept();
 }
@@ -628,7 +656,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(giftFocusFrame);
   clearTimeout(requestCopyTimer);
   mobileQuery.removeEventListener("change", closeDesktopAmount);
-  alive = false; clearTimeout(claimNoticeTimer); ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
+  alive = false; clearTimeout(walletExpiryTimer); clearTimeout(claimNoticeTimer); ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
   stopEvents?.(); clearTimeout(refreshTimer);
   window.removeEventListener('dop:prepaid-notification-open', followTarget);
 });
@@ -745,23 +773,52 @@ function historyRows(id: string) {
   return history[id]?.page ? history[id].entries : walletEntriesByCard.value.get(id) ?? [];
 }
 async function loadHistory(id: string) {
-  if (!connected.value || !wallet.value?.cards.some(card => card.id === id)) return;
+  if (!connected.value || (v1 && walletStale.value) || !wallet.value?.cards.some(card => card.id === id)) return;
   history[id] ??= { entries: [], page: 0, entryCount: 0, busy: false, error: false };
   const state = history[id];
-  if (state.busy || state.page > 0 && state.entries.length >= state.entryCount) return;
+  if (state.busy || state.page > 0 && state.entries.length >= state.entryCount && !state.invalidated) return;
+  const revision=customer.sessionRevision(), connectivityRevision=networkEpoch, startingCard=wallet.value.cards.find(card=>card.id===id)!;
+  if(v1 && state.invalidated){
+    // A changed snapshot cannot extend a prior offset. Explicit retry begins
+    // with an authoritative wallet read, then loads the new first page.
+    state.busy=true;
+    let fresh:PrepaidWallet|null=null;
+    try{fresh=await loadWallet();}finally{state.busy=false;}
+    if(!fresh||!sameSession(revision)||walletStale.value||history[id]!==state)return;
+    delete history[id];
+    await loadHistory(id);
+    return;
+  }
+  const page=state.page+1;
+  const snapshot=v1 ? state.snapshot ?? startingCard.ledgerVersion : undefined;
   state.busy = true;
   state.error = false;
   try {
-    const response = await customer.request<{ entries: PrepaidEntry[]; pagination: { page: number; entryCount: number } }>(
-      "/commerce/prepaid/cards/" + encodeURIComponent(id) + "?page=" + (state.page + 1),
-    );
-    if (!alive || !connected.value || history[id] !== state) return;
+    const url="/commerce/prepaid/cards/" + encodeURIComponent(id) + "?page=" + page + (snapshot?"&snapshot="+encodeURIComponent(snapshot):"");
+    const raw = await customer.request<unknown>(url);
+    if (!alive || !connected.value || history[id] !== state || (v1 && !sameSession(revision))) return;
+    if(v1 && (connectivityRevision!==networkEpoch || walletStale.value)){state.error=true;return;}
+    const response = v1 ? readPrepaidHistory(raw,id,page) : raw as {entries:PrepaidEntry[];pagination:{page:number;entryCount:number}};
     const priorIds = new Set(state.entries.map(entry => entry.id));
+    if(v1 && 'card' in response){
+      const verified=response as ReturnType<typeof readPrepaidHistory>;
+      const current=wallet.value?.cards.find(card=>card.id===id);
+      if(!current || !samePrepaidCard(current,verified.card) ||
+        (state.page>0 && (state.entryCount!==verified.pagination.entryCount || state.snapshot!==verified.pagination.snapshot || verified.entries.some(e=>priorIds.has(e.id))))){
+        state.invalidated=true;state.error=true;
+        requestLiveRefresh();
+        return;
+      }
+      state.snapshot=verified.pagination.snapshot;
+    }
     state.entries.push(...response.entries.filter(entry => !priorIds.has(entry.id)));
     state.page = response.pagination.page;
     state.entryCount = response.pagination.entryCount;
-  } catch {
-    if (alive && connected.value && history[id] === state) state.error = true;
+  } catch(error) {
+    if (alive && connected.value && history[id] === state && (!v1||sameSession(revision))) {
+      state.error = true;
+      if(v1 && (error as {status?:number})?.status===409){state.invalidated=true;requestLiveRefresh();}
+    }
   } finally {
     state.busy = false;
   }
@@ -774,6 +831,7 @@ function inspectHistory(id: string, event: Event) {
 }
 function purchaseStatus(purchase: PrepaidPurchase) {
   if (giftStates[purchase.status]) return giftStates[purchase.status];
+  if (pendingExpired(purchase)) return "Đã qua hạn · chờ đối chiếu";
   if (purchase.status === "PENDING") return "Chờ xác nhận thanh toán";
   if (purchase.mode === "self") return "Thẻ đã vào tài khoản của bạn";
   return purchase.claimed ? "Người nhận đã lưu thẻ" : "Đã xác nhận · Chờ nhận thẻ";
@@ -892,7 +950,7 @@ async function copyRequest(id: string, event: MouseEvent) {
   copyBusyId.value=id;
   try{
     const copied = await copyText(id, event.currentTarget as HTMLElement | null);
-    if(v1 && (!sameSession(session) || !wallet.value?.purchases.some(row=>row.id===id && row.status==='PENDING')))return;
+    if(v1 && (!sameSession(session) || !wallet.value?.purchases.some(row=>row.id===id && row.status==='PENDING' && !pendingExpired(row,Date.now())) || walletStale.value))return;
     if (copied) {
       copyNotice.value = 'Đã sao chép mã yêu cầu.';
       copySuccessId.value=id;
@@ -911,7 +969,7 @@ function beginNewPurchase() {
   void nextTick(() => document.getElementById('prepaid-plans-title')?.focus());
 }
 function revealGift(id: string) {
-  if (networkLocked.value) return;
+  if (networkLocked.value || (v1 && (walletError.value || loadingWallet.value))) return;
   if (visibleGift.value === id) { visibleGift.value = ''; return; }
   const purchase = wallet.value?.purchases.find(row => row.id === id);
   if (!purchase?.claimCode || purchase.claimed || purchase.status !== 'CONFIRMED') return;
@@ -994,22 +1052,22 @@ function shareLink(code: string) {
               <p class="prepaid-request-code"><span>Mã yêu cầu</span> <b>#{{ shortReference(displayedRequest.id) }}</b></p>
               <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="copy" aria-label="Sao chép mã yêu cầu"
                 :label="copyBusyId===displayedRequest.id?'Đang sao chép…':copySuccessId===displayedRequest.id?'Đã sao chép':'Sao chép mã yêu cầu'"
-                :reserve-labels="reserveCopyRequestLabels" :phase="copyBusyId===displayedRequest.id?'pending':copySuccessId===displayedRequest.id?'success':'idle'" :disabled="!!copyBusyId" @click="copyRequest(displayedRequest.id,$event)"/>
+                :reserve-labels="reserveCopyRequestLabels" :phase="copyBusyId===displayedRequest.id?'pending':copySuccessId===displayedRequest.id?'success':'idle'" :disabled="walletStale||loadingWallet||!!copyBusyId||pendingExpired(displayedRequest)" @click="copyRequest(displayedRequest.id,$event)"/>
               <button v-else type="button" class="purchase-btn purchase-btn-primary" @click="copyRequest(displayedRequest.id, $event)">Sao chép mã yêu cầu</button>
-              <p v-if="copyNotice && copiedRequestId === displayedRequest.id" role="status">{{ copyNotice }}</p>
-              <code v-if="copyFailed && copiedRequestId === displayedRequest.id" class="prepaid-request-code">{{ displayedRequest.id }}</code>
+              <p v-if="copyNotice && copiedRequestId === displayedRequest.id && (!v1 || (!walletStale && !pendingExpired(displayedRequest)))" role="status">{{ copyNotice }}</p>
+              <code v-if="copyFailed && copiedRequestId === displayedRequest.id && (!v1 || (!walletStale && !pendingExpired(displayedRequest)))" class="prepaid-request-code">{{ displayedRequest.id }}</code>
               <small v-if="displayedRequest.expiresAt">Hạn thanh toán: {{ dateText(displayedRequest.expiresAt) }}</small>
-              <small>Xuất trình mã đầy đủ tại quầy để đối soát. Không dùng mã này để nhận quà. Chỉ cấp thẻ khi đã nhận tiền.</small>
+              <small>{{ pendingExpired(displayedRequest) ? 'Đã qua hạn. Không thanh toán cho đến khi ví được đối chiếu.' : 'Xuất trình mã đầy đủ tại quầy để đối soát. Không dùng mã này để nhận quà. Chỉ cấp thẻ khi đã nhận tiền.' }}</small>
             </template>
             <template v-else-if="displayedRequest.claimCode && !displayedRequest.claimed">
               <p>{{ formatMoney(displayedRequest.faceValue) }} · Thẻ đã sẵn sàng gửi tặng.</p>
-              <button type="button" class="purchase-btn purchase-btn-primary"  :aria-expanded="visibleGift === displayedRequest.id" :aria-controls="'prepaid-gift-'+displayedRequest.id" @click="revealGift(displayedRequest.id)">{{ visibleGift === displayedRequest.id ? 'Ẩn thông tin nhận quà' : 'Gửi quà' }}</button>
-              <GiftShareFields v-if="visibleGift === displayedRequest.id" :id="'prepaid-gift-'+displayedRequest.id" :code="displayedRequest.claimCode" :link="shareLink(displayedRequest.claimCode)" :expires-at="displayedRequest.linkExpiresAt" :busy="managing || networkLocked || (v1 && loadingWallet)" />
+              <button type="button" class="purchase-btn purchase-btn-primary" :disabled="v1 && (walletStale || loadingWallet)" :aria-expanded="visibleGift === displayedRequest.id" :aria-controls="'prepaid-gift-'+displayedRequest.id" @click="revealGift(displayedRequest.id)">{{ visibleGift === displayedRequest.id ? 'Ẩn thông tin nhận quà' : 'Gửi quà' }}</button>
+              <GiftShareFields v-if="visibleGift === displayedRequest.id && (!v1 || !walletStale)" :id="'prepaid-gift-'+displayedRequest.id" :code="displayedRequest.claimCode" :link="shareLink(displayedRequest.claimCode)" :expires-at="displayedRequest.linkExpiresAt" :busy="managing || networkLocked || (v1 && loadingWallet)" />
             </template>
             <div v-if="displayedRequest.status === 'PENDING' || displayedRequest.claimCode" class="prepaid-request-meta">
               <small v-if="displayedRequest.designated">Chỉ người nhận chỉ định mới nhận được.</small>
               <small v-if="displayedRequest.linkExpiresAt">Hạn mã và liên kết: {{ dateText(displayedRequest.linkExpiresAt) }}</small>
-              <button type="button" class="purchase-text-link" :disabled="managing || networkLocked || (v1 && (loadingWallet || !!walletError))" @click="manage(displayedRequest)">{{ !v1 && confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
+              <button type="button" class="purchase-text-link" :disabled="managing || networkLocked || (v1 && (loadingWallet || !!walletError || pendingExpired(displayedRequest)))" @click="manage(displayedRequest)">{{ !v1 && confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
               <button type="button" v-if="!v1 && confirming === displayedRequest.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="!v1 && confirming === displayedRequest.id && manageError" role="alert">{{ manageError }}</p>
             </div>
@@ -1204,8 +1262,8 @@ function shareLink(code: string) {
         <header class="prepaid-wallet-head">
           <div><p class="prepaid-kicker">VÍ VOUCHER / THẺ TRẢ TRƯỚC</p><DopTaskHeading v-if="v1" id="prepaid-wallet-title" :icon="Wallet" title="Thẻ của tôi" /><h2 v-else id="prepaid-wallet-title">Thẻ của tôi</h2></div>
           <RouterLink v-if="v1" to="/prepaid" class="purchase-btn purchase-btn-outline prepaid-v1-wallet-buy">Mua thẻ <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
-          <div v-if="wallet" class="prepaid-wallet-balance"><span>{{ v1 && walletError ? "Số dư lần tải gần nhất" : "Số dư khả dụng" }}</span><strong>{{ formatMoney(balance) }}</strong></div>
-          <DopAsyncButton v-if="connected&&v1" class="purchase-text-link prepaid-wallet-refresh" variant="ghost" icon="refresh"
+          <div v-if="wallet" class="prepaid-wallet-balance"><span>{{ walletStale ? "Số dư lần tải gần nhất" : "Số dư khả dụng" }}</span><strong>{{ formatMoney(balance) }}</strong></div>
+          <DopAsyncButton v-if="connected&&v1" class="purchase-text-link prepaid-wallet-refresh" variant="ghost" icon="refresh" mobile-icon-only aria-label="Làm mới"
              :label="walletReadOrigin==='refresh'?'Đang làm mới…':'Làm mới'" :reserve-labels="reserveRefreshLabels" :phase="walletReadOrigin==='refresh'?'checking':'idle'" :disabled="loadingWallet||purchaseBusy||claimBusy||managing||networkLocked" @click="readWalletAction('refresh')"/>
           <button v-else-if="connected" type="button" class="purchase-text-link prepaid-wallet-refresh" :disabled="loadingWallet || purchaseBusy || claimBusy" @click="loadWallet(false)">Làm mới</button>
         </header>
@@ -1230,16 +1288,17 @@ function shareLink(code: string) {
           <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : contentsStyle">
           <DopTaskHeading v-if="v1" level="h3" :icon="WalletCards" title="Thẻ đang sở hữu" />
           <div class="prepaid-filters" role="group" aria-label="Lọc thẻ">
-            <button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
-            <button type="button" :aria-pressed="showUsed" @click="showUsed = true">Đã dùng hết</button>
+            <template v-if="v1"><button v-for="filter in walletFilters" :key="filter.id" type="button" :aria-pressed="cardFilter===filter.id" @click="cardFilter=filter.id">{{filter.label}}</button></template>
+            <template v-else><button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
+            <button type="button" :aria-pressed="showUsed" @click="showUsed = true">Đã dùng hết</button></template>
           </div>
           <component
             v-if="v1 && !filterCards.length && V1GiftEmptyHairline"
             :is="V1GiftEmptyHairline"
             variant="cards"
-            :title="showUsed ? 'Chưa có thẻ đã dùng hết' : 'Chưa có thẻ quà tặng đang dùng'"
-            :description="showUsed ? 'Các thẻ sau khi dùng hết số dư sẽ hiển thị tại đây để bạn tiện tra cứu.' : 'Chọn một mệnh giá DOP Gift để dùng dần tại quầy hoặc gửi tặng đồng nghiệp.'"
-            :action-label="showUsed ? undefined : 'Chọn mệnh giá DOP Gift'"
+            :title="cardFilter==='suspended'?'Chưa có thẻ tạm khóa':cardFilter==='closed'?'Chưa có thẻ đã kết thúc':'Chưa có thẻ quà tặng đang dùng'"
+            :description="cardFilter==='suspended'?'Thẻ tạm khóa không thể dùng để thanh toán.':cardFilter==='closed'?'Thẻ đã dùng hết hoặc đảo phát hành sẽ hiển thị tại đây.':'Chọn một mệnh giá DOP Gift để dùng dần tại quầy hoặc gửi tặng đồng nghiệp.'"
+            :action-label="cardFilter==='active' ? 'Chọn mệnh giá DOP Gift' : undefined"
             @action="setTask('buy')"
           />
           <p v-else-if="!filterCards.length" class="prepaid-muted">{{ showUsed ? "Chưa có thẻ đã dùng hết." : "Bạn chưa có thẻ đang dùng." }}</p>
@@ -1261,12 +1320,12 @@ function shareLink(code: string) {
                 </ul>
                 <template v-if="v1">
                   <p v-if="history[card.id]?.busy&&!history[card.id].page&&!historyReadAction[card.id]" role="status">Đang tải lịch sử thẻ…</p>
-                  <p v-if="history[card.id]?.error||historyReadAction[card.id]==='retry'" class="prepaid-error" :role="history[card.id]?.error?'alert':'status'">{{history[card.id]?.error?'Chưa tải đủ lịch sử.':''}}
-                    <DopAsyncButton class="purchase-text-link" variant="ghost" :label="historyReadAction[card.id]==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="historyReadAction[card.id]==='retry'?'checking':'retry'" icon="refresh" @click="readHistoryAction(card.id,'retry')"/>
+                  <p v-if="history[card.id]?.error||historyReadAction[card.id]==='retry'" class="prepaid-error" :role="history[card.id]?.error?'alert':'status'">{{history[card.id]?.error?(history[card.id].invalidated?'Lịch sử vừa thay đổi. Kiểm tra lại ví.':'Chưa tải đủ lịch sử.'):''}}
+                    <DopAsyncButton class="purchase-text-link" variant="ghost" :label="historyReadAction[card.id]==='retry'?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="historyReadAction[card.id]==='retry'?'checking':'retry'" icon="refresh" :disabled="walletStale" @click="readHistoryAction(card.id,'retry')"/>
                   </p>
                   <DopAsyncButton v-else-if="history[card.id]?.page&&history[card.id].entries.length<history[card.id].entryCount"
                     class="purchase-text-link" variant="ghost" icon="none" :label="history[card.id].busy?'Đang tải…':'Xem giao dịch cũ hơn'"
-                    :reserve-labels="reserveHistoryMoreLabels" :phase="history[card.id].busy?'checking':'idle'" @click="readHistoryAction(card.id,'more')"/>
+                    :reserve-labels="reserveHistoryMoreLabels" :phase="history[card.id].busy?'checking':'idle'" :disabled="walletStale" @click="readHistoryAction(card.id,'more')"/>
                 </template>
                 <template v-else>
                   <p v-if="history[card.id]?.busy" role="status">Đang tải lịch sử thẻ…</p>
@@ -1290,22 +1349,22 @@ function shareLink(code: string) {
               <p class="prepaid-muted prepaid-request-code">Mã yêu cầu <code :title="purchase.id">#{{ shortReference(purchase.id) }}</code></p>
               <DopAsyncButton v-if="purchase.status==='PENDING'&&v1" class="purchase-text-link" variant="ghost" icon="copy" :aria-label="'Sao chép mã ' + purchase.id"
                 :label="copyBusyId===purchase.id?'Đang sao chép…':copySuccessId===purchase.id?'Đã sao chép':'Sao chép mã'"
-                :reserve-labels="reserveCopyCodeLabels" :phase="copyBusyId===purchase.id?'pending':copySuccessId===purchase.id?'success':'idle'" :disabled="!!walletError||!!copyBusyId" @click="copyRequest(purchase.id,$event)"/>
+                :reserve-labels="reserveCopyCodeLabels" :phase="copyBusyId===purchase.id?'pending':copySuccessId===purchase.id?'success':'idle'" :disabled="walletStale||loadingWallet||!!copyBusyId||pendingExpired(purchase)" @click="copyRequest(purchase.id,$event)"/>
               <button v-else-if="purchase.status === 'PENDING'" type="button" class="purchase-text-link" :aria-label="'Sao chép mã ' + purchase.id" @click="copyRequest(purchase.id, $event)">Sao chép mã</button>
-              <p v-if="copyNotice && copiedRequestId === purchase.id && purchase.status === 'PENDING'" class="prepaid-muted" role="status">{{ copyNotice }}</p>
-              <code v-if="copyFailed && copiedRequestId === purchase.id" class="prepaid-request-code">{{ purchase.id }}</code>
-              <p v-if="purchase.status === 'PENDING'" class="prepaid-muted">{{ v1 ? "Đưa mã tại quầy. Chỉ phát hành khi đã xác nhận nhận tiền." : "Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền." }}</p>
+              <p v-if="copyNotice && copiedRequestId === purchase.id && purchase.status === 'PENDING' && (!v1 || (!walletStale && !pendingExpired(purchase)))" class="prepaid-muted" role="status">{{ copyNotice }}</p>
+              <code v-if="copyFailed && copiedRequestId === purchase.id && (!v1 || (!walletStale && !pendingExpired(purchase)))" class="prepaid-request-code">{{ purchase.id }}</code>
+              <p v-if="purchase.status === 'PENDING'" class="prepaid-muted">{{ pendingExpired(purchase) ? "Đã qua hạn. Không thanh toán cho đến khi ví được đối chiếu." : v1 ? "Đưa mã tại quầy. Chỉ phát hành khi đã xác nhận nhận tiền." : "Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền." }}</p>
 <div v-if="purchase.status==='PENDING'||purchase.claimCode" class="prepaid-request-meta">
               <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ dateText(purchase.linkExpiresAt) }}. Hết hạn? Chọn Đổi liên kết.</small>
               <small v-if="purchase.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
               <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ dateText(purchase.expiresAt) }}</small>
-              <button type="button" class="purchase-text-link" :disabled="managing || networkLocked || (v1 && (loadingWallet || !!walletError))" @click="manage(purchase)">{{ !v1 && confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
+              <button type="button" class="purchase-text-link" :disabled="managing || networkLocked || (v1 && (loadingWallet || !!walletError || pendingExpired(purchase)))" @click="manage(purchase)">{{ !v1 && confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
               <button type="button" v-if="!v1 && confirming===purchase.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="!v1 && confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
             </div>
               <template v-if="purchase.status === 'CONFIRMED' && purchase.mode === 'gift' && !purchase.claimed && purchase.claimCode">
-                <button class="purchase-btn purchase-btn-outline" type="button" :disabled="v1 && (!!walletError || networkLocked)" :aria-expanded="visibleGift === purchase.id" :aria-controls="'prepaid-gift-'+purchase.id" @click="revealGift(purchase.id)">{{ visibleGift === purchase.id ? "Ẩn thông tin nhận quà" : "Gửi quà" }}</button>
-                <GiftShareFields v-if="visibleGift === purchase.id && (!v1 || !walletError)" :id="'prepaid-gift-'+purchase.id" :code="purchase.claimCode" :link="shareLink(purchase.claimCode)" :expires-at="purchase.linkExpiresAt" :busy="managing || networkLocked || (v1 && loadingWallet)" />
+                <button class="purchase-btn purchase-btn-outline" type="button" :disabled="v1 && (walletStale || loadingWallet)" :aria-expanded="visibleGift === purchase.id" :aria-controls="'prepaid-gift-'+purchase.id" @click="revealGift(purchase.id)">{{ visibleGift === purchase.id ? "Ẩn thông tin nhận quà" : "Gửi quà" }}</button>
+                <GiftShareFields v-if="visibleGift === purchase.id && (!v1 || !walletStale)" :id="'prepaid-gift-'+purchase.id" :code="purchase.claimCode" :link="shareLink(purchase.claimCode)" :expires-at="purchase.linkExpiresAt" :busy="managing || networkLocked || (v1 && loadingWallet)" />
               </template>
             </li>
           </ul>
@@ -1320,7 +1379,7 @@ function shareLink(code: string) {
       :title="confirmingRequest.claimCode ? 'Đổi liên kết nhận quà?' : 'Hủy yêu cầu mua thẻ?'"
       :message="confirmingRequest.claimCode ? 'Mã và liên kết cũ sẽ mất hiệu lực. Bạn cần gửi mã hoặc liên kết mới cho người nhận.' : 'Yêu cầu đang chờ thanh toán sẽ bị hủy. Bạn có thể tạo yêu cầu mua thẻ mới nếu muốn.'"
       :confirm-label="confirmingRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu'"
-      :busy="managing" :can-confirm="!networkLocked && !loadingWallet && !walletError" :error="manageError || walletError || (networkLocked ? networkMessage : '')"
+      :busy="managing" :can-confirm="!networkLocked && !loadingWallet && !walletError && !pendingExpired(confirmingRequest)" :error="manageError || walletError || (networkLocked ? networkMessage : '')"
       @confirm="manage(confirmingRequest)" @cancel="confirming=''" />
   </main>
 </template>

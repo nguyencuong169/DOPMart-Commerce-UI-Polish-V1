@@ -244,9 +244,10 @@ try {
   await expect(q.locator('.purchase-rail-amount strong')).toHaveText('0đ');
   const delivered=await response(q,'/api/commerce/checkout','POST',()=>q.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).click());
   assert.equal(delivered.prepaidAmount,12000);assert.equal(delivered.amountDue,0);
-  await staff.goto(admin+'/orders?order='+delivered.id);
+  await staff.bringToFront();await staff.goto(admin+'/orders?order='+delivered.id);
   for(const label of ['Xác nhận đơn','Chuyển sang đang giao','Xác nhận đã giao']){
     const action=panel.getByRole('button',{name:label,exact:true});
+    await expect(action).toBeEnabled();
     let commit=action;
     if(label!=='Xác nhận đơn'){
       await action.click();const review=staff.getByRole('dialog').filter({has:staff.locator('.order-confirm-summary')});
@@ -349,7 +350,7 @@ try {
   await peer.bringToFront();
   await expect(peer.locator('.prepaid-wallet-balance strong')).toHaveText('0đ');
   await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveCount(0);
-  await peer.getByRole('button',{name:'Đã dùng hết',exact:true}).click();
+  await peer.getByRole('button',{name:'Kết thúc',exact:true}).click();
   await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveAttribute('data-status','USED');
   assert.equal((await cardRow(purchase.id)).balance,0);
   const walletHistory=await get(q,'/commerce/prepaid/cards/'+issued.id);
@@ -384,7 +385,7 @@ try {
   assert.deepEqual(finalEntries.filter(l=>l.kind==='REFUND'&&l.orderId===mixed.id),[{kind:'REFUND',amount:276000,orderId:mixed.id}]);
   assert.deepEqual(finalEntries.filter(l=>l.kind==='REFUND'&&l.orderId===competingOrder.id),[{kind:'REFUND',amount:12000,orderId:competingOrder.id}]);
   await peer.bringToFront();await expect(peer.locator('.prepaid-wallet-balance strong')).toHaveText('288.000đ');
-  await peer.getByRole('button',{name:'Đang dùng',exact:true}).click();
+  await peer.getByRole('button',{name:'Khả dụng',exact:true}).click();
   await expect(peer.locator('#prepaid-card-'+issued.id)).toHaveAttribute('data-status','ACTIVE');
   const finalFinance=await get(staff,reportPath,true);
   assert.equal(finalFinance.summary.completedOrderRevenue,financeAfter.summary.completedOrderRevenue);

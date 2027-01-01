@@ -140,8 +140,8 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         let json: unknown = [];
         if(path==='/api/commerce/profile')json={id:'fixture-customer',name:'QA',email:'qa@example.test'};
         if(path==='/api/commerce/prepaid/plans')json=plans;
-        if(path==='/api/commerce/prepaid')json={cards:[{id:'qa-card',purchaseId:'qa-p',name:'Thẻ QA',faceValue:200000,balance:0,status:'USED'}],entries:[],purchases:[]};
-        if(path==='/api/commerce/prepaid/cards/qa-card')json={entries:[],pagination:{page:1,entryCount:0}};
+        if(path==='/api/commerce/prepaid')json={cards:[{id:'qa-card',purchaseId:'qa-p',name:'Thẻ QA',faceValue:200000,balance:0,status:'USED',createdAt:new Date().toISOString()}],entries:[],purchases:[]};
+        if(path==='/api/commerce/prepaid/cards/qa-card')json={card:{id:'qa-card',purchaseId:'qa-p',name:'Thẻ QA',faceValue:200000,balance:0,status:'USED',createdAt:new Date().toISOString()},entries:[],pagination:{page:1,entryCount:0}};
         if(path==='/api/commerce/notifications')json={items,unreadCount:2};
         if(path.endsWith('/read'))json={ok:true};
         await route.fulfill({headers:fixtureHeaders,json});
@@ -185,7 +185,8 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       let requestCount = 0;
       let rotateCount = 0;
       let pending = true;
-      let currentCode=giftCode;
+      const requestCode='request-310.'+'X'.repeat(43);
+      let currentCode=requestCode;
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
@@ -195,13 +196,13 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
           const form = route.request().postDataJSON();
           expect(form).toMatchObject({ recipientEmail:'recipient@example.test', planId: 'plan-300', mode: 'gift', key: expect.any(String) });
           requestCount++;
-          purchase = { id: 'request-310', planId: 'plan-300', name: 'Thẻ 300.000đ', mode: 'gift', status: 'PENDING', faceValue: 300_000, price: 280_000, claimed: false };
+          purchase = { id: 'request-310', planId: 'plan-300', name: 'Thẻ 300.000đ', mode: 'gift', status: 'PENDING', faceValue: 300_000, price: 280_000, claimed: false, createdAt:new Date().toISOString() };
           json = purchase;
         }
         if(path === '/api/commerce/prepaid/purchases/request-310/rotate'){
           rotateCount++;
-          expect(route.request().postDataJSON()).toEqual({code:giftCode});
-          currentCode='newcode.'+'Y'.repeat(43);
+          expect(route.request().postDataJSON()).toEqual({code:requestCode});
+          currentCode='request-310.'+'Y'.repeat(43);
           json={ok:true};
         }
         if (path === '/api/commerce/prepaid') json = { cards: [], entries: [], purchases: purchase ? [pending ? purchase : { ...purchase, status: 'CONFIRMED', claimCode: currentCode }] : [] };
@@ -237,7 +238,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.evaluate(() => (window as typeof window & { qaPrepaidSync?: () => void }).qaPrepaidSync?.());
       await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Gửi quà', exact: true }).click();
-      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/\/prepaid#claim=gift0123\./);
+      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/\/prepaid#claim=request-310\./);
       const rotate=page.getByRole('button',{name:'Đổi liên kết'});await rotate.click();
       if(design==='v1'){
         const confirm=page.getByRole('dialog',{name:'Đổi liên kết nhận quà?'});await expect(confirm).toBeVisible();
@@ -246,7 +247,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await rotate.click();await confirm.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
       }else await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
       await page.getByRole('button',{name:'Gửi quà',exact:true}).click();
-      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/#claim=newcode/);
+      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/#claim=request-310\.Y{43}/);
       expect(requestCount).toBe(1);
       expect(rotateCount).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -277,7 +278,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         let json: unknown = [];
         if (path === '/api/commerce/profile') json = { id:'fixture-customer', name: 'Đồng nghiệp QA', email: 'fixture@example.test' };
         if (path === '/api/commerce/prepaid/plans') json = plans;
-        if (path === '/api/commerce/prepaid') json = { cards: received ? [{ id: 'card-qa', purchaseId: purchase.id, name: purchase.name, faceValue: 200000, balance: 200000, status:'ACTIVE' }] : [], entries: [], purchases: received ? [] : [purchase] };
+        if (path === '/api/commerce/prepaid') json = { cards: received ? [{ id: 'card-qa', purchaseId: purchase.id, name: purchase.name, faceValue: 200000, balance: 200000, status:'ACTIVE',createdAt:purchase.createdAt }] : [], entries: [], purchases: received ? [] : [purchase] };
         if (path === '/api/commerce/prepaid/claim') {
           expect(route.request().postDataJSON()).toEqual({code:giftCode});
           claims++; received = true; json = {id:'card-qa'};
@@ -344,7 +345,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
           json = { id: 'preview-gift-card' };
         }
         if (path === '/api/commerce/prepaid') json = {
-          cards: claims > 0 ? [{ id:'preview-gift-card',name:'Thẻ 300.000đ',status:'ACTIVE',faceValue:300_000,balance:300_000 }] : [],
+          cards: claims > 0 ? [{ id:'preview-gift-card',purchaseId:'gift0123',createdAt:new Date().toISOString(),name:'Thẻ 300.000đ',status:'ACTIVE',faceValue:300_000,balance:300_000 }] : [],
           purchases: [], entries: [],
         };
         await route.fulfill({ headers, json });
@@ -510,7 +511,7 @@ test('V1 prepaid loading, failed and genuinely empty states never imply an avail
 });
 
 test('V1 card deep link opens the exact ledger order and Back restores the same card',async({page})=>{
- const card={id:'qa-ledger-card',name:'Thẻ QA',status:'ACTIVE',faceValue:500000,balance:475000};
+ const card={id:'qa-ledger-card',purchaseId:'qa-ledger-purchase',createdAt:new Date().toISOString(),name:'Thẻ QA',status:'ACTIVE',faceValue:500000,balance:475000};
  const entry={id:'qa-ledger-entry',cardId:card.id,kind:'DEBIT',amount:-25000,balanceAfter:475000,orderId:'qa-ledger-order',createdAt:'2026-12-26T09:00:00Z'};
  const order={id:entry.orderId,createdAt:entry.createdAt,status:'completed',total:25000,subtotal:25000,payment:'cod',prepaidAmount:25000,amountDue:0,items:[{productId:'qa',productNameAtSale:'Món QA',quantity:1,unitPrice:25000}]};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-ledger-token'));
@@ -518,7 +519,7 @@ test('V1 card deep link opens the exact ledger order and Back restores the same 
   const u=new URL(route.request().url());
   if(u.pathname==='/api/commerce/profile')return route.fulfill({json:{id:'qa',name:'QA',email:'qa@example.test'}});
   if(u.pathname==='/api/commerce/prepaid')return route.fulfill({json:{cards:[card],purchases:[],entries:[entry]}});
-  if(u.pathname==='/api/commerce/prepaid/cards/'+card.id)return route.fulfill({json:{entries:[entry],pagination:{page:1,entryCount:1}}});
+  if(u.pathname==='/api/commerce/prepaid/cards/'+card.id)return route.fulfill({json:{card,entries:[entry],pagination:{page:1,entryCount:1}}});
   if(u.pathname==='/api/commerce/orders')return route.fulfill({json:u.searchParams.get('meta')==='1'?{items:[order],total:1,counts:{all:1,completed:1,delivered:1},activeCount:0}:[order]});
   return route.fulfill({json:[]});
  });

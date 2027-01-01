@@ -75,7 +75,7 @@ export default defineConfig({
     { name: 'v1-guest-checkout-artwork', testMatch:'guest-checkout.spec.ts',grep:/pickup and delivery options|two product images breathing room/,grepInvert:/\bv3\b|\bv43\b/ },
     {
       name: 'account-pattern-v1',
-      testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts'],
+      testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts','prepaid-wallet-v1.spec.ts'],
       grep: /v1/i, grepInvert: /v2|v3|v43/i,
     },
     { name: 'v1-account-menu-history', testMatch: 'v1-audit-followup.spec.ts', grep: /V1 account menu navigates all personal tabs/ },

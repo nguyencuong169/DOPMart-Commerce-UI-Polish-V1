@@ -315,7 +315,7 @@ for (const concept of ['break-club','hero-arena']) test('V1 Gift Design System: 
     if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:concept}});
     if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
     if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-design',name:'Nguyệt',email:'qa@example.test'}});
-    if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[{id:'gift-card',name:'Thẻ 300.000đ',faceValue:300000,balance:210000,status:'ACTIVE'}],purchases:[],entries:[]}});
+    if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[{id:'gift-card',purchaseId:'gift-purchase',createdAt:new Date().toISOString(),name:'Thẻ 300.000đ',faceValue:300000,balance:210000,status:'ACTIVE'}],purchases:[],entries:[]}});
     if(path.includes('/prepaid/')&&r.request().method()==='POST')writes++;
     return r.fulfill({json:[]});
   });

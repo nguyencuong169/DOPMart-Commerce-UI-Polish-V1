@@ -330,6 +330,37 @@ try {
   const adminPage2=await ok(admin,adminPrefix+'/cards/'+longCard+'?page=2');
   assert.deepEqual(adminPage2.entries.map(e=>e.balanceAfter),nextPage.entries.map(e=>e.balanceAfter));
   console.log('PASS scoped prepaid SSE, 121-entry balanceAfter history across customer/admin pagination');
+  // W01: a debit/refund pair changes history despite leaving the balance intact.
+  const versionedWallet=await ok(buyer.token,prefix);
+  const beforeVersion=versionedWallet.cards.find(c=>c.id===longCard);
+  assert.equal(beforeVersion.ledgerVersion,firstPage.pagination.snapshot);
+  assert.equal(beforeVersion.ledgerCount,121);
+  const historyPath=prefix+'/cards/'+longCard;
+  const stablePage=await ok(buyer.token,historyPath+'?page=2&snapshot='+beforeVersion.ledgerVersion);
+  assert.deepEqual(stablePage.entries,nextPage.entries);
+  const addedOrder=prefixId+'-61';
+  await db.query('BEGIN');
+  try{
+    await db.query(`INSERT INTO "Order"(id,"customerId",status,payment,subtotal,total,"prepaidAmount","createdAt") VALUES ($1,$2,'cancelled','prepaid',1000,1000,1000,now())`,[addedOrder,buyer.id]);
+    await db.query(`INSERT INTO "PrepaidEntry"(id,"cardId","orderId",kind,amount,"createdAt") VALUES
+      ($1||'-debit',$2,$1,'DEBIT',-1000,now()+interval '2 seconds'),
+      ($1||'-refund',$2,$1,'REFUND',1000,now()+interval '3 seconds')`,[addedOrder,longCard]);
+    await db.query('COMMIT');
+  }catch(error){await db.query('ROLLBACK');throw error;}
+  const stalePage=await request(buyer.token,historyPath+'?page=2&snapshot='+beforeVersion.ledgerVersion);
+  assert.equal(stalePage.status,409);
+  const currentWallet=await ok(buyer.token,prefix);
+  const currentCard=currentWallet.cards.find(c=>c.id===longCard);
+  assert.equal(currentCard.balance,beforeVersion.balance);
+  assert.equal(currentCard.ledgerCount,123);
+  assert.notEqual(currentCard.ledgerVersion,beforeVersion.ledgerVersion);
+  const page1=await ok(buyer.token,historyPath+'?snapshot='+currentCard.ledgerVersion);
+  const page2=await ok(buyer.token,historyPath+'?page=2&snapshot='+currentCard.ledgerVersion);
+  assert.equal(new Set([...page1.entries,...page2.entries].map(e=>e.id)).size,123);
+  assert.equal(page1.entries[0].balanceAfter,currentCard.balance);
+  assert.equal((await request(recipient.token,historyPath+'?snapshot='+currentCard.ledgerVersion)).status,404);
+  console.log('PASS W01 versioned wallet/ledger rejects stale pagination after net-zero activity, all 123 entries and authorization');
+
 
   // Exact recovery key with two indistinguishable same-plan purchases.
   const a=await customer(), b=await customer();
