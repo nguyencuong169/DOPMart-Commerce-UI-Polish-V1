@@ -10,6 +10,7 @@ const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const query = defineModel<string>('query', { required: true });
 const state = defineModel<'all' | SellerProductStatus>('state', { required: true });
 const emit = defineEmits<{ create: []; import: [] }>();
+const productStatusOptions = [{ value: 'all', label: 'Tất cả' }, ...Object.entries(sellerProductStatuses).map(([value, label]) => ({ value, label }))];
 </script>
 
 <template>
@@ -23,7 +24,7 @@ const emit = defineEmits<{ create: []; import: [] }>();
       </label>
       <DopSelect v-if="v1" class="seller-stock-dropdown v1-select-toolbar v1-mobile-toolbar-icon"
         trigger-id="seller-stock-filter" label="Trạng thái sản phẩm" :model-value="state" :show-label="false"
-        :active="state !== 'all'" :options="[{value:'all',label:'Tất cả'},...Object.entries(sellerProductStatuses).map(([value,label])=>({value,label}))]"
+        :active="state !== 'all'" :options="productStatusOptions"
         @change="state = $event as 'all' | SellerProductStatus">
         <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
       </DopSelect>

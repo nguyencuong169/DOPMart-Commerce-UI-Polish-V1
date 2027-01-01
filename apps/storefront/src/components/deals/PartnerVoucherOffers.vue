@@ -45,6 +45,7 @@ async function save(p:PartnerOffer){
   actions.showToast(ok?'Đã lưu mã '+p.code+' · '+p.issuerName:dealsState.mutationError||'Chưa lưu được voucher. Thử lại. ',ok?'success':'error');
   if(!ok)void loadPartnerVouchers(true);
 }
+const reserveRetryLabels=['Thử lại','Đang tải…'];
 onMounted(()=>{if(!offline.value&&!dealsState.partnerOffers.length)void loadPartnerVouchers();});
 </script>
 <template>
@@ -55,7 +56,7 @@ onMounted(()=>{if(!offline.value&&!dealsState.partnerOffers.length)void loadPart
     </div>
     <p v-if="(dealsState.partnerError||retrying)&&!hideLoadError" role="status" :class="v1?'commerce214-stale':'purchase-note'">{{dealsState.partnerError||retryMessage}}
       <DopAsyncButton v-if="v1" variant="ghost" class="purchase-text-link" icon="refresh" lock-width
-        :phase="retrying||dealsState.partnerLoading?'checking':'retry'" :label="retrying||dealsState.partnerLoading?'Đang tải…':'Thử lại'" :reserve-labels="['Thử lại','Đang tải…']"
+        :phase="retrying||dealsState.partnerLoading?'checking':'retry'" :label="retrying||dealsState.partnerLoading?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels"
         :disabled="offline||retrying||dealsState.partnerLoading" @click="retryPartner"/>
       <button v-else type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button>
     </p>

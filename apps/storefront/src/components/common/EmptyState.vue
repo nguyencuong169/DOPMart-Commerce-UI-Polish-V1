@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import { PackageOpen, AlertCircle, Search, ArrowRight, RefreshCw, ShoppingBasket, ShoppingBag, Heart, Ticket } from '@lucide/vue';
 import DopAsyncButton from './DopAsyncButton.vue';
-withDefaults(defineProps<{
+const props=withDefaults(defineProps<{
   message:string;
   title?:string;
   actionLabel?:string;
@@ -14,6 +15,7 @@ withDefaults(defineProps<{
 }>(),{variant:'empty',icon:'package',headingLevel:'h3',compact:false});
 const v1=__STOREFRONT_DESIGN__==='v1';
 const emit=defineEmits<{action:[]}>();
+const reserveActionLabels=computed(()=>['Đang tải…',props.actionLabel]);
 </script>
 <template>
   <div class="commerce27-state commerce29-state" :class="{ 'commerce29-state--compact': compact }" :data-state="variant">
@@ -33,7 +35,7 @@ const emit=defineEmits<{action:[]}>();
     <div v-if="actionLabel || $slots.actions" class="commerce29-state-actions">
       <slot name="actions">
         <DopAsyncButton v-if="actionLabel && v1 && variant==='error'" class="btn-secondary purchase-btn purchase-btn-outline"
-          variant="outline" icon="refresh" :reserve-labels="['Đang tải…', actionLabel]" :phase="actionBusy?'checking':'idle'"
+          variant="outline" icon="refresh" :reserve-labels="reserveActionLabels" :phase="actionBusy?'checking':'idle'"
           :label="actionBusy?'Đang tải…':actionLabel" :disabled="actionDisabled" @click="emit('action')" />
         <button v-else-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" :class="{ 'btn-secondary': v1 }" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
       </slot>

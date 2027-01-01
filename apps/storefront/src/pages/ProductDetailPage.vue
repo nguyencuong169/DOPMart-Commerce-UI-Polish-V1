@@ -862,6 +862,9 @@ async function clearDetailViewed() {
   await nextTick();
   if (document.activeElement === document.body) detailPage.value?.focus({ preventScroll: true });
 }
+const reserveAddLabels = ['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ'];
+const reserveBuyLabels = ['Đang xử lý…', 'Mua ngay'];
+const reservePairLabels = ['Đang thêm 1/2…', 'Đang thêm 2/2…', 'Mở giỏ', 'Kiểm tra giỏ', 'Thêm cả hai vào giỏ nhóm', 'Thêm cả hai'];
 void loadProducts();
 void loadCategories();
 void refreshComboContents();
@@ -1189,7 +1192,7 @@ void refreshComboContents();
                   :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
                   :variant="forGroup ? 'primary' : 'outline'" icon="cart"
                   :label="pendingAction === 'add' ? 'Đang thêm…' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
-                  :reserve-labels="['Đang thêm…', 'Thêm vào giỏ nhóm', 'Thêm vào giỏ']" :phase="pendingAction === 'add' ? 'pending' : 'idle'"
+                  :reserve-labels="reserveAddLabels" :phase="pendingAction === 'add' ? 'pending' : 'idle'"
                   :disabled="busy || !liveCanAdd" @click="livePurchase()"/>
               </div>
               <RouterLink v-if="forGroup" :to="basketRoute" class="btn-secondary purchase-btn purchase-btn-outline">
@@ -1197,7 +1200,7 @@ void refreshComboContents();
               </RouterLink>
               <DopAsyncButton v-else class="btn-primary purchase-btn purchase-btn-primary"
                 :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
-                :reserve-labels="['Đang xử lý…', 'Mua ngay']" :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
+                :reserve-labels="reserveBuyLabels" :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
                 :disabled="busy || !liveCanBuy"
                 @click="livePurchase(true)"/>
             </div>
@@ -1446,7 +1449,7 @@ void refreshComboContents();
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
               <DopAsyncButton class="btn-secondary purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
-                :reserve-labels="['Đang thêm 1/2…', 'Đang thêm 2/2…', 'Mở giỏ', 'Kiểm tra giỏ', 'Thêm cả hai vào giỏ nhóm', 'Thêm cả hai']" :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
+                :reserve-labels="reservePairLabels" :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
                 :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
               <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"
                 >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15" aria-hidden="true"/>

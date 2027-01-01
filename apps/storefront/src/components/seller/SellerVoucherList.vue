@@ -26,11 +26,12 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', updateClock);
 });
 watch(() => props.items, updateClock);
+const reserveRetryUsageLabels = ['Đang cập nhật…', 'Thử cập nhật số lượt'];
 </script>
 
 <template>
   <p v-if="usageFailed" class="seller-note" role="status">Chưa cập nhật được số lượt. Đang giữ số liệu lần trước.</p>
-  <DopAsyncButton v-if="v1&&usageFailed" class="seller-use-button" variant="outline" icon="refresh" :label="usageBusy?'Đang cập nhật…':'Thử cập nhật số lượt'" :reserve-labels="['Đang cập nhật…', 'Thử cập nhật số lượt']" :phase="usageBusy?'checking':'retry'" :disabled="busy" @click="emit('retryUsage')"/>
+  <DopAsyncButton v-if="v1&&usageFailed" class="seller-use-button" variant="outline" icon="refresh" :label="usageBusy?'Đang cập nhật…':'Thử cập nhật số lượt'" :reserve-labels="reserveRetryUsageLabels" :phase="usageBusy?'checking':'retry'" :disabled="busy" @click="emit('retryUsage')"/>
   <button v-else-if="usageFailed" type="button" class="seller-use-button" :disabled="busy || usageBusy" @click="emit('retryUsage')">
     Thử cập nhật số lượt
   </button>

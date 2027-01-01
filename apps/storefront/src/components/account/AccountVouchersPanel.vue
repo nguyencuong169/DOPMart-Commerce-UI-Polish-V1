@@ -66,6 +66,12 @@ const emit = defineEmits<{
   "remove-partner": [partner: PartnerOffer];
   "remove-voucher": [code: string];
 }>();
+const reserveRetryLabels = ['Đang tải…', 'Thử lại'];
+const walletIssuerOptions = [
+  { value: 'all', label: 'Tất cả bên phát hành' },
+  { value: 'dop', label: 'DOP Mart' },
+  { value: 'partner', label: 'Gian hàng liên kết' },
+];
 </script>
 
 <template>
@@ -106,7 +112,7 @@ const emit = defineEmits<{
           variant="ghost"
           icon="refresh"
           class="purchase-text-link"
-          :reserve-labels="['Đang tải…', 'Thử lại']"
+          :reserve-labels="reserveRetryLabels"
           :phase="walletLoading ? 'checking' : 'idle'"
           :disabled="!!changingWallet || !!choosingWallet || walletBusy"
           :label="walletLoading ? 'Đang tải…' : 'Thử lại'"
@@ -120,7 +126,7 @@ const emit = defineEmits<{
           variant="ghost"
           icon="refresh"
           class="purchase-text-link"
-          :reserve-labels="['Đang tải…', 'Thử lại']"
+          :reserve-labels="reserveRetryLabels"
           :phase="partnerLoading ? 'checking' : 'idle'"
           :disabled="!!changingWallet || !!choosingWallet || walletBusy"
           :label="partnerLoading ? 'Đang tải…' : 'Thử lại'"
@@ -147,11 +153,7 @@ const emit = defineEmits<{
           :show-label="false"
           :model-value="walletIssuer"
           :active="walletIssuer !== 'all'"
-          :options="[
-            { value: 'all', label: 'Tất cả bên phát hành' },
-            { value: 'dop', label: 'DOP Mart' },
-            { value: 'partner', label: 'Gian hàng liên kết' },
-          ]"
+          :options="walletIssuerOptions"
           @change="emit('update:walletIssuer', $event as WalletIssuerKey)"
         />
       </div>

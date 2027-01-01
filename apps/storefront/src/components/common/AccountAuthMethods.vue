@@ -77,6 +77,8 @@ async function confirm(){
   }
  }finally{cancelNative=undefined;busy.value=false;phase.value='idle';if(errors.password)await validation.focus('password');}
 }
+const reservePasskeyLabels=['Chờ thiết bị…','Đang kiểm tra…','Đang xác thực…','Tạo Passkey','Xác nhận gỡ'];
+const reserveReloadLabels=['Đang tải…','Tải lại'];
 </script>
 <template>
  <section v-if="enabled" class="customer26-form customer26-security" aria-labelledby="auth-method-title">
@@ -97,9 +99,9 @@ async function confirm(){
    <DopPasswordField id="auth-method-password" v-model="password" v-model:visible="passwordVisible" mode="current" :minimum="1"
     input-class="checkout-input" :error="errors.password" :disabled="busy" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))"/>
    </div>
-   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn" :class="action==='remove'?'purchase-btn-danger':'purchase-btn-primary'" :variant="action==='remove'?'danger':'primary'" :reserve-labels="['Chờ thiết bị…', 'Đang kiểm tra…', 'Đang xác thực…', 'Tạo Passkey', 'Xác nhận gỡ']" :phase="phase" :disabled="busy||refreshing" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
+   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn" :class="action==='remove'?'purchase-btn-danger':'purchase-btn-primary'" :variant="action==='remove'?'danger':'primary'" :reserve-labels="reservePasskeyLabels" :phase="phase" :disabled="busy||refreshing" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
   </form>
-  <p v-if="error" class="customer26-error" role="alert">{{error}} <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :disabled="busy" :reserve-labels="['Đang tải…', 'Tải lại']" :phase="refreshing?'checking':'idle'" :label="refreshing?'Đang tải…':'Tải lại'" @click="refresh"/></p>
+  <p v-if="error" class="customer26-error" role="alert">{{error}} <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :disabled="busy" :reserve-labels="reserveReloadLabels" :phase="refreshing?'checking':'idle'" :label="refreshing?'Đang tải…':'Tải lại'" @click="refresh"/></p>
   <p v-if="notice" class="customer26-success" role="status">{{notice}}</p>
  </section>
 </template>

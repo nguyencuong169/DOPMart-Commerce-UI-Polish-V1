@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { CircleAlert, CheckCircle2 } from '@lucide/vue';
 import DopAsyncButton from './DopAsyncButton.vue';
 import { trapTab } from '../../utils/modalFocus';
@@ -50,6 +50,7 @@ onBeforeUnmount(() => {
     }
   });
 });
+const reserveConfirmLabels = computed(() => ['Đang xử lý…', props.confirmLabel, 'Đã hiểu', 'Xác nhận']);
 </script>
 
 <template>
@@ -65,7 +66,7 @@ onBeforeUnmount(() => {
       <div class="v1-confirmation-actions">
         <button v-if="!success" ref="cancelButton" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="dismiss">{{ cancelLabel }}</button>
         <DopAsyncButton ref="confirmButton" type="button" icon="none" class="purchase-btn" :class="!success && tone === 'danger' ? 'purchase-btn-danger' : 'purchase-btn-primary'"
-          :variant="!success && tone === 'danger' ? 'danger' : 'primary'" :reserve-labels="['Đang xử lý…', confirmLabel, 'Đã hiểu', 'Xác nhận']" :phase="busy ? 'pending' : 'idle'"
+          :variant="!success && tone === 'danger' ? 'danger' : 'primary'" :reserve-labels="reserveConfirmLabels" :phase="busy ? 'pending' : 'idle'"
           :label="busy ? 'Đang xử lý…' : confirmLabel || (success ? 'Đã hiểu' : 'Xác nhận')"
           :disabled="!canConfirm" @click="confirm" />
       </div>
