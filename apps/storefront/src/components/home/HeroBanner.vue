@@ -615,12 +615,12 @@ onUnmounted(() => {
 
 <style scoped>
 #hero-section.campaign-hero {
-  --campaign-deep: #78090e;
-  --campaign-mid: #c51019;
-  --campaign-light: #ff922e;
-  --campaign-accent: #ffdc49;
-  --campaign-copy: #fff;
-  --campaign-muted: #fff5e8;
+  --campaign-deep: var(--hero-campaign-brand-deep);
+  --campaign-mid: var(--hero-campaign-brand-mid);
+  --campaign-light: var(--hero-campaign-brand-light);
+  --campaign-accent: var(--hero-campaign-brand-accent);
+  --campaign-copy: var(--hero-campaign-ink-white);
+  --campaign-muted: var(--hero-campaign-brand-muted);
   background: none;
   min-height: 0;
   padding: 0;
@@ -628,20 +628,20 @@ onUnmounted(() => {
   position: relative;
 }
 #hero-section.campaign-hero[data-theme="value"] {
-  --campaign-deep: #821c17;
-  --campaign-mid: #c93613;
-  --campaign-light: #ff9e32;
-  --campaign-accent: #ffe393;
-  --campaign-muted: #fff0da;
+  --campaign-deep: var(--hero-campaign-value-deep);
+  --campaign-mid: var(--hero-campaign-value-mid);
+  --campaign-light: var(--hero-campaign-value-light);
+  --campaign-accent: var(--hero-campaign-value-accent);
+  --campaign-muted: var(--hero-campaign-value-muted);
 }
 #hero-section.campaign-hero[data-theme="break"] {
   /* Golden-orange stage with a pale lemon spotlight. The deeper orange
      behind the copy preserves white text contrast while the cans stay bright. */
-  --campaign-deep: #a73b08;
-  --campaign-mid: #f39b13;
-  --campaign-light: #fff0ad;
-  --campaign-accent: #fff0a3;
-  --campaign-muted: #fff8e7;
+  --campaign-deep: var(--hero-campaign-break-deep);
+  --campaign-mid: var(--hero-campaign-break-mid);
+  --campaign-light: var(--hero-campaign-break-light);
+  --campaign-accent: var(--hero-campaign-break-accent);
+  --campaign-muted: var(--hero-campaign-break-muted);
 }
 #hero-section.campaign-hero::after {
   content: none;
@@ -681,9 +681,9 @@ onUnmounted(() => {
   background: linear-gradient(
     112deg,
     var(--campaign-deep) 0%,
-    #c34c0a 35%,
+    var(--hero-campaign-break-stop) 35%,
     var(--campaign-mid) 69%,
-    #ffb62a 100%
+    var(--hero-campaign-break-end) 100%
   ) !important;
 }
 .campaign-copy {
@@ -728,9 +728,9 @@ onUnmounted(() => {
   font-weight: 900;
   font-kerning: normal;
   letter-spacing: normal;
-  color: #fff;
+  color: var(--hero-campaign-ink-white);
   margin: 0;
-  text-shadow: 0 3px 28px #0002;
+  text-shadow: 0 3px 28px var(--hero-campaign-title-shadow);
   animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
 }
 .campaign-title span {
@@ -763,7 +763,7 @@ onUnmounted(() => {
   color: var(--commerce-action);
   font-size: 14px;
   font-weight: 700;
-  box-shadow: 0 8px 20px #22112129;
+  box-shadow: 0 8px 20px var(--hero-campaign-cta-shadow);
   cursor: pointer;
   transition:
     background-color 180ms var(--ease-out),
@@ -861,15 +861,15 @@ onUnmounted(() => {
     to bottom,
     transparent 0%,
     transparent 70%,
-    #000 75%,
-    #000 100%
+    var(--hero-campaign-mask-opaque) 75%,
+    var(--hero-campaign-mask-opaque) 100%
   );
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0%,
     transparent 70%,
-    #000 75%,
-    #000 100%
+    var(--hero-campaign-mask-opaque) 75%,
+    var(--hero-campaign-mask-opaque) 100%
   );
 }
 .campaign-burst--break {
@@ -887,7 +887,7 @@ onUnmounted(() => {
   right: 9%;
   bottom: 4%;
   height: 15%;
-  background: radial-gradient(ellipse at center, #0005, transparent 68%);
+  background: radial-gradient(ellipse at center, var(--hero-campaign-floor-shadow), transparent 68%);
   filter: blur(12px);
   animation: campaign-shadow 6s ease-in-out infinite;
 }
@@ -898,7 +898,7 @@ onUnmounted(() => {
   height: 98%;
   z-index: 3;
   object-fit: contain;
-  filter: drop-shadow(0 9px 14px #0003);
+  filter: drop-shadow(0 9px 14px var(--hero-campaign-pack-shadow));
   animation: campaign-float 6s ease-in-out infinite;
   will-change: transform;
 }
@@ -921,14 +921,14 @@ onUnmounted(() => {
   background-position: var(--piece-bg-x) var(--piece-bg-y);
   background-repeat: no-repeat;
   clip-path: inset(3%);
-  filter: drop-shadow(2px 5px 3px #0003);
+  filter: drop-shadow(2px 5px 3px var(--hero-campaign-pack-shadow));
   animation: campaign-ingredient-drift var(--piece-duration) var(--piece-delay)
     ease-in-out infinite;
 }
 .campaign-ingredient--ice {
   background-size: 200% 200%;
   clip-path: none;
-  filter: drop-shadow(2px 6px 4px #072c2755);
+  filter: drop-shadow(2px 6px 4px var(--hero-campaign-ice-shadow));
 }
 .campaign-condensation {
   position: absolute;
@@ -951,14 +951,14 @@ onUnmounted(() => {
   background:
     radial-gradient(
       ellipse at 32% 18%,
-      #fff 0%,
-      #ffffffda 10%,
+      var(--hero-campaign-ink-white) 0%,
+      var(--hero-campaign-drop-highlight) 10%,
       transparent 37%
     ),
-    radial-gradient(ellipse at 55% 74%, #dffffa9e, #ffffff32 47%, #162d363b 85%);
+    radial-gradient(ellipse at 55% 74%, var(--hero-campaign-drop-tint), var(--hero-campaign-drop-mid) 47%, var(--hero-campaign-drop-edge) 85%);
   box-shadow:
-    inset 0 -1px 1px #fff8,
-    0 1px 2px #05272c8c;
+    inset 0 -1px 1px var(--hero-campaign-drop-inset),
+    0 1px 2px var(--hero-campaign-drop-shadow);
   animation: campaign-condensation-fall var(--drop-duration) var(--drop-delay)
     linear infinite;
 }
@@ -970,7 +970,7 @@ onUnmounted(() => {
   left: 34%;
   bottom: 72%;
   border-radius: 100%;
-  background: linear-gradient(transparent, #ffffff52 74%, #ffffffa0);
+  background: linear-gradient(transparent, var(--hero-campaign-drop-trail-mid) 74%, var(--hero-campaign-drop-trail-end));
 }
 @keyframes campaign-condensation-fall {
   0%,
@@ -1013,7 +1013,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #fff;
+  color: var(--hero-campaign-ink-white);
 }
 .campaign-pagination {
   display: flex;
@@ -1021,8 +1021,8 @@ onUnmounted(() => {
   gap: 0;
   padding: 2px 4px;
   border-radius: 40px;
-  background: #00193255;
-  border: 1px solid #fff4;
+  background: var(--hero-campaign-nav-bg);
+  border: 1px solid var(--hero-campaign-nav-border);
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
 }
@@ -1031,7 +1031,7 @@ onUnmounted(() => {
   place-items: center;
   background: transparent;
   border: 0;
-  color: #fff;
+  color: var(--hero-campaign-ink-white);
   cursor: pointer;
   border-radius: 50%;
   transition:
@@ -1044,8 +1044,8 @@ onUnmounted(() => {
   height: 44px;
 }
 .campaign-pause {
-  background: #00193255 !important;
-  border: 1px solid #fff4 !important;
+  background: var(--hero-campaign-nav-bg) !important;
+  border: 1px solid var(--hero-campaign-nav-border) !important;
   opacity: 0.85;
   -webkit-backdrop-filter: blur(7px);
   backdrop-filter: blur(7px);
@@ -1062,15 +1062,15 @@ onUnmounted(() => {
   width: 9px;
   height: 9px;
   background: transparent;
-  border: 1.5px solid #fffc;
+  border: 1.5px solid var(--hero-campaign-dot-border);
   border-radius: 50%;
   transition:
     background 0.2s,
     scale 0.2s;
 }
 .campaign-dot.is-active span {
-  background: #fff;
-  border-color: #fff;
+  background: var(--hero-campaign-ink-white);
+  border-color: var(--hero-campaign-ink-white);
   scale: 1.2;
 }
 .campaign-banner[data-theme="break"] .campaign-pagination,
@@ -1088,11 +1088,11 @@ onUnmounted(() => {
 }
 @media (hover: hover) and (pointer: fine) {
   .campaign-navigation button:hover {
-    background: #ffffff2b;
+    background: var(--hero-campaign-nav-hover);
   }
 }
 .campaign-hero button:focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--hero-campaign-ink-white);
   outline-offset: 3px;
 }
 @keyframes campaign-copy-enter {
@@ -1202,9 +1202,9 @@ onUnmounted(() => {
     background: linear-gradient(
       165deg,
       var(--campaign-deep) 0%,
-      #bb480a 34%,
+      var(--hero-campaign-break-stop-mobile) 34%,
       var(--campaign-mid) 73%,
-      #ffb62a 100%
+      var(--hero-campaign-break-end) 100%
     ) !important;
   }
   .campaign-copy {

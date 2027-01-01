@@ -452,3 +452,47 @@
   color: var(--cta-disabled-text);
   cursor: not-allowed;
 }
+
+/* -------------------------------------------------------------------------
+   5. HERO CAMPAIGN ARTWORK TOKENS
+   Centralized slide-theme palettes and visual effect colors for HeroBanner.
+   ------------------------------------------------------------------------- */
+:root {
+  --hero-campaign-brand-deep: #78090e;
+  --hero-campaign-brand-mid: #c51019;
+  --hero-campaign-brand-light: #ff922e;
+  --hero-campaign-brand-accent: #ffdc49;
+  --hero-campaign-brand-muted: #fff5e8;
+  --hero-campaign-value-deep: #821c17;
+  --hero-campaign-value-mid: #c93613;
+  --hero-campaign-value-light: #ff9e32;
+  --hero-campaign-value-accent: #ffe393;
+  --hero-campaign-value-muted: #fff0da;
+  --hero-campaign-break-deep: #a73b08;
+  --hero-campaign-break-stop: #c34c0a;
+  --hero-campaign-break-stop-mobile: #bb480a;
+  --hero-campaign-break-mid: #f39b13;
+  --hero-campaign-break-end: #ffb62a;
+  --hero-campaign-break-light: #fff0ad;
+  --hero-campaign-break-accent: #fff0a3;
+  --hero-campaign-break-muted: #fff8e7;
+  --hero-campaign-ink-white: #ffffff;
+  --hero-campaign-mask-opaque: #000000;
+  --hero-campaign-title-shadow: #0002;
+  --hero-campaign-cta-shadow: #22112129;
+  --hero-campaign-floor-shadow: #0005;
+  --hero-campaign-pack-shadow: #0003;
+  --hero-campaign-ice-shadow: #072c2755;
+  --hero-campaign-drop-highlight: #ffffffda;
+  --hero-campaign-drop-tint: #dffffa9e;
+  --hero-campaign-drop-mid: #ffffff32;
+  --hero-campaign-drop-edge: #162d363b;
+  --hero-campaign-drop-inset: #fff8;
+  --hero-campaign-drop-shadow: #05272c8c;
+  --hero-campaign-drop-trail-mid: #ffffff52;
+  --hero-campaign-drop-trail-end: #ffffffa0;
+  --hero-campaign-nav-bg: #00193255;
+  --hero-campaign-nav-border: #fff4;
+  --hero-campaign-dot-border: #fffc;
+  --hero-campaign-nav-hover: #ffffff2b;
+}
