@@ -9,6 +9,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, nextTick, ref, onMounted, onUnmounted, watch, provide, h, Fragment, type FunctionalComponent } from "vue";
 import { RouterLink } from "vue-router";
+import { CheckboxRoot, CheckboxIndicator } from "reka-ui";
 import {
   ArrowLeft,
   ArrowRight,
@@ -19,6 +20,8 @@ import {
   LockKeyhole,
   Store,
   AlertCircle,
+  Check,
+  Minus,
 } from "@lucide/vue";
 import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock, guestRecoveryRevision } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
@@ -543,17 +546,20 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
           >
             <div class="cart25-toolbar">
               <div v-if="!v2" class="cart25-toolbar-title"><h2>{{ cartTitle }}</h2><small>{{ enriched.length }} mặt hàng</small></div>
-              <label class="purchase-check"
-                ><input
-                  type="checkbox"
-                  :checked="allChecked"
-                  :aria-label="!v2 ? 'Chọn tất cả (' + enriched.length + ')' : undefined"
-                  :indeterminate="partlyChecked"
-                  :disabled="busy"
-                  @change="toggleAll"
-                />
-                <span>{{ v2 ? 'Chọn tất cả (' + selected.length + '/' + enriched.length + ')' : 'Tất cả' }}</span></label
-              >
+              <CheckboxRoot v-if="!v2" class="purchase-check cart-workspace-check"
+                :model-value="partlyChecked ? 'indeterminate' : allChecked"
+                :aria-label="'Chọn tất cả (' + enriched.length + ')'" :disabled="busy"
+                @update:model-value="toggleAll">
+                <span class="cart-workspace-check-track" aria-hidden="true">
+                  <CheckboxIndicator><Minus v-if="partlyChecked" :size="14" /><Check v-else :size="14" /></CheckboxIndicator>
+                </span>
+                <span>Tất cả</span>
+              </CheckboxRoot>
+              <label v-else class="purchase-check">
+                <input type="checkbox" :checked="allChecked" :indeterminate="partlyChecked"
+                  :disabled="busy" @change="toggleAll" />
+                <span>Chọn tất cả ({{ selected.length }}/{{ enriched.length }})</span>
+              </label>
               <DopAsyncButton v-if="!v2" type="button" class="purchase-text-link cart25-remove-selected"
                 icon="trash" variant="ghost" lock-width :phase="removing?.bulk ? 'pending' : 'idle'"
                 :label="removing?.bulk ? 'Đang xóa…' : 'Xóa đã chọn'"
@@ -657,12 +663,15 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               :key="item.id"
               class="cart25-unavailable"
             >
-              <label v-if="!v2" class="purchase-check cart-unavailable-check">
-                <input type="checkbox" :checked="item.checked !== false" :disabled="busy"
-                  :aria-label="'Chọn ' + unavailableItemName(item, 'món không khả dụng')"
-                  @change="actions.toggleCartItemCheck(item.id)" />
+              <CheckboxRoot v-if="!v2" class="purchase-check cart-workspace-check cart-unavailable-check"
+                :model-value="item.checked !== false" :disabled="busy"
+                :aria-label="'Chọn ' + unavailableItemName(item, 'món không khả dụng')"
+                @update:model-value="actions.toggleCartItemCheck(item.id)">
+                <span class="cart-workspace-check-track" aria-hidden="true">
+                  <CheckboxIndicator><Check :size="14" /></CheckboxIndicator>
+                </span>
                 <span>{{ unavailableItemName(item) }} · × {{ item.qty }}</span>
-              </label>
+              </CheckboxRoot>
               <span v-else>{{ unavailableItemName(item) }}</span>
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" lock-width class="purchase-text-link cart25-remove-unavailable"
                 :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'"

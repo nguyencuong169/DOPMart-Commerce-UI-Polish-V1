@@ -3795,7 +3795,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border-bottom: 1px solid color-mix(in srgb, var(--commerce-line) 65%, transparent);
   }
   #cart-view .cart25-toolbar .purchase-check {
-    font-size: 13.5px;
+    font-size: var(--text-label);
     font-weight: 650;
     white-space: nowrap;
   }
@@ -3872,23 +3872,25 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     align-self:var(--cart25-copy-align,end);
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-product-name {
-    font-size: 13.5px;
     font-weight: 650;
     line-height: 1.3;
     color: var(--commerce-ink);
   }
+  #cart-view .cart25-product-name { font-size:var(--text-label); }
+  :is(#cart-view,.gs-v1-cart-room):where(.gs-v1-cart-room) .cart25-product-name { font-size:13.5px; }
   :is(#cart-view,.gs-v1-cart-room) .cart25-mobile-price {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     column-gap: var(--space-1-5);
     row-gap: 1px;
-    font-size: 15px;
     font-weight: 800;
     letter-spacing: -0.015em;
     color: var(--commerce-action);
     margin: 0;
   }
+  #cart-view .cart25-mobile-price { font-size:var(--text-base); }
+  :is(#cart-view,.gs-v1-cart-room):where(.gs-v1-cart-room) .cart25-mobile-price { font-size:15px; }
   :is(#cart-view,.gs-v1-cart-room) .cart25-mobile-price strong {
     margin-inline-start:auto;
     white-space:nowrap;
@@ -3946,7 +3948,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     height: 19px;
   }
   #cart-view .cart25-team h2 {
-    font-size: 15px;
+    font-size: var(--text-base);
     font-weight: 760;
     line-height: 1.25;
     white-space: nowrap;
@@ -3989,7 +3991,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     flex: 1 1 auto;
   }
   #cart-view .commerce224-head h2 {
-    font-size: 15.5px;
+    font-size: var(--text-base);
     font-weight: 760;
     white-space: nowrap;
     overflow: hidden;
@@ -4008,11 +4010,11 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #cart-view .commerce224-budget select {
     width: auto;
     min-width: 0;
-    max-width: 152px;
-    min-height: 44px;
-    height: 44px;
-    padding: 0 14px;
-    font-size: 12.5px;
+    max-width: 100%;
+    min-height: var(--btn-height-md);
+    height: var(--btn-height-md);
+    padding: 0 var(--space-3-5);
+    font-size: var(--text-label);
     border-radius: 9999px;
     border: 0;
     background: var(--commerce-neutral);
@@ -5012,7 +5014,7 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
   }
   #cart-view:not(.v2-cart) .purchase-summary .purchase-action-bar > .purchase-btn {
     min-width:min(144px,48%);
-    max-width:320px;
+    max-width:var(--v1-transaction-cta);
   }
   /* The rail reuses the same total already computed by the cart or quote.
      Do not introduce a second visual total or a confirmed amount before a quote. */
@@ -5031,18 +5033,20 @@ html[data-storefront-design="v1"] .checkout-line-calculation {
   }
   :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-rail-amount small {
     color:var(--commerce-muted);
-    font-size:.78rem;
     font-weight:600;
     line-height:1.4;
   }
+  #cart-view:not(.v2-cart) .purchase-summary .purchase-rail-amount small { font-size:var(--text-label); }
+  #checkout-view.checkout-v1 .purchase-summary .purchase-rail-amount small { font-size:.78rem; }
   :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-rail-amount strong {
     color:var(--commerce-action);
-    font-size:clamp(1.3rem,1.8vw,1.65rem);
     line-height:1.2;
     font-weight:800;
     font-variant-numeric:tabular-nums;
     overflow-wrap:anywhere;
   }
+  #cart-view:not(.v2-cart) .purchase-summary .purchase-rail-amount strong { font-size:clamp(var(--text-lg),1.8vw,var(--text-2xl)); }
+  #checkout-view.checkout-v1 .purchase-summary .purchase-rail-amount strong { font-size:clamp(1.3rem,1.8vw,1.65rem); }
   :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-summary-foot {
     justify-content:flex-end;
     text-align:end;

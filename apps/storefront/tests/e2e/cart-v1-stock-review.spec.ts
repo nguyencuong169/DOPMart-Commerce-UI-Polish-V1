@@ -252,9 +252,10 @@ test('V1 guest select all applies only to available rows without reselecting the
  const item=page.locator('.cart25-row').getByRole('checkbox');
  const unavailable=page.locator('.cart-unavailable').getByRole('checkbox');
  await expect(all).toBeChecked();await expect(unavailable).not.toBeChecked();
- await all.uncheck();
+ // Controlled Reka state commits after the guest lock; assert the acknowledged UI state.
+ await all.click(); await expect(all).not.toBeChecked();
  await expect(item).not.toBeChecked();await expect(unavailable).not.toBeChecked();
- await all.check();
+ await all.click(); await expect(all).toBeChecked();
  await expect(item).toBeChecked();await expect(unavailable).not.toBeChecked();
  await expect(pay(page)).toBeEnabled();
 });
@@ -317,4 +318,53 @@ test('V1 cart distinguishes the 99 per-line cap from physical stock',async({page
   const row=page.locator('.cart25-row');
   await expect(row.getByRole('button',{name:/^Tăng/})).toBeDisabled();
   await expect(row.locator('.cart25-quantity-hint')).toHaveText('Tối đa 99');
+});
+
+test('V1 cart Form UI checkboxes expose mixed selection and preserve unavailable-line intent', async ({page,context})=>{
+ const missing={...guestLine(single,1,12),id:'archived:single',productId:'archived',checked:false};
+ await mockCart(context,12);
+ await seedGuest(page,[guestLine(single,2,12),{...guestLine(pack,1,12),checked:false},missing]);
+ await page.goto('/cart?ui=v1');
+ const all=page.getByRole('checkbox',{name:'Chọn tất cả (2)'});
+ const unavailable=page.locator('.cart-unavailable').getByRole('checkbox');
+ await expect(all).toBeVisible(); await expect(all).toHaveAttribute('data-state','indeterminate');
+ await expect(all).toHaveAttribute('aria-checked','mixed');
+ await expect(unavailable).toHaveAttribute('data-state','unchecked');
+ await all.focus(); await page.keyboard.press('Space');
+ await expect(all).toBeChecked();
+ await expect(page.locator('.cart25-row').getByRole('checkbox').nth(1)).toBeChecked();
+ await expect(unavailable).not.toBeChecked();
+ await unavailable.focus(); await page.keyboard.press('Space');
+ await expect(unavailable).toBeChecked();
+ await all.focus(); await page.keyboard.press('Space');
+ await expect(all).not.toBeChecked(); await expect(unavailable).toBeChecked();
+ await expect(pay(page)).toBeDisabled();
+ await page.reload(); await expect(unavailable).toBeChecked();
+ await expect(all).not.toBeChecked();
+});
+
+test('V1 checkout CTA keeps readable foreground and background throughout selection change', async ({page,context})=>{
+ await mockCart(context,12);
+ await seedGuest(page,[{...guestLine(single,2,12),checked:false}]);
+ await page.setViewportSize({width:390,height:900});
+ await page.goto('/cart?ui=v1');
+ await expect(pay(page)).toBeDisabled();
+ const row=page.locator('.cart25-row').getByRole('checkbox');
+ await expect(row).not.toBeChecked();
+ const samples=await page.evaluate(async()=>{
+  const btn=document.querySelector<HTMLButtonElement>('#cart-view .purchase-action-bar .purchase-btn-primary')!;
+  const checkbox=document.querySelector<HTMLInputElement>('#cart-view .cart25-row input[type="checkbox"]')!;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
+  const lum=(color:string)=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i]!,0);};
+  const ratios:number[]=[];checkbox.click();
+  const until=performance.now()+350;
+  do {
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    if(!btn.disabled){const style=getComputedStyle(btn),x=lum(style.color),y=lum(style.backgroundColor);ratios.push((Math.max(x,y)+.05)/(Math.min(x,y)+.05));}
+  }while(performance.now()<until);
+  return ratios;
+ });
+ await expect(pay(page)).toBeEnabled();
+ expect(samples.length).toBeGreaterThan(0);
+ expect(Math.min(...samples)).toBeGreaterThanOrEqual(4.5);
 });
