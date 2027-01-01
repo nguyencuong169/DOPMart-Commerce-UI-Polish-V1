@@ -114,3 +114,71 @@ test('W01 V1 account switch in another tab rejects delayed ledger from previous 
    await expect(page.locator('.prepaid-wallet-balance strong')).toHaveText('0đ');expect(f.writes()).toBe(0);
  }finally{release();await tab.close();}
 });
+
+const sharePurchase={...pending,id:'qa-gift',mode:'gift',status:'CONFIRMED',claimed:false,claimCode:'qa-gift.'+'a'.repeat(43),linkExpiresAt:new Date(Date.now()+86400000).toISOString()};
+for(const [width,path] of [[390,'/account/prepaid'],[1440,'/prepaid?purchase=qa-gift']] as const){
+ test('V1 wallet ordinary background refresh keeps Gift disclosure and copy usable '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const f=await fixture(page), value={...data(),purchases:[sharePurchase,pending]};
+  f.set(value);
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async(_value:string)=>{}}});
+  });
+  // Begin with the normal authenticated route. A slow but successful GET
+  // triggered by window focus must not swallow a click on a verified row.
+  await page.goto(path);
+  const trigger=page.getByRole('button',{name:'Gửi quà',exact:true});
+  await expect(trigger).toBeEnabled();
+  await page.waitForTimeout(400);
+  const startReads=f.reads();
+  let release!:()=>void,started!:()=>void;
+  const gate=new Promise<void>(r=>release=r),sent=new Promise<void>(r=>started=r);
+  let backgroundReads=0;
+  await page.route('**/api/commerce/prepaid',async r=>{
+   backgroundReads++; started();await gate;await r.fulfill({json:value});
+  });
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await sent;
+  try{
+   await expect(trigger).toBeEnabled();
+   await trigger.click();
+   const share=page.locator('#prepaid-gift-qa-gift');
+   await expect(share.getByLabel('Mã nhận quà',{exact:true})).toHaveValue(sharePurchase.claimCode);
+   await share.getByRole('button',{name:'Sao chép mã nhận',exact:true}).click();
+   await expect(share.getByRole('status')).toContainText('Đã sao chép mã nhận quà');
+   await share.getByRole('button',{name:'Sao chép liên kết',exact:true}).click();
+   await expect(share.getByRole('status')).toContainText('Đã sao chép liên kết nhận quà');
+   if(width===390){
+    await page.locator('#prepaid-purchase-qa-pending').getByRole('button',{name:/Sao chép mã/}).click();
+    await expect(page.locator('#prepaid-purchase-qa-pending')).toContainText('Đã sao chép mã yêu cầu.');
+    await page.locator('#prepaid-purchase-qa-pending').getByRole('button',{name:'Hủy yêu cầu'}).click();
+    const dialog=page.getByRole('dialog');
+    await expect(dialog.getByRole('button',{name:'Xác nhận hủy yêu cầu'})).toBeDisabled();
+    await expect(dialog.getByRole('status')).toContainText('Đang kiểm tra trạng thái yêu cầu');
+    await dialog.getByRole('button',{name:'Quay lại'}).click();
+   }
+   expect(f.writes()).toBe(0);
+   // The initial route need not start an identical second wallet GET.
+   expect(startReads).toBe(1);
+  }finally{release();}
+  await expect(page.locator('#prepaid-gift-qa-gift')).toBeVisible();
+  expect(backgroundReads).toBe(1);
+ });
+}
+test('V1 wallet explicit refresh or failed verification still locks copy and cancellation',async({page})=>{
+ const f=await fixture(page),value={...data(),purchases:[sharePurchase,pending]};f.set(value);
+ await page.goto('/account/prepaid');const share=page.getByRole('button',{name:'Gửi quà',exact:true});
+ await expect(share).toBeEnabled();
+ let release!:()=>void,started!:()=>void;
+ const gate=new Promise<void>(r=>release=r),sent=new Promise<void>(r=>started=r);
+ await page.route('**/api/commerce/prepaid',async r=>{started();await gate;await r.fulfill({status:503,json:{}});});
+ await refresh(page).click();await sent;
+ try{
+  await expect(share).toBeDisabled();
+  await expect(page.locator('#prepaid-purchase-qa-pending').getByRole('button',{name:'Hủy yêu cầu'})).toBeDisabled();
+ }finally{release();}
+ await expect(balance(page)).toContainText('Số dư lần tải gần nhất');
+ await expect(share).toBeDisabled();expect(f.writes()).toBe(0);
+ await page.unroute('**/api/commerce/prepaid');
+ await refresh(page).click();await expect(share).toBeEnabled();
+});
