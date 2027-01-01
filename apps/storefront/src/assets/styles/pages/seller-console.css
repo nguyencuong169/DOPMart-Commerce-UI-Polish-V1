@@ -182,7 +182,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
 .seller-page .seller-console .seller-action-menu summary { display:grid; place-items:center; width:44px; padding:0; list-style:none; font-size:20px; }
 .seller-page .seller-console .seller-action-menu summary::-webkit-details-marker { display:none; }
 .seller-page .seller-console .seller-action-pop {
-  position:absolute; z-index:6; inset-inline-end:0; inset-block-start:calc(100% + 4px);
+  position:absolute; z-index:var(--z-dropdown); inset-inline-end:0; inset-block-start:calc(100% + 4px);
   width:max-content; min-width:134px; max-width:min(220px,calc(100cqi - 20px));
   padding:var(--space-1); border:1px solid var(--seller-field); border-radius:var(--seller-control-radius);
   background:var(--seller-paper); color:var(--seller-ink);
@@ -383,7 +383,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
 .seller-page .seller-console .seller-rules-dialog::backdrop { background:color-mix(in srgb,var(--commerce-ink) 60%,transparent); }
 .seller-page .seller-console .seller-rules-brand { color:var(--seller-accent);font-size:12px;font-weight:750;letter-spacing:.075em;margin-block-end:var(--space-2); }
 .seller-page .seller-console .seller-rules-dialog h2 { margin:0;color:var(--seller-ink);font-size:clamp(1.25rem,3vw,1.6rem);font-weight:800; }
-.seller-page .seller-console .seller-rules-dialog h2:focus { outline:none;box-shadow:none; }
+.seller-page .seller-console .seller-rules-dialog h2:focus:not(:focus-visible) { outline-color:transparent;box-shadow:none; }
 .seller-page .seller-console .seller-rules-dialog p { margin:var(--space-2) 0 0;color:var(--seller-muted);font-size:14px;line-height:1.45; }
 .seller-page .seller-console .seller-rules-list { margin:var(--space-4) 0;padding:0;list-style:none;display:grid;gap:var(--space-3); }
 .seller-page .seller-console .seller-rules-list li { position:relative;padding-inline-start:var(--space-4);display:grid;gap:var(--space-0-5);line-height:1.42;font-size:14px;color:var(--seller-ink); }
