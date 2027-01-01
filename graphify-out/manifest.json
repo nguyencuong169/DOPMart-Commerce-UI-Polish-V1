@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HeroBanner.vue": {
-    "mtime": 1798789881.3768344,
-    "seen": 1798827168.6535442,
-    "ast_hash": "a0782098c05fbffe8ade4b7633e2a51b",
+    "mtime": 1798832904.083683,
+    "seen": 1798832926.5436435,
+    "ast_hash": "1d1e07f232f8e83fd112b18cea43b13a",
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useCartTotals.ts": {
