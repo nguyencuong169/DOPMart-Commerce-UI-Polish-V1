@@ -92,11 +92,13 @@ async function main() {
     return;
   }
 
-  const options=process.argv.slice(3);
-  if(options.length && (target!=='local'||options.length!==1||options[0]!=='--experience'))
+  const options = [...new Set(process.argv.slice(3))];
+  const allowedLocalOptions = new Set(['--experience', '--switch-only']);
+  if (options.length && (target !== 'local' || options.some(o => !allowedLocalOptions.has(o))))
     throw new Error('Tham số profile không hợp lệ.');
+  const useExperience = target === 'local' && options.includes('--experience') && !options.includes('--switch-only');
   let experienceUrl:string|undefined;
-  if(options[0]==='--experience') {
+  if(useExperience) {
     // Explicit command: derive an independent database from the local
     // connection, not the production profile. Never overwrite the prior DB.
     const local=env.DATABASE_URL_LOCAL || (getDbName(env.DATABASE_URL)!==PROD_DB_NAME ? env.DATABASE_URL : undefined);

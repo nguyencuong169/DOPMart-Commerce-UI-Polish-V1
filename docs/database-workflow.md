@@ -6,16 +6,17 @@ Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không 
 |---|---|
 | Mở API, Admin và Storefront trên máy phát triển đã cài đặt | `npm run dev` |
 | Khởi tạo DB cửa hàng mới hoặc nâng cấp, giữ dữ liệu | `npm run db:production` |
-| Nâng cấp và bật ưu đãi khai trương 28–30/12/2026 (giờ VN) | `npm run db:production:opening-offers` |
-| Mở môi trường trải nghiệm 6 tháng riêng, không xóa dữ liệu cũ | `npm run db:local -- --experience` |
-| Dựng lại dữ liệu demo, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
+| Mở môi trường local với dữ liệu trải nghiệm 6 tháng mới nhất (không xóa DB cũ) | `npm run db:local` |
+| Chỉ chuyển profile về local (không khởi tạo/kiểm tra DB trải nghiệm) | `npm run db:local -- --switch-only` |
+| Dựng lại dữ liệu demo cho QA/CI, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
+| Kiểm tra DB & profile đang kết nối (chỉ đọc) | `npm run db:status` |
 
 Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:generate` phục vụ QA/build, không phải bước nâng cấp production riêng. Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
 
 ## Dữ liệu trải nghiệm local/test (6 tháng)
 
 - DDL chung: `apps/api/prisma/ddl.sql` và `schema.prisma`. DML production: `dml.production.sql` (không thay đổi). `dml.sql` giữ fixture nhỏ cho CI. `dml.local.sql` bổ sung bộ trải nghiệm có định danh riêng.
-- Local: dừng API, bảo đảm `DATABASE_URL_LOCAL` trỏ PostgreSQL local. Chạy **`npm run db:local -- --experience`**. Lệnh tạo DB riêng `dopmart_demo_experience`, dùng cùng role/cổng local, kiểm tra đối soát và Prisma, rồi chọn profile local. DB local cũ vẫn giữ nguyên. Không chuyển sang production. Khởi động lại API bằng `npm run dev`.
+- Local: dừng API, bảo đảm `DATABASE_URL_LOCAL` trỏ PostgreSQL local. Chạy **`npm run db:local`** (hoặc `npm run db:local -- --experience`). Lệnh tạo DB riêng `dopmart_demo_experience`, dùng cùng role/cổng local, kiểm tra đối soát và Prisma, rồi chọn profile local. DB local cũ vẫn giữ nguyên. Không chuyển sang production. Khởi động lại API bằng `npm run dev`.
 - Test: cấu hình `DOPMART_DB_PROFILE=environment` và `DATABASE_URL` trỏ DB riêng `dopmart_test_experience`, owner đúng, localhost; chạy **`npm run db:setup -- --experience`**. Có thể tạo DB tự động nếu role có CREATEDB.
 - Dùng production DML đã commit làm nguồn catalog/mệnh giá/ưu đãi khai trương (không đọc DB production thực); SKU bổ sung từ catalog local sẵn có. Giá và quy cách SKU trùng giữ của production. Ngày, tồn, giao dịch và người dùng bổ sung đều giả lập; ảnh đặc sản là ảnh minh họa AI.
 - Lần chạy lại kiểm tra dữ liệu và không tạo trùng/xóa/ghi đè đơn, khách, tồn hoặc mật khẩu. Dữ liệu mô phỏng có mốc tương đối tại lần khởi tạo, không tự dời ngày hoặc tái kích hoạt voucher hết hạn sau thời gian trải nghiệm. Nếu cần bộ dữ liệu mới, chọn DB test/experience mới được phép (không reset DB có dữ liệu).
@@ -31,7 +32,7 @@ Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:gen
 3. Khi đúng đích và đã duyệt thay đổi, nhập chính xác **`SYNC dopmart-production`**. Với DB chưa có hoặc trống, lệnh khởi tạo từ `ddl.sql` + `dml.production.sql` trong một giao dịch, đối soát baseline, xuất tài khoản và chọn profile production. Với DB đã khởi tạo đúng marker, chương trình kiểm tra lại dữ liệu, tạo và kiểm tra backup, nâng cấp rồi đối soát trong cùng giao dịch trước COMMIT. Không cần chạy thêm lệnh seed, SQL tay hoặc preflight riêng.
 4. Khi báo thành công, lưu bản sao archive cùng checksum sang nơi bảo mật độc lập. Kiểm tra profile API, mở lại các dịch vụ cùng phiên bản, kiểm tra đăng nhập, đơn, tồn và thẻ. Nếu đang dùng bản build, triển khai bản build đã kiểm thử.
 
-**Ưu đãi khai trương:** chọn lệnh `npm run db:production:opening-offers` **thay cho** sync mặc định nếu muốn tạo và bật ưu đãi ngay trong cùng giao dịch. Có thể chạy trước với `-- --check` để chỉ xem kế hoạch. Lệnh giữ 5 voucher và 5 combo từ manifest; chỉ bật những bản nháp gốc, đủ SKU/quy cách/tồn khả dụng, giữ bản đã sửa/xóa/tắt sau lần kích hoạt. Ba mã theo tài khoản/ngày có hạn mức 10 lượt/mã, dùng chung một mã/ngày, từ 00:00 28/12 tới trước 00:00 31/12 (giờ VN). Mã và combo thiếu điều kiện được báo bỏ qua; không tạo sản phẩm/tồn kho giả. Hết hạn không chạy lại được. Sync thông thường chỉ tạo bản nháp chưa bật; không cần lệnh SQL riêng. Local/test đã có `npm run db:setup -- --opening-offers` không reset.
+**Ưu đãi khai trương:** dùng `npm run db:production -- --opening-offers` **thay cho** sync mặc định nếu muốn tạo và bật ưu đãi ngay trong cùng giao dịch. Có thể chạy trước với `-- --check` để chỉ xem kế hoạch. Lệnh giữ 5 voucher và 5 combo từ manifest; chỉ bật những bản nháp gốc, đủ SKU/quy cách/tồn khả dụng, giữ bản đã sửa/xóa/tắt sau lần kích hoạt. Ba mã theo tài khoản/ngày có hạn mức 10 lượt/mã, dùng chung một mã/ngày, từ 00:00 28/12 tới trước 00:00 31/12 (giờ VN). Mã và combo thiếu điều kiện được báo bỏ qua; không tạo sản phẩm/tồn kho giả. Hết hạn không chạy lại được. Sync thông thường chỉ tạo bản nháp chưa bật; không cần lệnh SQL riêng. Local/test đã có `npm run db:setup -- --opening-offers` không reset.
 
 **Kho voucher chung:** cùng lệnh production tạo bảng SavedPartnerVoucher khi thiếu; khóa khách hàng + ID mã của gian hàng, không đổi các mã DOP đã lưu. Không reset, không thêm npm script.
 
@@ -45,7 +46,7 @@ Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:gen
 <summary>Phạm vi tự động và các trường hợp bị chặn</summary>
 
 - Chấp nhận DB production trống hoặc đã có marker chuẩn, UTF-8, không có schema riêng, không ở chế độ standby; DB đang vận hành phải UTC. Chỉ khởi tạo DB mới khi xác nhận đúng đích; chỉ lưu profile production sau khi nâng cấp và đối soát thành công hoặc DB đã khớp; không tự đóng kết nối. Chế độ kiểm tra chỉ đọc, kể cả DB chưa tồn tại. Nếu có thay đổi cần áp dụng, terminal phải xác nhận, không có cờ tự bỏ qua xác nhận.
-- Kiểm cấu trúc 46 bảng theo catalog chuẩn. Chỉ cho phép thiếu các đối tượng được hỗ trợ. Bổ sung CHECK giá và hệ số ProductUnit nếu dữ liệu hợp lệ. Nếu hoàn toàn chưa có thẻ, tạo khối thẻ và đặt prepaidAmount đơn cũ bằng 0. Với cấu trúc 7db632a2, thêm 6 cột, thay 2 CHECK, cấp 24 giờ cho yêu cầu chờ và đặt lại mốc link thẻ chưa nhận. Schema hiện hành bỏ qua bước này. Trạng thái dở dang dừng để rà soát.
+- Kiểm cấu trúc 49 bảng theo catalog chuẩn. Chỉ cho phép thiếu các đối tượng được hỗ trợ. Bổ sung CHECK giá và hệ số ProductUnit nếu dữ liệu hợp lệ. Nếu hoàn toàn chưa có thẻ, tạo khối thẻ và đặt prepaidAmount đơn cũ bằng 0. Với cấu trúc 7db632a2, thêm 6 cột, thay 2 CHECK, cấp 24 giờ cho yêu cầu chờ và đặt lại mốc link thẻ chưa nhận. Schema hiện hành bỏ qua bước này. Trạng thái dở dang dừng để rà soát.
 - Thêm snapshot chia món đơn nhóm và 15 index trong DDL. Với bảng `OrderCostAdjustment`, tạo toàn bộ cấu trúc và 4 index (kể cả khóa chính và unique) nếu chưa có; nếu đúng cấu trúc giữ nguyên mọi bút toán; nếu lệch định nghĩa cột, CHECK, FK hoặc index, dừng. Không backfill giá vốn đơn cũ. Không xóa bảng điều chỉnh khi rollback bản API. Tạo hoặc sửa tên 4 Staff chuẩn nếu cần, giữ mật khẩu cũ. ID, email, vai trò, trạng thái khóa hoặc hash thiếu gây xung đột. Giữ file `PROD_LOGIN_ACCOUNTS.generated.md` và các bản lưu riêng tư. Sync chỉ công bố báo cáo khi có thay đổi Staff. Nếu bị gián đoạn, dùng quy trình khôi phục báo cáo bên dưới.
 - Thêm gói thiếu, giữ giá hiện có. Hai gói nháp seed 200k và 300k có thể được mở khi không có log Admin tắt và không có gói đang mở cùng mệnh giá. Không phát hành thẻ, sửa số dư hoặc nạp lại catalog. Khối nháp khai trương trong DML chỉ bổ sung combo tạm dừng và mã chưa bật còn thiếu; dùng giá quy cách cơ sở hiện tại, bỏ qua SKU không phù hợp, giữ nguyên các bản đã sửa/tạm dừng/xóa, không tự bật bán. Đối soát chính xác các dòng mới và giữ checksum mọi dòng cũ.
 - Đối soát tồn vật lý theo StockMovement, phiếu nhập theo hệ số, giữ hàng theo từng phần đơn và quy cách lúc bán. So sánh tổng đơn, từng thẻ, ISSUE, DEBIT, REFUND và REVERSAL. So dấu dữ liệu của các bảng trước và sau, kiểm riêng thay đổi Staff, gói và cột mới.
@@ -87,7 +88,7 @@ Mỗi bản có `dopmart-production.dump`, `manifest.json`, hai file `.sha256` v
 <details>
 <summary>Đổi cấu hình kết nối · chỉ khi chủ động đổi môi trường</summary>
 
-Trong `apps/api/.env`, kiểm tra `DATABASE_URL_LOCAL` và `DATABASE_URL_PRODUCTION`. `npm run db:local` chỉ chọn profile local, không reset. `npm run db:production` kiểm tra/nâng cấp nếu cần rồi chọn profile production. `npm run db:status` chỉ đọc; khởi động lại API sau khi đổi profile. Không commit thông tin đăng nhập.
+Trong `apps/api/.env`, kiểm tra `DATABASE_URL_LOCAL` và `DATABASE_URL_PRODUCTION`. `npm run db:local` tự chuẩn bị DB trải nghiệm 6 tháng mới nhất và chọn profile local (dùng `npm run db:local -- --switch-only` nếu chỉ đổi profile). `npm run db:production` kiểm tra/nâng cấp nếu cần rồi chọn profile production. `npm run db:status` chỉ đọc; khởi động lại API sau khi đổi profile. Không commit thông tin đăng nhập.
 
 </details>
 
