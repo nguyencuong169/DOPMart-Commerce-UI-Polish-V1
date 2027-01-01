@@ -51,3 +51,9 @@ Tổng nhóm đủ điều kiện: **5 page** (Catalog, Orders, Gift, Seller, Ac
 - Không chạy DB production, không thực hiện deployment. API trong các ca trên là fixture; chưa kiểm thử thiết bị thật.
 - Xung đột khi merge toàn bộ candidate cũ (13 file) => đã hủy merge. Bản này chỉ giữ phần FormSheet/GSAP, editor address inline đã chốt và kiểm thử tương ứng; bảo toàn stylesheet, cấu trúc checkout, header, palette, wallet UI của master. Các polish card/checkout/dock cũ không nằm trong bản phát hành chọn lọc; không ghi đè master. Bản kết hợp cũ vẫn giữ nguyên trong commit riêng.
 - CI GitHub và phát hành: chưa chạy cho bản tích hợp này trước khi push. Release cần xác nhận phạm vi bản chọn lọc.
+
+### Native confirmation exception (2027-01-02)
+- [x] `V1ConfirmationDialog` / `GroupReadyDialog` remain purpose-specific native dialogs, not form editors. Shared `nativeDialogMotion.ts` owns optional V1 entrance/leave; `open` only controls lifecycle, not business eligibility.
+- [x] Acceptance: cancel/Escape/backdrop, busy and offline guards, authoritative success/error, rapid reopen, release of native top layer, focus restoration, reduced motion, mobile/desktop, no stale GSAP inline styles or extra API writes; verify group V3 is unchanged.
+
+- Verification: Chromium 390/1440 and responsive cases; 181 initial regression passes, 7 version-specific skips, 2 failed cases resolved by final retest (13/13); 760 storefront unit tests. Frame sample observed 46 frames in 750 ms, max gap 17 ms in one run; concurrent-load samples varied. No real-device or production DB test.

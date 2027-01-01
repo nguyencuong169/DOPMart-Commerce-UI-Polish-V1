@@ -406,3 +406,118 @@ test('V1 offline room locks already-open ready dialog and never submits on recon
   await expect(dialog).toHaveCount(0);
   expect(state.requests).toBe(1);
 });
+
+for (const width of [390,1440]) for (const kind of ['confirmation','ready'] as const) {
+  test(`V1 ${kind} native GSAP transition and cleanup ${width}`, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    const state=await roomFixture(page,true,false);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('/group-order/ready-fixture?ui=v1');
+    const trigger=page.getByRole('button',{name:kind==='ready'?'Xác nhận chọn xong':'Hủy nhóm',exact:true});
+    // Mobile group management actions are inside the existing menu.
+    if(kind==='confirmation' && width<768) await page.getByRole('button',{name:'Menu đặt hàng nhóm'}).click();
+    const dialog=page.locator(kind==='ready'?'.group-ready-dialog':'.v1-confirmation-dialog');
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toHaveAttribute('data-dialog-motion','enter');
+    const entrance=await dialog.evaluate(e=>({
+      transform:getComputedStyle(e).transform, opacity:Number(getComputedStyle(e).opacity),
+      modal:(e as HTMLDialogElement).open,
+      focus:e.contains(document.activeElement),
+    }));
+    expect(entrance.modal).toBe(true);
+    expect(entrance.focus).toBe(true);
+    if(kind==='confirmation'){
+      expect(await dialog.locator('.v1-confirmation-actions').evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+    }
+    await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
+    expect(await dialog.evaluate(e=>({transform:getComputedStyle(e).transform,opacity:getComputedStyle(e).opacity,backdrop:getComputedStyle(e,'::backdrop').opacity}))).toEqual({transform:'none',opacity:'1',backdrop:'1'});
+    if(process.env.CAPTURE_DIALOG_MOTION)await page.screenshot({path:`${process.env.CAPTURE_DIALOG_MOTION}/after-${kind}-${width}.png`});
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveAttribute('data-dialog-motion','leave');
+    expect(await dialog.evaluate(e=>(e as HTMLElement).inert)).toBe(true);
+    await expect(dialog).toHaveCount(0);
+    expect(state.requests+state.mutationCalls).toBe(0);
+    expect(await page.locator('dialog[open]').count()).toBeLessThanOrEqual(kind==='confirmation'&&width<768?1:0);
+    // The modal can be reopened and dismissed again without a stale GSAP context.
+    if(kind==='confirmation'&&width<768 && !await trigger.isVisible()) await page.getByRole('button',{name:'Menu đặt hàng nhóm'}).click();
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    expect(state.requests+state.mutationCalls).toBe(0);
+  });
+}
+test('V1 reduced-motion group dialog never transforms and restores focus', async ({page})=>{
+  const state=await roomFixture(page,true,false);
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const trigger=page.getByRole('button',{name:'Xác nhận chọn xong',exact:true});
+  await trigger.click();
+  const dialog=page.locator('.group-ready-dialog');
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(e=>[getComputedStyle(e).transform,getComputedStyle(e.querySelector('.grd-icon')!).transform])).toEqual(['none','none']);
+  await expect(dialog.getByRole('button',{name:'Tiếp tục chọn món'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(state.requests).toBe(0);
+});
+
+test('V1 dialog frame samples show backdrop fade, scale and icon choreography',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await roomFixture(page,true,false);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const trigger=page.getByRole('button',{name:'Xác nhận chọn xong',exact:true});
+  // Warm the same lazy core once; do not make the cold path a motion dependency.
+  await trigger.click();
+  const dialog=page.locator('.group-ready-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  const sampling=page.evaluate(()=>new Promise<Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number}>>(resolve=>{
+    const frames:Array<{time:number,opacity:number,backdrop:number,scale:number,icon:number}>=[];
+    const start=performance.now();
+    let observed=false;
+    const sample=(time:number)=>{
+      const el=document.querySelector<HTMLDialogElement>('.group-ready-dialog[open]');
+      if(el?.dataset.dialogMotion==='enter'){
+        observed=true;
+        const style=getComputedStyle(el), icon=getComputedStyle(el.querySelector('.grd-icon')!);
+        const scale=(transform:string)=>transform==='none'?1:new DOMMatrix(transform).a;
+        frames.push({time,opacity:Number(style.opacity),backdrop:Number(getComputedStyle(el,'::backdrop').opacity),scale:scale(style.transform),icon:scale(icon.transform)});
+      }else if(observed){resolve(frames);return;}
+      if(time-start>1500){resolve(frames);return;}
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  }));
+  await trigger.click();
+  const frames=await sampling;
+  expect(frames.length).toBeGreaterThan(5);
+  expect(frames.some(frame=>frame.opacity<.95&&frame.scale<.99)).toBe(true);
+  expect(frames.some(frame=>frame.backdrop<.95)).toBe(true);
+  expect(frames.some(frame=>frame.icon<.95)).toBe(true);
+  expect(frames.some(frame=>frame.icon>1.01)).toBe(true);
+  expect(frames.at(-1)!.opacity).toBeGreaterThan(.99);
+  await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
+  console.log('dialog motion samples',JSON.stringify({frames:frames.length,durationMs:Math.round(frames.at(-1)!.time-frames[0].time),largestFrameGapMs:Math.round(Math.max(...frames.slice(1).map((frame,index)=>frame.time-frames[index].time)))}));
+});
+
+test('V1 dialog completes when reduced-motion changes mid-enter',async({page})=>{
+  const state=await roomFixture(page,true,false);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const trigger=page.getByRole('button',{name:'Xác nhận chọn xong',exact:true});
+  await trigger.click();
+  const dialog=page.locator('.group-ready-dialog');
+  await expect(dialog).toHaveAttribute('data-dialog-motion','enter');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await expect(dialog).not.toHaveAttribute('data-dialog-motion',/./);
+  expect(await dialog.evaluate(e=>getComputedStyle(e).transform)).toBe('none');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(state.requests).toBe(0);
+});

@@ -161,10 +161,19 @@ let readyTrigger:HTMLElement|null=null;
 const readyError=ref('');
 const readyDialogQty=computed(()=>myMember.value?.items.reduce((n,i)=>n+i.quantity,0)??0);
 const readyDialogSubtotal=computed(()=>myMember.value?.items.reduce((n,i)=>n+i.quantity*i.product.price,0)??0);
+// Native dialog remains in the top layer for its short V1 leave animation.
+function focusAfterReadyDialog(task:()=>void){
+  void nextTick(()=>{
+    const dialog=document.querySelector<HTMLDialogElement>('.group-ready-dialog[open]');
+    const focus=()=>{if(!disposed&&!readyConfirm.value)task();};
+    if(dialog)dialog.addEventListener('close',focus,{once:true});
+    else focus();
+  });
+}
 function dismissReadyConfirm(){
   if(busy.value)return;
   readyConfirm.value=false;readyError.value='';
-  void nextTick(()=>{if(readyTrigger?.isConnected)readyTrigger.focus();});
+  focusAfterReadyDialog(()=>{if(readyTrigger?.isConnected)readyTrigger.focus();});
 }
 function focusReadyState(){
   const target=group.value?.status==='LOCKED'
@@ -180,7 +189,7 @@ function focusReadyState(){
 watch([isOpen,()=>!!myMember.value,()=>myMember.value?.readyAt],([open,member,ready])=>{
   if(readyPopup&&readyConfirm.value&&(!open||!member||ready)){
     readyConfirm.value=false;readyError.value='';
-    if(!busy.value)void nextTick(focusReadyState);
+    if(!busy.value)focusAfterReadyDialog(focusReadyState);
   }
 });
 const shell=ref<InstanceType<typeof GroupStudioShell>>();
@@ -599,8 +608,8 @@ async function confirmReady(){
     }
   }
   finally{busy.value=false;}
-  if(reviewInline.value&&!failure.value&&!readyError.value)await nextTick(()=>{if(v1Review.value&&window.matchMedia('(max-width:767px)').matches)document.getElementById('gs-delivery-panel-toggle')?.focus();else reviewHeading.value?.focus();});
-  else if(readyPopup&&!readyConfirm.value)await nextTick(focusReadyState);
+  if(reviewInline.value&&!failure.value&&!readyError.value)focusAfterReadyDialog(()=>{if(v1Review.value&&window.matchMedia('(max-width:767px)').matches)document.getElementById('gs-delivery-panel-toggle')?.focus();else reviewHeading.value?.focus();});
+  else if(readyPopup&&!readyConfirm.value)focusAfterReadyDialog(focusReadyState);
 }
 // Owner cancels the whole group; a member leaves it and their group items go with them.
 const exitConfirm=ref(false);
@@ -1532,23 +1541,23 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
       <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="reviewBusy" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>
     </template>
-    <V1ConfirmationDialog v-if="!groupStage&&exitConfirm&&group&&!localExitCompleted" key="exit-confirm"
-      :title="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'"
-      :message="group.isOwner?'Nhóm sẽ giải tán và toàn bộ món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'"
-      :confirm-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'" cancel-label="Giữ nhóm"
+    <V1ConfirmationDialog v-if="!groupStage" :open="!!(exitConfirm&&group&&!localExitCompleted)" key="exit-confirm"
+      :title="group?.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'"
+      :message="group?.isOwner?'Nhóm sẽ giải tán và toàn bộ món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'"
+      :confirm-label="group?.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'" cancel-label="Giữ nhóm"
       :busy="busy" :can-confirm="canExit&&synchronized&&!exitIntent" :error="failure"
       :status="!synchronized?'Đang kết nối lại để xác nhận trạng thái nhóm.':''"
       @cancel="toggleExit" @confirm="exitGroup" />
-    <V1ConfirmationDialog v-if="!groupStage&&localExitCompleted" key="exit-complete"
+    <V1ConfirmationDialog v-if="!groupStage" :open="localExitCompleted" key="exit-complete"
       title="Nhóm đã hủy" message="Đã hủy nhóm thành công. Không có đơn hàng được tạo; giỏ cá nhân vẫn giữ nguyên."
       success confirm-label="OK, về trang chủ" :busy="exitAckBusy" @confirm="acknowledgeCancellation" />
-    <V1ConfirmationDialog v-if="!groupStage&&removeTarget&&group" key="remove-member"
+    <V1ConfirmationDialog v-if="!groupStage" :open="!!(removeTarget&&group)" key="remove-member"
       :title="'Xác nhận xóa '+removeName+' khỏi nhóm'" :message="'Món '+removeName+' đã chọn trong nhóm sẽ bị bỏ. Giỏ cá nhân của thành viên vẫn giữ nguyên.'"
       confirm-label="Xóa khỏi nhóm" cancel-label="Giữ lại" :busy="busy" :can-confirm="canRemove&&!removingMember"
       :error="failure" :status="!synchronized?'Đang kết nối lại để xác nhận trạng thái nhóm.':''"
       @cancel="removeTarget=''" @confirm="removeMember(removeTarget)" />
-    <GroupReadyDialog v-if="readyPopup&&readyConfirm&&group" :owner="group.isOwner"
-      :last="readyCount===group.members.length-1" :quantity="readyDialogQty" :subtotal="readyDialogSubtotal"
+    <GroupReadyDialog v-if="!groupStage || (readyPopup&&readyConfirm&&group)" :open="!!(readyPopup&&readyConfirm&&group)" :owner="!!group?.isOwner"
+      :last="readyCount===(group?.members?.length??0)-1" :quantity="readyDialogQty" :subtotal="readyDialogSubtotal"
       :busy="busy" :can-confirm="canEdit&&!!groupQuantity" :error="readyError"
       @cancel="dismissReadyConfirm" @confirm="confirmReady" />
   </GroupStudioShell>

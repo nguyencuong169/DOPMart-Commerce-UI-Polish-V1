@@ -1769,7 +1769,7 @@ function askDeleteComment(postId: string, id: string) {
               </template>
               <button v-else type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="cancelForm">{{ redesignedBoard && !editing && draftHasText(draft) ? 'Lưu nháp và đóng' : 'Hủy' }}</button>
             </div>
-            <V1ConfirmationDialog v-if="v1Board && discarding" title="Bỏ các thay đổi?" message="Những thay đổi hoặc ảnh chưa lưu sẽ bị bỏ. Bài đã đăng trước đó không thay đổi."
+            <V1ConfirmationDialog v-if="v1Board" :open="discarding" title="Bỏ các thay đổi?" message="Những thay đổi hoặc ảnh chưa lưu sẽ bị bỏ. Bài đã đăng trước đó không thay đổi."
               confirm-label="Bỏ thay đổi" cancel-label="Sửa tiếp" @confirm="closeForm" @cancel="discarding = false" />
           </form>
         </div>
@@ -1850,8 +1850,8 @@ function askDeleteComment(postId: string, id: string) {
                   <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                   <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
                 </div>
-                <V1ConfirmationDialog v-if="v1Board && deletingId === p.id && deletePostReview" title="Xóa bài này?" :message="`Bài “${deletePostReview.title}” sẽ bị gỡ khỏi bảng tin.`"
-                  confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :can-confirm="!networkLocked" :error="networkLocked ? networkMessage : notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
+                <V1ConfirmationDialog v-if="v1Board" :open="deletingId === p.id && !!deletePostReview" title="Xóa bài này?" :message="`Bài “${deletePostReview?.title ?? p.title}” sẽ bị gỡ khỏi bảng tin.`"
+                  confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :can-confirm="!networkLocked" :error="networkLocked ? networkMessage : notice" @confirm="deletePostReview && change(deletePostReview, 'delete')" @cancel="cancelDelete" />
                 <div v-else-if="!v1Board && deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
                   <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
@@ -1983,7 +1983,7 @@ function askDeleteComment(postId: string, id: string) {
                         </template>
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>
-                      <V1ConfirmationDialog v-if="v1Board && deletingCommentId === row.c.id" title="Xóa bình luận?" message="Bình luận và các phản hồi trực tiếp (nếu có) sẽ được gỡ khỏi bài viết."
+                      <V1ConfirmationDialog v-if="v1Board" :open="deletingCommentId === row.c.id" title="Xóa bình luận?" message="Bình luận và các phản hồi trực tiếp (nếu có) sẽ được gỡ khỏi bài viết."
                         confirm-label="Xóa" cancel-label="Hủy" :busy="thread(p.id).busy" :can-confirm="!networkLocked" :error="networkLocked ? networkMessage : thread(p.id).error"
                         @confirm="removeComment(p, row.c)" @cancel="deletingCommentId = ''" />
                     </div>

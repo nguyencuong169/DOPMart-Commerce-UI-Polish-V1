@@ -1394,11 +1394,11 @@ function shareLink(code: string) {
       </section>
       </div>
     </div>
-    <V1ConfirmationDialog v-if="v1 && confirmingRequest"
-      :title="confirmingRequest.claimCode ? 'Đổi liên kết nhận quà?' : 'Hủy yêu cầu mua thẻ?'"
-      :message="confirmingRequest.claimCode ? 'Mã và liên kết cũ sẽ mất hiệu lực. Bạn cần gửi mã hoặc liên kết mới cho người nhận.' : 'Yêu cầu đang chờ thanh toán sẽ bị hủy. Bạn có thể tạo yêu cầu mua thẻ mới nếu muốn.'"
-      :confirm-label="confirmingRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu'"
-      :busy="managing" :can-confirm="!networkLocked && !loadingWallet && !walletError && !pendingExpired(confirmingRequest)" :status="loadingWallet && !managing ? 'Đang kiểm tra trạng thái yêu cầu…' : ''" :error="manageError || walletError || (networkLocked ? networkMessage : '')"
-      @confirm="manage(confirmingRequest)" @cancel="confirming=''" />
+    <V1ConfirmationDialog v-if="v1" :open="!!confirmingRequest"
+      :title="confirmingRequest?.claimCode ? 'Đổi liên kết nhận quà?' : 'Hủy yêu cầu mua thẻ?'"
+      :message="confirmingRequest?.claimCode ? 'Mã và liên kết cũ sẽ mất hiệu lực. Bạn cần gửi mã hoặc liên kết mới cho người nhận.' : 'Yêu cầu đang chờ thanh toán sẽ bị hủy. Bạn có thể tạo yêu cầu mua thẻ mới nếu muốn.'"
+      :confirm-label="confirmingRequest?.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu'"
+      :busy="managing" :can-confirm="!networkLocked && !loadingWallet && !walletError && !!confirmingRequest && !pendingExpired(confirmingRequest)" :status="loadingWallet && !managing ? 'Đang kiểm tra trạng thái yêu cầu…' : ''" :error="manageError || walletError || (networkLocked ? networkMessage : '')"
+      @confirm="confirmingRequest && manage(confirmingRequest)" @cancel="confirming=''" />
   </main>
 </template>

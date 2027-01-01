@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/AccountPage.vue": {
-    "mtime": 1798826713.1213925,
-    "seen": 1798827168.654821,
-    "ast_hash": "0016734f30f42d83df4dfac5671cff6f",
+    "mtime": 1798828797.646565,
+    "seen": 1798829248.394681,
+    "ast_hash": "d34cdf4d5a53634ddb81390fc2465a4f",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CartPage.vue": {
@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1798826688.5937514,
-    "seen": 1798827168.654834,
-    "ast_hash": "c6eb94fc76c384b31a151e315fec5284",
+    "mtime": 1798829333.0900009,
+    "seen": 1798829444.204466,
+    "ast_hash": "12951e26c59690c11bd1ad127b8cb78d",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798827497.6773481,
-    "seen": 1798827531.6644163,
-    "ast_hash": "2c13e3f506d270ba71cb0d3c11fe845e",
+    "mtime": 1798828900.5351424,
+    "seen": 1798829248.3959756,
+    "ast_hash": "41e513f98eb4719e2d2f18e7afde5088",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -6288,9 +6288,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/SellerConsolePage.vue": {
-    "mtime": 1798826713.1658165,
-    "seen": 1798827168.6548514,
-    "ast_hash": "d90891a211280d2ad6ccea100e3b9757",
+    "mtime": 1798828797.6434982,
+    "seen": 1798829248.3947031,
+    "ast_hash": "d0e4849ca76d487dd522f9556e660358",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/sellerArtwork.ts": {
@@ -6480,9 +6480,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ClassifiedFeed.vue": {
-    "mtime": 1798801602.798309,
-    "seen": 1798827168.6534083,
-    "ast_hash": "6831c8836878c6fe216eb4276d9e9bd1",
+    "mtime": 1798828797.6452308,
+    "seen": 1798829248.394347,
+    "ast_hash": "0278a39ccbaa9c0a10c9c7cb57c8279f",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/ClassifiedsStage.vue": {
@@ -6780,9 +6780,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/seller-desktop-workspace.spec.ts": {
-    "mtime": 1798826927.6850593,
-    "seen": 1798827168.6556356,
-    "ast_hash": "5919618c5b415c69426fba33b2744535",
+    "mtime": 1798829264.3956513,
+    "seen": 1798829444.2048094,
+    "ast_hash": "38bc7a8b8edb8703066da506954d09f2",
     "semantic_hash": ""
   },
   "apps/api/tests/voucher-lifecycle.integration.mjs": {
@@ -6984,9 +6984,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/PrepaidCardsPage.vue": {
-    "mtime": 1798826712.8965333,
-    "seen": 1798827168.6548474,
-    "ast_hash": "b0e96b8e85aa59a7d7bced2bff6966f9",
+    "mtime": 1798828797.6422193,
+    "seen": 1798829248.3947005,
+    "ast_hash": "69be262b1ca2bda468d7baca158aedb5",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/prepaid.test.ts": {
@@ -7446,9 +7446,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/GroupReadyDialog.vue": {
-    "mtime": 1798801779.1055744,
-    "seen": 1798827168.6535,
-    "ast_hash": "1f84fcb056f0f7c2040ba7acfb30cddc",
+    "mtime": 1798828900.5304215,
+    "seen": 1798829248.3944168,
+    "ast_hash": "c7f74a6d3b4d4979cbab89875f9b94cb",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-member-tracking.spec.ts": {
@@ -7458,9 +7458,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-ready-dialog.spec.ts": {
-    "mtime": 1798774366.4141257,
-    "seen": 1798827168.6551695,
-    "ast_hash": "dc3efd4a3c7bdae33a2a8b269d53f740",
+    "mtime": 1798828985.306922,
+    "seen": 1798829248.3949287,
+    "ast_hash": "0037afec3e1e8067f16ff453bbbe9ddc",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero-knockout.spec.ts": {
@@ -8814,9 +8814,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/classified-comment-total-v1.spec.ts": {
-    "mtime": 1798782040.4350808,
-    "seen": 1798827168.65514,
-    "ast_hash": "1b5ed7938d745d42fa177c585c3292e6",
+    "mtime": 1798829012.8578815,
+    "seen": 1798829248.3949075,
+    "ast_hash": "a697375285b59aaf03a326efd22795d3",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-pro-max-wave45.spec.ts": {
@@ -9006,9 +9006,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/V1ConfirmationDialog.vue": {
-    "mtime": 1798801779.1095746,
-    "seen": 1798827168.6535265,
-    "ast_hash": "33216fcd6319e1014d29ab839a08f325",
+    "mtime": 1798829398.1302433,
+    "seen": 1798829444.2042687,
+    "ast_hash": "98d7fa5dcd6bb73daa4aa1ca8b17396d",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DopSearchField.vue": {
@@ -10788,9 +10788,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/theme/v1-common.css": {
-    "mtime": 1798804051.8657908,
-    "seen": 1798827168.6532376,
-    "ast_hash": "91b3e8d4045865275d40f2d6dbe86dd9",
+    "mtime": 1798828782.2771459,
+    "seen": 1798829248.394333,
+    "ast_hash": "c1872b84310e3a07ef03177869a25f54",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/theme/v1-form-controls.css": {
@@ -11268,9 +11268,15 @@
     "semantic_hash": ""
   },
   "docs/V1_RESPONSIVE_FORM_SHEET_ACCEPTANCE.md": {
-    "mtime": 1798827149.826998,
-    "seen": 1798827168.6612742,
-    "ast_hash": "a165cd17fdebc8482caef235b2715573",
+    "mtime": 1798828900.5351424,
+    "seen": 1798829248.3960495,
+    "ast_hash": "c2dba645f8fae37d9bf4a25d6afb5d93",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/composables/nativeDialogMotion.ts": {
+    "mtime": 1798829333.0903897,
+    "seen": 1798829444.2043192,
+    "ast_hash": "efe76edbe8633550910bbda781b236e6",
     "semantic_hash": ""
   },
   "package-lock.json": {

@@ -1858,7 +1858,7 @@ const activeOrderArtwork = computed(() => {
                     Xóa
                   </button>
                 </div>
-                <V1ConfirmationDialog v-if="!v2 && confirmDelete === a.id" title="Xóa địa chỉ này?" :message="`Địa chỉ ${a.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`"
+                <V1ConfirmationDialog v-if="!v2" :open="confirmDelete === a.id" title="Xóa địa chỉ này?" :message="`Địa chỉ ${a.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`"
                    :confirm-label="addressDeleteUncertain?'Kiểm tra lại':'Xác nhận'" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
                 <div v-else-if="v2 && confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span

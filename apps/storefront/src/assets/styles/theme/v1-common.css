@@ -244,7 +244,10 @@
 }
 .storefront-content .v1-confirmation-dialog::backdrop {
   background: color-mix(in srgb, var(--commerce-ink) 56%, transparent);
+  opacity: var(--dop-dialog-backdrop-opacity, 1);
 }
+.v1-confirmation-dialog[data-dialog-preparing],
+.v1-confirmation-dialog[data-dialog-preparing]::backdrop { opacity: 0; }
 .v1-confirmation-content {
   padding: clamp(16px, 5vw, 24px);
   display: grid;

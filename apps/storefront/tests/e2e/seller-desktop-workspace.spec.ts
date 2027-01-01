@@ -117,6 +117,11 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
       await page.keyboard.press('Escape');
       const discard = page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' });
       await discard.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
+      if(version==='v1') {
+        // Escape below belongs to the editor, not to the closing native dialog.
+        await expect(page.locator('.v1-confirmation-dialog')).toHaveCount(0);
+        await expect(name).toBeFocused();
+      }
       await expect(name).toHaveValue('Bản nháp');
       await page.keyboard.press('Escape');
       await discard.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();

@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { CircleAlert, CheckCircle2 } from '@lucide/vue';
 import DopAsyncButton from './DopAsyncButton.vue';
 import { trapTab } from '../../utils/modalFocus';
+import { useNativeDialogMotion } from '../../composables/nativeDialogMotion';
 
 const props = withDefaults(defineProps<{
   title: string; message: string; confirmLabel?: string; cancelLabel?: string;
-  busy?: boolean; canConfirm?: boolean; error?: string; status?: string;
+  open?: boolean; busy?: boolean; canConfirm?: boolean; error?: string; status?: string;
   tone?: 'danger' | 'primary' | 'success'; success?: boolean;
-}>(), { cancelLabel: 'Quay lại', canConfirm: true, tone: 'danger' });
+}>(), { cancelLabel: 'Quay lại', open: true, canConfirm: true, tone: 'danger' });
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const cancelButton = ref<HTMLButtonElement | null>(null);
@@ -18,7 +19,7 @@ let trigger: HTMLElement | null = null;
 let backdropStart = false;
 
 function dismiss() {
-  if (!props.busy && !props.success) emit('cancel');
+  if (props.open && !props.busy && !props.success) emit('cancel');
 }
 function onCancel(event: Event) { event.preventDefault(); dismiss(); }
 function onKey(event: KeyboardEvent) {
@@ -31,30 +32,37 @@ function onClick(event: MouseEvent) {
   backdropStart = false;
 }
 function confirm() {
-  if (!props.busy && props.canConfirm) emit('confirm');
+  if (props.open && !props.busy && props.canConfirm) emit('confirm');
 }
-onMounted(async () => {
-  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  dialog.value?.showModal();
-  await nextTick();
-  (props.success ? confirmButton.value : cancelButton.value)?.focus({ preventScroll: true });
-});
-onBeforeUnmount(() => {
-  const el = dialog.value;
-  if (el?.open) el.close();
-  void nextTick(() => {
-    // Do not steal the destination focus a successful mutation already set.
-    if (trigger?.isConnected && !trigger.matches(':disabled') &&
-        (document.activeElement === document.body || document.activeElement === el || el?.contains(document.activeElement))) {
-      trigger.focus({ preventScroll: true });
-    }
-  });
+const { beforeEnter, onEnter, onLeave, cancelEnter, afterLeave } = useNativeDialogMotion({
+  enabled: true,
+  opened: async el => {
+    trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    backdropStart = false;
+    el.showModal();
+    await nextTick();
+    if (!props.open || !el.open) return;
+    (props.success ? confirmButton.value : cancelButton.value)?.focus({ preventScroll: true });
+  },
+  closed: el => {
+    const previous = trigger;
+    trigger = null;
+    void nextTick(() => {
+      // Do not steal the destination focus a successful mutation already set.
+      if (previous?.isConnected && !previous.matches(':disabled') &&
+          (document.activeElement === document.body || document.activeElement === el || el.contains(document.activeElement))) {
+        previous.focus({ preventScroll: true });
+      }
+    });
+  },
 });
 const reserveConfirmLabels = computed(() => ['Đang xử lý…', props.confirmLabel, 'Đã hiểu', 'Xác nhận']);
 </script>
 
 <template>
-  <dialog ref="dialog" class="v1-confirmation-dialog" :aria-labelledby="titleId" :aria-describedby="messageId" aria-modal="true"
+  <Transition :css="false" appear @before-enter="beforeEnter" @enter="onEnter" @leave="onLeave"
+    @enter-cancelled="cancelEnter" @after-leave="afterLeave">
+  <dialog v-if="open" ref="dialog" class="v1-confirmation-dialog" :aria-labelledby="titleId" :aria-describedby="messageId" aria-modal="true"
     :data-tone="success ? 'success' : tone" @cancel="onCancel" @keydown="onKey" @pointerdown="onPointer" @click="onClick">
     <div class="v1-confirmation-content" :aria-busy="busy || undefined">
       <span class="v1-confirmation-icon" aria-hidden="true"><CheckCircle2 v-if="success || tone === 'success'" :size="24"/><CircleAlert v-else :size="24"/></span>
@@ -72,4 +80,5 @@ const reserveConfirmLabels = computed(() => ['Đang xử lý…', props.confirmL
       </div>
     </div>
   </dialog>
+  </Transition>
 </template>

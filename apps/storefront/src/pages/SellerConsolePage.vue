@@ -315,7 +315,7 @@ function closeStockSheetMotion(){
         </CustomerNav>
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
-    <V1ConfirmationDialog v-if="v1 && discardAction" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
+    <V1ConfirmationDialog v-if="v1" :open="!!discardAction" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
       confirm-label="Bỏ thay đổi" cancel-label="Tiếp tục chỉnh sửa" @confirm="discardDraft" @cancel="keepDraft" />
     <SellerDiscardDialog v-if="!v1" :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader v1-polish :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
@@ -769,10 +769,10 @@ function closeStockSheetMotion(){
             <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in (v1 ? v1SellerOrderActions[order.status] : sellerOrderActions[order.status])" :key="status"
               :disabled="loading || saving || needsRefresh" @click="confirmAction(order,String(status))">{{ label }}</button>
           </div>
-          <V1ConfirmationDialog v-if="v1 && orderAction?.order.id === order.id"
-            :title="'Xác nhận: ' + (sellerOrderActions[orderAction.order.status]?.[orderAction.status] ?? 'Cập nhật trạng thái đơn')"
-            :message="orderAction.status === 'cancelled' ? 'Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.' : orderAction.status === 'completed' ? 'Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.' : orderAction.status === 'shipping' ? 'Phần đơn sẽ chuyển sang Đang giao.' : 'Phần đơn sẽ chuyển sang Đã xác nhận.'"
-            :tone="orderAction.status === 'cancelled' ? 'danger' : 'primary'" :confirm-label="orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận'"
+          <V1ConfirmationDialog v-if="v1" :open="orderAction?.order.id === order.id"
+            :title="'Xác nhận: ' + (sellerOrderActions[orderAction?.order.status ?? order.status]?.[orderAction?.status ?? ''] ?? 'Cập nhật trạng thái đơn')"
+            :message="orderAction?.status === 'cancelled' ? 'Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.' : orderAction?.status === 'completed' ? 'Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.' : orderAction?.status === 'shipping' ? 'Phần đơn sẽ chuyển sang Đang giao.' : 'Phần đơn sẽ chuyển sang Đã xác nhận.'"
+            :tone="orderAction?.status === 'cancelled' ? 'danger' : 'primary'" :confirm-label="orderAction?.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận'"
             :busy="loading || saving" :can-confirm="!needsRefresh" @confirm="commitOrderAction" @cancel="clearDrafts" />
         </li>
       </ol>

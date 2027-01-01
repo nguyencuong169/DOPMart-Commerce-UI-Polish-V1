@@ -27,6 +27,9 @@ for(const width of [320,390])test('V1 classified owner reviews destructive choic
   await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
   await ask();try{
+    // Measure the button's own state change after the intentional panel entrance.
+    await expect(confirm).not.toHaveAttribute('data-dialog-preparing', /./);
+    await expect(confirm).not.toHaveAttribute('data-dialog-motion', /./);
     const action=confirm.getByRole('button',{name:'Xóa bài',exact:true}),peer=confirm.getByRole('button',{name:'Giữ lại'}),size=await captureButtonSize(action),peerSize=await captureButtonSize(peer);
     await action.click();const waiting=confirm.getByRole('button',{name:'Đang xử lý…'});await expect(waiting).toBeDisabled();await expectButtonSize(waiting,size);await expectButtonSize(peer,peerSize);
     const geometry=await waiting.evaluate(e=>{const copy=e.querySelector<HTMLElement>('.dop-action-copy'),r=e.getBoundingClientRect(),dialog=e.closest('dialog')?.getBoundingClientRect();return {height:r.height,width:r.width,copyWidth:copy?.clientWidth,copyScroll:copy?.scrollWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,dialogWidth:dialog?.width,buttonX:r.x,dialogX:dialog?.x,buttonRight:r.right,dialogRight:dialog?.right}});

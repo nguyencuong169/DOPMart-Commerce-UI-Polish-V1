@@ -1,24 +1,30 @@
 <script setup lang="ts">
 import DopAsyncButton from "./DopAsyncButton.vue";
-import { onMounted, onBeforeUnmount, nextTick, ref, useId } from 'vue';
+import { nextTick, ref, useId } from 'vue';
 import { LockKeyhole, X, CircleAlert, Check } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
-const props=defineProps<{owner:boolean;last:boolean;quantity:number;subtotal:number;busy:boolean;canConfirm:boolean;error?:string}>();
+import { useNativeDialogMotion } from '../../composables/nativeDialogMotion';
+const props=withDefaults(defineProps<{open?:boolean;owner:boolean;last:boolean;quantity:number;subtotal:number;busy:boolean;canConfirm:boolean;error?:string}>(),{open:true});
 const v1=__STOREFRONT_DESIGN__==='v1';
 const emit=defineEmits<{cancel:[];confirm:[]}>();
 const dialog=ref<HTMLDialogElement|null>(null),cancelButton=ref<HTMLButtonElement|null>(null);
 const titleId=useId(),descId=useId();
-function close(){if(!props.busy)emit('cancel');}
+function close(){if(props.open&&!props.busy)emit('cancel');}
 function cancel(event:Event){event.preventDefault();close();}
 function backdrop(event:MouseEvent){if(event.target===dialog.value)close();}
 const reserveConfirmLabels=['Đang chốt…','Chốt món'];
-onMounted(async()=>{dialog.value?.showModal();await nextTick();cancelButton.value?.focus();});
-onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
+function confirm(){if(props.open&&!props.busy&&props.canConfirm)emit('confirm');}
+const {beforeEnter,onEnter,onLeave,cancelEnter,afterLeave}=useNativeDialogMotion({
+  enabled:v1,celebrate:true,
+  opened:async el=>{el.showModal();await nextTick();if(props.open&&el.open)cancelButton.value?.focus();},
+});
 </script>
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="group-ready-dialog" :data-retail="v1||undefined" :aria-labelledby="titleId" :aria-describedby="descId"
+    <Transition :css="false" appear @before-enter="beforeEnter" @enter="onEnter" @leave="onLeave"
+      @enter-cancelled="cancelEnter" @after-leave="afterLeave">
+    <dialog v-if="open" ref="dialog" class="group-ready-dialog" :data-retail="v1||undefined" :aria-labelledby="titleId" :aria-describedby="descId" :aria-modal="v1||undefined"
       @cancel="cancel" @click="backdrop">
       <div class="grd-inner" :aria-busy="busy||undefined">
         <button type="button" class="grd-close" aria-label="Đóng xác nhận chốt món" :disabled="busy" @click="close"><X :size="21" aria-hidden="true"/></button>
@@ -44,18 +50,21 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
         <p v-if="error" class="grd-error" role="alert">{{error}}</p>
         <p v-else-if="!canConfirm&&!busy" class="grd-error" role="status">Đang đồng bộ nhóm. Chờ kết nối lại để chốt.</p>
         <div class="grd-actions">
-          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :reserve-labels="reserveConfirmLabels" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="emit('confirm')"/>
-          <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="emit('confirm')"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
+          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :reserve-labels="reserveConfirmLabels" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="confirm"/>
+          <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="confirm"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
           <button ref="cancelButton" type="button" class="grd-secondary" :disabled="busy" @click="close">Tiếp tục chọn món</button>
         </div>
       </div>
     </dialog>
+    </Transition>
   </Teleport>
 </template>
 
 <style scoped>
 .group-ready-dialog { box-sizing:border-box;inline-size:min(440px,calc(100vw - 28px));max-inline-size:100%;max-block-size:calc(100dvh - 28px);margin:auto;padding:0;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);color:var(--commerce-ink);overflow:auto;box-shadow:0 20px 64px color-mix(in srgb,var(--commerce-ink) 24%,transparent); }
-.group-ready-dialog::backdrop { background:color-mix(in srgb,var(--commerce-ink) 56%,transparent); }
+.group-ready-dialog::backdrop { background:color-mix(in srgb,var(--commerce-ink) 56%,transparent);opacity:var(--dop-dialog-backdrop-opacity,1); }
+.group-ready-dialog[data-dialog-preparing] { opacity:0; }
+.group-ready-dialog[data-dialog-preparing]::backdrop { opacity:0; }
 .grd-inner { position:relative;display:grid;gap:16px;padding:clamp(17px,5vw,24px); }
 .grd-close { position:absolute;inset:10px 10px auto auto;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:var(--commerce-control-radius);background:transparent;color:var(--commerce-muted);cursor:pointer; }
 .grd-icon { display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--commerce-action-soft);color:var(--commerce-action); }
