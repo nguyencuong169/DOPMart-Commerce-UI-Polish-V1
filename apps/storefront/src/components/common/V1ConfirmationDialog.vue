@@ -10,7 +10,7 @@ const props = withDefaults(defineProps<{
   open?: boolean; busy?: boolean; canConfirm?: boolean; error?: string; status?: string;
   tone?: 'danger' | 'primary' | 'success'; success?: boolean; primaryAction?: 'confirm' | 'cancel';
 }>(), { cancelLabel: 'Quay lại', open: true, canConfirm: true, tone: 'danger', primaryAction: 'confirm' });
-const emit = defineEmits<{ confirm: []; cancel: [] }>();
+const emit = defineEmits<{ confirm: []; cancel: []; closed: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const cancelButton = ref<HTMLButtonElement | null>(null);
 const confirmButton = ref<InstanceType<typeof DopAsyncButton> | null>(null);
@@ -53,6 +53,7 @@ const { beforeEnter, onEnter, onLeave, cancelEnter, afterLeave } = useNativeDial
           (document.activeElement === document.body || document.activeElement === el || el.contains(document.activeElement))) {
         previous.focus({ preventScroll: true });
       }
+      if (!props.open) emit('closed');
     });
   },
 });

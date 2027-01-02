@@ -582,7 +582,7 @@ function addressContact(a: Address) {
 }
 const addressValidation=useFieldValidation(['name','phone','street'] as const,
   field=>field==='phone'&&editing.value&&addressBaseline&&address.phone.trim()===addressBaseline.phone
-    ? '' : validateDelivery(address)[field]||'',field=>document.getElementById('account-addr-'+field));
+    ? '' : validateDelivery(address,true)[field]||'',field=>document.getElementById('account-addr-'+field));
 const profileValidation=useFieldValidation(['name','phone'] as const,field=>{
   if(field==='name')return !draft.name.trim()||draft.name.trim().length>200?'Nhập họ và tên hợp lệ.':'';
   return draft.phone.trim()&&validateDelivery({name:draft.name.trim()||'Khách',phone:draft.phone,street:'Địa chỉ'}).phone?'Nhập số điện thoại hợp lệ.':'';
@@ -777,9 +777,13 @@ async function saveAddress() {
     if(focusServerPhone && currentAddressSession(session) && settingsWorkspace.value && showAddressForm.value)await addressValidation.focus('phone');
   }
 }
+const addressDeleteMessage=ref("");
+let addressDeleteFocusSession:number|undefined;
 function confirmAddressRemoval(row:Address){
   if(busy.value || (!v2 && showAddressForm.value))return;
   addressDeleteUncertain.value=false;
+  addressDeleteFocusSession=undefined;
+  addressDeleteMessage.value=`Địa chỉ ${row.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`;
   confirmDelete.value=row.id;
   addressDeleteReview={id:row.id,fields:addressFields(row)};
   if (!v2) addressError.value = '';
@@ -788,6 +792,17 @@ function cancelAddressRemoval() {
   addressDeleteUncertain.value=false;
   confirmDelete.value = '';
   addressDeleteReview = undefined;
+}
+function restoreAddressRemovalFocus(){
+  const session=addressDeleteFocusSession;
+  addressDeleteFocusSession=undefined;
+  if(session===undefined || !currentAddressSession(session) || !settingsWorkspace.value || !settingsOpen('addresses') || confirmDelete.value || showAddressForm.value)return;
+  const panel=document.getElementById('account-settings-addresses');
+  const target=panel?.querySelector<HTMLElement>('.v1-address-add:not(:disabled)')
+    ?? panel?.querySelector<HTMLElement>('.customer26-error button:not(:disabled)')
+    ?? (accountMobile.value?panel?.querySelector<HTMLElement>('summary'):document.getElementById('acct-addresses-heading'));
+  target?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'nearest',behavior:'instant'});
 }
 const removingAddress=ref("");
 const addressDeleteUncertain=ref(false);
@@ -800,14 +815,18 @@ async function removeAddress(id: string) {
   const finish = () => {
     confirmDelete.value = "";
     addressDeleteUncertain.value=false;
-    if(!v2)addressNotice.value="Đã xóa địa chỉ";
-    else actions.showToast("Đã xóa địa chỉ");
-    void nextTick(() => {
-      if (!document.activeElement || document.activeElement === document.body) {
-        (document.querySelector<HTMLButtonElement>("#account-view .customer26-section-heading button, #account-view .customer26-inline-empty button")
-          ?? document.getElementById("acct-addresses-heading"))?.focus();
-      }
-    });
+    if(!v2){
+      addressNotice.value="Đã xóa địa chỉ";
+      addressDeleteFocusSession=session;
+    }else {
+      actions.showToast("Đã xóa địa chỉ");
+      void nextTick(() => {
+        if (!document.activeElement || document.activeElement === document.body) {
+          (document.querySelector<HTMLButtonElement>("#account-view .customer26-section-heading button, #account-view .customer26-inline-empty button")
+            ?? document.getElementById("acct-addresses-heading"))?.focus();
+        }
+      });
+    }
   };
   try {
     if(!v2&&addressDeleteUncertain.value){
@@ -1858,9 +1877,7 @@ const activeOrderArtwork = computed(() => {
                     Xóa
                   </button>
                 </div>
-                <V1ConfirmationDialog v-if="!v2" :open="confirmDelete === a.id" title="Xóa địa chỉ này?" :message="`Địa chỉ ${a.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`"
-                   :confirm-label="addressDeleteUncertain?'Kiểm tra lại':'Xác nhận'" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
-                <div v-else-if="v2 && confirmDelete === a.id" class="customer26-confirm">
+                <div v-if="v2 && confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span
                   ><button type="button"
                     class="purchase-btn purchase-btn-danger"
@@ -1897,6 +1914,10 @@ const activeOrderArtwork = computed(() => {
                 <Plus :size="16" aria-hidden="true" /> Thêm địa chỉ
               </button>
             </div>
+            <!-- Keep the native dialog alive through the list update and its leave animation. -->
+            <V1ConfirmationDialog v-if="!v2" :open="!!confirmDelete" title="Xóa địa chỉ này?" :message="addressDeleteMessage"
+              :confirm-label="addressDeleteUncertain?'Kiểm tra lại':'Xác nhận'" cancel-label="Hủy" :busy="busy" :error="addressError"
+              @confirm="removeAddress(confirmDelete)" @cancel="cancelAddressRemoval" @closed="restoreAddressRemovalFocus" />
             <DopResponsiveFormSheet :open="showAddressForm" :enabled="!v2" :inline="!v2" title-id="acct-address-editor-heading" :busy="busy" @cancel="closeAddress" @closed="restoreAddressEditorFocus">
             <form
               class="customer26-form"

@@ -86,9 +86,11 @@ for(const width of [1366,1920])test('V1 desktop disabled seller card and address
   await expect(page.getByRole('heading',{name:'Chỉnh sửa địa chỉ'})).toBeVisible();
   await page.getByRole('button',{name:'Hủy',exact:true}).click();
   await remove.click();
-  await expect(row.getByText('Xóa địa chỉ này?')).toBeVisible();
-  await row.getByRole('button',{name:'Hủy',exact:true}).click();
-  await expect(row.getByText('Xóa địa chỉ này?')).toHaveCount(0);
+  const dialog=page.getByRole('dialog',{name:'Xóa địa chỉ này?'});
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Hủy',exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toBeFocused();
   expect(writes.filter(p=>p.includes('/addresses'))).toHaveLength(0);
   await page.goto('/group-order/missing?ui=v1');
   const error=page.locator('.gs-v1-load-failure');

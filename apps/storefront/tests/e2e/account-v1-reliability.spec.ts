@@ -224,6 +224,7 @@ test('V1 lost address create, edit and delete reconcile exact persisted rows wit
  await remove.click();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);await expect(remove).toBeFocused();
  expect(state.addressMutations).toEqual(['POST','PATCH']);
  await remove.click();await confirm.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toBeVisible();
+ await expect(confirm).toHaveCount(0);await expect(page.getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeFocused();
  expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);expect(state.addresses).toHaveLength(0);
 });
 test('V1 a dropped create never mistakes an older identical address for the new intent',async({page})=>{
@@ -238,7 +239,7 @@ test('V1 acknowledged address mutations remain visible when the list refresh fai
  await page.goto('/account?tab=addresses&ui=v1');await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn QA');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
  const row=page.locator('.customer26-address-panel .customer26-address');await expect(row).toContainText('Bàn QA');await expect(page.getByText('Chưa tải được địa chỉ. Vui lòng thử lại.')).toBeVisible();
  await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn mới');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn mới');
- await row.getByRole('button',{name:'Xóa',exact:true}).click();await row.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toHaveCount(0);
+ await row.getByRole('button',{name:'Xóa',exact:true}).click();await page.getByRole('dialog',{name:'Xóa địa chỉ này?'}).getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toHaveCount(0);
  expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);
 });
 
@@ -273,7 +274,7 @@ test('V1 address reviewed edit merges independent fields, surfaces conflict, blo
  expect(state.addresses[0]!.address).toBe('Bàn trên thiết bị khác');
  await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn bản nháp');
  await row.getByRole('button',{name:'Xóa',exact:true}).click();state.addresses[0]!.address='Bàn mới hơn';
- await row.getByRole('button',{name:'Xác nhận',exact:true}).click();
+ await page.getByRole('dialog',{name:'Xóa địa chỉ này?'}).getByRole('button',{name:'Xác nhận',exact:true}).click();
  await expect(page.getByText('Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi xóa.')).toBeVisible();
  expect(state.addresses).toHaveLength(1);await expect(row).toContainText('Bàn mới hơn');
 });
@@ -491,11 +492,13 @@ for(const width of [320,375,390,768,1366,1920]){
   await expect(panel.locator('.customer26-address')).toHaveCount(3);expect(state.posts).toHaveLength(1);
   await remove.click();const dialog=page.getByRole('dialog');
   await expect(dialog.getByRole('heading',{name:'Xóa địa chỉ này?'})).toBeVisible();
-  await expect(dialog.getByRole('button',{name:'Xác nhận',exact:true})).toHaveClass(/dop-action-danger/);
+  await expectDialogCTA(dialog,'Xác nhận');
+  await expect(dialog.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
   await dialog.getByRole('button',{name:'Hủy',exact:true}).click();await expect(remove).toBeFocused();
   expect(state.addressMutations).toEqual(['POST']);
   await remove.click();await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
   await expect(panel.getByText('Đã xóa địa chỉ',{exact:true})).toBeVisible();
+  await expect(dialog).toHaveCount(0);await expect(add).toBeFocused();
   await semanticColor(panel.getByText('Đã xóa địa chỉ',{exact:true}),'color','--status-success-text');
   expect(state.addressMutations).toEqual(['POST','DELETE']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -550,16 +553,16 @@ test('V1 address authoritative phone rejection stays inline and preserves the dr
 
 test('V1 address legacy phone can be retained when editing another field but not replaced by an invalid value',async({page})=>{
  const state=await fixture(page);
- state.addresses=[{id:'a',recipient:'QA',phone:'(028) 1234 5678',address:'Bàn QA'}];
+ state.addresses=[{id:'a',recipient:'QA',phone:'legacy-number',address:'Bàn QA'}];
  await page.goto('/account?tab=addresses&ui=v1');
  const panel=page.locator('.customer26-address-panel');
  await panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
  const phone=panel.locator('#account-addr-phone'),street=panel.locator('#account-addr-street');
- await expect(phone).toHaveValue('(028) 1234 5678');
+ await expect(phone).toHaveValue('legacy-number');
  await street.fill('Bàn mới');
  await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
  await expect(panel.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();
- expect(state.addresses[0]).toMatchObject({phone:'(028) 1234 5678',address:'Bàn mới'});
+ expect(state.addresses[0]).toMatchObject({phone:'legacy-number',address:'Bàn mới'});
  await panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
  await phone.fill('bad-number');
  await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
@@ -1024,4 +1027,77 @@ test('V1 responsive editor cold GSAP failure never blocks open or close',async({
  await expect(opener).toBeFocused();
  await expect.poll(()=>page.evaluate(()=>getComputedStyle(document.body).overflow)).not.toBe('hidden');
  expect(state.addressMutations).toEqual([]);
+});
+
+for(const width of [390,1440])test('V1 ADDRESS-01 formatted saved phone create and edit '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const state=await fixture(page);
+ await page.goto('/account?tab=addresses&ui=v1');
+ const panel=page.locator('.customer26-address-panel');
+ await panel.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
+ const phone=panel.locator('#account-addr-phone'),street=panel.locator('#account-addr-street');
+ await street.fill('Tầng 14');
+ for(const invalid of ['12------','12345678901234567','090ABC123456']){
+  await phone.fill(invalid);await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+  await expect(phone).toHaveAttribute('aria-invalid','true');await expect(phone).toBeFocused();
+ }
+ expect(state.addressMutations).toHaveLength(0);
+ await phone.fill('(028) 1234 5678');
+ await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(panel.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();
+ expect(state.addresses).toHaveLength(1);expect(state.addresses[0]?.phone).toBe('(028) 1234 5678');
+ const id=state.addresses[0]!.id;
+ await panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+ await phone.fill('+84 (28) 1234 5678');
+ await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(panel.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();
+ expect(state.addresses).toHaveLength(1);expect(state.addresses[0]).toMatchObject({id,phone:'+84 (28) 1234 5678'});
+ await page.reload();
+ await expect(panel.getByText('+84 (28) 1234 5678',{exact:true})).toBeVisible();
+ expect(state.addressMutations).toEqual(['POST','PATCH']);
+});
+
+for(const width of [320,390,768,960,1024,1366,1920])test('V1 ADDRESS-01 long recipient stays inside record '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const state=await fixture(page);
+ const records=[{id:'a',recipient:'Nguyễn Minh Anh Phương Linh',phone:'0901234567',address:'Tầng 14, bàn A12'}, {id:'b',recipient:'Nguyễn Văn '+'A'.repeat(180),phone:'0901234567',address:'Bàn '+'B'.repeat(490)}];
+ state.addresses=records;
+ await page.goto('/account?tab=addresses&ui=v1');
+ const panel=page.locator('.customer26-address-panel'),rows=panel.locator('.customer26-address');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.last().locator('.customer26-address-title strong')).toHaveText(records[1]!.recipient);
+ await expect.poll(()=>rows.last().evaluate(row=>{
+  const box=row.getBoundingClientRect(),title=row.querySelector('.customer26-address-title strong')!.getBoundingClientRect();
+  return title.left>=box.left-1&&title.right<=box.right+1&&document.documentElement.scrollWidth<=innerWidth+1;
+ })).toBe(true);
+ const remove=rows.last().getByRole('button',{name:'Xóa',exact:true});
+ await remove.scrollIntoViewIfNeeded();
+ await expect(remove).toBeInViewport();
+ expect(Math.min((await remove.boundingBox())!.width,(await remove.boundingBox())!.height)).toBeGreaterThanOrEqual(44);
+ expect(state.addressMutations).toHaveLength(0);
+});
+
+for(const width of [320,390,768,1440])test('V1 ADDRESS-01 last delete focus and busy state '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:width===390?'reduce':'no-preference',forcedColors:width===320?'active':'none'});
+ const state=await fixture(page);
+ state.addresses=[{id:'a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ await page.goto('/account?tab=addresses&ui=v1');
+ const panel=page.locator('.customer26-address-panel');
+ const remove=panel.getByRole('button',{name:'Xóa',exact:true}),add=panel.getByRole('button',{name:'Thêm địa chỉ',exact:true});
+ await remove.click();const dialog=page.getByRole('dialog',{name:'Xóa địa chỉ này?'});
+ await expect(dialog.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(remove).toBeFocused();
+ let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+ await page.route('**/api/commerce/addresses/a',async r=>{if(r.request().method()==='DELETE')await gate;return r.fallback();});
+ try{
+  await remove.click();await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Đang xử lý…',exact:true})).toBeDisabled();
+  await expect(dialog.getByRole('button',{name:'Hủy',exact:true})).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(dialog).toBeVisible();
+ }finally{release();}
+ await expect(dialog).toHaveCount(0);
+ await expect(panel.getByText('Chưa lưu địa chỉ nào.',{exact:true})).toBeVisible();
+ await expect(add).toBeFocused();
+ expect(state.addressMutations).toEqual(['DELETE']);
 });

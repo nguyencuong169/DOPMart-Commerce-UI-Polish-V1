@@ -1316,6 +1316,8 @@ html[data-storefront-design="v1"] #account-view .customer26-address-panel .custo
 }
 html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-title strong {
   font: var(--font-regular) var(--text-base)/1.5 var(--font-body);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
 }
 html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-actions button {
   min-block-size: var(--btn-height-md);

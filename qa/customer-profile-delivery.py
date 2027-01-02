@@ -135,7 +135,7 @@ with sync_playwright() as pw:
     verify_order('address edited')
     customer.goto(store + '/account?tab=addresses')
     edited.get_by_role('button', name='Xóa', exact=True).click()
-    edited.get_by_role('button', name='Xác nhận', exact=True).click()
+    customer.get_by_role('dialog', name='Xóa địa chỉ này?').get_by_role('button', name='Xác nhận', exact=True).click()
     expect(edited).to_have_count(0)
     verify_address(None)
     verify_order('address deleted')
