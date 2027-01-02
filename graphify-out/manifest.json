@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
-    "mtime": 1798896339.6236558,
-    "seen": 1798896352.9653108,
-    "ast_hash": "077796e2b1b2b281364ee26bb8edf141",
+    "mtime": 1798896795.35586,
+    "seen": 1798896821.7943375,
+    "ast_hash": "bc338cc4daba05e95070f1a71b533655",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/OrdersPage.vue": {
@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798896338.733167,
-    "seen": 1798896352.9661915,
-    "ast_hash": "6d5852f1bcc91fd6408e0bd792edf456",
+    "mtime": 1798896781.968673,
+    "seen": 1798896821.7953324,
+    "ast_hash": "fa7b8fce8ae37efe218ede575b60dc96",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -8976,9 +8976,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DopAsyncButton.vue": {
-    "mtime": 1798896338.9222577,
-    "seen": 1798896352.9650238,
-    "ast_hash": "999b67459078c9fe10f81b69344ee44c",
+    "mtime": 1798896781.972673,
+    "seen": 1798896821.7940292,
+    "ast_hash": "ac0e6d2dd3fc3162e296d731c3153386",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DopFormField.vue": {
@@ -9138,9 +9138,9 @@
     "semantic_hash": "19695ff16e3253563fa010bf2070eb85"
   },
   "docs/DESIGN_SYSTEM_RULES.md": {
-    "mtime": 1798896338.9787054,
-    "seen": 1798896352.966246,
-    "ast_hash": "51d276c3bbe3fca9c349c868f8b27336",
+    "mtime": 1798896781.972673,
+    "seen": 1798896821.7953937,
+    "ast_hash": "317e3e5fd1acd333188f96bec34cf0d8",
     "semantic_hash": ""
   },
   "docs/review-full.md": {
@@ -9258,9 +9258,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/AuthSubmitButton.vue": {
-    "mtime": 1798896338.9222577,
-    "seen": 1798896352.9650095,
-    "ast_hash": "35e0e67fa45cf982c4b6471362199934",
+    "mtime": 1798896781.972673,
+    "seen": 1798896821.794011,
+    "ast_hash": "d37c962916d42ec6a93e8bd31abf1995",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/SmartCartButton.vue": {
@@ -10656,9 +10656,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/overrides/v1-awning.css": {
-    "mtime": 1798896339.6236558,
-    "seen": 1798896352.9649513,
-    "ast_hash": "072ca2712b21427c7d2572f06c9d7ad2",
+    "mtime": 1798896795.359287,
+    "seen": 1798896821.7939386,
+    "ast_hash": "d31aac6c84718e1b3b4015e6e59cda90",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/a11y-floor.css": {
@@ -11301,6 +11301,18 @@
     "mtime": 1798896339.437697,
     "seen": 1798896352.9665558,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/composables/useAuthMotion.ts": {
+    "mtime": 1798896781.972673,
+    "seen": 1798896821.7941215,
+    "ast_hash": "e870bf99809e6e3bce948d10af3a61d7",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/v1-auth-motion.spec.ts": {
+    "mtime": 1798896781.972673,
+    "seen": 1798896821.794651,
+    "ast_hash": "f68553f83a4e99d180d2bcf382b92d8f",
     "semantic_hash": ""
   }
 }

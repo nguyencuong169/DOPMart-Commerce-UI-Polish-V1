@@ -15,6 +15,8 @@
 }
 
 .commerce-login:not(.v2-login).login-view {
+  --auth-cluster-width: 1160px;
+  --auth-form-width: 420px;
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
@@ -54,12 +56,17 @@
   width: 100%;
 }
 
+.v1-store-body {
+  --font-body: var(--font-heading);
+  font-family: var(--font-body);
+}
+
 .commerce-login:not(.v2-login) .login-card.v1-login-card {
   position: relative;
   display: flex;
   flex-direction: column;
   padding: 24px 22px 18px;
-  max-width: 460px;
+  max-width: var(--auth-form-width);
   min-height: 0;
   background: var(--awning-white);
   border: 2px solid var(--awning-red);
@@ -134,13 +141,15 @@
 
   .commerce-login:not(.v2-login) .login-grid.v1-store-body {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(min(44%, 420px), 40%) !important;
+    grid-template-columns: minmax(0, 1fr) min(42%, 352px);
     flex: 1 0 auto;
     min-width: 0;
-    gap: 0 !important;
-    max-width: 100% !important;
-    align-items: stretch !important;
-    background: var(--awning-cream);
+    width: calc(100% - 2 * var(--space-8));
+    max-width: var(--auth-cluster-width);
+    margin-inline: auto;
+    gap: var(--space-10);
+    align-items: stretch;
+    background: transparent;
   }
 
   .v1-store-window-bay {
@@ -219,25 +228,12 @@
     flex: none;
   }
 
-  .v1-showcase-pill > div {
-    min-width: 0;
-  }
-
   .v1-showcase-pill strong {
     display: block;
     color: var(--awning-ink);
     font-size: 13px;
     font-weight: 700;
     line-height: 1.35;
-  }
-
-  .v1-showcase-pill small {
-    display: block;
-    margin-top: 3px;
-    color: var(--awning-ink-muted);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.45;
   }
 
   .v1-store-door-bay {
@@ -342,13 +338,29 @@
   padding-top: 0;
 }
 
+/* The empty slot and its live row use the same divider metrics, including zoom. */
+.v1-login-card .v1-passkey-slot {
+  display: grid;
+  align-items: start;
+}
+.v1-login-card .v1-passkey-slot::before,
+.v1-login-card .v1-passkey-row {
+  grid-area: 1 / 1;
+}
+.v1-login-card .v1-passkey-slot::before {
+  content: "";
+  height: calc(var(--auth-field-height) + 1lh);
+}
+#login-view.commerce-login:not(.v2-login) .v1-passkey-slot::before,
+#login-view.commerce-login:not(.v2-login) .v1-passkey-divider {
+  margin-block: var(--space-2);
+  font-size: var(--commerce-caption-size);
+}
 #login-view.commerce-login:not(.v2-login) .v1-passkey-divider {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-block: var(--space-2);
   color: var(--commerce-muted);
-  font-size: var(--commerce-caption-size);
 }
 #login-view.commerce-login:not(.v2-login) .v1-passkey-divider::before,
 #login-view.commerce-login:not(.v2-login) .v1-passkey-divider::after {
@@ -356,12 +368,13 @@
   flex: 1;
   border-block-start: 1px solid var(--commerce-line);
 }
-#login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit {
-  min-height: 46px;
+#login-view.commerce-login:not(.v2-login) .v1-passkey-submit {
+  min-height: var(--auth-field-height);
+  width: 100%;
   gap: var(--space-2);
 }
-#login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit:not(:disabled) {
-  border-color: var(--cta-secondary-border);
+#login-view.commerce-login:not(.v2-login) .v1-passkey-submit:not(:disabled) {
+  border-color: var(--cta-secondary-text);
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box {
@@ -481,7 +494,7 @@
   #login-view.commerce-login:not(.v2-login) {
     --v1-auth-mobile-flex: 1 0 auto;
     /* The mobile canopy joins the header; the shell reserves the dock footprint. */
-    --v1-auth-mobile-padding: 0 0 var(--space-4);
+    --v1-auth-mobile-padding: 0;
     --v1-auth-mobile-surface: var(--commerce-paper);
   }
 }
@@ -518,7 +531,7 @@
     flex: 1 1 auto;
     min-height: 0;
     padding: 22px 18px 14px;
-    max-width: 460px;
+    max-width: var(--auth-form-width);
     width: 100%;
     margin: 0 auto;
     justify-content: space-between;
@@ -598,25 +611,17 @@
 
 /* V1 authentication only: a calm shopfront with a single awning and stable door. */
 #login-view.commerce-login:not(.v2-login) {
-  --auth-field-height: 44px;
+  --auth-field-height: 46px;
   --auth-fields-gap: var(--v1-form-row-gap);
   --auth-input-font-size: 14px;
   --auth-title-size: 28px;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main {
   justify-content: center;
+  max-width: var(--auth-form-width);
+  margin-inline: auto;
   /* Reserve the full group symmetrically on desktop and tablet. */
   min-block-size: calc(482px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
-}
-/* Keep the tablet form's top anchor independent from optional methods arriving
-   after mount. The existing min-height is shared with registration; longer
-   content grows naturally without reserving an empty Passkey row. */
-@media (min-width:768px) and (max-width:959px) {
-  #login-view.commerce-login:not(.v2-login) .v1-login-card:not(.is-register) .v1-login-main {
-    box-sizing: border-box;
-    justify-content: flex-start;
-    padding-block-start: var(--space-6);
-  }
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
   /* Return instructions can wrap to a second line at 14px / 1.5. */
@@ -658,6 +663,8 @@
 
 @media (min-width:960px) {
   .commerce-login:not(.v2-login) .login-shell-card.v1-store-facade {
+    /* Blend the original two surfaces behind the centered, capped grid. */
+    background: linear-gradient(90deg, var(--awning-cream) 20%, var(--commerce-paper) 62%) !important;
     border:1px solid var(--border-subtle) !important;
     border-radius:var(--commerce-panel-radius) !important;
     box-shadow:none !important;
@@ -670,16 +677,18 @@
     box-shadow:none;
   }
   .commerce-login:not(.v2-login) .login-shell-card .v1-store-window-bay {
-    padding: clamp(var(--space-4), 2.5vw, var(--space-8));
+    padding: var(--space-4) 0;
     gap: var(--space-4);
-    background: var(--awning-cream);
+    background: transparent;
     border: 0;
-    justify-content: space-between;
+    justify-content: center;
   }
   .v1-store-window-frame {
     border:1px solid var(--awning-cream-border);
     box-shadow:none;
-    min-height:260px;
+    flex: none;
+    aspect-ratio: 16 / 9;
+    min-height: 0;
     max-height: none;
     background:var(--awning-cream);
   }
@@ -700,19 +709,21 @@
   }
   .v1-store-door-bay {
     background:var(--commerce-paper);
-    border-inline-start:1px solid var(--border-subtle);
-    padding:clamp(var(--space-4), 3vw, var(--space-9));
+    border: 0;
+    padding: var(--space-5) 0;
     justify-content: center;
     align-items: center;
   }
   .v1-store-door-bay::before { display:none; }
-  #login-view.commerce-login:not(.v2-login) .v1-login-main {
-    flex: 0 0 auto;
-    justify-content: flex-start;
+  /* Give the two sign-in methods the same rhythm as the registration group. */
+  #login-view.commerce-login:not(.v2-login) .v1-passkey-slot::before,
+  #login-view.commerce-login:not(.v2-login) .v1-passkey-divider {
+    font-size: var(--text-sm);
+    margin-block: var(--space-6);
   }
   .commerce-login:not(.v2-login) .login-card.v1-login-card {
     padding:0;
-    max-width:460px;
+    max-width:var(--auth-form-width);
     height:auto;
     margin:0;
     justify-content:center;
@@ -724,10 +735,6 @@
   }
 }
 @media (max-width:959px) {
-  #login-view.commerce-login:not(.v2-login) {
-    --auth-field-height:46px;
-    --auth-fields-gap:var(--v1-form-row-gap);
-  }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description { justify-content:center; text-align:center; }
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {
     box-shadow:0 8px 22px color-mix(in srgb,var(--commerce-ink) 9%,transparent);
@@ -916,6 +923,16 @@
 
 /* Mobile auth uses one continuous paper surface and a natural-height form group. */
 @media(max-width:767px) {
+  /* The auth dock fills the bottom when there is room and follows long forms
+     in document flow. Its own safe-area padding is the only reserve. */
+  :root:has(.mobile-bnav--auth) {
+    --commerce-nav-space: 0px;
+  }
+  .storefront-layout > .mobile-bnav.mobile-bnav--auth {
+    position: relative;
+    inset: auto;
+    flex: none;
+  }
   #login-view.commerce-login:not(.v2-login) {
     --auth-input-font-size: 16px;
     --auth-title-size: 24px;
@@ -923,6 +940,7 @@
   #login-view.commerce-login:not(.v2-login) .v1-store-door-bay { justify-content:flex-start; }
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {
     flex: 1 0 auto;
+    max-width: none;
     justify-content:flex-start;
     border: 0;
     border-radius: 0;
@@ -931,8 +949,20 @@
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-main {
     flex: 0 0 auto;
-    min-block-size: 0;
+    /* The taller stack below H1 measures 403px. Keep free space below
+       the final link so short viewports retain their scroll range. */
+    min-block-size: calc(403px + 1.3 * var(--auth-title-size) + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
     justify-content: flex-start;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
+    /* Two lines of contextual copy plus its top margin. */
+    --auth-extra-line: 48px;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-main:has(.commerce234-login-back) {
+    --auth-back-height: 44px;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description:has(.v1-auth-generic-description) {
+    margin-top: 0;
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .login-mobile-brand {
     margin-top: 0;
@@ -941,18 +971,32 @@
     border-bottom: 0;
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top:var(--space-4); }
+  .storefront-layout[data-keyboard-open="true"] #login-view .v1-login-main {
+    padding-bottom: var(--commerce-keyboard-inset, 0px);
+  }
   .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .v1-login-actions {
-    padding-block-start: calc(var(--space-4) + 46px);
+    padding-block-start: calc(var(--space-4) + var(--auth-field-height));
+  }
+  .storefront-layout[data-keyboard-open="true"] #login-view .v1-login-actions::before {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--commerce-keyboard-inset, 0px);
+    height: calc(var(--auth-field-height) + 2 * var(--space-2));
+    background: var(--commerce-paper);
+    z-index: var(--z-sticky);
   }
   .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .commerce-auth-submit {
     position: fixed;
     inset-inline: var(--space-4);
     bottom: calc(var(--commerce-keyboard-inset, 0px) + var(--space-2));
     width: auto;
+    max-width: var(--auth-form-width);
+    margin-inline: auto;
     z-index: var(--z-sticky);
   }
-  .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .login-input {
-    scroll-margin-block-end: calc(46px + var(--space-4));
+  .storefront-layout[data-keyboard-open="true"] #login-view .v1-field-group {
+    scroll-margin-block-end: calc(var(--commerce-keyboard-inset, 0px) + var(--auth-field-height) + var(--space-4));
   }
 }
 
@@ -963,8 +1007,8 @@
 /* Input fields: consistent height, radius, padding, subtle default border */
 #login-view.commerce-login:not(.v2-login) .v1-input-wrap .login-input,
 #login-view.commerce-login:not(.v2-login) .login-input-wrap .login-input {
-  height: 46px;
-  min-height: 46px;
+  height: var(--auth-field-height);
+  min-height: var(--auth-field-height);
   padding-inline: 16px;
   border-radius: var(--commerce-control-radius);
   border: 1px solid var(--commerce-field-line);
@@ -976,15 +1020,19 @@
 }
 
 #login-view.commerce-login:not(.v2-login) .login-input::placeholder {
-  color: var(--commerce-muted);
+  color: var(--text-placeholder);
   font-weight: 400;
   opacity: 1;
+}
+#login-view.commerce-login:not(.v2-login) .login-input:disabled::placeholder {
+  color: var(--commerce-disabled-ink);
 }
 #login-view.commerce-login:not(.v2-login) .login-eye-btn {
   min-width: 44px;
   min-height: 44px;
   right: var(--space-1);
 }
+#login-view .v1-login-card .login-eye-btn[aria-pressed="true"] { color: var(--text-primary); }
 #login-view.commerce-login:not(.v2-login) .v1-login-card :is(button,a):focus-visible {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 2px;
@@ -1044,8 +1092,8 @@
 /* Submit button: refined height and text size */
 #login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-submit {
   border-radius: var(--radius-sm);
-  min-height: 46px;
-  height: 46px;
+  min-height: var(--auth-field-height);
+  height: var(--auth-field-height);
   font-size: var(--text-sm);
   font-weight: var(--font-bold);
   box-shadow: none;
@@ -1078,4 +1126,81 @@
   line-height: 1.5;
   color: var(--commerce-muted);
   margin: 6px 0 var(--space-4);
+}
+
+/* V1 authentication motion. Only the rows that enter/leave own a changing
+   block size. Their controls and the outer, centered layout stay intrinsic. */
+.v1-login-card :is(.v1-name-row, .v1-passkey-row) {
+  display: flex;
+  flex-direction: column;
+}
+.v1-login-card .v1-name-row > .v1-field-group { margin-bottom: var(--auth-fields-gap); }
+.v1-login-main.is-switching .v1-passkey-slot[inert] { height: 0; opacity: 0; }
+.v1-login-card :is(.v1-name-row, .v1-login-fields, .v1-passkey-row) > * { flex: none; }
+.v1-login-main.is-switching :is(.v1-name-row, .v1-passkey-slot) {
+  overflow: clip;
+  overflow-clip-margin: var(--space-1);
+}
+
+/* One short state change on the icon via DopAsyncButton. The copy, native
+   hit target and reserved width never scale, and waiting has no looping cue. */
+#login-view .v1-login-card .dop-async-button {
+  transform: none;
+  transition: box-shadow var(--motion-fast) var(--ease-out);
+}
+#login-view .v1-login-card .dop-async-button::after { content: none; animation: none; }
+#login-view .v1-login-card .dop-action-icon { animation: none; }
+#login-view .v1-login-card .dop-async-button:not(:disabled):active {
+  transform: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, currentColor 20%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes v1-auth-enter {
+    from { opacity: 0; transform: translateY(var(--auth-rise, 8px)); }
+  }
+  @keyframes v1-auth-feedback {
+    from { opacity: 0; transform: translateY(2px); }
+  }
+  .v1-store-body.is-entering .v1-login-main {
+    animation: v1-auth-enter var(--motion-slow) var(--ease-out) backwards;
+  }
+  @media (min-width: 960px) {
+    .v1-store-body.is-entering .v1-store-window-frame {
+      --auth-rise: 10px;
+      animation: v1-auth-enter 350ms var(--ease-out) backwards;
+    }
+    .v1-store-body.is-entering .v1-showcase-grid,
+    .v1-store-body.is-entering .v1-login-main {
+      animation: v1-auth-enter var(--motion-slow) var(--ease-out) 60ms backwards;
+    }
+  }
+  .v1-login-card :is(.dop-field-error, .dop-field-hint, .dop-password-length, .dop-action-status) {
+    animation: v1-auth-feedback var(--motion-base) var(--ease-out);
+  }
+  .v1-login-card .dop-field-hint { transition: color var(--motion-base) var(--ease-out); }
+  .v1-login-main.is-switching .dop-field-hint {
+    /* The last 100ms of the reflow leave room for the full instruction. */
+    animation-delay: 160ms;
+    animation-duration: var(--motion-fast);
+    animation-fill-mode: backwards;
+  }
+  .v1-login-card .login-eye-btn svg { animation: v1-auth-feedback var(--motion-fast) var(--ease-out); }
+  .v1-login-card .login-eye-btn { transition: color var(--motion-base) var(--ease-out); }
+  .v1-login-card .dop-action-icon { transition: scale var(--motion-fast) var(--ease-out); }
+  .v1-login-card .dop-async-button:active:not(:disabled) .dop-action-icon { scale: .98; }
+  @media (hover: hover) and (pointer: fine) {
+    .v1-store-window-frame { transition: box-shadow var(--motion-normal) var(--ease-out); }
+    .v1-store-window-frame:hover { box-shadow: var(--shadow-card-hover); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* global reduction still schedules 0.01ms transitions on keyboard focus */
+  #login-view .v1-store-body,
+  #login-view .v1-store-body *,
+  #login-view .v1-store-body *::before,
+  #login-view .v1-store-body *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

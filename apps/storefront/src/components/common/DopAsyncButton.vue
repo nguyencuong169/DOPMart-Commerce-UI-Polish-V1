@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   disabled?: boolean;
   icon?: 'arrow' | 'key' | 'none' | 'search' | 'cart' | 'plus' | 'trash' | 'copy' | 'refresh';
   iconOnly?: boolean;
+  iconMotionOnly?: boolean;
   describedBy?: string;
   lockWidth?: boolean;
   phaseLabels?: Partial<Record<AsyncActionPhase, string>>;
@@ -89,14 +90,16 @@ onMounted(() => {
       ([phase], [previousPhase]) => {
         // Progress copy (e.g. "Đang tải ảnh 2/4…") should not restart a
         // transition while the same request is already in flight.
-        if (phase === previousPhase && isBusy.value) return;
+        if (phase === previousPhase && (isBusy.value || props.iconMotionOnly)) return;
         stopTransition();
         const copy = motionCopy.value;
         if (!copy || !button.value) return;
+        const target = props.iconMotionOnly ? copy.querySelector('.dop-action-icon') : copy;
+        if (!target) return;
         const context = engine.context(() => {
           const timeline = engine.timeline({ defaults: { duration: 0.22, ease: 'power2.out' } });
-          timeline.fromTo(copy, { autoAlpha: 0.6, y: 6 }, { autoAlpha: 1, y: 0 }, 0);
-          if (phase !== previousPhase && (phase === 'error' || phase === 'retry')) {
+          timeline.fromTo(target, { autoAlpha: 0.6, y: props.iconMotionOnly ? 3 : 6 }, { autoAlpha: 1, y: 0 }, 0);
+          if (!props.iconMotionOnly && phase !== previousPhase && (phase === 'error' || phase === 'retry')) {
             timeline.to(copy, { keyframes: [
               { x: -3, duration: 0.045 },
               { x: 4, duration: 0.055 },
@@ -104,10 +107,10 @@ onMounted(() => {
               { x: 0, duration: 0.07 },
             ], ease: 'power2.out' }, 0);
           }
-          // The copy has no authored inline motion values. Clear just these
+          // Neither the copy nor its icon has inline motion values. Clear these
           // GSAP properties at the end, without replaying a completed tween
           // through context.revert() in the ticker's completion callback.
-          timeline.set(copy, { clearProps: 'transform,opacity,visibility' }, 0.22);
+          timeline.set(target, { clearProps: 'transform,opacity,visibility' }, 0.22);
           timeline.eventCallback('onComplete', () => {
             if (transition === context) transition = undefined;
           });

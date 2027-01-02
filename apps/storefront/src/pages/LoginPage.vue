@@ -3,6 +3,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import DopPasswordField from "../components/common/DopPasswordField.vue";
 import AuthSubmitButton from "../components/common/AuthSubmitButton.vue";
+import { useAuthMotion } from "../composables/useAuthMotion";
 import { useFieldValidation } from "../composables/useFieldValidation";
 import {
   authFields,
@@ -66,6 +67,7 @@ const isReg = ref(route.name === "register" || route.query.mode === "register"),
   contact = ref(""),
   password = ref(""),
   failure = ref("");
+const { authMain, passkeyRow, entering, switching, finishMotion, onFocus, preserveTyping } = useAuthMotion(isReg);
 const fieldValues = { name, contact, password };
 const fieldIds: Record<AuthField, string> = {
   name: "auth-name",
@@ -411,8 +413,15 @@ async function completeAuthentication(stage?: { password: string } | null) {
   }
   finishLogin();
 }
-const passkeyEnabled = ref(false),
+const supportsPasskey = !v2 && typeof window !== "undefined" && window.isSecureContext &&
+  !!window.PublicKeyCredential && typeof navigator.credentials?.get === "function";
+const reservePasskey = ref(supportsPasskey),
+  passkeyEnabled = ref(false),
   passkeyBusy = ref(false);
+let methodsSettled = false;
+function releasePasskeySpace() {
+  if (methodsSettled) reservePasskey.value = false;
+}
 let disposedPasskey = false,
   cancelPasskey: (() => void) | undefined;
 onBeforeUnmount(() => {
@@ -430,10 +439,16 @@ onMounted(async () => {
       passkeyEnabled.value =
         methods?.passkey === true &&
         methods.origin === window.location.origin &&
-        !!window.PublicKeyCredential &&
-        typeof navigator.credentials?.get === "function";
+        supportsPasskey;
   } catch {
     /* password remains available */
+  } finally {
+    if (!disposedPasskey) {
+      methodsSettled = true;
+      // A negative reply must not move an action out from under the pointer.
+      if (!authMain.value?.querySelector(".v1-login-actions :is(button,a):is(:hover,:active)"))
+        releasePasskeySpace();
+    }
   }
 });
 async function loginWithPasskey() {
@@ -664,6 +679,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
   }
 }
 async function replaceAuthMode(register: boolean, message = "") {
+  releasePasskeySpace();
   isReg.value = register;
   resetAuthPresentation();
   failure.value = message;
@@ -677,11 +693,16 @@ async function replaceAuthMode(register: boolean, message = "") {
     query: nextQuery,
   });
   await nextTick();
-  if (!v2)
-    document.getElementById("v1-auth-heading")?.focus({ preventScroll: true });
+  // Navigation can finish after the customer has already entered a field.
+  if (!v2 && isReg.value === register && !authMain.value?.querySelector("input:focus"))
+    authMain.value?.querySelector<HTMLElement>("#v1-auth-heading")?.focus({ preventScroll: true });
 }
 function changeMode(register = !isReg.value) {
   if (register === isReg.value || uiLocked.value) return;
+  // Defer blur until the click lands. Its validation must run before the
+  // mode reset, not after a heading focus in the newly selected form.
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement && authMain.value?.contains(field)) field.blur();
   void replaceAuthMode(register);
 }
 </script>
@@ -871,7 +892,7 @@ function changeMode(register = !isReg.value) {
         class="login-shell-card purchase-panel"
         :class="{ 'v1-store-facade': !v2 }"
       >
-        <div class="login-grid" :class="{ 'v1-store-body': !v2 }">
+        <div class="login-grid" :class="{ 'v1-store-body': !v2, 'is-entering': entering }">
           <div v-if="!v2" class="login-intro v1-store-window-bay">
             <div class="v1-store-window-frame">
               <img
@@ -891,37 +912,25 @@ function changeMode(register = !isReg.value) {
                 <span class="v1-showcase-icon"
                   ><ShoppingBasket :size="22" aria-hidden="true"
                 /></span>
-                <div>
-                  <strong>Món ngon giờ nghỉ</strong>
-                  <small>Snack, mì, nước lạnh & combo</small>
-                </div>
+                <strong>Món ngon giờ nghỉ</strong>
               </li>
               <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
                   ><UsersRound :size="22" aria-hidden="true"
                 /></span>
-                <div>
-                  <strong>Đặt nhóm, giao tận bàn</strong>
-                  <small>Gom đơn · Miễn phí nội bộ</small>
-                </div>
+                <strong>Đặt nhóm, giao tận bàn</strong>
               </li>
               <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
                   ><Store :size="22" aria-hidden="true"
                 /></span>
-                <div>
-                  <strong>Gian hàng &amp; rao vặt</strong>
-                  <small>Kết nối cùng đồng nghiệp</small>
-                </div>
+                <strong>Gian hàng &amp; rao vặt</strong>
               </li>
               <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
                   ><Sparkles :size="22" aria-hidden="true"
                 /></span>
-                <div>
-                  <strong>Đơn hàng &amp; ưu đãi</strong>
-                  <small>Theo dõi đơn và thông báo</small>
-                </div>
+                <strong>Đơn hàng &amp; ưu đãi</strong>
               </li>
             </ul>
           </div>
@@ -951,6 +960,7 @@ function changeMode(register = !isReg.value) {
               :class="{ 'v1-login-card': !v2, 'is-register': isReg }"
               :aria-busy="customer.busy.value || undefined"
               novalidate
+              @submit.capture="finishMotion"
               @submit.prevent="submit"
             >
               <div v-if="!v2" class="v1-login-stripe" aria-hidden="true"></div>
@@ -979,8 +989,14 @@ function changeMode(register = !isReg.value) {
                 </p>
               </div>
               <div
+                ref="authMain"
                 class="v1-login-main"
-                :class="{ 'has-redirect': redirectPath }"
+                :class="{ 'has-redirect': redirectPath, 'is-switching': switching }"
+                @animationend.self="entering = false"
+                @animationcancel.self="entering = false"
+                @pointerdown.left="preserveTyping"
+                @focusin="onFocus"
+                @input="(switching || entering) && finishMotion()"
               >
                 <h1
                   id="v1-auth-heading"
@@ -989,13 +1005,11 @@ function changeMode(register = !isReg.value) {
                 >
                   {{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}
                 </h1>
-                <p class="login-description">{{ v1Description }}</p>
-                <div
-                  class="v1-login-fields"
-                  :key="isReg ? 'register' : 'login'"
-                >
+                <p class="login-description">
+                  <span :class="{ 'v1-auth-generic-description': !redirectPath }">{{ v1Description }}</span>
+                </p>
+                <div v-if="isReg || switching" class="v1-name-row" :inert="!isReg">
                   <DopFormField
-                    v-if="isReg"
                     id="auth-name"
                     label="Họ và tên"
                     class="v1-field-group"
@@ -1010,7 +1024,7 @@ function changeMode(register = !isReg.value) {
                         v-model="name"
                         class="login-input"
                         placeholder="Nguyễn Văn A"
-                        :disabled="customer.busy.value"
+                        :disabled="!isReg || customer.busy.value"
                         autocomplete="name"
                         maxlength="200"
                         required
@@ -1021,6 +1035,8 @@ function changeMode(register = !isReg.value) {
                       />
                     </template>
                   </DopFormField>
+                </div>
+                <div class="v1-login-fields">
                   <DopFormField
                     id="auth-contact"
                     label="Email"
@@ -1076,7 +1092,7 @@ function changeMode(register = !isReg.value) {
                     @input="fieldChanged('password')"
                   />
                 </div>
-                <div class="v1-login-actions">
+                <div class="v1-login-actions" @pointerleave="releasePasskeySpace">
                   <AuthSubmitButton
                     class="btn-pill-primary commerce-auth-submit"
                     :mode="isReg?'register':'login'" :state="passwordPhase"
@@ -1107,6 +1123,61 @@ function changeMode(register = !isReg.value) {
                         : failure
                     }}
                   </p>
+                  <div
+                    v-if="(reservePasskey || passkeyEnabled) && (!isReg || switching)"
+                    class="v1-passkey-slot"
+                    :inert="isReg"
+                  >
+                    <div v-if="passkeyEnabled" ref="passkeyRow" class="v1-passkey-row">
+                      <div class="v1-passkey-divider" aria-hidden="true">
+                        hoặc
+                      </div>
+                      <AuthSubmitButton
+                        class="purchase-btn purchase-btn-outline v1-passkey-submit"
+                        mode="passkey" :state="passkeyPhase==='preparing'?'submitting':passkeyPhase"
+                        :redirect-label="redirectDestinationLabel" :label-override="passkeyButtonLabel"
+                        :disabled="isReg || uiLocked"
+                        :described-by="
+                          passkeyMessage ||
+                          passkeyPhase === 'waiting' ||
+                          passkeySucceeded
+                            ? 'v1-passkey-message'
+                            : undefined
+                        "
+                        @click="finishMotion(); loginWithPasskey()"
+                      />
+                      <p
+                        v-if="
+                          passkeyMessage ||
+                          passkeyPhase === 'waiting' ||
+                          passkeySucceeded
+                        "
+                        id="v1-passkey-message"
+                        class="dop-action-status"
+                        :data-tone="
+                          passkeySucceeded
+                            ? 'success'
+                            : passkeyPhase === 'waiting'
+                              ? 'info'
+                              : passkeyMessageTone
+                        "
+                        :role="
+                          passkeyMessageTone !== 'neutral' &&
+                          passkeyPhase === 'retry'
+                            ? 'alert'
+                            : 'status'
+                        "
+                      >
+                        {{
+                          passkeySucceeded
+                            ? redirectDestinationLabel
+                            : passkeyPhase === "waiting"
+                              ? "Tiếp tục trên cửa sổ xác thực của thiết bị."
+                              : passkeyMessage
+                        }}
+                      </p>
+                    </div>
+                  </div>
                   <div v-if="!v2" class="register-callout-box">
                     <span>{{
                       isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?"
@@ -1157,55 +1228,6 @@ function changeMode(register = !isReg.value) {
                     class="commerce234-login-back purchase-text-link"
                     >Quay lại gian hàng</RouterLink
                   >
-                  <template v-if="passkeyEnabled && !isReg">
-                    <div class="v1-passkey-divider" aria-hidden="true">
-                      hoặc
-                    </div>
-                    <AuthSubmitButton
-                      class="purchase-btn purchase-btn-outline v1-passkey-submit"
-                      mode="passkey" :state="passkeyPhase==='preparing'?'submitting':passkeyPhase"
-                      :redirect-label="redirectDestinationLabel" :label-override="passkeyButtonLabel"
-                      :disabled="uiLocked"
-                      :described-by="
-                        passkeyMessage ||
-                        passkeyPhase === 'waiting' ||
-                        passkeySucceeded
-                          ? 'v1-passkey-message'
-                          : undefined
-                      "
-                      @click="loginWithPasskey"
-                    />
-                    <p
-                      v-if="
-                        passkeyMessage ||
-                        passkeyPhase === 'waiting' ||
-                        passkeySucceeded
-                      "
-                      id="v1-passkey-message"
-                      class="dop-action-status"
-                      :data-tone="
-                        passkeySucceeded
-                          ? 'success'
-                          : passkeyPhase === 'waiting'
-                            ? 'info'
-                            : passkeyMessageTone
-                      "
-                      :role="
-                        passkeyMessageTone !== 'neutral' &&
-                        passkeyPhase === 'retry'
-                          ? 'alert'
-                          : 'status'
-                      "
-                    >
-                      {{
-                        passkeySucceeded
-                          ? redirectDestinationLabel
-                          : passkeyPhase === "waiting"
-                            ? "Tiếp tục trên cửa sổ xác thực của thiết bị."
-                            : passkeyMessage
-                      }}
-                    </p>
-                  </template>
                 </div>
               </div>
             </form>
