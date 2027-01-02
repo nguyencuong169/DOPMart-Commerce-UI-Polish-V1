@@ -406,3 +406,53 @@ for (const concept of ['break-club','hero-arena']) test('V1 Gift Design System: 
   }
   expect(writes).toBe(0);
 });
+
+for (const concept of ['break-club','hero-arena']) test('V1 Gift Design System: lazy showcase preserves the purchase panel and first arrow geometry · '+concept,async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','gift-lazy-fixture'));
+  await page.route('**/api/**',r=>{
+    const path=new URL(r.request().url()).pathname;
+    if(path.endsWith('/storefront/settings'))return r.fulfill({json:{giftConcept:concept}});
+    if(path.endsWith('/prepaid/plans'))return r.fulfill({json:plans});
+    if(path.endsWith('/commerce/profile'))return r.fulfill({json:{id:'gift-lazy',name:'QA',email:'qa@example.test'}});
+    if(path.endsWith('/commerce/prepaid'))return r.fulfill({json:{cards:[],purchases:[],entries:[]}});
+    return r.fulfill({json:[]});
+  });
+  let release!:()=>void;
+  const moduleGate=new Promise<void>(resolve=>release=resolve);
+  let moduleRequested=false;
+  await page.route(/\/assets\/V1GiftShowcase-[^/]+\.js(?:\?.*)?$/,async r=>{
+    moduleRequested=true;await moduleGate;await r.continue();
+  });
+  const form=page.locator('#prepaid-view .prepaid-v1-form');
+  const lower=form.locator('.prepaid-v1-lower');
+  const arrow=form.getByRole('button',{name:'Mệnh giá trước'});
+  await page.goto('/prepaid?ui=v1&plan=plan100000&for=gift',{waitUntil:'domcontentloaded'});
+  let before;
+  try {
+    await expect(lower).toBeVisible();
+    await expect.poll(()=>moduleRequested).toBe(true);
+    await expect(form.locator('.prepaid-v1-showcase')).toHaveCount(0);
+    await page.evaluate(()=>document.fonts.ready);
+    // The independent purchase column must already use its final grid and
+    // insets before the lazy artwork module is present in the DOM.
+    const layout=await form.evaluate(e=>({display:getComputedStyle(e).display,columns:getComputedStyle(e).gridTemplateColumns.split(' ').length,margin:getComputedStyle(e.querySelector('.prepaid-v1-lower')!).marginBlockStart}));
+    expect(layout).toEqual({display:'grid',columns:2,margin:'0px'});
+    before=await lower.boundingBox();
+  } finally {release();}
+  await expect(arrow).toBeVisible();
+  const first=await arrow.boundingBox();
+  await page.mouse.move(0,0);
+  const background=await arrow.evaluate(e=>getComputedStyle(e).backgroundColor);
+  await arrow.hover();
+  await expect.poll(()=>arrow.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toBe(background);
+  expect(await arrow.boundingBox()).toEqual(first);
+  const after=await lower.boundingBox();
+  expect(after!.x).toBe(before!.x);
+  expect(after!.y).toBe(before!.y);
+  expect(after!.width).toBe(before!.width);
+  await expect(arrow).toBeEnabled();
+  await arrow.click();
+  await expect(form.locator('.prepaid-v1-hero-chips button[aria-pressed="true"]')).toHaveAccessibleName(/1\.000\.000/);
+});

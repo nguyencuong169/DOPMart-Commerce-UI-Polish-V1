@@ -366,8 +366,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
-    "mtime": 1798896795.35586,
-    "seen": 1798896821.7943375,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.062955,
     "ast_hash": "bc338cc4daba05e95070f1a71b533655",
     "semantic_hash": ""
   },
@@ -2148,8 +2148,8 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798896781.968673,
-    "seen": 1798896821.7953324,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.063814,
     "ast_hash": "fa7b8fce8ae37efe218ede575b60dc96",
     "semantic_hash": ""
   },
@@ -6984,9 +6984,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/PrepaidCardsPage.vue": {
-    "mtime": 1798896338.931783,
-    "seen": 1798896352.9653156,
-    "ast_hash": "69be262b1ca2bda468d7baca158aedb5",
+    "mtime": 1798897865.8713508,
+    "seen": 1798897948.0629601,
+    "ast_hash": "0acf66e175ff543324b908621f60f348",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/prepaid.test.ts": {
@@ -7524,15 +7524,15 @@
     "semantic_hash": ""
   },
   "apps/api/tests/production-reset-fault.cjs": {
-    "mtime": 1798896338.7640107,
-    "seen": 1798896352.9646387,
-    "ast_hash": "3c5bfbdc1676aa8bdb2398681758cdf1",
+    "mtime": 1798898071.2411892,
+    "seen": 1798898119.3065236,
+    "ast_hash": "f276afcd815f937e9a03120bee47ad8f",
     "semantic_hash": ""
   },
   "apps/api/tests/production-reset.integration.mjs": {
-    "mtime": 1798896338.7640107,
-    "seen": 1798896352.9646397,
-    "ast_hash": "c4ad5fd7f863cd5133389ca033f54f9d",
+    "mtime": 1798898071.2418687,
+    "seen": 1798898119.3065252,
+    "ast_hash": "5418f647d45791a1e40a6bbcf22a12cb",
     "semantic_hash": ""
   },
   "apps/combo-retail-comparison.ts": {
@@ -8220,9 +8220,9 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/production-backup.ts": {
-    "mtime": 1798896338.7580476,
-    "seen": 1798896352.9644268,
-    "ast_hash": "49f4803f6cbdc639d0d879c4f21999b0",
+    "mtime": 1798898071.2409685,
+    "seen": 1798898119.3063323,
+    "ast_hash": "1b8501a7746fda62620960322ec34235",
     "semantic_hash": ""
   },
   "apps/api/prisma/production-reconcile.ts": {
@@ -8976,8 +8976,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DopAsyncButton.vue": {
-    "mtime": 1798896781.972673,
-    "seen": 1798896821.7940292,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.0627482,
     "ast_hash": "ac0e6d2dd3fc3162e296d731c3153386",
     "semantic_hash": ""
   },
@@ -9138,8 +9138,8 @@
     "semantic_hash": "19695ff16e3253563fa010bf2070eb85"
   },
   "docs/DESIGN_SYSTEM_RULES.md": {
-    "mtime": 1798896781.972673,
-    "seen": 1798896821.7953937,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.0638676,
     "ast_hash": "317e3e5fd1acd333188f96bec34cf0d8",
     "semantic_hash": ""
   },
@@ -9258,8 +9258,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/AuthSubmitButton.vue": {
-    "mtime": 1798896781.972673,
-    "seen": 1798896821.794011,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.0627334,
     "ast_hash": "d37c962916d42ec6a93e8bd31abf1995",
     "semantic_hash": ""
   },
@@ -9432,9 +9432,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/prepaid-hero-showcase.spec.ts": {
-    "mtime": 1798896338.943783,
-    "seen": 1798896352.9655404,
-    "ast_hash": "fdd2ccc7e0e30c2f5bdf4c061d32b9f5",
+    "mtime": 1798897890.2548444,
+    "seen": 1798897948.0631855,
+    "ast_hash": "dcee342311f0c80c89cea1ee9578c03b",
     "semantic_hash": ""
   },
   "apps/storefront/tests/giftFeaturedPlans.test.ts": {
@@ -10656,8 +10656,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/overrides/v1-awning.css": {
-    "mtime": 1798896795.359287,
-    "seen": 1798896821.7939386,
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.0626724,
     "ast_hash": "d31aac6c84718e1b3b4015e6e59cda90",
     "semantic_hash": ""
   },
@@ -10752,9 +10752,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/prepaid-cards.css": {
-    "mtime": 1798896338.9157827,
-    "seen": 1798896352.964968,
-    "ast_hash": "d5c33055c8e6d321270ed5d19684c3a0",
+    "mtime": 1798897865.8719316,
+    "seen": 1798897948.0626917,
+    "ast_hash": "e1fff77d4881325ca7b7257efd89dfc4",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/product-detail.css": {
@@ -11291,6 +11291,18 @@
     "ast_hash": "bbc7d659e5f0d8769a1761f73080e297",
     "semantic_hash": ""
   },
+  "apps/storefront/src/composables/useAuthMotion.ts": {
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.062825,
+    "ast_hash": "e870bf99809e6e3bce948d10af3a61d7",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/v1-auth-motion.spec.ts": {
+    "mtime": 1798897632.8142776,
+    "seen": 1798897948.0632062,
+    "ast_hash": "f68553f83a4e99d180d2bcf382b92d8f",
+    "semantic_hash": ""
+  },
   "package-lock.json": {
     "mtime": 1798896339.1237862,
     "seen": 1798896352.9665546,
@@ -11301,18 +11313,6 @@
     "mtime": 1798896339.437697,
     "seen": 1798896352.9665558,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
-    "semantic_hash": ""
-  },
-  "apps/storefront/src/composables/useAuthMotion.ts": {
-    "mtime": 1798896781.972673,
-    "seen": 1798896821.7941215,
-    "ast_hash": "e870bf99809e6e3bce948d10af3a61d7",
-    "semantic_hash": ""
-  },
-  "apps/storefront/tests/e2e/v1-auth-motion.spec.ts": {
-    "mtime": 1798896781.972673,
-    "seen": 1798896821.794651,
-    "ast_hash": "f68553f83a4e99d180d2bcf382b92d8f",
     "semantic_hash": ""
   }
 }

@@ -95,9 +95,29 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   await server.query("CREATE ROLE fixture_app LOGIN NOCREATEDB PASSWORD '" + appPass + "'");
   const databases = async () => Object.fromEntries((await server.query(
     "SELECT datname, oid FROM pg_database WHERE datname LIKE 'dopmart-%'")).rows.map(r => [r.datname, r.oid]));
+  // Client.end() closes the local socket; the server may still be removing the
+  // matching backend. Observe teardown in this isolated fixture before the
+  // next maintenance preflight. Never terminate a peer or weaken the guard.
+  const waitForFixtureSessions = async (name, pid = null) => {
+    const deadline = Date.now() + 3000;
+    let sessions;
+    do {
+      ({ rows: sessions } = await server.query(
+        'SELECT pid, state, application_name FROM pg_stat_activity WHERE datname=$1 AND ($2::integer IS NULL OR pid=$2)',
+        [name, pid]));
+      if (!sessions.length) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    } while (Date.now() < deadline);
+    assert.deepEqual(sessions, [], 'Fixture backend did not disconnect before maintenance: ' + name);
+  };
+  const closeFixtureClient = async (db, name) => {
+    const pid = db.processID;
+    await db.end();
+    await waitForFixtureSessions(name, pid);
+  };
   const sql = async (name, query) => {
     const db = await connect(url(name));
-    try { return (await db.query(query)).rows; } finally { await db.end(); }
+    try { return (await db.query(query)).rows; } finally { await closeFixtureClient(db, name); }
   };
   const profile = join(cwd, '.env'), report = join(root, login);
   const local = url('dopmart-local');
@@ -191,7 +211,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(setup(['--sync'],1), /Chưa xác nhận/);
     const peer = await connect(url(active));
     try { assert.match(setup(['--sync'],1,'sync-accept'), /Dừng API/); }
-    finally { await peer.end(); }
+    finally { await closeFixtureClient(peer, active); }
     assert.equal((await sql(active, `SELECT to_regclass('public."Staff"') AS staff`))[0].staff, null);
     assert.ok(read(profile) === initial);
     assertNoStaging();
@@ -227,7 +247,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     try {
       assert.match(setup([reset], 1), /Dừng API/);
       assert.equal((await peer.query('SELECT value FROM sentinel')).rows[0].value, 731);
-    } finally { await peer.end(); }
+    } finally { await closeFixtureClient(peer, active); }
     await unchanged();
   });
   await t.test('unrecognized marker blocks even an explicit reset', async () => {
@@ -335,6 +355,10 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(read(profile),activeProfile);
   });
   const sync = (fault='sync-accept', code=0) => setup(['--sync'],code,fault);
+  const syncReady = async (fault='sync-accept') => {
+    await waitForFixtureSessions(active);
+    return sync(fault);
+  };
   const backupDir = privateBackup;
   const dumps = () => readdirSync(backupDir,{recursive:true}).filter(f => f.endsWith('.dump'));
   const query = text => sql(active,text);
@@ -359,7 +383,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
         state[table_name] = { columns, ...data };
       }
       return state;
-    } finally { await db.end(); }
+    } finally { await closeFixtureClient(db, name); }
   };
   const restoreArchive = async (target, archive) => {
     assert.match(target, /^fixture_restore[a-z_]*$/);
@@ -373,7 +397,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   const syncAndRestore = async target => {
     const before = await backupState(active);
     const prior = dumps();
-    const log = sync();
+    const log = await syncReady();
     const fresh = dumps().filter(file => !prior.includes(file));
     assert.equal(fresh.length, 1);
     const archive = join(backupDir, fresh[0]);
@@ -457,7 +481,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(setup(['--sync'],1),/Chưa xác nhận/);
     assert.match(sync('sync-cancel',1),/Đã hủy/);
     const peer=await connect(url(active));
-    try { assert.match(sync('sync-accept',1),/Dừng API/); } finally {await peer.end();}
+    try { assert.match(sync('sync-accept',1),/Dừng API/); } finally {await closeFixtureClient(peer, active);}
     assert.deepEqual(readdirSync(privateBackup),[]);
     assert.match(sync('sync-backup-in-repo',1),/ngoài thư mục mã nguồn/);
     assert.ok(!readdirSync(root).includes('unexpected-backup'));
@@ -647,7 +671,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       // Intentionally bypass the fixture wait to prove the production guard
       // still rejects a genuinely connected restore database.
       assert.match(setup(['--sync','--restore-check'],1),/Kiểm tra marker, UTC và kết nối khác/);
-    } finally { await busyRestore.end(); }
+    } finally { await closeFixtureClient(busyRestore, name); }
     await waitForFixtureIdle();
     assert.match(rootCommand('db:production','--','--restore-check'),/Chỉ đối chiếu/);
     writeFileSync(join(stage,path),'newer bytes');
@@ -742,7 +766,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     ]);
     assert.equal(await count('SELECT count(*)::int n FROM "PrepaidEntry"'),0);
     assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
   });
   await t.test('opening drafts: only missing offers, live price, disabled and deleted intent preserved, exact rows and idempotent', async () => {
     const [combo,archived,removed,unavailable]=openingManifest.combos;
@@ -772,7 +796,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(sync('sync-opening-drift',1),/Bản nháp khai trương không khớp kế hoạch/);
     assert.deepEqual(await backupState(active),before);
     const backupCount=dumps().length;
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     assert.equal(dumps().length,backupCount+1);
     const after=await backupState(active);
     for (const table of Object.keys(before)) if(!offerTables.includes(table)) assert.deepEqual(after[table],before[table],table);
@@ -787,7 +811,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(read(report),previousReport);
     assert.equal(read(profile),previousProfile);
     assert.equal((await databases())[active],previousOid);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),after);
     assert.equal(dumps().length,backupCount+1);
   });
@@ -809,7 +833,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(preflight,/Thêm chính sách voucher theo tài khoản\/ngày/);
     assert.deepEqual(await backupState(active),before);
     const backupCount=dumps().length;
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     assert.equal(dumps().length,backupCount+1);
     assert.equal((await databases())[active],previousOid);
     const after=await backupState(active);
@@ -819,7 +843,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(await count(`SELECT count(*)::int n FROM "Promotion" WHERE "dailyAccountGroup"='dop-opening-3day' AND NOT active AND "quantityLimit"=0 AND "startsAt" IS NULL AND "endsAt" IS NULL`),3);
     assert.equal(await count(`SELECT count(*)::int n FROM "ComboItem" WHERE "comboId"='${fixed.id}' AND "discountPct" IS NULL`),3);
     assert.deepEqual(await query(`SELECT "comboPrice",status FROM "Combo" WHERE id='${fixed.id}'`),[{comboPrice:28000,status:'paused'}]);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),after);
   });
 
@@ -837,7 +861,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(check,/Thêm giới hạn voucher theo tài khoản/);
     assert.match(check,/Lưu phạm vi áp dụng của thẻ Gift/);
     assert.deepEqual(await backupState(active),before);
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     assert.equal((await databases())[active],oid);
     assert.equal(dumps().length,backupCount+1);
     assert.equal(await count('SELECT count(*)::int n FROM "Promotion" WHERE "accountLimit"<>0'),0);
@@ -845,7 +869,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(await query(`SELECT balance,"fullPriceOnly" FROM "PrepaidCard" WHERE id='voucher-policy-legacy-card'`),[{balance:200000,fullPriceOnly:false}]);
     for(const table of Object.keys(before))if(!['Promotion','PartnerVoucher','PrepaidCard'].includes(table))
       assert.deepEqual((await backupState(active))[table],before[table],table);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.equal(dumps().length,backupCount+1);
   });
   await t.test('missing GHLK wallet table is additive; preserves DOP wallet and existing history',async()=>{
@@ -854,13 +878,13 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
     assert.match(setup(['--sync','--check']),/Thêm kho voucher gian hàng liên kết/);
     assert.deepEqual(await backupState(active),before);
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     const after=await backupState(active);
     for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
     assert.equal(after.SavedPartnerVoucher.count,'0');
     assert.equal((await databases())[active],oid);
     assert.equal(dumps().length,n+1);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.equal(dumps().length,n+1);
   });
   await t.test('Passkey migration requires both tables absent and preserves existing sessions and carts', async () => {
@@ -885,7 +909,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(after.CustomerAuthChallenge.count, '0');
     for (const table of Object.keys(before)) assert.deepEqual(after[table], before[table], table);
     assert.equal((await databases())[active], oid);
-    assert.match(sync(), /DB đã khớp/);
+    assert.match(await syncReady(), /DB đã khớp/);
     assert.deepEqual(await backupState(active), after);
     assert.equal(dumps().length, prior + 1);
   });
@@ -894,13 +918,30 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
     assert.match(setup(['--sync','--check']),/Thêm sổ chống ghi trùng Mua lại/);
     assert.deepEqual(await backupState(active),before);
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    // The CartRebuy migration must still refuse a real competing connection.
+    const peer = await connect(url(active));
+    try {
+      assert.match(sync('sync-accept',1),/Dừng API, worker và đóng các kết nối khác/);
+      assert.equal(dumps().length,n);
+    } finally { await closeFixtureClient(peer, active); }
+    assert.deepEqual(await backupState(active),before);
+    // A genuinely new worker during archive verification still aborts before
+    // publishing a dump or migrating. Only this dump's own teardown may wait.
+    await waitForFixtureSessions(active);
+    const blocked = sync('sync-backup-unrelated-peer',1);
+    assert.match(blocked,/fixture backup peer observed: unrelated worker/);
+    assert.match(blocked,/Có kết nối mới khi sao lưu/);
+    assert.deepEqual(await backupState(active),before);
+    assert.equal(dumps().length,n);
+    const completed = await syncReady('sync-backup-owned-peer');
+    assert.match(completed,/fixture backup peer observed: owned dump/);
+    assert.match(completed,/Đã đồng bộ và đối soát thành công/);
     const after=await backupState(active);
     for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
     assert.equal(after.CartRebuy.count,'0');
     assert.equal((await databases())[active],oid);
     assert.equal(dumps().length,n+1);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.equal(dumps().length,n+1);
   });
   await t.test('missing StorefrontSettings is additive; repeat sync preserves administrator choice',async()=>{
@@ -908,7 +949,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
     assert.match(setup(['--sync','--check']),/mặc định 404 Lạc quầy/);
     assert.deepEqual(await backupState(active),before);
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     const after=await backupState(active);
     for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
     assert.equal(after.StorefrontSettings.count,'1');
@@ -916,18 +957,18 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(dumps().length,n+1);
     await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='smart-recovery',revision=2 WHERE id=1`);
     const selected=await backupState(active);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),selected);
     await query(`ALTER TABLE "StorefrontSettings" DROP CONSTRAINT "StorefrontSettings_gift_concept"; ALTER TABLE "StorefrontSettings" DROP COLUMN "giftConcept"`);
     assert.match(setup(['--sync','--check']),/DOP Break Club/);
-    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.match(await syncReady(),/Đã đồng bộ và đối soát thành công/);
     const settings=await query(`SELECT "notFoundDesign", "giftConcept", revision FROM "StorefrontSettings"`);
     assert.equal(settings[0].notFoundDesign,'smart-recovery');
     assert.equal(settings[0].giftConcept,'break-club');
     assert.equal(settings[0].revision,2);
     await query(`UPDATE "StorefrontSettings" SET "giftConcept"='hero-arena' WHERE id=1`);
     const saved=await backupState(active);
-    assert.match(sync(),/DB đã khớp/);
+    assert.match(await syncReady(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),saved);
     await query(`UPDATE "StorefrontSettings" SET "notFoundDesign"='lac-quay',"giftConcept"='break-club',revision=3 WHERE id=1`);
   });

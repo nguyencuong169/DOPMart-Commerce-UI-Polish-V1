@@ -8,6 +8,18 @@ if (fault?.startsWith('sync-opening-window')) Date.now = () => Date.parse('2026-
 if (fault === 'sync-opening-expired') Date.now = () => Date.parse('2026-12-30T17:00:00Z');
 const query = Client.prototype.query;
 let renames = 0, syncing = false;
+// Capture only the name explicitly assigned to this fixture's real pg_dump.
+// The following hook uses real loopback PostgreSQL sessions, not mock results.
+let dumpApplication, backupPeerInjected = false;
+if (['sync-backup-owned-peer','sync-backup-unrelated-peer'].includes(fault)) {
+  const childProcess = require('node:child_process');
+  const exec = childProcess.execFileSync;
+  childProcess.execFileSync = function(file, args, options) {
+    if (args?.includes('--format=custom')) dumpApplication = options?.env?.PGAPPNAME;
+    return exec.call(this, file, args, options);
+  };
+  require('node:module').syncBuiltinESMExports();
+}
 
 Client.prototype.query = async function (sql, ...args) {
   if (renames === 2 && fault === 'unknown' && String(sql).startsWith('SELECT datname, oid'))
@@ -27,6 +39,23 @@ Client.prototype.query = async function (sql, ...args) {
     } finally { await blocker.end(); }
   }
   if (syncing && sql === 'COMMIT' && fault === 'sync-rejected') throw new Error('simulated rejection before COMMIT');
+  if (dumpApplication && !backupPeerInjected && String(sql).startsWith('SELECT pid, application_name FROM pg_stat_activity')) {
+    backupPeerInjected = true;
+    const url = new URL(process.env.DATABASE_ADMIN_URL);
+    url.pathname = '/dopmart-production';
+    const own = fault === 'sync-backup-owned-peer';
+    const peer = new Client({ connectionString:url.href, application_name:own?dumpApplication:'fixture-unrelated-worker' });
+    await peer.connect();
+    try {
+      const result = await query.call(this, sql, ...args);
+      console.error('fixture backup peer observed:', own?'owned dump':'unrelated worker');
+      // The owned peer closes shortly after the first observation. An unrelated
+      // peer is already a safety violation even if it disconnects promptly.
+      if (own) setTimeout(() => { void peer.end(); }, 150);
+      else await peer.end();
+      return result;
+    } catch(error) { await peer.end(); throw error; }
+  }
   const result = await query.call(this, sql, ...args);
   if (String(sql).includes('SET CONSTRAINTS ALL IMMEDIATE')) syncing = true;
   if (syncing && sql === 'COMMIT' && fault === 'sync-lost') throw new Error('simulated lost sync COMMIT');

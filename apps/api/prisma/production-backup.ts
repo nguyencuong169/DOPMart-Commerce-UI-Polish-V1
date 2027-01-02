@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { snapshot } from './production-reconcile';
 import type { Shape } from './production-schema';
@@ -133,6 +134,10 @@ export async function compareBackup(db: Client, shape: Shape, saved: Manifest, l
 export async function backup(db: Client, connection: string, oid: string, shape: Shape) {
   const { dump, restore } = tools();
   const env = backupEnvironment(new URL(connection));
+  // Isolate the name of this invocation's single pg_dump connection. Its
+  // client process can exit before PostgreSQL has removed the backend.
+  const dumpApplication = 'dopmart-dump-' + randomUUID();
+  env.PGAPPNAME = dumpApplication;
   if (process.env.DOPMART_BACKUP_DIR && !isAbsolute(process.env.DOPMART_BACKUP_DIR))
     throw new Error('DOPMART_BACKUP_DIR cần đường dẫn tuyệt đối ngoài thư mục mã nguồn.');
   const base = resolve(process.env.DOPMART_BACKUP_DIR || join(homedir(), 'DOPMart-backups'));
@@ -190,11 +195,21 @@ export async function backup(db: Client, connection: string, oid: string, shape:
     const sha256 = await digest(temp);
     await verifyMedia(media, images);
     await verifyMedia(media);
-    await db.query('SELECT pg_stat_clear_snapshot()');
-    const peers = await db.query(
-      'SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()',
-    );
-    if (peers.rowCount) throw new Error('Có kết nối mới khi sao lưu.');
+    // Do not confuse the just-finished dump's own teardown with an API or
+    // worker reconnecting. Still require zero peers before continuing and
+    // fail immediately for any connection not named by this invocation.
+    const deadline = Date.now() + 3000;
+    for (;;) {
+      await db.query('SELECT pg_stat_clear_snapshot()');
+      const peers = await db.query<{pid:number; application_name:string}>(
+        'SELECT pid, application_name FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()',
+      );
+      if (!peers.rowCount) break;
+      if (peers.rows.some(peer => peer.application_name !== dumpApplication))
+        throw new Error('Có kết nối mới khi sao lưu.');
+      if (Date.now() >= deadline) throw new Error('Kết nối pg_dump chưa đóng. Dừng để kiểm tra trước khi nâng cấp.');
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
     const manifest: Manifest = {
       version: 1,
       database: 'dopmart-production',

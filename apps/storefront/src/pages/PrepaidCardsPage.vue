@@ -1096,7 +1096,7 @@ function shareLink(code: string) {
           <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <DopAsyncButton v-if="v1" class="purchase-text-link" variant="ghost" icon="refresh" :label="loadingPlans?'Đang tải…':'Thử lại'" :reserve-labels="reserveRetryLabels" :phase="loadingPlans?'checking':'retry'" @click="loadPlans()"/><button v-else type="button" class="purchase-text-link" @click="loadPlans()">Thử lại</button></p>
           <p v-else-if="!(v1?visiblePlans:plans).length" class="prepaid-muted">Chưa có gói thẻ đang bán.</p>
           <p v-else-if="v1 && connected && walletError" class="prepaid-muted">Kiểm tra lại ví thẻ trước khi tạo yêu cầu.</p>
-          <form v-else-if="v1" class="prepaid-v1-form" :data-denomination="currentPlan?v1Denomination(currentPlan.faceValue):'neutral'" novalidate @submit.prevent="buyCard">
+          <form v-else-if="v1" class="prepaid-v1-form prepaid-v1-showcase-layout" :data-denomination="currentPlan?v1Denomination(currentPlan.faceValue):'neutral'" novalidate @submit.prevent="buyCard">
             <div class="prepaid-v1-showcase-column">
               <component v-if="V1GiftShowcase" :is="V1GiftShowcase" :plans="visiblePlans" :concept="giftConcept" :model-value="choice" :disabled="purchaseBusy||planChecking" @update:model-value="selectOffer" @exchange-busy="showcaseBusy=$event"/>
               <p v-if="selectionNotice" class="prepaid-error" role="alert">{{selectionNotice}}</p>
