@@ -176,7 +176,7 @@ const physicalStockKey=(items:readonly {productId:string;availableBase:number}[]
 const baseStock=(product:Product)=>product.inventory?.availableQuantity??product.inventory?.quantity??0;
 const validBase=(value:number)=>Number.isSafeInteger(value)&&value>=0;
 type GroupDemand={id:string;amount:number;available:number};
-function comboDemand(product:Product,catalog:ReadonlyMap<string,Product>):GroupDemand[]|null {
+function comboDemand(product:Pick<Product,'comboPurchase'|'comboItems'>,catalog:ReadonlyMap<string,Product>):GroupDemand[]|null {
   const projected=product.comboPurchase?.components;
   if(projected){
     if(projected.length<2 || new Set(projected.map(p=>p.productId)).size!==projected.length ||
@@ -202,6 +202,27 @@ function comboDemand(product:Product,catalog:ReadonlyMap<string,Product>):GroupD
 function ordinaryDemand(product:Product,unit?:ProductUnit|null):GroupDemand[] {
   return [{id:product.id,amount:unit?.multiplier??1,available:baseStock(product)}];
 }
+/** Room rows carry selected-unit terms, not a complete catalogue. Use the
+ * exact base stock and resolved multiplier from that snapshot. Never recover
+ * base stock by multiplying a rounded availableUnitStock. */
+function roomLineDemand(row:GroupPurchaseObservation):{parts:GroupDemand[];offerLimit?:number}|null {
+  const raw=row.product, inv=raw?.inventory;
+  if(raw?.active!==true||raw.partnerStore?.isOpenNow===false||!inv||
+     (raw.id!==undefined&&raw.id!==row.productId))return null;
+  if(row.productId.startsWith('combo:')||raw.category==='combo'){
+    if(!raw.comboPurchase||!validBase(inv.quantity))return null;
+    const parts=comboDemand(raw,new Map());
+    return parts?{parts,offerLimit:inv.quantity}:null;
+  }
+  const multiplier=row.unitMultiplier;
+  const reserved=inv.reservedQuantity;
+  const available=inv.availableQuantity??(reserved!==undefined&&validBase(inv.quantity)&&validBase(reserved)
+    ?Math.max(0,inv.quantity-reserved):undefined);
+  if(!Number.isSafeInteger(multiplier)||!(multiplier!>0)||available===undefined||!validBase(available)||
+    (row.availableUnitStock!==undefined&&row.availableUnitStock!==Math.floor(available/multiplier!)))return null;
+  return {parts:[{id:row.productId,amount:multiplier!,available}]};
+}
+
 export type GroupBasketProjection = {
   catalog:ReadonlyMap<string,Product>;
   used:ReadonlyMap<string,number>;
@@ -214,7 +235,7 @@ export type GroupBasketProjection = {
 /** Expand every member's exact-unit quantities once per group/catalog revision.
  * All offers sharing stock draw from the same base SKU buckets. No independent
  * combo reserve, no multiplying rounded availableUnitStock. */
-export function groupBasketProjection(catalog:readonly Product[],rows:readonly GroupPurchaseObservation[]):GroupBasketProjection {
+export function groupBasketProjection(catalog:readonly Product[],rows:readonly GroupPurchaseObservation[], roomSnapshot=false):GroupBasketProjection {
   const byId=new Map(catalog.map(p=>[p.id,p]));
   const used=new Map<string,number>(),stock=new Map<string,number>(),comboCount=new Map<string,number>();
   const conflicts=new Set<string>();let invalid=false;
@@ -239,7 +260,15 @@ export function groupBasketProjection(catalog:readonly Product[],rows:readonly G
       if(!Number.isSafeInteger(row.quantity)||row.quantity<1||row.quantity>99||
          raw?.active===false||raw?.partnerStore?.isOpenNow===false||
          product?.partnerStore?.isOpenNow===false){invalid=true;continue;}
-      if(id.startsWith('combo:')||product?.category==='combo'){
+      if(roomSnapshot){
+        const demand=roomLineDemand(row);
+        if(!demand){invalid=true;continue;}
+        if(demand.offerLimit!==undefined){
+          comboCount.set(id,(comboCount.get(id)??0)+row.quantity);
+          if((comboCount.get(id)??0)>demand.offerLimit)invalid=true;
+        }
+        for(const part of demand.parts)add(part,row.quantity);
+      }else if(id.startsWith('combo:')||product?.category==='combo'){
         if(!product||id.startsWith('combo:')&&!product.comboPurchase){invalid=true;continue;}
         const parts=comboDemand(product,byId);
         // Legacy group rows without explicit composition cannot establish
@@ -264,8 +293,30 @@ export function groupBasketProjection(catalog:readonly Product[],rows:readonly G
       }
     }
   }
+  if(roomSnapshot)for(const [id,count] of comboCount)
+    if((byRow.get(id)??[]).some(row=>count>(roomLineDemand(row)?.offerLimit??-1)))invalid=true;
   for(const [id,amount] of used)if(amount>(stock.get(id)??0))invalid=true;
   return {catalog:byId,used,stock,comboCount,rowsById:byRow,conflicts:[...conflicts].sort().join('|'),invalid};
+}
+
+function maxPhysicalGroupAdd(demand:readonly GroupDemand[]|null,whole:GroupBasketProjection){
+  return demand?.length?Math.max(0,Math.min(...demand.map(p=>Math.floor((Math.min(p.available,whole.stock.get(p.id)??Infinity)-(whole.used.get(p.id)??0))/p.amount)))):0;
+}
+
+/** The room owns its snapshot, independent of the catalogue or selected
+ * shopping destination. Reuse the same physical-demand ledger as browsing. */
+export function groupRoomBasketProjection(rows:readonly GroupPurchaseObservation[]){
+  return groupBasketProjection([],rows,true);
+}
+export function groupRoomLineLimit(row:GroupPurchaseObservation,basket:GroupBasketProjection){
+  const demand=roomLineDemand(row);
+  const stock=demand?Math.min(...demand.parts.map(p=>Math.floor(p.available/p.amount)),demand.offerLimit??Infinity):0;
+  const limit=Math.max(0,Math.min(99,row.quantity));
+  if(!demand||basket.invalid||basket.conflicts)return {stock,limit,reason:'Kiểm tra tồn nhóm'};
+  const offerRemaining=demand.offerLimit===undefined?Infinity:
+    Math.min(demand.offerLimit,...(basket.rowsById.get(row.productId)??[]).map(r=>roomLineDemand(r)?.offerLimit??0))-(basket.comboCount.get(row.productId)??0);
+  const add=Math.max(0,Math.min(99-row.quantity,maxPhysicalGroupAdd(demand.parts,basket),offerRemaining));
+  return {stock,limit:row.quantity+add,reason:add>0?'':row.quantity>=99?'Tối đa 99':'Giỏ nhóm đã đủ'};
 }
 
 /** Own quantity is not group consumption. The 99-unit limit is per shopper;
@@ -280,7 +331,7 @@ export function groupHomePurchasePlan(product: Product, own: readonly CartItem[]
   const combo=product.category==='combo';
   const demand=combo?(product.id.startsWith('combo:')&&!product.comboPurchase?null:comboDemand(product,whole.catalog)):ordinaryDemand(product,selected);
   const conflict=state.conflict||whole.conflicts;
-  const maxPhysical=demand?.length?Math.min(...demand.map(p=>Math.floor((Math.min(p.available,whole.stock.get(p.id)??Infinity)-(whole.used.get(p.id)??0))/p.amount))):0;
+  const maxPhysical=maxPhysicalGroupAdd(demand,whole);
   const remainingOffer=combo?state.available-(whole.comboCount.get(product.id)??0):Infinity;
   const maxAdd=conflict||whole.invalid||!plan.canAdd ? 0 : Math.max(0,Math.min(plan.maxAdd,maxPhysical,remainingOffer));
   const addQuantity=Math.min(maxAdd,Math.max(1,Math.floor(requested)||1));

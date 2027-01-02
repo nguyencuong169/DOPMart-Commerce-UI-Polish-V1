@@ -62,6 +62,11 @@ async function fixture(page: Page, ready = false, copied = false) {
   const lines: {id: string; productId: string; unitId: string; quantity: number; product: typeof products[number]}[] = [];
   const personal = [{productId:"product-0",unitId:"",quantity:4,product:products[0]}];
   if(copied) lines.push({id:"product-0",...personal[0]});
+  const roomRows=()=>lines.map(row=>{
+    const multiplier=row.product.units?.find(u=>u.id===row.unitId)?.multiplier??1;
+    return {...row,unitMultiplier:multiplier,availableUnitStock:Math.floor(row.product.inventory.quantity/multiplier),
+      product:{...row.product,inventory:{...row.product.inventory,reservedQuantity:0}}};
+  });
   await page.route('**/api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/api/, '');
@@ -70,7 +75,7 @@ async function fixture(page: Page, ready = false, copied = false) {
       revision: phase.version + writes.length, expiresAt: new Date(Date.now() + 120000).toISOString(),
       ownerId: 'host', owner: {id: 'host', name: 'Trưởng nhóm'}, isOwner: false, isMember: phase.isMember,
       members: [{id: 'member', customerId: 'member', isMe: true, customer: {id: 'member', name: 'Thành viên'},
-        items: lines, readyAt: ready ? '2026-12-15T12:00:00Z' : null}], items: lines, total: 0, itemCount: lines.length};
+        items: roomRows(), readyAt: ready ? '2026-12-15T12:00:00Z' : null}], items: roomRows(), total: 0, itemCount: lines.length};
     let json: unknown = [];
     if (path === '/commerce/group-orders/invite/lunch') json = snapshot;
     else if (path.startsWith('/commerce/group-orders/group-1/items/') && request.method() === 'PUT') {
@@ -587,8 +592,8 @@ const layoutProducts=[
 for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart shared information layout ${width}px`,async({page},testInfo)=>{
   await page.setViewportSize({width,height:900});
   await fixture(page);
-  const own=layoutProducts.map((product,i)=>({id:'own-'+i,productId:product.id,unitId:'',quantity:[2,1,3][i],product}));
-  const other=[{id:'other-0',productId:layoutProducts[1].id,unitId:'',quantity:2,product:layoutProducts[1]}];
+  const own=layoutProducts.map((product,i)=>({id:'own-'+i,productId:product.id,unitId:'',unitMultiplier:1,quantity:[2,1,3][i],product}));
+  const other=[{id:'other-0',productId:layoutProducts[1].id,unitId:'',unitMultiplier:1,quantity:2,product:layoutProducts[1]}];
   for(const p of layoutProducts)await page.route('**/'+p.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+p.imagePath,import.meta.url))}));
   await page.route('**/api/products',route=>route.fulfill({json:layoutProducts}));
   await page.route('**/api/commerce/cart',route=>route.fulfill({json:own.map(i=>({...i,unitName:i.product.unit,unitPrice:i.product.price,availableUnitStock:99}))}));
@@ -741,9 +746,9 @@ for(const width of [320,390,430,768,1440])test(`V1 group cart exact large money 
   await page.setViewportSize({width,height:900});
   await fixture(page);
   const products=layoutProducts.map((p,i)=>({...p,price:[100000,125000,500000000][i]}));
-  const own=products.map((product,i)=>({id:'large-own-'+i,productId:product.id,unitId:'',quantity:[2,8,2][i],product}));
+  const own=products.map((product,i)=>({id:'large-own-'+i,productId:product.id,unitId:'',unitMultiplier:1,quantity:[2,8,2][i],product}));
   const peerProduct={...products[2],price:1000000001};
-  const other=[{id:'large-peer',productId:peerProduct.id,unitId:'',quantity:1,product:peerProduct}];
+  const other=[{id:'large-peer',productId:peerProduct.id,unitId:'',unitMultiplier:1,quantity:1,product:peerProduct}];
   for(const p of products)await page.route('**/'+p.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+p.imagePath,import.meta.url))}));
   await page.route('**/api/products',route=>route.fulfill({json:products}));
   await page.route('**/api/commerce/group-orders/invite/lunch',route=>route.fulfill({json:{
@@ -862,4 +867,82 @@ for (const width of [320,390,1440]) test('V1 group quantity keeps member panels 
   }
   expect(changed).toEqual({});
   expect(writes).toEqual([{id:'product-0',unitId:'',quantity:5}]);expect(personalWrites).toEqual([]);
+});
+
+// The actual room response carries physical inventory + selected unit multiplier.
+// No catalogue refresh or personal-basket state is needed to bound room edits.
+for(const width of [320,390,768,1440])test(`V1 GROUP-02 shared stock stepper ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {personalWrites}=await fixture(page);
+  let revision=10,single=1,ownPack=1,peerPack=1;
+  const writes:{unitId:string;quantity:number;expectedQuantity:number}[]=[];
+  const product={...products[2]!,inventory:{quantity:12,reservedQuantity:2}};
+  const rows=()=> {
+    const row=(id:string,unitId:string,quantity:number,multiplier:number,unit:string,price:number)=>({
+      id,productId:product.id,unitId,resolvedUnitId:unitId,quantity,unitMultiplier:multiplier,availableUnitStock:Math.floor(10/multiplier),
+      product:{...product,unit,price},
+    });
+    return {
+      own:[row('own-single','can',single,1,'Lon',12000),row('own-pack','four',ownPack,4,'Lốc 4 lon',44000)].filter(r=>r.quantity),
+      peer:[row('peer-pack','four',peerPack,4,'Lốc 4 lon',44000)].filter(r=>r.quantity),
+    };
+  };
+  await page.route('**/api/commerce/group-orders/invite/lunch',route=>{
+    const {own,peer}=rows();
+    return route.fulfill({json:{id:'group-1',inviteCode:'lunch',name:'QA GROUP-02',status:'OPEN',revision,expiresAt:new Date(Date.now()+120000).toISOString(),
+      ownerId:'member',owner:{id:'member',name:'Minh Anh'},isOwner:true,isMember:true,
+      members:[{id:'member',customerId:'member',isMe:true,customer:{id:'member',name:'Minh Anh'},items:own,readyAt:null},
+        {id:'peer',customerId:'peer',isMe:false,customer:{id:'peer',name:'Hồng Nhung'},items:peer,readyAt:null}],
+      items:[...own,...peer],total:single*12000+(ownPack+peerPack)*44000,itemCount:single+ownPack+peerPack}});
+  });
+  await page.route('**/api/commerce/group-orders/group-1/items/*',route=>{
+    const body=route.request().postDataJSON();
+    writes.push(body);
+    expect(body.expectedQuantity).toBe(body.unitId==='can'?single:ownPack);
+    if(body.unitId==='can')single=body.quantity;else ownPack=body.quantity;
+    expect(single+4*(ownPack+peerPack)).toBeLessThanOrEqual(10);
+    revision++;
+    return route.fulfill({json:{ok:true}});
+  });
+  await page.goto('/group-order/lunch?ui=v1');
+  const room=page.getByRole('region',{name:'Giỏ hàng của bạn'});
+  const pack=room.locator('.gs-line').filter({has:page.getByText('Lốc 4 lon',{exact:true})});
+  const one=room.locator('.gs-line').filter({has:page.getByText('Lon',{exact:true})});
+  const plus=(r:Locator)=>r.getByRole('button',{name:/^Tăng số lượng/});
+  await expect(plus(pack)).toBeDisabled();
+  await expect(pack.locator('.cart25-quantity-hint')).toHaveText('Giỏ nhóm đã đủ');
+  await expect(pack.getByRole('group',{name:/Số lượng/})).toHaveAccessibleDescription('Giỏ nhóm đã đủ');
+  await expect(plus(one)).toBeEnabled();
+  expect(writes).toEqual([]);
+  await plus(one).click();
+  await expect(one.locator('output')).toHaveText('2');
+  await expect(plus(one)).toBeDisabled();
+  await expect(one.locator('.cart25-quantity-hint')).toBeVisible();
+  await expect(plus(pack)).toBeDisabled();
+  expect(writes).toEqual([{unitId:'can',quantity:2,expectedQuantity:1}]);
+  const overlap=await one.evaluate(row=>{
+    const r=row.getBoundingClientRect(), hint=row.querySelector('.cart25-quantity-hint')!.getBoundingClientRect();
+    const price=row.querySelector('.cart25-line-total')!.getBoundingClientRect();
+    return {inside:hint.left>=r.left-1&&hint.right<=r.right+1&&hint.bottom<=r.bottom+1,
+      overlap:hint.left<price.right&&hint.right>price.left&&hint.top<price.bottom&&hint.bottom>price.top};
+  });
+  expect(overlap).toEqual({inside:true,overlap:false});
+  peerPack=0;revision++;
+  // The room subscribes to visibilitychange (not pageshow). Live SSE is
+  // verified against the real backend separately; use the actual refresh path.
+  await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+  await expect(plus(pack)).toBeEnabled();
+  await expect(plus(one)).toBeEnabled();
+  await plus(pack).click();
+  await expect(pack.locator('output')).toHaveText('2');
+  await expect(plus(pack)).toBeDisabled();
+  await expect(plus(one)).toBeDisabled();
+  await one.getByRole('button',{name:/^Giảm số lượng/}).click();
+  await expect(one.locator('output')).toHaveText('1');
+  await expect(plus(one)).toBeEnabled();
+  await expect(plus(pack)).toBeDisabled();
+  await one.getByRole('button',{name:/^Xóa /}).click();
+  await expect(one).toHaveCount(0);
+  expect(personalWrites).toEqual([]);
+  expect(writes.map(w=>[w.unitId,w.quantity])).toEqual([['can',2],['four',2],['can',1],['can',0]]);
 });

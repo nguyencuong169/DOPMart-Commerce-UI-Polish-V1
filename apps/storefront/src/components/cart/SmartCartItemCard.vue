@@ -138,6 +138,7 @@ const quantityHint = computed(() => {
           :max="item.maxLimit"
           :increase-disabled="increaseDisabled"
           :increase-title="increaseTitle"
+          :aria-describedby="increaseDisabled && increaseTitle ? hintId : undefined"
           :disabled="busy || removing"
           :label="'Số lượng ' + item.name"
           :decrease-label="item.qty === 1
@@ -148,6 +149,7 @@ const quantityHint = computed(() => {
           @step="(d, e) => emit('step', d, e)"
         />
         <span v-else class="gs-read-quantity">{{ item.qty }}</span>
+        <small v-if="editable && increaseDisabled && increaseTitle" :id="hintId" class="cart25-quantity-hint" role="status">{{ increaseTitle }}</small>
       </div>
       <div class="gs-calc-prices">
         <div class="gs-calc-operand">

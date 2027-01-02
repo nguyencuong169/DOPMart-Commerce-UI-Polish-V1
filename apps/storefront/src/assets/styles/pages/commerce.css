@@ -864,7 +864,7 @@
 #cart-view .cart25-quantity .purchase-quantity:not([data-pending-side]) button:disabled:not([data-pending-lock])::before {
   background-color: var(--cta-disabled-bg);
 }
-#cart-view .cart25-quantity-hint {
+:is(#cart-view,.gs-v1-cart-room) .cart25-quantity-hint {
   display: block;
   inline-size: calc(2 * var(--v1-quantity-hit) + var(--v1-quantity-count));
   margin-top: var(--space-0-5);

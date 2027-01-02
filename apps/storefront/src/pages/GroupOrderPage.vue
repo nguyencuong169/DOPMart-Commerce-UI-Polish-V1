@@ -36,8 +36,9 @@ import { groupDock, type GroupDockAction } from "../stores/mobileUi";
 import { forgetGroup, groupCheckoutRoom, rememberGroup, setGroupPageStreamOwner, setShoppingMode, shoppingGroupCode } from "../stores/groupShopping";
 import { useCheckoutConnectivity } from "../composables/useCheckoutConnectivity";
 import { isCheckoutQuote } from "../utils/checkoutResponse";
+import { groupRoomBasketProjection, groupRoomLineLimit, type GroupPurchaseObservation } from "../utils/productPurchase";
 
-type GroupItem = { id:string; productId:string; unitId?:string; unitMultiplier?:number|null; quantity:number; product:Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'>&{active:boolean;inventory?:{quantity:number}} };
+type GroupItem = Omit<GroupPurchaseObservation,'mine'|'product'> & { id:string; product:NonNullable<GroupPurchaseObservation['product']> & Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'> & {active:boolean} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; memberAllocations?:customer.GroupMemberAllocation[]|null; allocationSource?:string|null; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number;sellerOrders?:SellerOrderSummary[];items?:customer.ServerOrder["items"];combos?:customer.ServerOrder["combos"]}|null };
 type Quote = customer.Quote;
@@ -56,7 +57,7 @@ let checkoutNetworkEpoch = 0;
 const sellerCommerce=__STOREFRONT_DESIGN__ !== 'v2';
 // V3 paints its own pack colour. The V1 open room uses a neutral photo frame like its personal cart.
 const packTones=__STOREFRONT_DESIGN__ === 'v3';
-function toGroupCartItem(item: GroupItem): SmartCartItemView {
+function toGroupCartItem(item: GroupItem, stock: number, maxLimit: number): SmartCartItemView {
   return {
     id: item.id,
     productId: item.productId,
@@ -67,8 +68,8 @@ function toGroupCartItem(item: GroupItem): SmartCartItemView {
     unitPrice: item.product.price,
     qty: item.quantity,
     lineTotal: item.quantity * item.product.price,
-    stock: item.product.inventory?.quantity ?? 99,
-    maxLimit: 99,
+    stock,
+    maxLimit,
     checked: true,
   };
 }
@@ -395,7 +396,11 @@ function validateDelivery(){
   return false;
 }
 const myItems=computed(()=>myMember.value?.items||[]);
-const myCartItems=computed(()=>myItems.value.map(item=>({raw:item,view:toGroupCartItem(item)})));
+const roomStock=computed(()=>groupRoomBasketProjection((group.value?.members??[]).flatMap(member=>member.items.map(item=>({...item,mine:!!member.isMe})))));
+const myCartItems=computed(()=>myItems.value.map(item=>{
+  const plan=groupRoomLineLimit({...item,mine:true},roomStock.value);
+  return {raw:item,view:toGroupCartItem(item,plan.stock,plan.limit),reason:plan.reason};
+}));
 const quotePartnerOrders=computed(()=>quote.value?.sellerOrders?.filter(p=>p.partnerStoreId)??[]);
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
@@ -556,6 +561,12 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
   const g=group.value, session=customer.sessionRevision();
   if(!g||!canEdit.value||busy.value)return;
   const currentQuantity=()=>myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0;
+  // Recheck the same authoritative snapshot at dispatch. Decreases/removal
+  // stay legal during a stock shortage; the backend remains the final guard.
+  if(!groupStage&&quantity>currentQuantity()){
+    const entry=myCartItems.value.find(i=>i.raw.productId===productId&&(i.raw.unitId??"")===unitId);
+    if(!entry||quantity>entry.view.maxLimit)return;
+  }
   const focused=quantity===0&&!groupStage?document.activeElement as HTMLElement|null:null;
   const currentRow=focused?.closest<HTMLElement>('.gs-own-member .cart25-row');
   const rowIndex=currentRow?Array.from(document.querySelectorAll('.gs-own-member .cart25-row')).indexOf(currentRow):-1;
@@ -1185,6 +1196,8 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
                   :editable="canEdit"
                   :busy="busy"
                   :item="entry.view"
+                  :increase-disabled="!!entry.reason"
+                  :increase-title="entry.reason || undefined"
                   :seller-chip="hasPartnerSale ? productSeller(entry.raw.product).name : undefined"
                   @change-qty="setQuantity(entry.raw.productId, $event, entry.raw.unitId)"
                 />

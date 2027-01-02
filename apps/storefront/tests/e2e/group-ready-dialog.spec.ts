@@ -3,14 +3,14 @@ import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {expectDialogCTA} from './visualFixture';
 
-const product={id:'sku-07617',name:'Red Bull Extra',unit:'Lon 250ml',price:11200,imagePath:'uploads/products/sku-07617/can.webp',category:'drinks',active:true,inventory:{quantity:80},units:[]};
+const product={id:'sku-07617',name:'Red Bull Extra',unit:'Lon 250ml',price:11200,imagePath:'uploads/products/sku-07617/can.webp',category:'drinks',active:true,inventory:{quantity:80,reservedQuantity:0},units:[]};
 async function roomFixture(page:Page,owner:boolean,last:boolean){
   const state={status:'OPEN',ready:false,requests:0,revision:1,fail:false,otherReady:last,qty:2,mutationCalls:0,loseMutation:false,loseRead:false,loseReadOnMutation:false,left:false,removed:false,extensions:0,removedBeforeWrite:false};
   const customerId=owner?'host':'member';
   const expiresAt=new Date(Date.now()+28*60000).toISOString();
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-ready'));
   const snapshot=()=>{
-    const items=(id:string,qty:number)=>qty?[{id:'item-'+id,productId:product.id,unitId:'',quantity:qty,product}]:[];
+    const items=(id:string,qty:number)=>qty?[{id:'item-'+id,productId:product.id,unitId:'',unitMultiplier:1,availableUnitStock:80,quantity:qty,product}]:[];
     const members=[
       {id:'host-member',customerId:'host',customer:{id:'host',name:'Thanh'},isMe:owner,readyAt:(owner?state.ready:state.otherReady)?new Date().toISOString():null,items:items('host',owner?state.qty:1)},
       {id:'guest-member',customerId:'member',customer:{id:'member',name:'Hương'},isMe:!owner,readyAt:(!owner?state.ready:state.otherReady)?new Date().toISOString():null,items:items('guest',owner?1:state.qty)},

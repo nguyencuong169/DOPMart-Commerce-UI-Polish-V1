@@ -1,6 +1,6 @@
 import { reviewedSaleTerms } from '../src/utils/reviewedSaleTerms';
 import { describe,it,expect } from 'vitest';
-import { purchasePlan,pairPlan,personalBrowsePurchasePlan,groupHomePurchasePlan,groupBasketProjection,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
+import { purchasePlan,pairPlan,personalBrowsePurchasePlan,groupHomePurchasePlan,groupBasketProjection,groupPurchaseState,groupRoomBasketProjection,groupRoomLineLimit, type GroupPurchaseObservation } from '../src/utils/productPurchase';
 import { PRODUCTS } from './fixtures/catalog';
 import type { CartItem } from '../src/types';
 const primary={...PRODUCTS[0],inventory:{quantity:5}};
@@ -186,5 +186,50 @@ describe('C03 reviewed ordinary sale',()=>{
     expect(reviewedSaleTerms({...p,inventory:{quantity:1}},'box')).toBe(reviewedSaleTerms(p,'box'));
     expect(reviewedSaleTerms({...p,units:[{...box,name:'Hộp mới'},pack]},'box')).not.toBe(reviewedSaleTerms(p,'box'));
     expect(reviewedSaleTerms({...p,units:[pack]},'box')).toBeUndefined();
+  });
+});
+
+describe('GROUP-02 authoritative room projection',()=>{
+  const sku=primary.id;
+  const row=(mine:boolean,quantity:number,multiplier=1,available=10):GroupPurchaseObservation=>({
+    mine,quantity,productId:sku,unitId:multiplier===1?'single':'pack4',unitMultiplier:multiplier,availableUnitStock:Math.floor(available/multiplier),
+    product:{id:sku,active:true,unit:multiplier===1?'Lon':'Lốc 4',price:12000,inventory:{quantity:available+2,reservedQuantity:2}},
+  });
+  const limit=(item:GroupPurchaseObservation,rows:GroupPurchaseObservation[])=>groupRoomLineLimit(item,groupRoomBasketProjection(rows));
+  it('uses exact remaining base stock across peers, packages and reserved stock',()=>{
+    const single=row(true,1),pack=row(true,1,4),peer=row(false,1,4);
+    expect(limit(pack,[pack,peer,single])).toMatchObject({stock:2,limit:1,reason:'Giỏ nhóm đã đủ'});
+    expect(limit(single,[pack,peer,single])).toMatchObject({stock:10,limit:2,reason:''});
+    const full=row(true,2);
+    expect(limit(full,[pack,peer,full])).toMatchObject({limit:2,reason:'Giỏ nhóm đã đủ'});
+    expect(limit(full,[pack,full])).toMatchObject({limit:6,reason:''});
+  });
+  it('never derives base stock from rounded packs or an unknown multiplier',()=>{
+    const pack=row(true,1,4,9),single=row(true,1,1,9);
+    expect(limit(single,[pack,single])).toMatchObject({limit:5});
+    expect(limit(single,[pack,single,{...row(false,1,4),unitMultiplier:null}])).toMatchObject({limit:1,reason:'Kiểm tra tồn nhóm'});
+    const bad={...pack,availableUnitStock:3};
+    expect(limit(pack,[bad])).toMatchObject({limit:1,reason:'Kiểm tra tồn nhóm'});
+  });
+  it('retains the existing quantity at a stale overdraw and caps valid additions at 99',()=>{
+    const pack=row(true,3,4);
+    expect(limit(pack,[pack])).toMatchObject({limit:3,reason:'Kiểm tra tồn nhóm'});
+    const many=row(true,99,1,500);
+    expect(limit(many,[many])).toMatchObject({limit:99,reason:'Tối đa 99'});
+  });
+  it('shares the same physical ledger between retail packs and managed combo components',()=>{
+    const pack=row(true,1,4), peer=row(false,2);
+    const combo:GroupPurchaseObservation={mine:true,productId:'combo:qa',quantity:1,product:{
+      id:'combo:qa',active:true,category:'combo',inventory:{quantity:2},comboItems:[{productId:sku,qty:1},{productId:other.id,qty:1}],
+      comboPurchase:{signature:'a'.repeat(64),components:[
+        {productId:sku,qty:1,unitId:'pack4',multiplier:4,availableBase:10,name:'Nước',unitName:'Lốc',unitPrice:44000,lineNet:10000},
+        {productId:other.id,qty:1,unitId:'other',multiplier:1,availableBase:30,name:'Snack',unitName:'Gói',unitPrice:10000,lineNet:10000},
+      ]},
+    }};
+    const full=[pack,peer,combo];
+    expect(limit(pack,full)).toMatchObject({limit:1,reason:'Giỏ nhóm đã đủ'});
+    expect(limit(combo,full)).toMatchObject({limit:1,reason:'Giỏ nhóm đã đủ'});
+    expect(limit(combo,[peer,combo])).toMatchObject({limit:2,reason:''});
+    expect(limit(pack,[pack,combo])).toMatchObject({limit:1,reason:'Giỏ nhóm đã đủ'});
   });
 });
