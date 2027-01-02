@@ -8,6 +8,11 @@ import {useCartActionScope} from '../../../src/composables/useCartActionScope';
 import '@storefront-design.css';
 const product={id:'fixture-mini',name:'Nước kiểm thử',category:'drinks',unit:'Lon',price:12000,oldPrice:null,inventory:{quantity:20},units:[{id:'mini-can',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 const items=ref([{id:'fixture-mini:mini-can',productId:product.id,unitId:'mini-can',unitName:'Lon',qty:1,stock:20,checked:true,unitPrice:product.price,product}]);
+if (location.search === '?packs') {
+  product.units.push({id:'six',name:'Lốc 6',price:72000,multiplier:6,isDefault:false});
+  items.value[0].qty=9;
+  items.value.push({...items.value[0],id:'fixture-mini:six',unitId:'six',unitName:'Lốc 6',qty:1,unitPrice:72000});
+}
 async function mutate(id,delta){
   const current=items.value.find(x=>x.id===id);
   if(!current)return;

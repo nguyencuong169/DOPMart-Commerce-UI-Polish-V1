@@ -12,6 +12,7 @@ import {
   normalizePromoThresholds,
   type PromoThreshold,
 } from '../utils/voucherProgress';
+import { belongsToProduct, canonicalCartUnit, personalBasketProjection, personalBrowsePurchasePlan } from '../utils/productPurchase';
 import { imageForSaleUnit } from '../utils/productArtwork';
 import { useCartActionScope } from '../composables/useCartActionScope';
 import VoucherProgressMeter from './common/VoucherProgressMeter.vue';
@@ -21,6 +22,14 @@ import DopAsyncButton from './common/DopAsyncButton.vue';
 const props = defineProps<{ items: CartItem[]; applied: { code: string; amount: number } | null }>();
 const availablePromos = ref<PromoThreshold[]>([]);
 const cartScope = useCartActionScope();
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const basket = computed(() => {
+  const catalog = new Map(products.map(product => [product.id, product]));
+  for (const {product} of props.items) {
+    if (product && !catalog.has(product.id)) catalog.set(product.id, product);
+  }
+  return personalBasketProjection([...catalog.values()], props.items);
+});
 
 onMounted(async () => {
   void loadProducts();
@@ -35,7 +44,7 @@ const emit = defineEmits<{ change: [id: string, delta: number]; order: []; close
 
 function itemProduct(item: CartItem) {
   const pid = item.productId || item.id.split(':')[0];
-  const product = products.find(p => p.id === pid) ?? item.product;
+  const product = products.find(p => v1 ? belongsToProduct(item, p) : p.id === pid) ?? item.product;
   if (!product) return undefined;
   if (item.unitId) {
     const matched = product.units?.find(u => u.id === item.unitId);
@@ -65,9 +74,13 @@ function toCompactCartItem(item: CartItem): SmartCartItemView | null {
   const unitPrice = itemUnitPrice(item);
   const lineState = cartScope.getLineState(item.id);
   const stock = product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 99;
+  const unit = product.units?.find(u => u.id === canonicalCartUnit(item, product));
+  const maxLimit = !v1 ? Math.min(99, Math.max(1, stock)) : product.inventory
+    ? personalBrowsePurchasePlan(product, props.items, products, 1, unit, basket.value).limit
+    : Math.min(99, item.stock ?? item.qty);
   return {
     id: item.id,
-    productId: item.productId || item.id.split(':')[0] || item.id,
+    productId: product.id,
     name: itemDisplayName(item),
     product,
     unitId: item.unitId,
@@ -77,7 +90,7 @@ function toCompactCartItem(item: CartItem): SmartCartItemView | null {
     optimisticQty: lineState.optimisticQty,
     lineTotal: unitPrice * item.qty,
     stock,
-    maxLimit: Math.min(99, Math.max(1, stock)),
+    maxLimit,
     checked: item.checked !== false,
   };
 }

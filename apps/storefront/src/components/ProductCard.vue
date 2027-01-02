@@ -18,7 +18,7 @@ import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
 import { useCartActionScope } from '../composables/useCartActionScope';
 import SmartCartButton from './common/SmartCartButton.vue';
-import { belongsToProduct, canonicalCartUnit, cartUnitQuantity } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, cartUnitQuantity, quantityLimitLabel } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
 import {
@@ -184,6 +184,13 @@ const cartAction = computed(() => cartActions.getLineState(lineKey.value));
 const smartCartMode = computed(() => cartAction.value.busy && cartAction.value.side === 'add' ? 'add' :
   cartAction.value.busy && (cartAction.value.side === 'inc' || cartAction.value.side === 'dec') && cartMode.value !== 'summary'
     ? 'stepper' : cartMode.value);
+const limitHint = computed(() => {
+  if (v2 || smartCartMode.value !== 'stepper' || !atLimit.value || soldOut.value ||
+      props.loading || props.previewOnly || slots.purchase || props.purchaseGuard?.availabilityUnconfirmed ||
+      verifiedPurchaseReason?.value) return '';
+  const reason = (unitPlan.value ?? groupPlan(props.product, 1)).reason;
+  return quantityLimitLabel(inCart.value, forGroup.value, reason);
+});
 const cardAddName = computed(() => withCardSpec(hasUnits.value ? 'Chọn quy cách cho '+props.product.name :
   'Thêm '+buyName.value+(forGroup.value?' vào giỏ nhóm':' vào giỏ'),displayed.value));
 const cardAddTitle = computed(() => guardReason.value || (soldOut.value ? 'Hết hàng' : atLimit.value ? 'Đã đạt giới hạn' : hasUnits.value ? 'Chọn quy cách' : addLabel.value));
@@ -282,6 +289,11 @@ function positionPicker() {
   };
 }
 
+function pickerLimitHint(u: ProductUnit) {
+  const qty = unitInCartQty(u.id);
+  return props.purchaseGuard?.unitReason?.(u) || verifiedPurchaseReason?.value ||
+    (qty ? 'Tối đa ' + qty : 'Chưa đủ tồn');
+}
 function unitCanAdd(u: ProductUnit) {
   return !(!props.purchaseGuard && verifiedPurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
 }
@@ -572,7 +584,8 @@ onBeforeUnmount(() => {
         <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </RouterLink>
-      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading && !purchaseGuard?.availabilityUnconfirmed && !homePurchaseReason && !catalogPurchaseReason" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
+      <span v-if="limitHint" class="commerce-stock-quantity card-stock-on-stage card-limit" data-low="true">{{ limitHint }}</span>
+      <span v-else-if="!v2 && stockInfo.isLow && !soldOut && !loading && !purchaseGuard?.availabilityUnconfirmed && !homePurchaseReason && !catalogPurchaseReason" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
         <component :is="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? Clock : displayedStock > 0 ? Hourglass : PackageX" v-if="!v2" class="commerce-stock-icon" :size="26" :stroke-width="1.6" aria-hidden="true" />
         <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>
@@ -614,7 +627,7 @@ onBeforeUnmount(() => {
       <SmartCartButton v-if="!v2" :mode="smartCartMode" :product-name="product.name" :quantity="inCart"
         :basket-lock="waitingForBasket" :quiet-guard="quietRefreshGuard" :optimistic-qty="cartAction.optimisticQty" :rollback-error="cartAction.error" :animate-morph="morphCart" morphable :pending-side="cartAction.side" :busy="cartAction.busy || !!purchaseGuard?.busy"
         :disabled="cardDisabled" :increase-disabled="!!guardReason || soldOut || atLimit" :confirmed="showAdded && smartCartMode !== 'add'"
-        :disabled-reason="guardReason" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
+        :disabled-reason="guardReason || limitHint" :add-label="cardAddName" :add-title="cardAddTitle" :add-caption="addLabel"
         :summary-text="summaryText" :summary-full="summaryFull" :has-units="hasUnits" :smart-multi="smartMulti"
         :unit-badge-count="!smartMulti && hasUnits && inCart > 0 ? inCart : undefined"
         :for-group="forGroup" :market-pick="!!purchaseGuard" :expanded="showUnitPicker"
@@ -715,12 +728,13 @@ onBeforeUnmount(() => {
         <template v-if="smartMulti">
           <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
-            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u) && !pickerQuietLock(u) && !pickerAction(u).busy" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
+            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u) && !pickerQuietLock(u) && !pickerAction(u).busy" class="card-unit-in-cart">{{pickerLimitHint(u)}}</small></span>
             <SmartCartButton :mode="pickerMode(u)" :product-name="u.name" :quantity="unitInCartQty(u.id)"
               :quantity-label="'Số lượng '+u.name+' trong giỏ'" :min="0"
               :add-label="'Thêm '+u.name+' — '+formatMoney(u.price)"
               :busy="pickerAction(u).busy" :pending-side="pickerAction(u).side" :optimistic-qty="pickerAction(u).optimisticQty" :rollback-error="pickerAction(u).error" :animate-morph="pickerMorphUnit===u.id" morphable
               :disabled="pickerBlocked(u) || (pickerMode(u)==='add' && !unitCanAdd(u) && !pickerAction(u).busy)"
+              :disabled-reason="pickerMode(u)==='stepper' && !unitCanAdd(u) && !pickerQuietLock(u) ? pickerLimitHint(u) : ''"
               :increase-disabled="!unitCanAdd(u)" :basket-lock="pickerQuietLock(u)" :quiet-guard="pickerQuietLock(u)"
               @add="()=>stepUnit(u,1)" @step="delta=>stepUnit(u,delta)" />
           </div>

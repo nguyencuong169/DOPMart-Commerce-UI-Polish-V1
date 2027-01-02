@@ -707,6 +707,14 @@ html[data-storefront-design="v1"] .group-ready-dialog[data-retail=true] .grd-act
   background-color:var(--v1-cart-face);
   transition:none;
 }
+/* An opaque disabled disk hides the centre bridge even on tinted rows. */
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper):not([data-pending-side]) button:disabled:not([data-pending-lock]) {
+  opacity: 1;
+  color: var(--cta-disabled-text);
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper):not([data-pending-side]) button:disabled:not([data-pending-lock])::before {
+  background-color: var(--cta-disabled-bg);
+}
 .storefront-layout .card-qty-stepper output {
   font-size:var(--text-sm);
   font-weight:var(--font-bold);

@@ -98,6 +98,11 @@ const quantityHint = computed(() => {
   if (props.increaseDisabled && !props.quietIncreaseLock) return props.increaseTitle || '';
   if (props.sharedStockNote) return props.sharedStockNote;
   const limit = props.item.maxLimit;
+  if (props.variant === 'compact') {
+    if (__STOREFRONT_DESIGN__ !== 'v1') return '';
+    if (!limit) return 'Kiểm tra tồn kho';
+    return limit === 99 ? 'Tối đa 99' : 'Kho đủ cho ' + limit;
+  }
   if (limit >= 99 || !props.item.product.inventory) return 'Tối đa ' + limit;
   return atLimit.value ? 'Kho chỉ còn ' + limit : 'Còn ' + limit + ' trong kho';
 });
@@ -182,6 +187,7 @@ const quantityHint = computed(() => {
         <span class="cart-row-price">{{ formatMoney(item.unitPrice) }}</span>
         <slot name="meta-extra" />
       </div>
+      <small v-if="quantityHint" :id="hintId" class="row-limit" :class="{ 'is-limit': atLimit }">{{ quantityHint }}</small>
       <p v-if="error" class="smart-cart-row-error" role="alert">{{ error }}</p>
     </div>
     <div class="smart-cart-compact-controls">
@@ -193,8 +199,9 @@ const quantityHint = computed(() => {
         :pending-side="stepperSide"
         :min="0"
         :max="item.maxLimit"
-          :increase-disabled="increaseDisabled"
-          :increase-title="increaseTitle"
+        :increase-disabled="increaseDisabled"
+        :increase-title="increaseTitle || (atLimit ? quantityHint : undefined)"
+        :aria-describedby="quantityHint ? hintId : undefined"
         :disabled="busy || removing"
         :label="'Số lượng ' + item.name"
         :decrease-label="item.qty === 1 ? 'Xóa ' + item.name + ' khỏi giỏ' : 'Giảm ' + item.name"
@@ -342,6 +349,12 @@ const quantityHint = computed(() => {
 </template>
 
 <style scoped>
+.row-limit {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.row-limit.is-limit { color: var(--text-primary); font-weight: var(--font-semibold); }
 .smart-cart-row--compact {
   display: flex;
   align-items: center;

@@ -31,7 +31,7 @@ export function useBrowseBasket(guard?: { available: () => boolean; epoch: () =>
       connected.value && busy.value ? 'Đang cập nhật giỏ hàng' : '');
   const lines = computed(() => shoppingForGroup.value ? groupCartLines.value : commerce.cart);
   const groupPlan = (product:Product, requested=1, unit?:ProductUnit|null) => {
-    const plan=verifiedBrowse() && shoppingForGroup.value
+    const plan=__STOREFRONT_DESIGN__==='v1' && shoppingForGroup.value
       ? groupHomePurchasePlan(product,lines.value,homeGroupObservations.value,requested,unit,homeGroupPurchaseBasket.value)
       : reviewedBrowse() ? personalBrowsePurchasePlan(product,lines.value,products,requested,unit,personalCatalogBasket.value)
       : {...purchasePlan(product,lines.value,requested,unit),reason:'',conflict:'',usedBase:0,available:product.inventory?.availableQuantity??product.inventory?.quantity??0};

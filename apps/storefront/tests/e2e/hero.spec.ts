@@ -137,8 +137,16 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  await page.emulateMedia({reducedMotion:'reduce'});
  await page.goto('/');
  const hero=page.locator('#hero-section');
+ await hero.locator('.campaign-title').waitFor();
+ await page.evaluate(()=>document.fonts.ready);
+ const heroBottom=()=>hero.evaluate(el=>el.getBoundingClientRect().bottom+scrollY);
+ const initialBottom=await heroBottom();
  for(let i=0;i<3;i++){
  await selectSlide(hero,i);
+ if (width>=768) {
+   await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme',themes[i]!);
+   expect(await heroBottom(), 'campaign switch must not move the shopping rail').toBe(initialBottom);
+ }
  await expect(hero.locator('.campaign-art-text')).toHaveCount(0);
  await expect(hero.locator('.campaign-tab-index')).toHaveCount(0);
  const fits=await hero.locator('.campaign-title-primary, .campaign-accent-text').evaluateAll(nodes=>nodes.every(n=>{

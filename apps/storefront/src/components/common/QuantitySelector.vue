@@ -94,6 +94,7 @@ const incBlocked = computed(() => props.disabled || props.increaseDisabled || pr
 
 function change(delta: number, event: MouseEvent) {
   if (props.disabled || isBusy.value || (delta > 0 && props.increaseDisabled)) return;
+  if (delta > 0 && props.modelValue >= props.max) return;
   warmQuantity();
   const next = delta < 0
     ? Math.max(props.min, props.modelValue + delta)
@@ -144,7 +145,8 @@ watch([decBlocked, incBlocked, isBusy], async () => {
       <template v-else>{{ shownQty }}</template>
     </output>
     <button ref="plus" type="button" :class="card ? 'card-qty-btn card-qty-btn--plus' : undefined" :disabled="incBlocked || isBusy"
-      :aria-label="increaseLabel || 'Tăng '+label.toLowerCase()" :title="increaseTitle" :data-market-pick="marketPick || undefined"
+      :aria-label="increaseLabel || 'Tăng '+label.toLowerCase()" :title="increaseTitle"
+      :aria-description="v1 && incBlocked && increaseTitle && !increaseLabel?.includes(increaseTitle) ? increaseTitle : undefined" :data-market-pick="marketPick || undefined"
       :aria-busy="pendingSide === 'inc' || undefined" :data-pending-lock="(basketLock && !increaseDisabled && modelValue < max) || (quietIncreaseLock && increaseDisabled && modelValue < max) || (isBusy && !incBlocked && pendingSide !== 'inc') ? 'true' : undefined" @click="change(1,$event)">
       <LoaderCircle v-if="pendingSide === 'inc'" :size="15" class="dop-action-icon dop-qty-spinner" aria-hidden="true" />
       <Plus v-if="v1" :size="16" aria-hidden="true" /><template v-else-if="pendingSide !== 'inc'">+</template>

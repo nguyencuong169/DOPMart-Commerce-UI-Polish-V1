@@ -314,6 +314,28 @@ test('Phase 3 remove line undo toast stays available eight seconds and restores 
  await page.goto('/cart?ui=v1');await remove.click();await expect(undo).toBeVisible();await undo.click();
  await expect(page.locator('.cart25-row output')).toHaveText('1');expect(f.writes).toEqual([0,1,0,1]);
 });
+test('Phase 2 cart button explains exhausted stock in catalog and quick search', async ({page}) => {
+ const f = await setup(page, true, false, 19);
+ await page.goto('/products?ui=v1');
+ const card = page.locator('#catalog-results .commerce-product-card').filter({hasText:sku.name});
+ const plus = card.locator('.card-qty-btn--plus');
+ await expect(plus).toBeEnabled();
+ await plus.click();
+ await expect(plus).toBeDisabled();
+ await expect(card.locator('.card-limit')).toHaveText('Đã đủ tồn kho');
+ await expect(card.locator('.card-limit')).toBeVisible();
+ await expect(plus).toHaveAttribute('title', 'Đã đủ tồn kho');
+ if (page.viewportSize()!.width < 768) await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm',exact:true}).first().click();
+ await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill(sku.name);
+ const result = page.locator('.v1-search-result-row').filter({hasText:sku.name}).first();
+ await expect(result.locator('.v1-search-badge')).toHaveText('Đã đủ tồn kho');
+ await expect(result.locator('.card-qty-btn--plus')).toBeDisabled();
+ await result.locator('.card-qty-btn').first().click();
+ await expect(result.locator('.card-qty-btn--plus')).toBeEnabled();
+ await expect(result.locator('.v1-search-badge')).not.toHaveText('Đã đủ tồn kho');
+ expect(f.writes).toEqual([20,19]);
+});
+
 test('Phase 3 compact CartListContent has 44px targets and one write on double-click',async({browser,page})=>{
  test.setTimeout(120000);
  const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -335,6 +357,11 @@ test('Phase 3 compact CartListContent has 44px targets and one write on double-c
    await plus.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click();});await expect.poll(()=>writes).toBe(1);
    await expect(row.locator('output')).toHaveText('2');await expect(plus).toHaveAttribute('aria-busy','true');await expect(minus).not.toHaveAttribute('aria-busy','true');
    gate.resolve();await expect(plus).toBeEnabled();await expect(row.locator('output')).toHaveText('2');expect(writes).toBe(1);
+   await p.goto('/tests/e2e/fixtures/smart-cart-list.html?packs');
+   const pack=row.filter({hasText:'Lốc 6'});
+   await expect(pack.getByRole('button',{name:'Tăng Nước kiểm thử'})).toBeDisabled();
+   await expect(pack.locator('.row-limit')).toHaveText('Kho đủ cho 1');
+   await expect(row.filter({hasText:'Lon'}).getByRole('button',{name:'Tăng Nước kiểm thử'})).toBeEnabled();
    expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);expect(errors).toEqual([]);
   });
  }finally{await server.close();}

@@ -880,7 +880,10 @@
 }
 
 .storefront-layout #hero-section .campaign-banner {
-  min-height: clamp(320px, calc(100svh - 420px), 440px);
+  /* Reserve the tallest campaign (two description lines and the hours note).
+     The title grows with the copy column. Autoplay must not move the shelf
+     under a pointer or a focused cart control. Allow larger text to grow. */
+  min-height: clamp(442px, calc(362px + 10.4vw), 496px);
 }
 
 @media (max-width: 767px) {

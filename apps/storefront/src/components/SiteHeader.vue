@@ -18,7 +18,7 @@ import type { Product } from '../types';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
 import { browseSaleUnit, smallestHomeUnit, homeUnitDisplay, catalogSearchOffer } from '../utils/homeSaleUnit';
-import { belongsToProduct, canonicalCartUnit } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, quantityLimitLabel } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { useCheckoutConnectivity } from '../composables/useCheckoutConnectivity';
 import { stockLimit } from '../utils/guestCart';
@@ -306,12 +306,16 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
   const atLimit=!plan.canAdd;
   const purchaseReason=homeSearchPurchaseReason(product.id);
   const quantity=plan.inCart;
+  const limitHint = atLimit && !soldOut && !browseForGroup.value && !purchaseReason
+    ? quantityLimitLabel(quantity, false, plan.reason) : '';
   return {
+    limitHint,
     product: unit ? homeUnitDisplay(product, unit) : product,
     unitId: unit?.id, quantity,
     soldOut, closed, groupTermsUnconfirmed:!!plan.conflict, groupAtLimit:browseForGroup.value && reviewedSearch() && atLimit,
     canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value && !purchaseReason,
-    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
+    reason: purchaseReason || closed || (soldOut ? 'Hết hàng' : limitHint || plan.reason) ||
+      (atLimit ? 'Đã đạt số lượng tối đa' : browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
 const homeStockUnconfirmed = computed(()=>!!searchCatalogReadReason());
@@ -425,7 +429,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                 <span class="v1-search-section-title">{{ !query.trim() ? v1HotTitle : !searchOnline && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
               </div>
               <div v-if="quickResults.length" class="v1-search-results-list">
-                <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason, groupTermsUnconfirmed, groupAtLimit } in quickResults" :key="product.id" class="v1-search-result-row">
+                <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason, groupTermsUnconfirmed, groupAtLimit, limitHint } in quickResults" :key="product.id" class="v1-search-result-row">
                   <button type="button" class="v1-search-result-main" @click="select(product.id,unitId)">
                     <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                     <span class="v1-search-info">
@@ -437,6 +441,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>
+                        <span v-else-if="limitHint" class="v1-search-badge is-out">{{ limitHint }}</span>
                         <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
                         <span v-else class="v1-search-badge is-in">Còn hàng</span>
                       </span>

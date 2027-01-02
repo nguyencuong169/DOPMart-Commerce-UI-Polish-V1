@@ -366,6 +366,11 @@ export function personalBasketProjection(catalog:readonly Product[],cart:readonl
   }
   return {byId,used,stock,uncertain};
 }
+export function quantityLimitLabel(quantity: number, group = false, reason = '') {
+  if (reason && reason !== 'Giỏ nhóm đã đủ' && reason !== 'Giỏ hàng đã đủ tồn khả dụng') return 'Kiểm tra giỏ';
+  return quantity >= 99 ? 'Tối đa 99' : group ? 'Giỏ nhóm đã đủ' : 'Đã đủ tồn kho';
+}
+
 export function personalBrowsePurchasePlan(product:Product,cart:readonly CartItem[],catalog:readonly Product[],requested:number,unit?:ProductUnit|null,
   basket=personalBasketProjection(catalog,cart)) {
   const plan=purchasePlan(product,cart,requested,unit);

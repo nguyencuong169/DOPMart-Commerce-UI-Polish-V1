@@ -59,7 +59,7 @@ import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
 import { smallestHomeUnit } from "../utils/homeSaleUnit";
-import { purchasePlan, pairPlan } from "../utils/productPurchase";
+import { purchasePlan, pairPlan, quantityLimitLabel } from "../utils/productPurchase";
 import { stockLimit, readGuestCart } from "../utils/guestCart";
 import { pdpPairPick, pdpPairKey, readPdpPair, writePdpPair, stillMatchesPdpPairPick, pdpPairQuantity, type PdpPairAttempt, type PdpPairPick } from "../utils/pdpPairRecovery";
 import { discountPercent } from "../utils/discountPercent";
@@ -206,7 +206,7 @@ const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, step
   epoch:()=>comboActionEpoch.value,
 });
 const plan = computed(() =>
-  managedCombo.value && p.value ? groupPlan(p.value, qty.value, selectedUnit.value) : purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
+  (managedCombo.value || (!v2 && forGroup.value)) && p.value ? groupPlan(p.value, qty.value, selectedUnit.value) : purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
 );
 // Show the quantity used by the subtotal even if a cached product loads with the same stock.
 const visibleQuantity = computed({
@@ -223,6 +223,9 @@ const selectedBasketLine = computed(() => {
 });
 const sellerClosed = computed(() => p.value?.partnerStore?.isOpenNow === false);
 const liveCanAdd = computed(() => plan.value.canAdd && !sellerClosed.value && !detailReason.value);
+const liveLimitHint = computed(() => !v2 && !liveCanAdd.value && inCart.value && !sellerClosed.value && !detailReason.value
+  ? (soldOut.value ? 'Hết hàng' : inCart.value > plan.value.limit ? 'Kiểm tra giỏ hàng' : quantityLimitLabel(inCart.value, forGroup.value))
+  : '');
 const liveCount = computed(() => inCart.value || (liveCanAdd.value ? 1 : 0));
 const liveCanBuy = computed(() => !forGroup.value && liveCount.value > 0
   && liveCount.value <= plan.value.limit && !sellerClosed.value && !detailReason.value);
@@ -1166,18 +1169,18 @@ void refreshComboContents();
             </div>
             <div v-else class="pdp25-actions purchase-mobile-rail">
               <div class="pdp211-mobile-price" aria-live="polite">
-                <span>{{ detailReason ? (detailSelectionReview&&!detailReading&&!detailUnverified&&!detailOffline?'Xác nhận quy cách':'Chưa xác nhận giá và tồn kho') : sellerClosed ? 'Gian hàng chưa nhận đơn' : inCart > plan.limit ? 'Kiểm tra giỏ hàng' : inCart ? (forGroup ? 'Giỏ nhóm' : 'Trong giỏ') + ' · ' + inCart + ' món' : liveCount ? 'Tạm tính · 1 món' : 'Chưa thể thêm' }}</span>
+                <span>{{ detailReason ? (detailSelectionReview&&!detailReading&&!detailUnverified&&!detailOffline?'Xác nhận quy cách':'Chưa xác nhận giá và tồn kho') : sellerClosed ? 'Gian hàng chưa nhận đơn' : liveLimitHint ? liveLimitHint : inCart > plan.limit ? 'Kiểm tra giỏ hàng' : inCart ? (forGroup ? 'Giỏ nhóm' : 'Trong giỏ') + ' · ' + inCart + ' món' : liveCount ? 'Tạm tính · 1 món' : 'Chưa thể thêm' }}</span>
                 <RouterLink v-if="!v1Mobile && inCart && !forGroup" :to="basketRoute" class="purchase-text-link pdp25-basket-link">Xem giỏ</RouterLink>
                 <strong>{{ liveCount && liveCount <= plan.limit && !sellerClosed && !detailReason ? formatMoney(liveTotal) : '—' }}</strong>
               </div>
               <div ref="basketControl" class="pdp25-mobile-basket">
                 <SmartCartButton v-if="v1Mobile && inCart" variant="rail" mode="stepper"
-                  :product-name="p.name" :quantity="inCart" :min="0"
+                  :product-name="p.name" :quantity="inCart" :min="0" :disabled-reason="liveLimitHint"
                   :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
                   :pending-side="cartActions.getLineState(mobileLineKey).side"
                   :quantity-label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
                   @step="stepLiveBasket(inCart + $event)"/>
-                <QuantitySelector v-else-if="inCart" :model-value="inCart" :min="0"
+                <QuantitySelector v-else-if="inCart" :model-value="inCart" :min="0" :increase-title="liveLimitHint"
                   :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
                   :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
                   @update:model-value="stepLiveBasket"/>

@@ -17,7 +17,14 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  const geometry=async()=>{const a=(await card.boundingBox())!,b=(await rail.boundingBox())!;return {h:a.height,rail:b.y};};
  await expect(art).toHaveAttribute('src',/box\.webp/);await expect(price).toHaveText('10.500đ');await expect(add).toBeVisible();
  await semanticColor(add,'background-color','--cta-primary-bg');
- const cartColor=await add.evaluate(el=>getComputedStyle(el).backgroundColor);
+ const disabledColor=await add.evaluate(el=>{
+   const probe=document.createElement('span');
+   probe.style.backgroundColor='var(--cta-disabled-bg)';
+   el.parentElement!.append(probe);
+   const color=getComputedStyle(probe).backgroundColor;
+   probe.remove();
+   return color;
+ });
  const first=await geometry(),a=(await add.boundingBox())!,r=(await rail.boundingBox())!,p0=(await price.boundingBox())!;
  expect(a.x+a.width/2).toBeGreaterThan(r.x+r.width/2);expect(a.height).toBeGreaterThanOrEqual(44);
  const disk=await add.evaluate(e=>{const c=getComputedStyle(e);return e.getBoundingClientRect().width-parseFloat(c.paddingInlineStart)-parseFloat(c.paddingInlineEnd)});
@@ -44,10 +51,13 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  const beforeRowHeight=row!.height;
  await large.getByRole('button',{name:/Thêm Lốc/}).click();await expect(large.locator('output')).toHaveText('1');
  const plusButton=large.locator('.card-qty-btn--plus');
- await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(cartColor);
+ await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(disabledColor);
+ await expect(plusButton).toHaveCSS('opacity','1');
+ await expect(plusButton).toBeDisabled();
+ await expect(large.locator('.card-unit-in-cart')).toBeVisible();
  await semanticColor(summary,'background-color','--cta-primary-bg');
  // Stock 6, one pack consumes 4; hover of blocked plus must not imply an enabled CTA.
- if(width>=768){await expect(plusButton).toBeDisabled();await plusButton.hover();await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(cartColor);}
+ if(width>=768){await expect(plusButton).toBeDisabled();await plusButton.hover();await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(disabledColor);}
  const minus=(await large.locator('.card-qty-btn').first().boundingBox())!,plus=(await large.locator('.card-qty-btn--plus').boundingBox())!,number=(await large.locator('output').boundingBox())!;
  expect(minus.width).toBeGreaterThanOrEqual(44);expect(plus.width).toBeGreaterThanOrEqual(44);
  expect(plus.x-minus.x-minus.width).toBeGreaterThanOrEqual(36);

@@ -856,14 +856,6 @@
 #cart-view .cart25-product-copy .cart25-stock--review {
   color: var(--commerce-action);
 }
-/* An opaque disabled disk hides the centre bridge even on tinted rows. */
-#cart-view .cart25-quantity .purchase-quantity:not([data-pending-side]) button:disabled:not([data-pending-lock]) {
-  opacity: 1;
-  color: var(--cta-disabled-text);
-}
-#cart-view .cart25-quantity .purchase-quantity:not([data-pending-side]) button:disabled:not([data-pending-lock])::before {
-  background-color: var(--cta-disabled-bg);
-}
 :is(#cart-view,.gs-v1-cart-room) .cart25-quantity-hint {
   display: block;
   inline-size: calc(2 * var(--v1-quantity-hit) + var(--v1-quantity-count));
