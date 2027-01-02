@@ -309,9 +309,14 @@ for (const width of [390, 1440]) {
     await expect(layout).toHaveAttribute('data-surface-ready','true');
     await expect(layout).toHaveAttribute('data-home-theme','brand');
     await expect.poll(()=>page.locator('.campaign-pack').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
+    // Stop autoplay, not manual transitions, so the sampled theme belongs to
+    // the selected slide even on a congested runner.
+    await page.locator('#hero-section').getByRole('button',{name:'Tạm dừng tự động',exact:true}).click();
+    await expect(page.locator('#hero-section')).toHaveAttribute('data-motion-paused','true');
+    await page.waitForTimeout(1400);
     for (const [index, theme] of [[1,'break'],[2,'value'],[0,'brand']] as const) {
-      // Sample each painted frame from before the theme change through the
-      // slide's copy and artwork entrances (380ms plus scheduling headroom).
+      // Observe same-frame header transparency and actual GSAP-painted copy
+      // and pack, re-querying the keyed elements after Vue swaps the slide.
       const frames=await page.evaluate(async ({index})=>{
         const layout=document.querySelector<HTMLElement>('.storefront-layout')!;
         const header=document.querySelector<HTMLElement>('.commerce-header')!;
@@ -320,24 +325,29 @@ for (const width of [390, 1440]) {
         const next=document.querySelector<HTMLButtonElement>('button[aria-label="Slide sau"]');
         const target=tab?.getClientRects().length?tab:next;
         if(!target)throw new Error('No visible slide control');
-        const samples:{theme:string|undefined;transparent:boolean;motion:boolean}[]=[];
+        const samples:{theme:string|undefined;transparent:boolean;copy:string;pack:string}[]=[];
         const start=performance.now();
         target.click();
-        while(performance.now()-start<750 || (samples.length<6 && performance.now()-start<3000)){
+        while(performance.now()-start<1400 || (samples.length<6 && performance.now()-start<3000)){
           await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
           const h=getComputedStyle(header);
           const sr=surface.getBoundingClientRect(),hr=header.getBoundingClientRect();
+          const copy=getComputedStyle(document.querySelector('.campaign-title')!);
+          const pack=getComputedStyle(document.querySelector('.campaign-pack')!);
           samples.push({theme:layout.dataset.homeTheme,
             transparent:layout.dataset.headerMode==='campaign' &&
               h.backgroundColor==='rgba(0, 0, 0, 0)' && h.backgroundImage==='none' &&
               h.backdropFilter==='none' && h.boxShadow==='none' &&
               sr.top<=hr.top+1 && sr.bottom>=hr.bottom-1,
-            motion:document.getAnimations().some(animation=>animation.playState==='running')});
+            copy:copy.transform+'|'+copy.opacity,pack:pack.transform+'|'+pack.opacity});
         }
         return samples;
       },{index});
       expect(frames.length).toBeGreaterThan(3);
-      expect(frames.some(frame=>frame.theme===theme && frame.motion)).toBe(true);
+      const incoming=frames.filter(frame=>frame.theme===theme);
+      expect(incoming.length).toBeGreaterThan(2);
+      expect(new Set(incoming.map(frame=>frame.copy)).size).toBeGreaterThan(1);
+      expect(new Set(incoming.map(frame=>frame.pack)).size).toBeGreaterThan(1);
       expect(frames.filter(frame=>!frame.transparent)).toEqual([]);
       await expect(layout).toHaveAttribute('data-home-theme',theme);
     }

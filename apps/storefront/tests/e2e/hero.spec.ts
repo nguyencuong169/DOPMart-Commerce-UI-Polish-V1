@@ -1,4 +1,4 @@
-import { test, expect, type Locator } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { mockVisualApi } from './visualFixture';
 
 test.beforeEach(({ page }) => mockVisualApi(page));
@@ -17,6 +17,42 @@ async function selectSlide(hero:Locator,index:number){
     await expect(hero.locator('.campaign-counter')).toHaveText((index+1) + '/3');
   }
   await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme',themes[index]!);
+}
+
+// Sample the actual painted state, not CSS animation properties: GSAP owns
+// the pack, floor and pieces, while droplets still use native CSS keyframes.
+async function sampleMotion(hero: Locator, selectors: string[]) {
+  return hero.evaluate(async (root, selectors) => {
+    const values = selectors.map(() => new Set<string>());
+    const start = performance.now();
+    let frames = 0;
+    do {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      for (const [i, selector] of selectors.entries()) {
+        const element = root.querySelector(selector);
+        if (!element) throw new Error('Missing motion target: ' + selector);
+        const css = getComputedStyle(element);
+        values[i]!.add(css.transform + '|' + css.opacity);
+      }
+      frames++;
+    } while (performance.now() - start < 550 || (frames < 3 && performance.now() - start < 2500));
+    return { frames, unique: values.map(value => value.size) };
+  }, selectors);
+}
+async function expectMotion(hero: Locator, selectors: string[], running: boolean) {
+  const sample = await sampleMotion(hero, selectors);
+  expect(sample.frames).toBeGreaterThanOrEqual(3);
+  for (const [index, selector] of selectors.entries()) {
+    if (running) expect(sample.unique[index], selector + ' changes across frames').toBeGreaterThan(1);
+    else expect(sample.unique[index], selector + ' stays still').toBe(1);
+  }
+}
+async function toggleMotion(page: Page, hero: Locator, paused: boolean) {
+  await hero.getByRole('button', { name: paused ? 'Tạm dừng tự động' : 'Phát tự động', exact: true }).click();
+  await expect(hero).toHaveAttribute('data-motion-paused', String(paused));
+  // A physical desktop click can start the existing pointer-parallax tween.
+  // Leave it time to settle before measuring the automatic idle animation.
+  await page.waitForTimeout(650);
 }
 
 test('campaign carousel presents one CTA per slide and navigates to the intended store section', { tag: '@visual' }, async ({ page }) => {
@@ -162,26 +198,28 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  });
 }
 
-test('artwork and independent effects move continuously and can be paused', { tag: '@visual' }, async ({ page }) => {
-  await page.goto('/');
-  const hero = page.locator('#hero-section');
-  for (const selector of ['.campaign-pack', '.campaign-ingredient', '.campaign-floor']) {
-    await expect(hero.locator(selector).first()).toHaveCSS('animation-iteration-count', 'infinite');
-    await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'running');
-  }
-  await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
-  for (const selector of ['.campaign-pack', '.campaign-ingredient', '.campaign-floor']) {
-    await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'paused');
-  }
-  await hero.getByRole('button', { name: 'Phát tự động', exact: true }).click();
-  await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'running');
-  await selectSlide(hero,1);
-  await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-iteration-count', 'infinite');
-  await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'running');
-  await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
-  await expect(hero.locator('.campaign-pack')).toHaveCSS('animation-play-state', 'paused');
-  await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'paused');
-});
+for (const width of [390, 1440]) {
+  test('artwork and independent effects move continuously and can be paused at ' + width, { tag: '@visual' }, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.goto('/?ui=v1');
+    const hero = page.locator('#hero-section');
+    const selectors = ['.campaign-pack', '.campaign-ingredient', '.campaign-floor'];
+    await expect.poll(() => hero.locator('.campaign-pack').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    // Entrance completes before the idle GSAP timeline takes ownership.
+    await page.waitForTimeout(1400);
+    await expectMotion(hero, selectors, true);
+    await toggleMotion(page, hero, true);
+    await expectMotion(hero, selectors, false);
+    await toggleMotion(page, hero, false);
+    await expectMotion(hero, selectors, true);
+    await selectSlide(hero, 1);
+    await page.waitForTimeout(700);
+    await expectMotion(hero, selectors, true);
+    await toggleMotion(page, hero, true);
+    await expectMotion(hero, selectors, false);
+  });
+}
 
 test('autoplay continues with pointer hover and after manually selecting a slide', { tag: '@visual' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -244,13 +282,18 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   const width = page.viewportSize()!.width;
   const rayEnd = width >= 768 && width <= 1119 ? 65 : 76;
   expect(rayMask).toMatch(new RegExp(`rgba\\(0,\\s*0,\\s*0,\\s*0\\)\\s+${rayEnd}%\\)$`));
-  for (const selector of ['.campaign-ingredient--ice', '.campaign-condensation', '.campaign-droplet']) {
-    await expect(hero.locator(selector).first()).toHaveCSS('animation-iteration-count', 'infinite');
-    await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'running');
-  }
-  await hero.getByRole('button', { name: 'Tạm dừng tự động', exact: true }).click();
+  await page.waitForTimeout(700);
+  const moving = ['.campaign-ingredient--ice', '.campaign-condensation', '.campaign-droplet'];
+  await expectMotion(hero, moving, true);
+  await expect(hero.locator('.campaign-droplet').first()).toHaveCSS('animation-iteration-count', 'infinite');
+  await expect(hero.locator('.campaign-droplet').first()).toHaveCSS('animation-play-state', 'running');
+  await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '0.72');
+  await toggleMotion(page, hero, true);
+  await expectMotion(hero, moving, false);
   await expect(hero.locator('.campaign-droplet').first()).toHaveCSS('animation-play-state', 'paused');
-  await expect(hero.locator('.campaign-ingredient--ice').first()).toHaveCSS('animation-play-state', 'paused');
+  await toggleMotion(page, hero, false);
+  await expectMotion(hero, moving, true);
+  await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '0.72');
 });
 
 test('keyboard focus on carousel controls pauses until explicitly resumed', { tag: '@visual' }, async ({ page }) => {
@@ -286,16 +329,70 @@ test('V1 hero recovers from a failed mobile candidate without substituting a pro
   await expect(art).toBeVisible();
   await expect(hero.locator('.campaign-cta')).toBeVisible();
 });
-test('V1 hero keeps layout and CTA usable if both real assets fail', async ({page})=>{
-  await page.setViewportSize({width:390,height:844});
-  await page.emulateMedia({reducedMotion:'reduce'});
-  await page.route('**/assets/premium-snack*.webp', route=>route.abort());
-  await page.goto('/?ui=v1');
-  const hero=page.locator('#hero-section');
-  const art=hero.locator('.campaign-pack');
-  await expect(art).toHaveAttribute('data-artwork-failed','true');
-  await expect(art).toBeHidden();
-  await expect(hero.locator('.campaign-cta')).toBeVisible();
-  await selectSlide(hero,1);
-  await expect.poll(()=>hero.locator('.campaign-pack').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
-});
+// Both failures may arrive before, during or after the GSAP entrance. The
+// stage geometry is independent of the removed absolute artwork.
+for (const [width, reduced] of [[320, true], [390, false], [768, false], [1440, true]] as const) {
+  test('V1 hero keeps layout and CTA usable if both real assets fail at ' + width, async ({page})=>{
+    await page.setViewportSize({width,height:900});
+    await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+    await page.route('**/assets/premium-snack*.webp', async route=>{
+      if (!reduced) await new Promise(resolve => setTimeout(resolve, 180));
+      await route.abort();
+    });
+    await page.goto('/?ui=v1');
+    const hero=page.locator('#hero-section');
+    const art=hero.locator('.campaign-pack');
+    await expect(art).toHaveAttribute('data-artwork-failed','true');
+    const geometry = await hero.locator('.campaign-art').boundingBox();
+    expect(geometry?.height).toBeGreaterThan(0);
+    // Observe the state through the entire remaining entrance, not just at
+    // the instant when the error handler fires.
+    const frames = await art.evaluate(async el => {
+      const start = performance.now();
+      const states = [];
+      do {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        states.push(getComputedStyle(el).display === 'none');
+      } while (performance.now() - start < 1100);
+      return states;
+    });
+    expect(frames.length).toBeGreaterThan(3);
+    expect(frames.every(Boolean)).toBe(true);
+    await expect(art).toBeHidden();
+    expect(await hero.locator('.campaign-art').boundingBox()).toEqual(geometry);
+    await expect(hero.locator('.campaign-cta')).toBeVisible();
+    await hero.locator('.campaign-cta').click();
+    await expect(page).toHaveURL(url => url.pathname === '/products' && !url.search);
+    await page.goto('/?ui=v1');
+    await expect(hero.locator('.campaign-pack')).toHaveAttribute('data-artwork-failed','true');
+    await selectSlide(hero,1);
+    await expect.poll(()=>hero.locator('.campaign-pack').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+    await expect(hero.locator('.campaign-pack')).toBeVisible();
+    await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity','0.72');
+    await hero.locator('.campaign-cta').click();
+    await expect(page).toHaveURL(url => url.pathname === '/products' && url.searchParams.get('category') === 'drinks');
+  });
+}
+
+for (const reduced of [false,true]) {
+  test('V1 hero hides failed decorative arc during slide transition, reducedMotion=' + reduced, async ({page})=>{
+    await page.setViewportSize({width:390,height:844});
+    await page.emulateMedia({reducedMotion: reduced ? 'reduce' : 'no-preference'});
+    await page.route('**/assets/premium-ice-arc*.webp', async route=>{
+      await new Promise(resolve => setTimeout(resolve, 100));
+      await route.abort();
+    });
+    await page.goto('/?ui=v1');
+    const hero = page.locator('#hero-section');
+    await selectSlide(hero,1);
+    const arc = hero.locator('.campaign-burst--back');
+    await expect(arc).toHaveAttribute('data-artwork-failed','true');
+    await page.waitForTimeout(700);
+    await expect(arc).toBeHidden();
+    await expect(hero.locator('.campaign-pack')).toBeVisible();
+    await expect(hero.locator('.campaign-cta')).toBeVisible();
+    await selectSlide(hero,2);
+    await expect(hero.locator('.campaign-burst--back')).toBeVisible();
+    await expect.poll(()=>hero.locator('.campaign-pack').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+  });
+}

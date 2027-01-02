@@ -114,7 +114,8 @@ function recoverCampaignImage(event: Event) {
     img.src = failedCompact ? original : alternate;
     return;
   }
-  img.style.visibility = "hidden";
+  // The failed-state CSS owns display independently of GSAP opacity/visibility.
+  // These images are absolutely positioned; hiding them preserves the stage.
   img.dataset.artworkFailed = "true";
 }
 
@@ -219,6 +220,14 @@ let parallaxSetters: Array<{
   ampX: number;
   ampY: number;
 }> = [];
+
+// Read the authored resting alpha, not the inline opacity of an interrupted
+// tween. The drink splash stays secondary even after a reduced-motion reveal.
+function heroRestAlpha(_index: number, target: HTMLElement) {
+  if (isV2) return 1;
+  const value = getComputedStyle(target).getPropertyValue("--campaign-layer-opacity").trim();
+  return value ? Number(value) : 1;
+}
 
 function queryHeroLayers() {
   const root = hero.value;
@@ -399,7 +408,7 @@ function playEntrance() {
       tl.fromTo(
         [...decor, ...visualEls, ...copyEls],
         { autoAlpha: 0 },
-        { autoAlpha: 1, duration: 0.25, ease: "power1.out" },
+        { autoAlpha: heroRestAlpha, duration: 0.25, ease: "power1.out" },
       );
       entranceTl = tl;
       return;
@@ -410,7 +419,7 @@ function playEntrance() {
       tl.fromTo(
         decor,
         { scale: 1.04, autoAlpha: 0 },
-        { scale: 1, autoAlpha: 1, duration: 0.6 },
+        { scale: 1, autoAlpha: heroRestAlpha, duration: 0.6 },
         0,
       );
     }
@@ -473,7 +482,7 @@ function playSlideTransition(nextIndex: number, direction: 1 | -1) {
         tl.fromTo(
           [...decor, ...visualEls, ...copyEls],
           { autoAlpha: 0 },
-          { autoAlpha: 1, duration: 0.2, ease: "power1.out" },
+          { autoAlpha: heroRestAlpha, duration: 0.2, ease: "power1.out" },
         );
         transitionTl = tl;
         return;
@@ -484,7 +493,7 @@ function playSlideTransition(nextIndex: number, direction: 1 | -1) {
         tl.fromTo(
           decor,
           { scale: 1.03, autoAlpha: 0 },
-          { scale: 1, autoAlpha: 1, duration: 0.36 },
+          { scale: 1, autoAlpha: heroRestAlpha, duration: 0.36 },
           0,
         );
       }
@@ -1311,7 +1320,8 @@ onUnmounted(() => {
   height: 108%;
   /* The product artwork already includes a clear splash. Keep this moving
      arc secondary so it frames, rather than competes with, the three cans. */
-  opacity: 0.72;
+  --campaign-layer-opacity: 0.72;
+  opacity: var(--campaign-layer-opacity);
 }
 .campaign-floor {
   position: absolute;
@@ -1331,6 +1341,11 @@ onUnmounted(() => {
   object-fit: contain;
   filter: drop-shadow(0 9px 14px var(--hero-campaign-pack-shadow));
   will-change: transform;
+}
+/* Unlike visibility/opacity, display is never written by the motion engine.
+   Failed absolute artwork must stay hidden, even if its entrance is in flight. */
+.campaign-art img[data-artwork-failed="true"] {
+  display: none;
 }
 /* Center the noodle cups inside the original orbit; the front arc
    now naturally overlaps their feet. Sizes are proportional to the stage. */

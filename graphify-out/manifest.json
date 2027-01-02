@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HeroBanner.vue": {
-    "mtime": 1798852481.9193196,
-    "seen": 1798852948.3727765,
-    "ast_hash": "1d1e07f232f8e83fd112b18cea43b13a",
+    "mtime": 1798862279.0512965,
+    "seen": 1798862598.2954307,
+    "ast_hash": "a02a74fc2d984d911956e1689f5f1469",
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useCartTotals.ts": {
@@ -762,15 +762,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero.spec.ts": {
-    "mtime": 1798852481.950159,
-    "seen": 1798852948.3744411,
-    "ast_hash": "aa59eb550d6a8bbcc8d07f13fcc55bbd",
+    "mtime": 1798862303.2295651,
+    "seen": 1798862598.2965124,
+    "ast_hash": "455c1fc1b38772d1173f93b2ff15f20a",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/navigation.spec.ts": {
-    "mtime": 1798852481.9530025,
-    "seen": 1798852948.3744636,
-    "ast_hash": "6d5949f1d8c3ebc649d00665b05b1782",
+    "mtime": 1798862303.2951522,
+    "seen": 1798862598.2965353,
+    "ast_hash": "28061e48c39ed711eb5897d1b3d11a61",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/polish.spec.ts": {
