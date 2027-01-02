@@ -222,3 +222,30 @@ test('V1 desktop smart group basket uses the selected unit and never writes pers
  expect(api.groupWrites.map(x=>[x.unitId,x.quantity])).toEqual([['pack',1],['pack',2],['pack',1]]);
  expect(api.personalWrites).toEqual([]);
 });
+
+for(const width of [390,1366])test('V1 ORDER-01 unavailable historical unit has an explicit current-product link '+width,async({page})=>{
+  await fixture(page);await page.setViewportSize({width,height:900});
+  const order={id:'history-units',status:'completed',createdAt:new Date().toISOString(),total:194900,payment:'cod',items:[
+    {productId:'drink',productNameAtSale:'Lốc đúng quy cách',quantity:1,unitPrice:70700,unitId:'pack',unitName:pack.name,unitMultiplier:6},
+    {productId:'drink',productNameAtSale:'Thùng đã bỏ',quantity:1,unitPrice:20000,unitId:'removed',unitName:'Thùng cũ',unitMultiplier:2},
+    {productId:'drink',productNameAtSale:'Lốc đổi kích cỡ',quantity:1,unitPrice:21000,unitId:'pack',unitName:pack.name,unitMultiplier:4},
+    {productId:'drink',productNameAtSale:'Lốc lịch sử theo tên',quantity:1,unitPrice:70700,unitName:pack.name,unitMultiplier:6},
+    {productId:'drink',productNameAtSale:'Dữ liệu thiếu quy cách',quantity:1,unitPrice:12500,unitMultiplier:1},
+  ]};
+  await page.route(url=>url.pathname==='/api/commerce/orders',route=>route.fulfill({json:{items:[order],total:1,counts:{all:1,delivered:1},activeCount:0}}));
+  await page.goto('/orders?ui=v1&order='+order.id);
+  const list=page.locator('.customer26-order-product'),detail=page.getByRole('region',{name:'Chi tiết đơn '+order.id});
+  await expect(list.first()).toHaveAttribute('href',/homeUnit=pack/);
+  for(const line of [list.nth(1),list.nth(2),detail.locator('.v1-order-item-row').nth(1),detail.locator('.v1-order-item-row').nth(2)]){
+    await expect(line.getByText('Quy cách cũ không còn khả dụng.',{exact:true})).toBeVisible();
+    const current=line.getByRole('link',{name:/Xem món hiện tại thay cho/});
+    await expect(current).toHaveAttribute('href',/\/product\?id=drink$/);
+    await expect(line.locator('.artwork-empty')).toBeVisible();
+    await expect(line.getByRole('link')).toHaveCount(1);
+  }
+  await expect(detail.locator('.v1-order-item-row').nth(1)).toContainText('20.000đ');
+  await expect(detail.locator('.v1-order-item-row').nth(2)).toContainText('21.000đ');
+  await expect(detail.getByRole('link',{name:'Lốc lịch sử theo tên'})).toHaveAttribute('href',/homeUnit=pack/);
+  await expect(detail.locator('.v1-order-item-row').last().getByRole('link',{name:/Xem món hiện tại thay cho/})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

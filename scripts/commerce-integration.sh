@@ -114,7 +114,7 @@ if [[ "${DOP_PASSKEY_QA:-}" == 1 ]]; then
 fi
 
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
-  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create home-cart-stock group-cancel rate-limit product-image-lifecycle classifieds; do
+  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create home-cart-stock group-cancel customer-order-pagination rate-limit product-image-lifecycle classifieds; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md
@@ -153,8 +153,12 @@ for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-
   if [[ "$suite" == staff-access ]]; then
     export DOP_STAFF_ACCESS_FIXTURE=1 DOP_STAFF_ACCESS_API="$DOP_PREPAID_API" QA_PASSWORD="$ADMIN_PASSWORD"
   fi
+  if [[ "$suite" == customer-order-pagination ]]; then
+    export DOP_SECURITY_FIXTURE=1 DOP_SECURITY_API="$DOP_PREPAID_API"
+  fi
   run_integration "$suite"
   unset DOP_STAFF_ACCESS_FIXTURE DOP_STAFF_ACCESS_API QA_PASSWORD
+  unset DOP_SECURITY_FIXTURE DOP_SECURITY_API
   unset DOP_CLASSIFIEDS_FIXTURE DOP_CLASSIFIEDS_API DOP_CLASSIFIEDS_ADMIN_EMAIL DOP_CLASSIFIEDS_ADMIN_PASSWORD DOP_CLASSIFIEDS_DENIED_EMAIL DOP_CLASSIFIEDS_DENIED_PASSWORD
 done
 

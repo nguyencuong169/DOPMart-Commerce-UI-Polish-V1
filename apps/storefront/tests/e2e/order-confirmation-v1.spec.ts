@@ -614,3 +614,47 @@ for (const design of ['v2','v3'] as const) for (const width of [390,1440]) {
     await expect(page.locator('#order-detail-'+id)).toBeVisible();
   });
 }
+
+for(const width of [390,1366]) test('V1 ORDER-01 explicit rebuy selection survives shared stock allocation '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const drink={...product,id:'drink',name:'Red Bull',unit:'Lon',price:12500,inventory:{quantity:6,availableQuantity:6},
+    units:[{id:'can',name:'Lon',price:12500,multiplier:1,isDefault:true},{id:'pack',name:'Lốc 6',price:70700,multiplier:6,isDefault:false}]};
+  const snack={...product,id:'snack',name:'Snack',unit:'Gói',price:5000,units:[]};
+  const state=await signed(page,{status:'completed',total:88200,subtotal:88200,items:[
+    {productId:drink.id,productNameAtSale:drink.name,unitId:'pack',unitName:'Lốc 6',unitMultiplier:6,quantity:1,unitPrice:70700},
+    {productId:snack.id,productNameAtSale:snack.name,unitName:'Gói',unitMultiplier:1,quantity:1,unitPrice:5000},
+    {productId:drink.id,productNameAtSale:drink.name,unitId:'can',unitName:'Lon',unitMultiplier:1,quantity:1,unitPrice:12500},
+  ]});
+  let stock=6,reads=0;
+  await page.route('**/api/products',route=>{reads++;return route.fulfill({json:[{...drink,inventory:{quantity:stock,availableQuantity:stock}},snack]});});
+  const writes:unknown[]=[];
+  page.on('request',r=>{if(r.url().endsWith('/commerce/cart/rebuy')&&r.method()==='POST')writes.push(r.postDataJSON());});
+  await page.goto('/orders?ui=v1');
+  await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  const panel=page.locator('#order-rebuy-panel'),pack=panel.getByRole('checkbox',{name:'Mua lại Red Bull · Lốc 6',exact:true}),
+    can=panel.getByRole('checkbox',{name:'Mua lại Red Bull · Lon',exact:true}),chip=panel.getByRole('checkbox',{name:'Mua lại Snack · Gói',exact:true});
+  const add=panel.getByRole('button',{name:'Thêm món đã chọn',exact:true});
+  await expect(pack).toBeChecked();await expect(chip).toBeChecked();await expect(can).toBeDisabled();
+  await panel.getByRole('button',{name:/Bỏ chọn tất cả/}).click();
+  await expect(pack).not.toBeChecked();await expect(chip).not.toBeChecked();await expect(can).not.toBeChecked();await expect(add).toBeDisabled();
+  await expect(panel.locator('.customer216-rebuy-total')).toContainText('0đ');
+  expect(writes).toHaveLength(0);
+  await expect(panel.getByRole('button',{name:'Chọn tất cả (2)',exact:true})).toBeVisible();
+  await panel.getByRole('button',{name:/Chọn tất cả/}).click();
+  await expect(pack).toBeChecked();await expect(chip).toBeChecked();await expect(can).toBeDisabled();
+  await pack.uncheck();await expect(can).toBeEnabled();await expect(can).not.toBeChecked();await expect(chip).toBeChecked();
+  await panel.getByRole('button',{name:/Chọn tất cả/}).click();
+  await panel.getByRole('button',{name:/Bỏ chọn tất cả/}).click();
+  await expect(add).toBeDisabled();
+  // Changing physical availability after an explicit deselection does not change intent.
+  stock=12;const before=reads;
+  await page.evaluate(()=>{window.dispatchEvent(new Event('offline'));window.dispatchEvent(new Event('online'));});
+  await expect.poll(()=>reads).toBeGreaterThan(before);
+  await expect(can).toBeEnabled();await expect(add).toBeDisabled();
+  await expect(pack).not.toBeChecked();await expect(chip).not.toBeChecked();await expect(can).not.toBeChecked();
+  await can.check();await chip.check();await expect(panel.locator('.customer216-rebuy-total')).toContainText('17.500đ');
+  await add.click();await expect(page).toHaveURL(/cart/);
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({groupId:null,lines:[{productId:'snack',quantity:1},{productId:'drink',unitId:'can',quantity:1}]});
+  expect(state.rebuyKeys).toHaveLength(1);
+});

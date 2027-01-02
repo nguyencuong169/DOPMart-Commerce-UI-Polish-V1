@@ -73,7 +73,7 @@ export function orderRebuyItems(order:Pick<Order,'items'|'combos'|'sellerOrders'
   return [...offers,...(order.items.some(i=>i.sourceComboId)?order.items.filter(i=>!i.sourceComboId && received(i)):[])];
 }
 
-function currentUnit(item:RebuyItem, product:Product, strict=false) {
+export function recordedOrderUnit(item:Pick<RebuyItem,"unitId"|"unitName"|"unitMultiplier">, product:Product, strict=false) {
   const units=product.units??[];
   const sameSize=(u:ProductUnit)=>item.unitMultiplier==null||u.multiplier===item.unitMultiplier;
   if(item.unitId)return units.find(u=>u.id===item.unitId&&sameSize(u))??null;
@@ -94,7 +94,7 @@ export function planRebuy(items:RebuyItem[], products:Product[], cart:CartItem[]
   for(const item of items){
     if(!Number.isInteger(item.qty)||item.qty<=0)continue;
     const product=byProduct.get(item.id);
-    const unit=product?currentUnit(item,product,options?.strict):null;
+    const unit=product?recordedOrderUnit(item,product,options?.strict):null;
     const key=unit?.id?`${item.id}:${unit.id}`:unit===null&&(item.unitId||item.unitName)?JSON.stringify([item.id,item.unitId,item.unitName,item.unitMultiplier]):item.id;
     const previous=requested.get(key);
     if(previous)previous.requested+=item.qty;

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {PrismaClient} from '@prisma/client';
-import {hashPassword} from '../src/security.ts';
+import {hashPassword} from '../dist/src/security.js';
 const dbUrl=new URL(process.env.DATABASE_URL),apiUrl=new URL(process.env.DOP_SECURITY_API);
 assert.equal(process.env.DOP_SECURITY_FIXTURE,'1');
 assert.equal(dbUrl.hostname,'127.0.0.1');assert.match(dbUrl.pathname,/^\/dopmart_qa_/);

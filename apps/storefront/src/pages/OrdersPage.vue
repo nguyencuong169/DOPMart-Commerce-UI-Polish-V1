@@ -66,6 +66,7 @@ import {
   matchesOrderStatus,
   planRebuy,
   orderRebuyItems,
+  recordedOrderUnit,
   summarizeRebuy,
   orderStatusMessage,
   compactOrderDate,
@@ -181,11 +182,18 @@ function orderArtwork(row: {id:string;unitId?:string|null;unitName?:string|null;
     id: row.id, name:row.nameAtSale || row.name || "Sản phẩm không còn bán", unit:row.unitName ?? "", imagePath:null,
   };
 }
-function orderProductLink(row: {id:string;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null}) {
+type HistoryProductReference={id:string;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;unavailableUnit?:boolean;comboChanged?:boolean};
+function historicalUnitUnavailable(row:HistoryProductReference) {
   const item=product(row.id);
-  const matches=item?.units?.filter(unit => (row.unitId ? unit.id===row.unitId : !!row.unitName && unit.name===row.unitName)
-    && (row.unitMultiplier==null || unit.multiplier===row.unitMultiplier)) ?? [];
-  return !v2 ? homeUnitDetailLink(row.id,matches.length===1?matches[0]:undefined) : {name:'pdp',query:{id:row.id}};
+  return !v2 && !!item && (row.unavailableUnit===true || row.comboChanged===true || recordedOrderUnit(row,item,true)===null);
+}
+function historicalProductLinkable(row:HistoryProductReference) {
+  return !!product(row.id) && !historicalUnitUnavailable(row);
+}
+function orderProductLink(row:HistoryProductReference) {
+  const item=product(row.id);
+  const unit=!v2&&item&&!historicalUnitUnavailable(row)?recordedOrderUnit(row,item,true):undefined;
+  return !v2 ? homeUnitDetailLink(row.id,unit??undefined) : {name:'pdp',query:{id:row.id}};
 }
 
 const rebuyId = ref(
@@ -196,7 +204,12 @@ const rebuyId = ref(
 // Mount only the active (or currently leaving) editor, not one component per order.
 const rebuySheetOwner=ref(rebuyId.value);
 watch(rebuyId,id=>{if(id)rebuySheetOwner.value=id;},{flush:'sync'});
-const manuallyExcluded = ref<string[] | null>(null);
+// Null is the default initial selection (or the requested deep-link line).
+// Once the customer edits it, store explicit selected identities, never an
+// exclusion list derived from stock-limited rows. A released pack can expose
+// another historical line without that line becoming selected automatically.
+const manualRebuySelection = ref<string[] | null>(null);
+const legacyRebuyExcluded=ref<string[]|null>(null);
 const rebuyGroupCode=ref(v2?'':shoppingGroupCode.value);
 const rebuyDestination=ref<'group'|'personal'>(rebuyGroupCode.value?'group':'personal');
 const pendingAttempt=ref<RebuyAttempt|null>(null);
@@ -227,10 +240,13 @@ const rebuyTarget = computed(() =>
     ? route.query.rebuyItem
     : null,
 );
-const excluded = computed(() => manuallyExcluded.value ?? (rebuyTarget.value === null
-  ? []
-  : planRebuy(rebuyLines.value, products, rebuyOwnCart.value, [], rebuyOptions.value).map(row=>row.key).filter(key=>key!==rebuyTarget.value)));
-const rebuyPlan = computed(() => planRebuy(rebuyLines.value, products, rebuyOwnCart.value, excluded.value, rebuyOptions.value));
+const allRebuyPlan=computed(()=>planRebuy(rebuyLines.value,products,rebuyOwnCart.value,[],rebuyOptions.value));
+const excluded = computed(() => {
+  if(v2&&legacyRebuyExcluded.value!==null)return legacyRebuyExcluded.value;
+  const selected=(v2?null:manualRebuySelection.value) ?? (rebuyTarget.value===null?null:[rebuyTarget.value]);
+  return selected===null?[]:allRebuyPlan.value.map(row=>row.key).filter(key=>!selected.includes(key));
+});
+const rebuyPlan = computed(() => excluded.value.length?planRebuy(rebuyLines.value, products, rebuyOwnCart.value, excluded.value, rebuyOptions.value):allRebuyPlan.value);
 const rebuySummary = computed(() =>
   summarizeRebuy(rebuyPlan.value, excluded.value),
 );
@@ -286,9 +302,14 @@ function chooseRebuyDestination(target:'group'|'personal'){
   void refreshRebuy();
 }
 function toggleRebuyItem(id: string, checked: boolean) {
-  manuallyExcluded.value = checked
-    ? excluded.value.filter((x) => x !== id)
-    : [...new Set([...excluded.value, id])];
+  if(v2){
+    legacyRebuyExcluded.value=checked?excluded.value.filter(key=>key!==id):[...new Set([...excluded.value,id])];
+    return;
+  }
+  const selected=new Set(manualRebuySelection.value??rebuySummary.value.selected.map(row=>row.key));
+  if(checked)selected.add(id);
+  else selected.delete(id);
+  manualRebuySelection.value=[...selected];
 }
 const excludedSet = computed(() => new Set(excluded.value));
 const rebuyAvailableKeys = computed(() =>
@@ -299,16 +320,16 @@ const allRebuyChecked = computed(
     rebuyAvailableKeys.value.length > 0 &&
     rebuyAvailableKeys.value.every((key) => !excludedSet.value.has(key)),
 );
+const rebuyBulkKeys=computed(()=>allRebuyPlan.value.filter(row=>row.quantity>0).map(row=>row.key));
 function toggleAllRebuy() {
-  manuallyExcluded.value = allRebuyChecked.value
-    ? [...rebuyAvailableKeys.value]
-    : [];
+  manualRebuySelection.value=allRebuyChecked.value ? [] : [...rebuyBulkKeys.value];
 }
 async function closeRebuy() {
   if (rebuying.value) return;
   const orderId = rebuyId.value;
   rebuyId.value = "";
-  manuallyExcluded.value = [];
+  manualRebuySelection.value = null;
+  legacyRebuyExcluded.value=[];
   rebuyMessage.value = "";
   if (!v2 && orderId) {
     await nextTick();
@@ -336,7 +357,8 @@ async function openRebuy(o: Order) {
   receivedOnly.value = false;
   rebuyId.value = o.id;
   if (splitOrders.value) expanded.value = o.id;
-  manuallyExcluded.value = [];
+  manualRebuySelection.value = null;
+  legacyRebuyExcluded.value=[];
   rebuyMessage.value = "";
   await nextTick();
   focusRebuyHeading();
@@ -502,7 +524,8 @@ watch(
         ? route.query.order
         : "";
     receivedOnly.value = !v2 && route.query.rebuyReceived === "1";
-    manuallyExcluded.value = null;
+    manualRebuySelection.value = null;
+    legacyRebuyExcluded.value=null;
     await loadCurrentPage();
   },
 );
@@ -979,10 +1002,8 @@ onUnmounted(() => {
                 <component
                   v-for="(it,index) in o.items.slice(0, 3)"
                   :key="it.id+':'+index"
-                  :is="product(it.id) ? RouterLink : 'div'"
-                  :to="
-                    product(it.id) ? orderProductLink(it) : undefined
-                  "
+                  :is="historicalProductLinkable(it) ? RouterLink : 'div'"
+                  :to="historicalProductLinkable(it) ? orderProductLink(it) : undefined"
                   class="customer26-order-product"
                   :aria-label="v2 ? (it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán') : undefined"
                   ><CatalogProductArtwork :product="!v2 ? orderArtwork(it) : product(it.id)" :alt="!v2 ? '' : undefined" />
@@ -990,6 +1011,11 @@ onUnmounted(() => {
                     <strong>{{
                       it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán"
                     }}</strong><small>Số lượng: {{ it.qty }}<template v-if="it.unitName"> · {{ it.unitName }}</template></small>
+                    <template v-if="historicalUnitUnavailable(it)">
+                      <small class="customer26-muted">Quy cách cũ không còn khả dụng.</small>
+                      <RouterLink :to="orderProductLink(it)" class="purchase-text-link customer216-rebuy-view"
+                        :aria-label="'Xem món hiện tại thay cho '+(it.nameAtSale||product(it.id)?.name)+(it.unitName?' · '+it.unitName:'')">Xem món hiện tại</RouterLink>
+                    </template>
                   </div></component
                 >
                 <span v-if="o.items.length > 3" class="customer26-muted"
@@ -1104,7 +1130,7 @@ onUnmounted(() => {
                       :disabled="!!rebuying"
                       @click="toggleAllRebuy"
                     >
-                      {{ allRebuyChecked ? "Bỏ chọn tất cả" : "Chọn tất cả" }} ({{ rebuyAvailableKeys.length }})
+                      {{ allRebuyChecked ? "Bỏ chọn tất cả" : "Chọn tất cả" }} ({{ allRebuyChecked ? rebuySummary.selected.length : rebuyBulkKeys.length }})
                     </button>
                   </div>
                   <div
@@ -1160,9 +1186,9 @@ onUnmounted(() => {
                     v-if="!v2 && product(row.id)"
                     :to="orderProductLink(row)"
                     class="purchase-text-link customer216-rebuy-view"
-                    :aria-label="'Xem chi tiết ' + row.name"
+                    :aria-label="(historicalUnitUnavailable(row)?'Xem món hiện tại ':'Xem chi tiết ') + row.name"
                   >
-                    Xem món
+                    {{ historicalUnitUnavailable(row)?'Xem món hiện tại':'Xem món' }}
                   </RouterLink>
                   </div>
                 </template>
@@ -1277,11 +1303,16 @@ onUnmounted(() => {
                       <CatalogProductArtwork :product="orderArtwork(it)" alt="" />
                     </span>
                     <div class="customer26-detail-copy">
-                      <component :is="product(it.id) ? RouterLink : 'span'"
-                        :to="product(it.id) ? orderProductLink(it) : undefined"
-                        :class="product(it.id) ? 'purchase-text-link' : undefined"
+                      <component :is="historicalProductLinkable(it) ? RouterLink : 'span'"
+                        :to="historicalProductLinkable(it) ? orderProductLink(it) : undefined"
+                        :class="historicalProductLinkable(it) ? 'purchase-text-link' : undefined"
                         >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}</component>
                       <small><template v-if="it.unitName">{{ it.unitName }} · </template>× {{ it.qty }}</small>
+                      <template v-if="historicalUnitUnavailable(it)">
+                        <small>Quy cách cũ không còn khả dụng.</small>
+                        <RouterLink :to="orderProductLink(it)" class="purchase-text-link customer216-rebuy-view"
+                          :aria-label="'Xem món hiện tại thay cho '+(it.nameAtSale||product(it.id)?.name)+(it.unitName?' · '+it.unitName:'')">Xem món hiện tại</RouterLink>
+                      </template>
                       <small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
                     </div>
                   </template>
