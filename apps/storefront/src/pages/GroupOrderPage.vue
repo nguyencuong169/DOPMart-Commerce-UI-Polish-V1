@@ -17,7 +17,7 @@ import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import SmartCartItemCard, { type SmartCartItemView } from "../components/cart/SmartCartItemCard.vue";
 import DopSelect from "../components/common/DopSelect.vue";
-import { validateDelivery as validateDeliveryFields, type DeliveryErrors, type DeliveryFields } from "../utils/checkoutValidation";
+import { normalizeCheckoutPhone, validateDelivery as validateDeliveryFields, type DeliveryErrors, type DeliveryFields } from "../utils/checkoutValidation";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
 import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
@@ -77,6 +77,9 @@ const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
+// A room read and a user mutation have distinct feedback lifetimes.
+const roomLoadFailure=ref("");
+const visibleFailure=computed(()=>failure.value||roomLoadFailure.value);
 // Local acknowledgement is scoped to the exact room and authenticated session.
 // Remote cancellation / an old invite still uses the normal read-only terminal state.
 type ExitScope = { code:string; roomId:string; session:number };
@@ -320,13 +323,13 @@ function clearDeliveryField(field:keyof DeliveryFields){
 }
 function checkDeliveryField(field:keyof DeliveryFields){
   if(!v1Review.value||quote.value)return;
-  const problems=validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address});
+  const problems=validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address},!groupStage);
   deliveryErrors.value={...deliveryErrors.value,[field]:problems[field]};
 }
 
 const groupDeliveryOpen=ref(true),groupPaymentOpen=ref(false),groupProductsOpen=ref(true),groupVoucherOpen=ref(false);
 const reviewHeading=ref<HTMLElement|null>(null);
-const groupDeliveryComplete=computed(()=>!Object.values(validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address})).some(Boolean));
+const groupDeliveryComplete=computed(()=>!Object.values(validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address},!groupStage)).some(Boolean));
 const reviewAction=ref<{focus:()=>void}|null>(null);
 const placedHeading=ref<HTMLElement|null>(null);
 function editDelivery(){
@@ -377,7 +380,7 @@ const deliveryInvalid=()=>!delivery.value.recipient.trim()||delivery.value.recip
   !delivery.value.address.trim()||delivery.value.address.trim().length>500;
 function validateDelivery(){
   if(v1Review.value){
-    const problems=validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address});
+    const problems=validateDeliveryFields({name:delivery.value.recipient,phone:delivery.value.phone,street:delivery.value.address},!groupStage);
     deliveryErrors.value=problems;
     const first=(['name','phone','street'] as const).find(key=>problems[key]);
     if(!first){failure.value='';return true;}
@@ -456,7 +459,7 @@ async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
   if(!checkoutOnline.value){
     synchronized.value=false;loading.value=false;
-    if(!group.value)failure.value="Mất kết nối mạng. Kết nối lại để tải nhóm.";
+    if(!group.value)(groupStage?failure:roomLoadFailure).value="Mất kết nối mạng. Kết nối lại để tải nhóm.";
     return;
   }
   if(inFlight){
@@ -472,10 +475,11 @@ async function loadGroup(silent=false):Promise<void>{
   const requestedCode=code.value, session=customer.sessionRevision(), networkEpoch=checkoutNetworkEpoch;
   const task=async()=>{
     if(!group.value)loading.value=true;
-    if(!silent){failure.value="";inviteUnavailable.value=false;}
+    if(!silent){(groupStage?failure:roomLoadFailure).value="";inviteUnavailable.value=false;}
     try{
       const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
       if(requestedCode===code.value&&!disposed&&session===customer.sessionRevision()&&checkoutOnline.value&&networkEpoch===checkoutNetworkEpoch){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();
+        if(!groupStage){roomLoadFailure.value="";inviteUnavailable.value=false;}
         const unresolved=unresolvedMutation;
         if(unresolved&&mutationRoomIsCurrent(unresolved.room,unresolved.session)){
           unresolvedMutation=null;
@@ -486,9 +490,9 @@ async function loadGroup(silent=false):Promise<void>{
       if(requestedCode!==code.value||disposed||session!==customer.sessionRevision()||networkEpoch!==checkoutNetworkEpoch)return;
       synchronized.value=false;
       if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
-      if(!silent){
+      if(!silent||(!groupStage&&!group.value)){
         inviteUnavailable.value=!group.value&&(error as {status?:number})?.status===404;
-        failure.value=inviteUnavailable.value
+        (groupStage?failure:roomLoadFailure).value=inviteUnavailable.value
           ? "Không tìm thấy nhóm. Hãy kiểm tra mã hoặc xin link mời mới."
           : "Không tải được nhóm. Hãy kiểm tra kết nối và thử lại.";
       }
@@ -809,22 +813,30 @@ function reviewFailure(error:{customerMessage?:string;sellerStoreId?:string;reas
     if(error.reason?.startsWith('VOUCHER_'))void loadSavedVouchers();
   }
 }
+function groupQuoteIntent(){
+  const sellerVoucherCodes=selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
+  return {
+    code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
+    autoVoucher: acceptsDopVoucher.value && voucherMode.value === "auto",
+    includeVoucherRecommendation: v1Review.value && voucherMode.value === "auto",
+    ...(!groupStage?{reopenOnStockConflict:true}:{}),
+    ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
+  };
+}
+function quoteIntentKey(intent:ReturnType<typeof groupQuoteIntent>){
+  return JSON.stringify([intent.code,intent.autoVoucher,intent.includeVoucherRecommendation,Object.entries(intent.sellerVoucherCodes??{}).sort(([a],[b])=>a.localeCompare(b))]);
+}
 async function previewQuote(){
   if(!checkoutOnline.value||!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   if(!validateDelivery()||quote.value)return;
   busy.value=true;failure.value="";quote.value=null;partnerVoucherError.value=null;
   const room = group.value, groupId = room.id, session = customer.sessionRevision(), networkEpoch=checkoutNetworkEpoch;
   try{
-    const sellerVoucherCodes = selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
-    const payload = {
-      code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
-      autoVoucher: acceptsDopVoucher.value && voucherMode.value === "auto",
-      includeVoucherRecommendation: v1Review.value && voucherMode.value === "auto",
-      ...(!groupStage?{reopenOnStockConflict:true}:{}),
-      ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
-    };
+    const payload=groupQuoteIntent();
+    const submittedIntent=quoteIntentKey(payload);
     const result = await customer.request<Quote>("/commerce/group-orders/"+groupId+"/quote","POST",payload);
     if(!mutationRoomIsCurrent(room,session)||group.value?.status!=="LOCKED"||!checkoutOnline.value||networkEpoch!==checkoutNetworkEpoch)return;
+    if(!groupStage&&submittedIntent!==quoteIntentKey(groupQuoteIntent())){failure.value="Lựa chọn ưu đãi vừa thay đổi. Kiểm tra lại tổng tiền.";return;}
     if(!groupStage&&!isCheckoutQuote(result)){failure.value="Chưa nhận được báo giá đầy đủ. Kiểm tra lại tổng tiền.";return;}
     if(!groupStage&&!matchesRoomQuote(result)){
       await loadGroup(true);
@@ -860,7 +872,7 @@ async function checkout(){
   busy.value=true;failure.value="";
   const room=group.value, session=customer.sessionRevision();
   try{
-    await customer.request<customer.ServerOrder>("/commerce/group-orders/"+room.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken,...(!groupStage?{reopenOnStockConflict:true,groupRevision:quote.value.groupRevision}:{})});
+    await customer.request<customer.ServerOrder>("/commerce/group-orders/"+room.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:groupStage?delivery.value.phone.trim():normalizeCheckoutPhone(delivery.value.phone)!,address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken,...(!groupStage?{reopenOnStockConflict:true,groupRevision:quote.value.groupRevision}:{})});
     if(mutationRoomIsCurrent(room,session))await loadGroup();
   }catch(e){if(mutationRoomIsCurrent(room,session)){
     await loadGroup(true);
@@ -917,7 +929,7 @@ function refreshVisible(){groupOffline.value=typeof navigator!=="undefined"&&nav
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exitIntent.value=null;exitCompleted.value=null;removeTarget.value="";removingMember.value=null;unresolvedMutation=null;}});
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{if(!groupStage){roomLoadFailure.value="";failure.value="";inviteUnavailable.value=false;}stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 useVisibleRefresh(refreshVisible, {
   focus: false,
   intervalMs: 2500,
@@ -996,8 +1008,8 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
     </template>
     <p v-if="groupOffline && !v1Review" class="gs-offline-banner" role="status">Đang mất kết nối mạng. Nhóm sẽ tự đồng bộ khi có mạng lại.</p>
     <p v-if="loading" role="status">Đang tải nhóm…</p>
-    <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
-      <span role="alert">{{failure}}</span>
+    <div v-else-if="visibleFailure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
+      <span role="alert">{{visibleFailure}}</span>
       <RouterLink v-if="inviteUnavailable" class="gs-button" :class="{'gs-primary':!groupStage}" :to="inviteHub">Về Nhóm của tôi</RouterLink>
       <DopAsyncButton v-else-if="!groupStage" class="gs-button" variant="outline" icon="refresh" label="Thử lại" phase="retry" :disabled="!checkoutOnline||loading" @click="loadGroup()" />
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
@@ -1104,7 +1116,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
           <span class="gs-focus-live"><span aria-hidden="true"></span> Đang mở</span>
           <span><Clock3 :size="16" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
         </div>
-        <p v-if="isOpen && failure" class="gs-focus-error" role="alert"><CircleAlert :size="18" aria-hidden="true"/><span>{{failure}}</span></p>
+        <p v-if="isOpen && visibleFailure" class="gs-focus-error" role="alert"><CircleAlert :size="18" aria-hidden="true"/><span>{{visibleFailure}}</span></p>
         <p v-else-if="isOpen && !synchronized" class="gs-focus-reconnect" role="status">Đang kết nối lại…</p>
         <div class="gs-focus-actions">
           <DopAsyncButton v-if="isOpen&&!groupStage" class="gs-button gs-primary" :label="busy?'Đang tham gia…':'Tham gia nhóm'" :reserve-labels="reserveJoinLabels" :phase="busy?'pending':'idle'" :disabled="busy||!synchronized||!isOpen" @click="joinGroup"/>
@@ -1133,7 +1145,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
       </section>
       <div v-else class="gs-sections" :data-step="!groupStage&&isOpen?1:undefined" :role="!groupStage&&isOpen?'region':undefined" :aria-label="!groupStage&&isOpen?'Bước 1 · Giỏ hàng nhóm':undefined">
         <div class="gs-desk">
-          <p v-if="failure" class="gs-delivery-error gs-muted" tabindex="-1" role="alert">{{failure}}</p>
+          <p v-if="visibleFailure" class="gs-delivery-error gs-muted" tabindex="-1" role="alert">{{visibleFailure}}</p>
           <section v-if="stage==='cart'&&!(stageFlow&&!group.isOwner)" class="gs-own-cart" aria-label="Giỏ hàng của bạn">
             <div v-if="openBasketWorkspace&&myMember" class="gs-basket-heading">
               <h2><button type="button" class="gs-basket-toggle" :aria-expanded="ownBasketOpen" aria-controls="gs-own-basket" @click="ownBasketOpen=!ownBasketOpen">
@@ -1243,25 +1255,25 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
                 <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
                 <DopFormField v-if="acceptsDopVoucher && v1Review" id="gs-voucher-dop" class="gs-field" :data-voucher-issuer="'dop'" :label="hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi'" :state="!!quote||busy?'readonly':'idle'" v-slot="{attrs}">
-                  <input v-bind="attrs" v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                  <input v-bind="attrs" v-model="voucher" @input="editVoucher" :readonly="!!quote||busy" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                 </DopFormField>
                 <label v-else-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
-                  <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
-                  <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" @click="removeVoucher">Không dùng voucher</button>
+                  <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" :disabled="!groupStage&&busy" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
+                  <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" :disabled="!groupStage&&busy" @click="removeVoucher">Không dùng voucher</button>
                 </div>
                 <div v-for="seller in voucherGroups" :key="seller.storeId!">
                   <DopFormField v-if="v1Review" :id="'gs-voucher-partner-' + seller.storeId" class="gs-field" data-voucher-issuer="partner" :label="'Voucher · ' + seller.name" :state="!!quote||busy?'readonly':'idle'" v-slot="{attrs}">
-                    <input v-bind="attrs" v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                    <input v-bind="attrs" v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote||busy" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                   </DopFormField>
                   <label v-else>Voucher · {{ seller.name }}
                     <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                   </label>
                   <PartnerVoucherChooser v-if="v1Review || packTones" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"
                     :disabled="!!quote||busy" :error="partnerVoucherError?.storeId===seller.storeId?partnerVoucherError?.message:undefined"
-                    @pick="partnerVoucherInput[seller.storeId!]=$event;partnerVoucherError=null"
-                    @clear="partnerVoucherInput[seller.storeId!]='';partnerVoucherError=null" />
+                    @pick="if(groupStage||!busy){partnerVoucherInput[seller.storeId!]=$event;partnerVoucherError=null}"
+                    @clear="if(groupStage||!busy){partnerVoucherInput[seller.storeId!]='';partnerVoucherError=null}" />
                 </div>
               </details>
               <div class="gs-checkout-wide gs-checkout-edit">

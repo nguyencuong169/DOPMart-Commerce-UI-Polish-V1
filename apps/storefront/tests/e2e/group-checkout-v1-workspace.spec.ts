@@ -38,7 +38,7 @@ async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-par
   const allocations=structuredClone(participants) as Array<any>;
   if(mode==='legacy-partial'){allocations[viewer].items[0].unitPrice=null;allocations[viewer].items[0].metadataAtSale=false;allocations[viewer].subtotal=null;}
   if(mode==='combo'){allocations[viewer].items.push({groupItemId:'saved-combo-item',productId:'combo:qa-combo',comboId:'qa-combo',productName:'Combo đã đặt',unitName:'Combo',unitMultiplier:1,quantity:2,unitPrice:25000,imagePath:null,components:[{productId:products[1]!.id,productName:products[1]!.name,unitName:'Lon',quantity:4,imagePath:products[1]!.imagePath},{productId:products[2]!.id,productName:products[2]!.name,unitName:'Hũ',quantity:2,imagePath:products[2]!.imagePath}]});allocations[viewer].subtotal+=50000;}
-  const state={status:'ORDERED',orderStatus:'confirmed',cartCleared:false,checkoutCalls:0,cartReads:0,quoteRequests:[] as any[],quoteFail:false,checkoutFail:false,addresses:[] as {id:string;recipient:string;phone:string;address:string}[],priceOverrides:{} as Record<string,number>,changePricesOnQuote:false,partnerExpired:false,checkoutLost:false,readOffline:false};
+  const state={status:'ORDERED',orderStatus:'confirmed',cartCleared:false,checkoutCalls:0,checkoutRequests:[] as any[],cartReads:0,quoteRequests:[] as any[],quoteFail:false,checkoutFail:false,addresses:[] as {id:string;recipient:string;phone:string;address:string}[],priceOverrides:{} as Record<string,number>,changePricesOnQuote:false,partnerExpired:false,checkoutLost:false,readOffline:false};
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-member'));
   await page.route('**/api/**',async route=>{
     const path=new URL(route.request().url()).pathname;
@@ -63,7 +63,7 @@ async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-par
         ...(mode==='voucher-mixed'?{sellerOrders:[{partnerStoreId:null,sellerName:'DOP Mart',subtotal:localSubtotal-30600,discount:dopDiscount,shippingFee:0,total:localSubtotal-30600-dopDiscount,voucherCode:dopDiscount?'DOP15K':null},{partnerStoreId:'qa-seller',sellerName:'Gian QA',subtotal:30600,discount:partnerDiscount,shippingFee:0,total:30600-partnerDiscount,voucherCode:partnerDiscount?'SHOP2K':null}]}:{}),
         ...(Object.keys(state.priceOverrides).length?{cartLines:participants.flatMap(m=>m.items.map(i=>({id:i.groupItemId,quantity:i.quantity,unitPrice:currentProduct(i.productId).price,unitName:i.unitName})))}:{})};
     }
-    else if(path.endsWith('/group-orders/fixture-group/checkout')){state.checkoutCalls++;if(state.partnerExpired&&route.request().postDataJSON().sellerVoucherCodes?.['qa-seller'])return route.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',message:'Voucher của Gian QA đã hết hạn.',sellerStoreId:'qa-seller'}});if(state.checkoutFail)return route.fulfill({status:503,json:{message:'Unavailable'}});state.status='ORDERED';state.cartCleared=true;if(state.checkoutLost){state.readOffline=true;return route.abort('failed');}data=localOrder;}
+    else if(path.endsWith('/group-orders/fixture-group/checkout')){state.checkoutCalls++;state.checkoutRequests.push(route.request().postDataJSON());if(state.partnerExpired&&route.request().postDataJSON().sellerVoucherCodes?.['qa-seller'])return route.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',message:'Voucher của Gian QA đã hết hạn.',sellerStoreId:'qa-seller'}});if(state.checkoutFail)return route.fulfill({status:503,json:{message:'Unavailable'}});state.status='ORDERED';state.cartCleared=true;if(state.checkoutLost){state.readOffline=true;return route.abort('failed');}data=localOrder;}
     else if(path.endsWith('/commerce/orders'))data=viewer===0?[{...localOrder,status:state.orderStatus,groupOrder:{id:'fixture-group',inviteCode:'qa-group',ownerId:'customer-0',name:'Đơn nhóm DOP Mart',memberAllocations:legacy?null:allocations,allocationSource:legacy?'unavailable':mode==='legacy-partial'?'legacy':'snapshot'}}]:[];
     else if(path.endsWith('/commerce/group-orders'))data=[snapshot];
     else if(path.endsWith('/commerce/group-orders/active'))data=[];
@@ -412,4 +412,77 @@ test('V1 desktop group review exposes more rows and explains the remaining scrol
   await expect(hint).toHaveCount(0);
   await expect(list).not.toHaveAttribute('tabindex','0');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+// GROUP-01: match the same formatted-address contract as personal checkout.
+for(const width of [390,1440])test('V1 group accepts formatted saved phone and submits canonical phone '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';
+  const formatted='+84 (28) 1234 5678';
+  state.addresses=[{id:'fmt',recipient:'Thanh QA',phone:formatted,address:'Bàn QA'}];
+  await page.goto('/group-order/qa-group?ui=v1');
+  await page.getByRole('button',{name:/^Địa chỉ đã lưu:/}).click();
+  await page.getByRole('option',{name:'Bàn QA'}).click();
+  const phone=page.locator('#gs-phone');
+  await expect(phone).toHaveValue(formatted);
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true})).toBeEnabled();
+  await expect(page.locator('.gs-reviewed-delivery')).toContainText(formatted);
+  await page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true}).click();
+  await expect(page.locator('.gs-placed-board')).toBeVisible();
+  expect(state.quoteRequests).toHaveLength(1);
+  expect(state.checkoutRequests).toHaveLength(1);
+  expect(state.checkoutRequests[0]).toMatchObject({recipient:'Thanh QA',phone:'+842812345678',address:'Bàn QA',payment:'cod'});
+  expect(state.addresses[0].phone).toBe(formatted);
+});
+test('V1 group invalid phone still blocks quote and focuses the field',async({page})=>{
+  const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';
+  await page.goto('/group-order/qa-group?ui=v1');
+  await page.locator('#gs-recipient').fill('QA');
+  await page.locator('#gs-phone').fill('09abc000000');
+  await page.locator('#gs-address').fill('Tầng 14');
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true}).click();
+  await expect(page.locator('#gs-err-phone')).toContainText('Nhập số điện thoại hợp lệ');
+  await expect(page.locator('#gs-phone')).toBeFocused();
+  expect(state.quoteRequests).toHaveLength(0);expect(state.checkoutCalls).toBe(0);
+});
+for(const width of [390,1440])test('V1 group voucher intent is locked during quote and unlocks on failure '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await fixture(page,0,false,'voucher-mixed',2);state.status='LOCKED';
+  // Hold the first response until we have checked all visible controls.
+  let release!:()=>void;const held=new Promise<void>(resolve=>release=resolve);
+  let started=false;
+  await page.route('**/api/commerce/group-orders/fixture-group/quote',async r=>{if(!started){started=true;await held;}await r.fallback();});
+  state.quoteFail=true;
+  await page.goto('/group-order/qa-group?ui=v1');
+  await page.locator('#gs-recipient').fill('QA');
+  await page.locator('#gs-phone').fill('0900000000');
+  await page.locator('#gs-address').fill('Bàn QA');
+  await page.locator('#group-delivery details > summary').click();
+  const dop=page.getByRole('textbox',{name:'Voucher DOP Mart'}),partner=page.getByRole('textbox',{name:'Voucher · Gian QA'});
+  await dop.fill('DOP15K');await partner.fill('SHOP2K');
+  const preview=page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true});
+  await preview.click();await expect.poll(()=>started).toBe(true);
+  await expect(dop).toHaveJSProperty('readOnly',true);await expect(partner).toHaveJSProperty('readOnly',true);
+  await expect(page.getByRole('button',{name:'Không dùng voucher',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Không dùng voucher',exact:true})).toHaveCSS('cursor','not-allowed');
+  await expect(page.getByRole('button',{name:'Tự động chọn mã tốt nhất',exact:true})).toBeDisabled();
+  expect(state.checkoutCalls).toBe(0);
+  release();
+  await expect(preview).toBeEnabled();
+  await expect(dop).toBeEditable();await expect(partner).toBeEditable();
+  await expect(page.getByRole('button',{name:'Tự động chọn mã tốt nhất',exact:true})).toBeEnabled();
+  state.quoteFail=false;
+  await dop.fill('DOP15K');await page.getByRole('button',{name:'Không dùng voucher',exact:true}).click();
+  await expect(dop).toHaveValue('');
+  await preview.click();
+  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true})).toBeEnabled();
+  expect(state.quoteRequests.at(-1)).toMatchObject({autoVoucher:false,sellerVoucherCodes:{'qa-seller':'SHOP2K'}});
+  expect(state.quoteRequests.at(-1).code).toBeUndefined();
+  await expect(page.locator('.gs-v1-seller-costs')).not.toContainText('DOP15K');
+  await page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true}).click();
+  await expect(page.locator('.gs-placed-board')).toBeVisible();
+  expect(state.checkoutRequests).toHaveLength(1);
+  expect(state.checkoutRequests[0].code).toBeUndefined();
+  expect(state.checkoutRequests[0].sellerVoucherCodes).toEqual({'qa-seller':'SHOP2K'});
 });

@@ -348,9 +348,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1798852481.9330027,
-    "seen": 1798852948.3736138,
-    "ast_hash": "12951e26c59690c11bd1ad127b8cb78d",
+    "mtime": 1798866758.3422596,
+    "seen": 1798867012.7165484,
+    "ast_hash": "4bd1657cd03f11555f4c73f0a4ee2f98",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
@@ -7458,9 +7458,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-ready-dialog.spec.ts": {
-    "mtime": 1798852481.950159,
-    "seen": 1798852948.374421,
-    "ast_hash": "d9d3003a51df812173d67dbd99e47c6d",
+    "mtime": 1798867296.116619,
+    "seen": 1798867370.7224905,
+    "ast_hash": "9a4e22bc59417e1d753ec6a28c4f2b22",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero-knockout.spec.ts": {
@@ -7638,9 +7638,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-checkout-v1-workspace.spec.ts": {
-    "mtime": 1798852481.950159,
-    "seen": 1798852948.3744097,
-    "ast_hash": "93483c1119a414ea3f1a856315102711",
+    "mtime": 1798866950.573211,
+    "seen": 1798867012.7195506,
+    "ast_hash": "a2f9878eb98b4f1b17954082357dd1e2",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-product-rail-consistency.spec.ts": {
@@ -10716,9 +10716,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/group-studio.css": {
-    "mtime": 1798852481.9078522,
-    "seen": 1798852948.3724174,
-    "ast_hash": "22b5bcfdda36c36022e4612eeaf1a637",
+    "mtime": 1798866935.0374734,
+    "seen": 1798867012.7102952,
+    "ast_hash": "d54a64b9deea7b20779c4610e2585761",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/guest-checkout.css": {
@@ -10788,9 +10788,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/theme/v1-common.css": {
-    "mtime": 1798852481.9090033,
-    "seen": 1798852948.3724475,
-    "ast_hash": "2b2b510d960f128f835490f3aa2371cf",
+    "mtime": 1798866758.4139354,
+    "seen": 1798867012.7103295,
+    "ast_hash": "c44235a15a088845d631b2a1ff61ceba",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/theme/v1-form-controls.css": {

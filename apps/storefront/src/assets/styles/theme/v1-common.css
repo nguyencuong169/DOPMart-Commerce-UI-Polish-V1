@@ -284,6 +284,16 @@
 }
 .v1-confirmation-dialog[data-dialog-preparing],
 .v1-confirmation-dialog[data-dialog-preparing]::backdrop { opacity: 0; }
+/* GSAP owns dialog paint. The global reduced-motion duration would otherwise
+   start a CSS transform transition when the GSAP context reverts. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true]),
+  html[data-storefront-design="v1"] :is(.v1-confirmation-dialog,.group-ready-dialog[data-retail=true])::backdrop,
+  html[data-storefront-design="v1"] .group-ready-dialog[data-retail=true] :is(.grd-icon,.grd-total,.grd-warning) {
+    transition-property: none;
+  }
+}
+
 .v1-confirmation-content {
   padding: clamp(16px, 5vw, 24px);
   display: grid;
