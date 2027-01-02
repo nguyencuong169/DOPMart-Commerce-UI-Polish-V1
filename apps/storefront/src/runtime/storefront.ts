@@ -1,3 +1,4 @@
+import { readUncheckedCartLines, restoreCartLineCheck, saveUncheckedCartLines } from '../utils/personalCartSelection';
 import { validServerCartSnapshot } from '../utils/catalogSnapshot';
 import { belongsToProduct, canonicalCartUnit, purchasePlan, personalBrowsePurchasePlan } from '../utils/productPurchase';
 import { observedPersonalSaleTerms } from '../utils/reviewedSaleTerms';
@@ -57,6 +58,12 @@ export const personalCartRead = computed(() =>
 );
 /** Do not allow authenticated writes or checkout on an unread or stale basket. */
 export const personalCartStatus = personalCartRead;
+export const personalCartSelectionPending = computed(() => !v2 && customer.connected.value && !customer.profileReady.value);
+function persistPersonalCartChecks() {
+  if (!v2 && verifiedCart && customer.connected.value && customer.checkoutOwner.value && customer.matchesStoredSession()) {
+    saveUncheckedCartLines(customer.checkoutOwner.value, commerce.cart, sessionStorage);
+  }
+}
 export function retryPersonalCart() {
   if (!customer.connected.value || customer.busy.value || personalCartStatus.value === 'loading') return;
   void reloadRemoteCart().catch(() => {});
@@ -476,7 +483,11 @@ async function openStorefrontSection(id='top'){if(router.currentRoute.value.name
 async function editChecks(work:()=>void){
   if(legacyGuestBlocked())return false;
   if(usesLiveGuestStock())return guestEdit(()=>{work();persist();return true;},false);
-  work();persist();return true;
+  if (personalCartSelectionPending.value) {
+    showToast('Chưa xác nhận được tài khoản. Vui lòng thử lại.', 'info', 'cart');
+    return false;
+  }
+  work();persist();persistPersonalCartChecks();return true;
 }
 function selectOnlyCartItem(id:string){return editChecks(()=>{commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);});}
 function toggleCartItemCheck(id:string){return editChecks(()=>{const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;});}
@@ -491,7 +502,7 @@ function toggleAllCartChecks(ids?:readonly string[], checked?:boolean){
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon,usesLiveGuestStock());}
 function proceedToCheckout(){
   if(legacyGuestBlocked())return;
-  if(personalCartStatus.value!=='ready')return;
+  if(personalCartStatus.value!=='ready'||personalCartSelectionPending.value)return;
   if(refreshGuestCart()){
     showToast('Giỏ hàng đã thay đổi. Kiểm tra lại các món trước khi thanh toán.');
     return;
@@ -531,7 +542,17 @@ export function initializeStorefront(){
     });
   }
 }
-watch(customer.checkoutOwner,(owner,previous)=>{if(previous&&previous!==owner)clearGroupVoucherSelection(previous);restoreVoucherSelection(owner);},{immediate:true,flush:'sync'});
+watch(customer.checkoutOwner,(owner,previous)=>{
+  if(previous&&previous!==owner)clearGroupVoucherSelection(previous);
+  restoreVoucherSelection(owner);
+  // A temporary profile failure can resolve after the verified basket read.
+  // Do not replace its stored selection with the provisional defaults.
+  if(!v2&&owner&&!previous&&customer.connected.value&&verifiedCart&&customer.matchesStoredSession()){
+    const unchecked=readUncheckedCartLines(owner,sessionStorage);
+    for(const row of commerce.cart)row.checked=restoreCartLineCheck(row,unchecked);
+    persistPersonalCartChecks();
+  }
+},{immediate:true,flush:'sync'});
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   ++wishlistReadSequence;
@@ -566,6 +587,8 @@ export async function reloadRemoteCart(background = false){
     // Server cart lines include their product snapshot; a slow public catalog must not block cart readiness.
     if (!products.length && (v2 || rows.some(row=>!row.product))) await loadProducts();
     if (sequence !== cartReadSequence || !customer.connected.value || (quiet && customer.busy.value)) throw Error('Cart read superseded');
+    const restoredChecks = !v2 && !verifiedCart && customer.checkoutOwner.value
+      ? readUncheckedCartLines(customer.checkoutOwner.value, sessionStorage) : null;
     const nextCart=rows.map(i=>{
       const cached=product(i.productId);
       const fresh=i.product;
@@ -586,7 +609,9 @@ export async function reloadRemoteCart(background = false){
         unitMultiplier: mult,
         unitPrice: i.unitPrice ?? current?.price,
         qty: i.quantity,
-        checked: commerce.cart.find(x=>x.id===lineKey)?.checked??true,
+        checked: restoredChecks
+          ? restoreCartLineCheck({id:lineKey,productId:i.productId,unitId},restoredChecks)
+          : commerce.cart.find(x=>x.id===lineKey)?.checked??true,
         stock: availableStock,
         product: current,
         ...(!v2&&fresh?{observedSaleTerms:fresh.category==='combo'?undefined:observedPersonalSaleTerms(fresh,i),observedComboSignature:fresh.active!==false?fresh.comboPurchase?.signature:undefined}:{})
@@ -600,6 +625,7 @@ export async function reloadRemoteCart(background = false){
     }
     commerce.cart=nextCart;
     verifiedCart = true;
+    persistPersonalCartChecks();
     cartReadPhase.value = 'ready';
   } catch (error) {
     if (sequence === cartReadSequence && customer.connected.value && !(quiet && customer.busy.value)) {
@@ -696,7 +722,10 @@ export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=fa
   }finally{
     if(owns()){
       await reloadRemoteCart();
-      if(owns())for(const row of commerce.cart)if(unchecked.has(row.id))row.checked=false;
+      if(owns()){
+        for(const row of commerce.cart)if(unchecked.has(row.id))row.checked=false;
+        persistPersonalCartChecks();
+      }
     }
   }
   if(adjusted){
@@ -747,6 +776,7 @@ async function claimGuestCartLegacy(reviewExistingCart=false,explicitHandoff=fal
     if(pending.restoreUnchecked===true){
       const line=commerce.cart.find(x=>x.id===(pending.lineKey??pending.id));
       if(line)line.checked=false;
+      persistPersonalCartChecks();
     }
     if(!v2)return claimGuestCart(reviewExistingCart,true);
   }
@@ -786,6 +816,7 @@ async function claimGuestCartLegacy(reviewExistingCart=false,explicitHandoff=fal
     if(current())for(const item of transferred){
       if(!serverIds.has(item.id)){const line=commerce.cart.find(i=>i.id===item.id);if(line)line.checked=item.checked;}
     }
+    if(current())persistPersonalCartChecks();
   }}
   if(adjusted){
     if(!readGuestHandoff(sessionStorage))saveGuestHandoff(sessionStorage,{kind:'review',message:'Một số món chưa chuyển đủ do tồn kho. Các món còn lại vẫn được giữ trong giỏ khách.',deferred:!explicitHandoff});

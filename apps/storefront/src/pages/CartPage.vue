@@ -23,7 +23,7 @@ import {
   Check,
   Minus,
 } from "@lucide/vue";
-import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock, guestRecoveryRevision } from "../runtime/storefront";
+import { actions, personalCartRead, personalCartSession, personalCartStatus, personalCartSelectionPending, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock, guestRecoveryRevision } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
 import { notify } from "../stores/feedback";
 import {
@@ -145,9 +145,19 @@ function quantityLimit(row: (typeof enriched.value)[number]) {
   return Math.min(row.stock,purchasePlan(row.product,commerce.cart,1,unit).limit);
 }
 const enrichedIds = computed(() => new Set(enriched.value.map((item) => item.id)));
+const repeatedCartProducts = computed(() => {
+  const seen = new Set<string>(), repeated = new Set<string>();
+  for (const row of commerce.cart) {
+    const productId = row.productId || row.id;
+    if (seen.has(productId)) repeated.add(productId);
+    seen.add(productId);
+  }
+  return repeated;
+});
 const productNameById = computed(() => new Map(products.map((p) => [p.id, p.name])));
-const unavailableItemName = (item: { id: string; productId?: string; product?: { name?: string } }, fallback = "Sản phẩm không khả dụng") =>
-  item.product?.name || productNameById.value.get(item.productId || item.id) || fallback;
+const unavailableItemName = (item: { id: string; productId?: string; product?: { name?: string }; unitName?: string }, fallback = "Sản phẩm không khả dụng") =>
+  (item.product?.name || productNameById.value.get(item.productId || item.id) || fallback) +
+  (!v2 && repeatedCartProducts.value.has(item.productId || item.id) && item.unitName ? ' · ' + item.unitName : '');
 const selectedUnavailable = computed(() => !v2 && commerce.cart.some(
   row => row.checked !== false && !enrichedIds.value.has(row.id)));
 const reviewRequired = computed(() =>
@@ -159,9 +169,14 @@ const stockReviewMessage = computed(() => stockConflict.value
   : selectedUnavailable.value ? "Bỏ chọn hoặc xóa món không khả dụng trước khi thanh toán."
     : "Cập nhật số lượng theo tồn kho trước khi thanh toán.");
 const budget = ref(0);
+async function resetBudget() {
+  budget.value = 0;
+  await nextTick();
+  (document.getElementById('cart-budget') ?? document.querySelector<HTMLElement>('#cart-view .cart25-toolbar [role="checkbox"]'))?.focus({preventScroll:true});
+}
 const cartSuggestions = computed(() =>
   recommendations(
-    products.filter((p) => (!budget.value || p.price <= budget.value) && !(v3 && p.category === 'combo')),
+    products.filter((p) => (!budget.value || (!v2 && !enriched.value.length) || p.price <= budget.value) && !(v3 && p.category === 'combo')),
     {
       mode: enriched.value.length ? "pair" : "personal",
       anchor: enriched.value.map((i) => i.product),
@@ -263,6 +278,12 @@ const selectedCount = computed(() =>
 const unselectedCount = computed(
   () => enriched.value.filter((i) => !i.checked).length,
 );
+// Keeping a voucher in the wallet is not the same as being eligible for this basket.
+const dopVoucherReason = computed(() => !v2 && promotionSubtotal.value <= 0
+  ? 'Voucher DOP Mart chỉ áp dụng món lẻ nguyên giá được chọn.' : '');
+function pickCartVoucher(code: string | null) {
+  if (!code || !dopVoucherReason.value) chooseCheckoutVoucher(code);
+}
 const savedCodes = computed(() =>
   sellerCommerce&&!acceptsDopVoucher.value?[]:usableSavedCodes.value
     .filter((code) => code !== checkoutState.coupon?.code)
@@ -293,8 +314,15 @@ const unavailable = computed(() =>
 );
 const cartScope = useCartActionScope();
 const pending = ref(false);
+const profileRetryPending = ref(false);
+async function retryCartProfile() {
+  if (profileRetryPending.value) return;
+  profileRetryPending.value = true;
+  try { await customer.refreshProfile(); }
+  finally { profileRetryPending.value = false; }
+}
 const removing = ref<{id:string; bulk:boolean}|null>(null);
-const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready" || (!v2 && customer.connected.value && cartOffline.value));
+const busy = computed(() => pending.value || customer.busy.value || personalCartSelectionPending.value || personalCartStatus.value !== "ready" || (!v2 && customer.connected.value && cartOffline.value));
 const checkoutBlocked = computed(() => reviewRequired.value || !!cartPositiveReason.value);
 const quietCheckoutRecheck = computed(() => quietCartOfferRead.value && !reviewRequired.value);
 
@@ -396,7 +424,7 @@ async function changeQty(id: string, old: number, next: number) {
 // Removal is immediate; the toast offers "Hoàn tác" (8s) to put the same lines back.
 async function removeLines(ids: string[], bulk=false) {
   if (busy.value || !ids.length) return;
-  const focusWasInsideCart = Boolean(document.activeElement?.closest(".cart25-items"));
+  const focusWasInsideCart = Boolean(document.activeElement?.closest(".cart25-items, .cart-unavailable"));
   pending.value = true;
   const session = personalCartSession();
   const snapshot = commerce.cart.filter((line) => ids.includes(line.id))
@@ -417,7 +445,9 @@ async function removeLines(ids: string[], bulk=false) {
   if (!v2 && focusWasInsideCart) {
     await nextTick();
     if (!document.activeElement || document.activeElement === document.body || (document.activeElement as HTMLButtonElement).disabled) {
-      const nextTarget = document.querySelector<HTMLElement>(".cart25-toolbar input[type='checkbox'], .cart-empty-panel a, .cart-empty-panel button");
+      const nextTarget = document.querySelector<HTMLElement>(
+        "#cart-view .cart25-toolbar [role='checkbox']:not(:disabled), #cart-view .cart-unavailable [role='checkbox']:not(:disabled), #cart-view .cart-empty-panel a, #cart-view .cart-empty-panel button:not(:disabled)"
+      );
       nextTarget?.focus({ preventScroll: true });
     }
   }
@@ -488,6 +518,12 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
         <RouterLink :to="blockedGuestClaim?{name:'login',query:{redirect:'/cart'}}:{name:'checkout',query:{guest:'1'}}" class="purchase-text-link">
           {{blockedGuestClaim?'Đăng nhập để đối soát':pendingGuestOrder?'Kiểm tra đơn khách':'Kiểm tra giỏ khách'}} <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
+      </p>
+      <p v-if="personalCartSelectionPending" class="purchase-note" role="status">
+        Chưa xác nhận được tài khoản để khôi phục lựa chọn giỏ hàng.
+        <DopAsyncButton variant="ghost" icon="refresh" lock-width class="purchase-text-link"
+          :phase="profileRetryPending ? 'pending' : 'retry'" :label="profileRetryPending ? 'Đang tải…' : 'Thử lại'"
+          :phase-labels="retryGuestPhaseLabels" :disabled="profileRetryPending || cartOffline" @click="retryCartProfile" />
       </p>
       <p v-if="cartOffline && !(!v2 && !cartBlank && cartPositiveReason)" class="dop-offline-banner" role="status">Đang mất kết nối mạng. Dữ liệu giỏ hàng có thể chưa cập nhật.</p>
       <p v-if="!v2" class="sr-only" role="status">{{ quietCartRead ? 'Đang tải lại giỏ hàng…' : '' }}</p>
@@ -596,6 +632,7 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
               variant="full"
               selectable
               :item="toSmartCartItem(item)"
+              :include-unit-in-label="!v2 && repeatedCartProducts.has(item.productId || item.id)"
               :to="!v2 ? homeUnitDetailLink(item.productId || item.id, item.product.units?.find(u => u.id === item.unitId)) : { name: 'pdp', query: { id: item.productId || item.id } }"
               :busy="busy || cartScope.getLineState(item.id).busy"
               :pending-side="cartScope.getLineState(item.id).side"
@@ -680,6 +717,7 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
               <span v-else>{{ unavailableItemName(item) }}</span>
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" lock-width class="purchase-text-link cart25-remove-unavailable"
                 :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'"
+                :aria-label="(removing?.id===item.id ? 'Đang xóa ' : 'Xóa ') + unavailableItemName(item)"
                 :phase-labels="removeItemPhaseLabels"
                 :phase="removing?.id===item.id ? 'pending' : 'idle'"
                 :disabled="busy" @click="remove(item.id)" />
@@ -789,10 +827,12 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
             <VoucherProgressMeter
               class="cart-voucher-meter-slot"
               :progress="voucherProgress"
+              :excluded-note="dopVoucherReason && (savedCodes.length || checkoutDraft.voucher) ? dopVoucherReason : undefined"
+              :id="dopVoucherReason && (savedCodes.length || checkoutDraft.voucher) ? 'cart-dop-voucher-eligibility' : undefined"
               :applied-code="checkoutDraft.voucher"
               :show-quick-pick="!v2"
               :disabled="busy"
-              @pick="chooseCheckoutVoucher"
+              @pick="pickCartVoucher"
             />
             <div v-if="savedCodes.length" class="cart215-code-list">
               <button
@@ -800,9 +840,10 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
                 :key="code"
                 type="button"
                 :aria-pressed="checkoutDraft.voucher === code"
-                :disabled="busy"
+                :disabled="busy || (!!dopVoucherReason && checkoutDraft.voucher !== code)"
+                :aria-describedby="dopVoucherReason ? 'cart-dop-voucher-eligibility' : undefined"
                 @click="
-                  chooseCheckoutVoucher(checkoutDraft.voucher === code ? null : code)
+                  pickCartVoucher(checkoutDraft.voucher === code ? null : code)
                 "
               >
                 {{ code }}
@@ -810,15 +851,14 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
             </div>
             <div
               v-if="
-                acceptsDopVoucher && checkoutDraft.voucher &&
+                (acceptsDopVoucher || !v2) && checkoutDraft.voucher &&
                 checkoutDraft.voucher !== checkoutState.coupon?.code
               "
               class="cart215-voucher-note"
               role="status"
             >
               <span
-                >Đã chọn {{ checkoutDraft.voucher }}. Kiểm tra mã tại thanh
-                toán.</span
+                >Đã chọn {{ checkoutDraft.voucher }}. {{ dopVoucherReason ? 'Chưa có món đủ điều kiện; bỏ chọn mã hoặc chọn thêm món nguyên giá.' : 'Kiểm tra mã tại thanh toán.' }}</span
               ><button
                 class="purchase-text-link"
                 type="button"
@@ -894,7 +934,7 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
       </div>
       </CartMainSurface>
       <section
-        v-if="(personalCartStatus === 'ready' || quietCartRead) && enriched.length && cartSuggestions.length"
+        v-if="(personalCartStatus === 'ready' || quietCartRead) && enriched.length && (cartSuggestions.length || (!v2 && budget > 0))"
         class="purchase-panel commerce224-cross-sell"
         aria-label="Chọn món mua kèm"
       >
@@ -908,7 +948,7 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
             <DopSelect
               :model-value="budget"
               :options="budgetOptions"
-              label="Ngân sách mỗi món"
+              label="Ngân sách mỗi món" :trigger-id="!v2 ? 'cart-budget' : undefined"
               :show-label="false"
               :active="budget > 0"
               :disabled="busy"
@@ -916,7 +956,11 @@ const removeItemPhaseLabels = { idle: 'Xóa', pending: 'Đang xóa…' };
             />
           </div>
         </header>
-        <HorizontalCarousel
+        <div v-if="!v2 && !cartSuggestions.length" class="purchase-note" role="status">
+          Không có món phù hợp mức giá này.
+          <button type="button" class="purchase-text-link" @click="resetBudget">Đặt lại ngân sách</button>
+        </div>
+        <HorizontalCarousel v-else
           label="Món gợi ý mua kèm"
           track-class="cart-cross-sell-carousel"
           item-variant="product"

@@ -141,7 +141,7 @@ test('packs and singles share the cart limit while selected-only checkout stays 
   await packs.getByRole('checkbox').uncheck();
   await expect(pay(page)).toBeEnabled();
   await expect(increase).toBeDisabled(); // unchecking affects the quote, not the physical draft limit
-  await packs.getByRole('button',{name:'Xóa '+product.name,exact:true}).click();
+  await packs.getByRole('button',{name:'Xóa '+product.name+' · '+pack.name,exact:true}).click();
   await expect(increase).toBeEnabled();
   await increase.click();
   await expect(singles.locator('output')).toHaveText('2');
@@ -367,4 +367,186 @@ test('V1 checkout CTA keeps readable foreground and background throughout select
  await expect(pay(page)).toBeEnabled();
  expect(samples.length).toBeGreaterThan(0);
  expect(Math.min(...samples)).toBeGreaterThanOrEqual(4.5);
+});
+
+// CART-01. Reuse the exact sale-unit and stock fixtures above, with distinct
+// authenticated account IDs and a server cart that never receives checkbox writes.
+const cart01Stocked = {...product,inventory:{quantity:50,availableQuantity:50}};
+const cart01Product=(id:string,name:string,price:number,oldPrice?:number,category='snacks')=>({
+  ...cart01Stocked,id,name,category,price,oldPrice,unit:'Gói',
+  units:[{...single,name:'Gói',price,oldPrice}],
+});
+const cart01Line=(p:typeof cart01Stocked,unit:typeof single|typeof pack=p.units[0],quantity=1)=>({
+  productId:p.id,unitId:unit.id,unitName:unit.name,unitMultiplier:unit.multiplier,
+  unitPrice:unit.price,quantity,availableUnitStock:Math.floor(50/unit.multiplier),product:p,
+});
+async function cart01Account(context:BrowserContext,listed:typeof cart01Stocked[],initial:ReturnType<typeof cart01Line>[],options:{voucher?:boolean;profileDown?:()=>boolean}={}){
+  const writes:string[]=[];
+  let rows=initial;
+  const offer={code:'CARTQA10',kind:'percent',value:10,minimum:10000,status:'available',endsAt:null,saved:true};
+  await context.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname,method=route.request().method();
+    if(path==='/api/commerce/profile'){
+      if(options.profileDown?.())return route.fulfill({status:503,json:{}});
+      return route.fulfill({json:{id:route.request().headers().authorization==='Bearer cart-01-b'?'cart-01-b':'cart-01-a',name:'QA'}});
+    }
+    if(path==='/api/commerce/cart')return route.fulfill({json:rows});
+    if(path.startsWith('/api/commerce/cart/')&&method==='PUT'){
+      const {quantity,unitId}=route.request().postDataJSON();
+      const id=decodeURIComponent(path.slice('/api/commerce/cart/'.length));
+      writes.push(id+':'+unitId+':'+quantity);
+      rows=rows.flatMap(row=>row.productId===id&&row.unitId===unitId
+        ? quantity?[{...row,quantity}]:[]:[row]);
+      return route.fulfill({json:{ok:true}});
+    }
+    return route.fulfill({json:path==='/api/products'?listed:
+      path==='/api/commerce/saved-vouchers'&&options.voucher?[{promotionCode:offer.code}]:
+      path==='/api/commerce/voucher-catalog'?{offers:options.voucher?[offer]:[]}:
+      path==='/api/promotions'&&options.voucher?[offer]:[]});
+  });
+  return {writes,replaceRows:(next:typeof rows)=>{rows=next}};
+}
+async function cart01Login(page:Page){
+  await page.addInitScript(()=>{if(!localStorage.getItem('dop_customer_access_token'))localStorage.setItem('dop_customer_access_token','cart-01-a')});
+  await page.goto('/cart?ui=v1');
+  // Wait for the verified basket before checking voucher or selection behavior.
+  await expect(pay(page)).toBeEnabled({timeout:20000});
+}
+
+for(const width of [390,1440]) test('CART-01A exact selection survives reload and all deselection '+width,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await cart01Account(context,[cart01Stocked],[cart01Line(cart01Stocked,single,2),cart01Line(cart01Stocked,pack)]);
+  await cart01Login(page);
+  const singleRow=page.locator('.cart25-row').filter({hasText:single.name}),packRow=page.locator('.cart25-row').filter({hasText:pack.name});
+  await expect(pay(page)).toBeEnabled();
+  await packRow.getByRole('checkbox').uncheck();
+  await expect(page.locator('.purchase-rail-amount')).toContainText('25.000đ');
+  await page.reload();
+  await expect(singleRow.getByRole('checkbox')).toBeChecked();await expect(packRow.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.locator('.purchase-rail-amount')).toContainText('25.000đ');
+  await singleRow.getByRole('button',{name:/^Tăng/}).click();
+  await expect(page.locator('.purchase-rail-amount')).toContainText('37.500đ');
+  await page.reload();
+  await expect(packRow.getByRole('checkbox')).not.toBeChecked();
+  await expect(singleRow.locator('output')).toHaveText('3');
+  await singleRow.getByRole('checkbox').uncheck();
+  await page.reload();
+  await expect(singleRow.getByRole('checkbox')).not.toBeChecked();await expect(packRow.getByRole('checkbox')).not.toBeChecked();
+  await expect(pay(page)).toBeDisabled();
+  expect(state.writes).toEqual([product.id+':'+single.id+':3']);
+});
+
+test('CART-01A scope exact selection to one verified account and tab, recover delayed profile',async({page,context})=>{
+  let profileDown=false;
+  const state=await cart01Account(context,[cart01Stocked],[cart01Line(cart01Stocked,single),cart01Line(cart01Stocked,pack)],{profileDown:()=>profileDown});
+  await cart01Login(page);
+  const packRow=page.locator('.cart25-row').filter({hasText:pack.name});
+  await expect(pay(page)).toBeEnabled();await packRow.getByRole('checkbox').uncheck();
+  const tab=await context.newPage();await tab.goto('/cart?ui=v1');
+  await expect(tab.locator('.cart25-row').filter({hasText:pack.name}).getByRole('checkbox')).toBeChecked();
+  await tab.close();
+  profileDown=true;
+  await page.reload();
+  await expect(page.getByText('Chưa xác nhận được tài khoản để khôi phục lựa chọn giỏ hàng.')).toBeVisible();
+  await expect(pay(page)).toBeDisabled();
+  profileDown=false;
+  await page.getByRole('button',{name:'Thử lại',exact:true}).click();
+  await expect(packRow.getByRole('checkbox')).not.toBeChecked();await expect(pay(page)).toBeEnabled();
+  // New account gets its own default choice even with identical SKUs.
+  const switcher=await context.newPage();await switcher.goto('/robots.txt');
+  async function switchAccount(token:string){
+    // The real storage listener owns the reload; a second manual reload races it.
+    const profile=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/profile'&&r.request().headers().authorization==='Bearer '+token);
+    await switcher.evaluate(value=>localStorage.setItem('dop_customer_access_token',value),token);
+    await profile;
+  }
+  await switchAccount('cart-01-b');await expect(packRow.getByRole('checkbox')).toBeChecked();
+  await switchAccount('cart-01-a');await expect(packRow.getByRole('checkbox')).not.toBeChecked();
+  await switcher.close();
+  // A confirmed removed row must not leave a stale exclusion on a later addition.
+  state.replaceRows([cart01Line(cart01Stocked,single)]);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(packRow).toHaveCount(0);
+  state.replaceRows([cart01Line(cart01Stocked,single),cart01Line(cart01Stocked,pack)]);
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await expect(packRow.getByRole('checkbox')).toBeChecked();
+  expect(state.writes).toEqual([]);
+});
+
+for(const width of [390,1440]) test('CART-01B saved DOP voucher requires selected full-price item '+width,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  const sale=cart01Product('sale','Snack đang giảm QA',8000,10000),regular=cart01Product('regular','Snack nguyên giá QA',20000),combo=cart01Product('combo:qa','Combo QA',18000,24000,'combo');
+  const state=await cart01Account(context,[sale,regular,combo],[cart01Line(sale),cart01Line(regular),cart01Line(combo)],{voucher:true});
+  await cart01Login(page);
+  const regularRow=page.locator('.cart25-row').filter({hasText:regular.name}),code=page.locator('.cart215-code-list').getByRole('button',{name:'CARTQA10'});
+  await expect(code).toBeEnabled();
+  await regularRow.getByRole('checkbox').uncheck();await expect(code).toBeDisabled();
+  await expect(page.locator('#cart-dop-voucher-eligibility')).toBeVisible();
+  await expect(page.locator('.dop-voucher-meter')).toHaveAttribute('data-state','excluded');
+  await regularRow.getByRole('checkbox').check();await expect(code).toBeEnabled();await code.click();
+  await expect(code).toHaveAttribute('aria-pressed','true');
+  await regularRow.getByRole('checkbox').uncheck();
+  // Do not erase a deliberate choice silently; explain and give a remove action.
+  await expect(page.locator('.cart215-voucher-note')).toContainText('Chưa có món đủ điều kiện');
+  await page.locator('.cart215-voucher-note').getByRole('button',{name:'Bỏ chọn'}).click();
+  await expect(code).toBeDisabled();await expect(code).toHaveAttribute('aria-pressed','false');
+  await expect(pay(page)).toBeEnabled();expect(state.writes).toEqual([]);
+});
+
+for(const width of [320,390,1440]) test('CART-01C zero budget matches keep filter and reset '+width,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  const recommendation=cart01Product('recommended','Snack đề xuất QA',26000);
+  await context.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[cart01Stocked,recommendation]:[]}));
+  await seedGuest(page,[guestLine(single,1,50)]);
+  await page.goto('/cart?ui=v1');
+  const shelf=page.getByRole('region',{name:'Chọn món mua kèm'}),filter=shelf.getByRole('button',{name:/Ngân sách mỗi món/});
+  await expect(shelf.locator('.commerce-product-card')).toHaveCount(1);
+  await filter.click();await page.getByRole('option',{name:'Đến 15.000đ'}).click();
+  await expect(filter).toHaveAccessibleName(/Đến 15.000đ/);await expect(filter).toBeFocused();
+  await expect(shelf.getByText('Không có món phù hợp mức giá này.')).toBeVisible();
+  await shelf.getByRole('button',{name:'Đặt lại ngân sách'}).click();
+  await expect(filter).toHaveAccessibleName(/Mọi mức giá/);await expect(filter).toBeFocused();
+  await expect(shelf.locator('.commerce-product-card')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+for(const width of [320,390,768,1440]) test('CART-01D exact unit names and keyboard focus after remove '+width,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  await mockCart(context,50);await seedGuest(page,[guestLine(single,1,50),guestLine(pack,1,8)]);
+  await page.goto('/cart?ui=v1');
+  const singleRow=page.locator('.cart25-row').filter({hasText:single.name}),packRow=page.locator('.cart25-row').filter({hasText:pack.name});
+  await expect(singleRow.getByRole('checkbox',{name:'Chọn '+product.name+' · '+single.name})).toBeChecked();
+  await expect(packRow.getByRole('group',{name:'Số lượng '+product.name+' · '+pack.name})).toBeVisible();
+  const minus=singleRow.getByRole('button',{name:'Giảm về 0 và xóa '+product.name+' · '+single.name+' khỏi giỏ',exact:true});
+  await minus.focus();await page.keyboard.press('Enter');
+  await expect(singleRow).toHaveCount(0);
+  await expect(page.getByRole('checkbox',{name:'Chọn tất cả (1)'})).toBeFocused();
+  const remove=packRow.getByRole('button',{name:'Xóa '+product.name,exact:true});
+  await remove.focus();await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Giỏ hàng đang trống'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Khám phá cửa hàng'})).toBeFocused();
+});
+
+test('CART-01B partner-only selection cannot promote DOP voucher and keeps explicit removal',async({page,context})=>{
+  const regular=cart01Product('regular','Món DOP QA',20000);
+  const partner={...cart01Product('partner','Món quầy QA',20000),partnerStoreId:'booth',
+    partnerStore:{id:'booth',name:'Quầy QA',isOpenNow:true,selfFulfilled:true,voucherEligible:true}};
+  await cart01Account(context,[regular,partner],[cart01Line(regular),cart01Line(partner)],{voucher:true});
+  await cart01Login(page);
+  const code=page.locator('.cart215-code-list').getByRole('button',{name:'CARTQA10'});
+  await expect(code).toBeEnabled();await code.click();
+  await page.locator('.cart25-row').filter({hasText:regular.name}).getByRole('checkbox').uncheck();
+  await expect(code).toHaveCount(0);
+  await expect(page.locator('#cart-dop-voucher-eligibility')).toBeVisible();
+  await expect(page.locator('.cart215-voucher-note')).toContainText('Chưa có món đủ điều kiện');
+  await page.locator('.cart215-voucher-note').getByRole('button',{name:'Bỏ chọn'}).click();
+  await expect(page.locator('.cart215-voucher-note')).toHaveCount(0);await expect(pay(page)).toBeEnabled();
+});
+
+test('CART-01D unavailable unit removal has exact name and keeps focus on remaining selection',async({page,context})=>{
+  const missing={...guestLine(pack,1,1),id:product.id+':retired',unitId:'retired',unitName:'Lốc cũ'};
+  await mockCart(context,50);await seedGuest(page,[guestLine(single,1,50),missing]);
+  await page.goto('/cart?ui=v1');
+  const remove=page.getByRole('button',{name:'Xóa '+product.name+' · Lốc cũ',exact:true});
+  await expect(remove).toBeEnabled();await remove.focus();await page.keyboard.press('Enter');
+  await expect(page.locator('.cart-unavailable')).toHaveCount(0);
+  await expect(page.getByRole('checkbox',{name:'Chọn tất cả (1)'})).toBeFocused();
 });

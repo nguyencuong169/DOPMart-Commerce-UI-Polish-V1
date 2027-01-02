@@ -3,7 +3,7 @@ import { onMounted, onUnmounted, ref, watch, useId } from 'vue';
 import { ArrowLeftRight, Square } from '@lucide/vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 
-const props = defineProps<{ name: string; to: RouteLocationRaw }>();
+const props = defineProps<{ name: string; to: RouteLocationRaw; accessibleName?: string }>();
 const root = ref<HTMLElement>();
 const frame = ref<HTMLElement>();
 const text = ref<HTMLElement>();
@@ -98,6 +98,7 @@ onUnmounted(() => {
   <div ref="root" class="cart-line-name" :class="{ 'is-long': overflows, 'is-playing': isPlaying }" @keydown.esc="escape">
     <RouterLink
       :to="to"
+      :aria-label="accessibleName"
       class="cart25-product-name"
       @pointerenter="(event: PointerEvent) => { if (event.pointerType === 'mouse') play('hover'); }"
       @pointerleave="() => { if (triggeredBy === 'hover') stop(); }"

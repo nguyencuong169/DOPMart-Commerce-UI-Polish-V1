@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CartPage.vue": {
-    "mtime": 1798852481.9309242,
-    "seen": 1798852948.3735998,
-    "ast_hash": "7b3d0adf05aae18fbe47434775cdc0ae",
+    "mtime": 1798878279.3384066,
+    "seen": 1798878340.463529,
+    "ast_hash": "6041095df49b76f3c566d8ef5d5851a8",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CatalogPage.vue": {
@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/runtime/storefront.ts": {
-    "mtime": 1798852481.9370027,
-    "seen": 1798852948.3736413,
-    "ast_hash": "8d017c6145ad55f576eb2e705c3d18b1",
+    "mtime": 1798877992.726451,
+    "seen": 1798878340.463582,
+    "ast_hash": "0555970e5e6a39217161fda7afab70df",
     "semantic_hash": ""
   },
   "apps/storefront/src/services/catalog.ts": {
@@ -4794,9 +4794,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/CartProductName.vue": {
-    "mtime": 1798852481.9150999,
-    "seen": 1798852948.3725398,
-    "ast_hash": "d42e57aed929229b29f178284ca9e975",
+    "mtime": 1798878028.5822954,
+    "seen": 1798878340.2724864,
+    "ast_hash": "c3d8b1ce4032595dee6ecc8cb5e5cafc",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/cartErrors.ts": {
@@ -8598,9 +8598,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/cart-v1-stock-review.spec.ts": {
-    "mtime": 1798852481.9468,
-    "seen": 1798852948.3743598,
-    "ast_hash": "dc1466cc46887fd6102073aa133e13cb",
+    "mtime": 1798878514.9646175,
+    "seen": 1798878591.9431863,
+    "ast_hash": "349f436ef08f15ee649d9f7279fd5efe",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/checkout-v1-ui-review.spec.ts": {
@@ -9246,9 +9246,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/cart/SmartCartItemCard.vue": {
-    "mtime": 1798876663.3460472,
-    "seen": 1798876844.7120683,
-    "ast_hash": "9d7f743423c8f4648471cf2684efa0fc",
+    "mtime": 1798878028.5822527,
+    "seen": 1798878340.2724733,
+    "ast_hash": "b49b9152e56a32363c9bb82a54c5f3df",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/combo/SmartComboCard.vue": {
@@ -11277,6 +11277,18 @@
     "mtime": 1798852481.9250028,
     "seen": 1798852948.3728395,
     "ast_hash": "cce5a853b7293a892ed852a257e74362",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/personalCartSelection.ts": {
+    "mtime": 1798877992.7295742,
+    "seen": 1798878340.463974,
+    "ast_hash": "42b7ee33f0c34a7a0963c350ea3a5c32",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/personalCartSelection.test.ts": {
+    "mtime": 1798878093.3408601,
+    "seen": 1798878340.4646559,
+    "ast_hash": "bbc7d659e5f0d8769a1761f73080e297",
     "semantic_hash": ""
   },
   "package-lock.json": {

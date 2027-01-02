@@ -32,6 +32,7 @@ const props = withDefaults(defineProps<{
   to?: RouteLocationRaw;
   variant?: 'full' | 'compact' | 'group';
   selectable?: boolean;
+  includeUnitInLabel?: boolean;
   editable?: boolean;
   removable?: boolean;
   busy?: boolean;
@@ -87,6 +88,8 @@ const unitBadgeLabel = computed(() =>
   props.item.unitName || (!props.v2 && props.item.product.unit ? props.item.product.unit : ''),
 );
 
+const rowLabel = computed(() => props.includeUnitInLabel && unitBadgeLabel.value
+  ? props.item.name + ' · ' + unitBadgeLabel.value : props.item.name);
 const effectiveQty = computed(() => props.item.optimisticQty ?? props.item.qty);
 // Only an explicitly removable personal line can reach zero. Use the same
 // removal event as the trash action so undo keeps the exact unit and check state.
@@ -223,7 +226,7 @@ const quantityHint = computed(() => {
         <input
           type="checkbox"
           :checked="item.checked"
-          :aria-label="'Chọn ' + item.name"
+          :aria-label="'Chọn ' + rowLabel"
           :disabled="busy || removing"
           @change="emit('toggleCheck')"
         />
@@ -235,7 +238,7 @@ const quantityHint = computed(() => {
         :data-stage-category="v2 && !v3 ? item.product.category : undefined"
         :data-v2-tone="v3 ? 'pack' : undefined"
         :style="v3 && item.product.category !== 'combo' ? stageToneStyle : undefined"
-        :aria-label="'Xem ' + item.name"
+        :aria-label="'Xem ' + rowLabel"
       >
         <CatalogProductArtwork :product="item.product" />
       </RouterLink>
@@ -243,7 +246,7 @@ const quantityHint = computed(() => {
         <CatalogProductArtwork :product="item.product" />
       </span>
       <div class="cart25-product-copy">
-        <CartProductName v-if="to" :to="to" :name="item.name" />
+        <CartProductName v-if="to" :to="to" :name="item.name" :accessible-name="includeUnitInLabel ? rowLabel : undefined" />
         <strong v-else class="cart25-product-name">{{ item.name }}</strong>
         <span v-if="unitBadgeLabel" class="cart25-item-unit-badge">{{ unitBadgeLabel }}</span>
         <small v-if="v2 && selectable && !item.checked" class="v2-cart-unselected">Không tính vào đơn</small>
@@ -283,14 +286,14 @@ const quantityHint = computed(() => {
         :pending-side="stepperSide"
         :min="canRemoveLast ? 0 : 1"
         :max="item.maxLimit"
-        :decrease-label="canRemoveLast && item.qty === 1 ? 'Giảm về 0 và xóa ' + item.name + ' khỏi giỏ' : undefined"
+        :decrease-label="canRemoveLast && item.qty === 1 ? 'Giảm về 0 và xóa ' + rowLabel + ' khỏi giỏ' : undefined"
         :increase-disabled="increaseDisabled"
         :quiet-increase-lock="quietIncreaseLock"
         :increase-title="increaseTitle || (atLimit && quantityHint ? quantityHint : undefined)"
         :aria-describedby="quantityHint ? hintId : undefined"
         :disabled="busy || removing"
         :tabindex="v2 ? undefined : -1"
-        :label="'Số lượng ' + item.name"
+        :label="'Số lượng ' + rowLabel"
         @update:model-value="$event === 0 && canRemoveLast ? emit('remove') : emit('changeQty', $event)"
         @step="(d, e) => emit('step', d, e)"
       />
@@ -328,7 +331,7 @@ const quantityHint = computed(() => {
         icon-only
         variant="ghost"
         class="cart25-trash"
-        :label="(removing ? 'Đang xóa ' : 'Xóa ') + item.name"
+        :label="(removing ? 'Đang xóa ' : 'Xóa ') + rowLabel"
         :phase="removing ? 'pending' : 'idle'"
         :disabled="busy || removing"
         @click="emit('remove')"
