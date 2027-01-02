@@ -71,6 +71,54 @@ try{
    }finally{await adjust(initial.quantity-2);}
    assert.equal((await stock()).reservedQuantity,0);
  }
+ // V1 group recovery also covers a partner store closing after the room locks.
+ const partnerSku='GUEST-PARTNER-QA';
+ const shop='/admin/partner-stores/fixture-partner';
+ const partnerStock=()=>db.inventory.findUniqueOrThrow({where:{productId:partnerSku}});
+ for(const phase of ['quote','checkout','outside-hours']){
+   const g=await ok(groups,'POST',{name:'Nhóm gian hàng tạm nghỉ',durationMinutes:30,key:randomUUID()},owner);
+   const path=groups+'/'+g.id;
+   await ok(groups+'/join','POST',{inviteCode:g.inviteCode},member);
+   await add(g,1,0);
+   await ok(path+'/items/'+partnerSku,'PUT',{quantity:1,expectedQuantity:0},member);
+   await ready(g,owner);await ready(g,member);
+   const before=await ok(path+'/quote','POST',{reopenOnStockConflict:true},owner);
+   const body={key:randomUUID(),recipient:'QA',phone:'0900000000',address:'Bàn QA',payment:'cod',expectedTotal:before.total,reviewToken:before.reviewToken,groupRevision:before.groupRevision};
+   const inventoryBefore=await Promise.all([stock(),partnerStock()]);
+   const orderCount=await db.order.count();
+   if(phase==='outside-hours'){
+     const vn=new Date(Date.now()+7*3600000),hour=(vn.getUTCHours()+12)%24;
+     const hh=String(hour).padStart(2,'0');
+     await ok(shop,'PATCH',{dailyHours:hh+':00 - '+hh+':01'},staff);
+   }else await ok(shop+'/status','PATCH',{status:'PAUSED',expectedStatus:'ACTIVE'},staff);
+   try{
+     const endpoint=path+'/'+(phase==='checkout'?'checkout':'quote');
+     const legacy=await call(endpoint,'POST',body,owner);
+     assert.equal(legacy.status,409);assert.equal(legacy.data.code,'STORE_CLOSED');
+     assert.equal((await read(g)).status,'LOCKED');
+     assert.equal((await call(path+'/quote','POST',{reopenOnStockConflict:true},member)).status,403);
+     const result=await call(endpoint,'POST',{...body,reopenOnStockConflict:true},owner);
+     assert.equal(result.status,409);assert.equal(result.data.code,'GROUP_STOCK_REOPENED');
+     const reopened=await read(g);
+     assert.equal(reopened.status,'OPEN');assert.equal(reopened.revision,before.groupRevision+1);
+     assert.ok(reopened.members.every(m=>m.readyAt===null));
+     assert.equal(reopened.items.length,2);assert.ok(reopened.items.every(i=>i.quantity===1));
+     const duplicate=await call(endpoint,'POST',{...body,reopenOnStockConflict:true},owner);
+     assert.equal(duplicate.status,409);assert.equal((await read(g)).revision,reopened.revision);
+     assert.equal(await db.order.count(),orderCount);
+     assert.deepEqual((await Promise.all([stock(),partnerStock()])).map(i=>[i.quantity,i.reservedQuantity]),inventoryBefore.map(i=>[i.quantity,i.reservedQuantity]));
+     await ok(path+'/items/'+partnerSku,'PUT',{quantity:0,expectedQuantity:1},member);
+     await ready(g,owner);await ready(g,member);
+     const fresh=await ok(path+'/quote','POST',{reopenOnStockConflict:true},owner);
+     assert.equal(fresh.total,12000);assert.ok(fresh.groupRevision>before.groupRevision);
+     assert.equal((await call(path+'/checkout','POST',{...body,reopenOnStockConflict:true},owner)).data.code,'CHECKOUT_REVIEW_REQUIRED');
+     await ok(path+'/cancel','POST',{},owner);
+   }finally{
+     if(phase==='outside-hours')await ok(shop,'PATCH',{dailyHours:null},staff);
+     else await ok(shop+'/status','PATCH',{status:'ACTIVE',expectedStatus:'PAUSED'},staff);
+   }
+ }
+ console.log('PASS V1 paused and outside-hours partner store recovery from quote/checkout, old clients unchanged');
  // A discontinued unit must be removable one step at a time after reopening.
  const unavailable=await ok(groups,'POST',{name:"Nhóm kiểm thử tồn kho",durationMinutes:30,key:randomUUID()},owner);
  await ok(groups+'/join','POST',{inviteCode:unavailable.inviteCode},member);

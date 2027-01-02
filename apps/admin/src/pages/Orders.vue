@@ -23,7 +23,13 @@ import { printOrderReceiptPaper } from "../utils/orderReceiptPrint";
 import { receiptFootStatusText, receiptDiscountReconciliation, receiptTender } from "../utils/orderReceiptPresentation";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
+type PackingLine = { productName: string; unitName: string | null; quantity: number };
 type Order = {
+  groupOrder?: {
+    id: string; name: string; memberCount: number;
+    allocationSource: 'snapshot' | 'unavailable';
+    memberAllocations: { customerName: string; items: (PackingLine & { components?: PackingLine[] })[] }[] | null;
+  } | null;
   statusHistory?: StatusEvent[];
   partialFulfillment?: boolean;
   guestFulfillment?: "pickup" | "delivery" | null;
@@ -788,7 +794,13 @@ onUnmounted(() => {
                 <span class="order-items-name" :title="itemNames.join(', ')">{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
                 <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
               </td>
-              <td>{{ orderChannel(o.channel) }}</td>
+              <td>
+                {{ orderChannel(o.channel) }}
+                <div v-if="o.groupOrder" class="order-actor">
+                  <PosStatusTag label="Đơn nhóm" tone="sky" size="sm" />
+                  <small class="order-actor">{{ o.groupOrder.name }}</small>
+                </div>
+              </td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
                 <small v-if="o.partialFulfillment" class="order-actor">Phần DOP Mart</small>
@@ -859,6 +871,10 @@ onUnmounted(() => {
           <small v-if="buyer" class="order-actor">Tài khoản đặt: {{ buyer }}</small>
           <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
           <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ displayOrderTime(o.createdAt) }}</time><template v-if="o.partialFulfillment"> · Phần DOP Mart</template></small>
+          <div v-if="o.groupOrder" class="order-actor">
+            <PosStatusTag label="Đơn nhóm" tone="sky" size="sm" />
+            <small class="order-actor">{{ o.groupOrder.name }}</small>
+          </div>
           <div class="mobile-order-items">
             <span>{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
             <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
@@ -994,6 +1010,12 @@ onUnmounted(() => {
               <span>Số hóa đơn:</span
               ><b>{{ selectedOrder.id }}</b>
             </div>
+            <template v-if="selectedOrder.groupOrder">
+              <div class="r80-meta-row"><span>Đơn nhóm:</span><b>{{ selectedOrder.groupOrder.name }}</b></div>
+              <div v-if="selectedOrder.groupOrder.memberCount > 0" class="r80-meta-row">
+                <span>Quy mô nhóm:</span><b>{{ selectedOrder.groupOrder.memberCount }} thành viên</b>
+              </div>
+            </template>
             <div class="r80-meta-row">
               <span>Khách hàng:</span
               ><b>{{ selectedOrder.recipient?.trim() || "Chưa có thông tin" }}</b>
@@ -1073,6 +1095,22 @@ onUnmounted(() => {
             <span>{{ selectedOrder.status === "cancelled" ? "GIÁ TRỊ TRƯỚC KHI HỦY" : "TỔNG CỘNG" }}</span>
             <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
           </div>
+          <section v-if="selectedOrder.groupOrder" class="r80-meta-grid" aria-label="Chia món theo thành viên">
+            <strong>Chia món theo thành viên</strong>
+            <small>Theo đơn đã đặt{{ selectedOrder.partialFulfillment ? ' · Chỉ phần DOP Mart' : '' }}. Không tách thanh toán.</small>
+            <template v-if="selectedOrder.groupOrder.memberAllocations?.length">
+              <div v-for="(member, memberIndex) in selectedOrder.groupOrder.memberAllocations" :key="memberIndex" class="r80-packing-member">
+                <strong>{{ member.customerName }}</strong>
+                <template v-for="(item, itemIndex) in member.items" :key="itemIndex">
+                  <div class="r80-meta-row"><span>{{ item.productName }}</span><b>{{ item.quantity }} {{ item.unitName || 'đơn vị' }}</b></div>
+                  <small v-for="(component, componentIndex) in item.components" :key="componentIndex" class="r80-meta-row">
+                    <span>↳ {{ component.productName }}</span><span>{{ component.quantity }} {{ component.unitName || 'đơn vị' }}</span>
+                  </small>
+                </template>
+              </div>
+            </template>
+            <small v-else>Chưa có dữ liệu chia món đã lưu.</small>
+          </section>
           <div class="r80-foot-note">
             <span v-if="selectedDiscount?.needsReconciliation">Cần đối chiếu chi tiết tiền hàng và phí giao. Tổng tiền theo đơn đã lưu.</span>
             <span class="r80-foot-status">
@@ -1620,6 +1658,7 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
 }
+.r80-packing-member { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; }
 .r80-meta-row > * { min-width: 0; }
 .r80-meta-row > :last-child { flex: 0 1 auto; max-width: 66%; text-align: right; }
 .r80-status-stamp {

@@ -18,6 +18,23 @@ out=Path(os.environ.get('DOP_RECEIPT_PDF_OUTPUT','/tmp/dop-orders-receipt-proof'
 order_api='**/api/admin/orders/worklist?*'
 def mock_receipts(route):
  query=route.request.url
+ if 'qa-receipt-group' in query:
+  legacy='qa-receipt-group-legacy' in query
+  orderid='qa-receipt-group-legacy' if legacy else 'qa-receipt-group'
+  group=dict(id='qa-room',name='Nhóm đồng nghiệp QA',memberCount=3,
+             allocationSource='unavailable' if legacy else 'snapshot',
+             memberAllocations=None if legacy else [
+               dict(customerName='Minh QA',items=[dict(productName='Red Bull QA',unitName='Lon',quantity=2)]),
+               dict(customerName='An QA',items=[dict(productName='Combo QA',unitName='gói',quantity=1,
+                 components=[dict(productName='Bánh QA',unitName='Gói',quantity=2)])])])
+  row=dict(id=orderid,status='completed',payment='cod',createdAt='2026-12-17T17:12:00.000Z',
+           subtotal=50000,shippingFee=0,total=50000,recipient='Khách QA',address='Bàn QA',phone='0900000000',
+           channel='DOP App',partialFulfillment=True,groupOrder=group,
+           items=[dict(id='qa-row',productId='sku',productNameAtSale='Red Bull QA',unitName='Lon',quantity=2,unitPrice=12000),
+                  dict(id='qa-combo-row',productId='qa-banh',productNameAtSale='Bánh QA',unitName='Gói',quantity=2,unitPrice=13000,sourceComboId='qa-combo')],
+           combos=[dict(comboId='qa-combo',name='Combo QA',quantity=1,unitPrice=26000)])
+  route.fulfill(json=dict(rows=[row],counts=dict(completed=1),total=1,scopeTotal=1,page=1,pageSize=20,totalPages=1,filteredTotal='50000',backlogCount=0))
+  return
  if 'qa-receipt-empty' in query or 'qa-receipt-comboonly' in query:
   combo='qa-receipt-comboonly' in query
   row=dict(id='qa-receipt-comboonly' if combo else 'qa-receipt-empty',
@@ -72,7 +89,8 @@ def check_pdf(p,w,tag,expected_snippets,min_pages=1,exact_pages=None,missing_amo
  text=check_output(['pdftotext','-layout',pdf,'-'],text=True)
  (out/f'{tag}-{w}-80mm.txt').write_text(text)
  contents=[' '.join(page.split()) for page in text.split('\f') if page.strip()]
- assert len(contents)==pages and 'PHIẾU THANH TOÁN BÁN LẺ' in contents[0],(pages,contents)
+ title='PHIẾU THANH TOÁN PHẦN DOP MART' if tag.startswith('group-') else 'PHIẾU THANH TOÁN BÁN LẺ'
+ assert len(contents)==pages and title in contents[0],(pages,contents)
  alltext=' '.join(contents)
  for phrase in expected_snippets: assert phrase in alltext,(phrase,alltext)
  forbidden_snippets=['Lịch sử xử lý đơn hàng','In biên lai 80mm','Quầy vận hành','Đóng chi tiết đơn','Chờ xác nhận /']
@@ -92,7 +110,11 @@ with sync_playwright() as play:
   p.add_init_script('window.printCalls=0;window.print=()=>window.printCalls++')
   p.goto(base+'/login');p.locator('input[type=email]').fill(os.environ['DOP_QA_STAFF_EMAIL']);p.locator('input[type=password]').fill(os.environ['DOP_QA_STAFF_PASSWORD']);p.locator('button[type=submit]').click();p.wait_for_url(base+'/')
   # SPA navigation deliberately keeps Dashboard's older print CSS loaded.
-  nav=p.locator('.pos-bottom-nav' if w <= 860 else 'aside')
+  if w <= 860:
+   p.get_by_role('button',name='Mở menu điều hướng đầy đủ',exact=True).click()
+   nav=p.get_by_role('dialog',name='Điều hướng Admin DOP Mart',exact=True)
+  else:
+   nav=p.locator('aside')
   nav.get_by_role('button',name='Đơn hàng',exact=True).first.click()
   p.wait_for_url(base+'/orders')
   open_receipt(p,'demo-order-shipping')
@@ -118,5 +140,25 @@ with sync_playwright() as play:
    expect(receipt.locator('.r80-grand-total')).to_contain_text('50.000đ')
    p.screenshot(path=out/f'legacy-{kind}-{w}-screen.jpg')
    check_pdf(p,w,'legacy-'+kind,[message,'Chưa có thông tin','Chưa có địa chỉ giao hàng','50.000đ','18/12/2026 · 00:12'],exact_pages=1,missing_amounts=True)
+  for legacy in [False,True]:
+   p.keyboard.press('Escape')
+   orderid='qa-receipt-group-legacy' if legacy else 'qa-receipt-group'
+   open_receipt(p,orderid)
+   row=p.locator('#ordersBody tr:visible, .m-order-card:visible').filter(has_text=orderid)
+   expect(row.get_by_text('Đơn nhóm',exact=True)).to_be_visible()
+   expect(row).to_contain_text('Nhóm đồng nghiệp QA')
+   receipt=p.locator('.receipt-80mm')
+   expect(receipt).to_contain_text('3 thành viên')
+   expect(receipt).to_contain_text('Chia món theo thành viên')
+   expect(receipt.locator('.r80-grand-total')).to_contain_text('50.000đ')
+   if legacy:
+    expect(receipt).to_contain_text('Chưa có dữ liệu chia món đã lưu')
+    expected=['Nhóm đồng nghiệp QA','Chưa có dữ liệu chia món đã lưu','50.000đ']
+   else:
+    for phrase in ['Minh QA','An QA','Bánh QA','2 Lon','2 Gói','1 gói']:
+     expect(receipt).to_contain_text(phrase)
+    expected=['Nhóm đồng nghiệp QA','Minh QA','An QA','Bánh QA','2 Lon','2 Gói','1 gói','50.000đ']
+   p.screenshot(path=out/f'group-{legacy}-{w}-screen.jpg')
+   check_pdf(p,w,'group-'+str(legacy),expected)
   p.close()
  b.close()

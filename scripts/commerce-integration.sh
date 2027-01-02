@@ -185,6 +185,16 @@ run_integration cart-rebuy
 run_integration cart-claim
 run_integration customer-realtime
 
+# Admin group packing requires its own sale-time snapshot and a clean partner fixture.
+guest_database DROP "$guest_db"
+guest_db=
+name=dopmart_qa_guest_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")
+guest_database CREATE "$name"
+guest_db=$name
+export DATABASE_URL="${seller_url%/*}/$guest_db"
+node tests/guest-checkout.fixture.mjs
+run_integration group-history-v1
+
 # Browser journeys own a fresh fixture: earlier API suites deliberately mutate stock,
 # orders and account settings. Both preview servers proxy the same guarded API.
 if [[ "${DOP_V1_JOURNEY_QA:-}" == 1 ]]; then

@@ -1,6 +1,7 @@
 import { dopOrderSource } from './dop-order-scope';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { groupAllocationFor } from './group-member-allocation';
 
 export const DOP_APP_ORDER_SOURCE = 'dop_app';
 
@@ -25,10 +26,34 @@ export const adminOrderIncludes = {
   },
   combos: true,
   sellerOrders:true,
-  groupOrder: { select: { id: true } },
+  groupOrder: { select: { id: true, name: true, memberAllocationSnapshot: true, _count: { select: { members: true } } } },
   customer: { select: { name: true, email: true } },
 } satisfies Prisma.OrderInclude;
 export type AdminOrderRecord = Prisma.OrderGetPayload<{ include: typeof adminOrderIncludes }>;
+
+// Only the checkout-time snapshot can prove a packing list. Never expose the
+// raw snapshot (customer IDs, other sellers, prices, or member subtotals).
+export function adminGroupPacking(group: AdminOrderRecord['groupOrder'], sellerOrders: AdminOrderRecord['sellerOrders']) {
+  if (!group) return null;
+  const allocation = groupAllocationFor({ memberAllocationSnapshot: group.memberAllocationSnapshot, members: [] }, null);
+  const dopParts = new Set(sellerOrders.filter(p => !p.managedBySeller).map(p => p.id));
+  const allocations = allocation.memberAllocations;
+  const memberAllocations = allocations?.flatMap(member => {
+    const items = member.items
+      .filter(item => sellerOrders.length ? dopParts.has(item.sellerOrderId ?? '') : item.sellerOrderId === null)
+      .map(item => ({
+        productName: item.productName, unitName: item.unitName, quantity: item.quantity,
+        ...(item.components?.length ? { components: item.components.map(c => ({
+          productName: c.productName, unitName: c.unitName, quantity: c.quantity,
+        })) } : {}),
+      }));
+    return items.length ? [{ customerName: member.customerName, items }] : [];
+  }) ?? null;
+  return {
+    id: group.id, name: group.name, memberCount: allocations?.length ?? group._count.members,
+    allocationSource: allocation.allocationSource, memberAllocations,
+  };
+}
 
 const combiningMarks = Array.from({ length: 0x370 - 0x300 }, (_, i) => String.fromCharCode(0x300 + i)).join('');
 const folder = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('vi').replace(/đ/g, 'd').trim();

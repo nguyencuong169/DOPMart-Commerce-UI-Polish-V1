@@ -44,7 +44,7 @@ import {
   HttpStatus,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
-import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
+import { DOP_APP_ORDER_SOURCE, adminGroupPacking, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
 import { customerInbox, customerInboxHistory, notifyOrderPlaced, notifyOrderStatus, readCustomerNotifications, readStaffNotifications, staffInbox } from "./notifications";
 import { notificationPreferences, saveNotificationPreferences } from "./announcements";
 import { orderItemImage } from "./order-item-image";
@@ -1820,7 +1820,7 @@ export class CommerceController {
     const unavailable=(e:unknown)=>{
       if(!(e instanceof ConflictException))return false;
       const response=e.getResponse();
-      return (typeof response==='object'&&response!==null&&(response as {code?:string}).code==='INSUFFICIENT_STOCK')||
+      return (typeof response==='object'&&response!==null&&['INSUFFICIENT_STOCK','STORE_CLOSED'].includes((response as {code?:string}).code??''))||
         ['A product is unavailable','Group sale unit unavailable','Combo unavailable','Combo unavailable or insufficient stock'].includes(e.message);
     };
     if(revision===undefined||!unavailable(error))return false;
@@ -1841,7 +1841,7 @@ export class CommerceController {
     }catch(e){if(e instanceof ConflictException)return false;throw e;}
   }
   private groupStockReopened(){
-    return new ConflictException({code:'GROUP_STOCK_REOPENED',message:'Có món không còn đủ hàng hoặc ngừng bán. Nhóm đã mở lại; từng thành viên cần kiểm tra và chốt món lại.'});
+    return new ConflictException({code:'GROUP_STOCK_REOPENED',message:'Có món không còn đủ hàng, ngừng bán hoặc gian hàng đang tạm nghỉ/ngoài giờ mở bán. Nhóm đã mở lại; từng thành viên cần kiểm tra và chốt món lại.'});
   }
   @Post("group-orders/:id/quote") async quoteGroupOrder(
     @Headers("authorization") h: string,
@@ -2372,6 +2372,7 @@ export class CommerceAdminController {
       })),
       // A persisted checkout source or a legacy linked room proves an app sale.
       channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
+      groupOrder: adminGroupPacking(groupOrder, sellerOrders),
       statusHistory: histories.get(order.id) ?? [],
     };});
   }
