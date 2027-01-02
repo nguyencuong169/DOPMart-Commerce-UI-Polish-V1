@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateDelivery,firstInvalidDeliveryField,deliveryMatchesAddress } from '../src/utils/checkoutValidation';
+import { validateDelivery,firstInvalidDeliveryField,deliveryMatchesAddress,normalizeCheckoutPhone } from '../src/utils/checkoutValidation';
 import { needsCartQuantityReview } from '../src/utils/cartTotals';
 
 describe('purchase validation', () => {
@@ -29,5 +29,23 @@ describe('checkout delivery recovery',()=>{
     expect(deliveryMatchesAddress(form,address)).toBe(true);
     expect(deliveryMatchesAddress({...form,street:'Văn phòng khác'},address)).toBe(false);
     expect(deliveryMatchesAddress({...form,phone:'0987654321'},address)).toBe(false);
+  });
+});
+
+ describe('V1 checkout phone formatting',()=>{
+  it.each([['(028) 1234 5678','02812345678'],['+84 (912) 345-678','+84912345678'],['090 123 4567','0901234567'],['1234567890123456','1234567890123456']])('normalizes %s without changing the saved address',(phone,expected)=>{
+    const form={name:'QA',phone,street:'Tầng 14'};
+    expect(normalizeCheckoutPhone(phone)).toBe(expected);
+    expect(validateDelivery(form,true)).toEqual({});
+    expect(firstInvalidDeliveryField(form,true)).toBeUndefined();
+    expect(deliveryMatchesAddress(form,{recipient:form.name,phone,address:form.street})).toBe(true);
+    expect(form.phone).toBe(phone);
+  });
+  it.each(['12------','090ABC123456','12+34567890','12345678901234567','(123)'])('rejects invalid phone %s',(phone)=>{
+    expect(normalizeCheckoutPhone(phone)).toBeNull();
+    expect(validateDelivery({name:'QA',phone,street:'Tầng 14'},true)).toHaveProperty('phone');
+  });
+  it('does not change the shared legacy profile/address validator',()=>{
+    expect(validateDelivery({name:'QA',phone:'(028) 1234 5678',street:'Tầng 14'})).toHaveProperty('phone');
   });
 });

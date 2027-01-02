@@ -258,3 +258,85 @@ test('V1 guest mobile collapses panels without losing delivery or submitting',as
   await expect(page.locator('#guest-floor-14')).toBeChecked();
   await page.setViewportSize({width:1440,height:900});await expect(toggle('payment')).toBeHidden();await expect(body('payment')).toBeVisible();
 });
+
+for(const width of [320,390,1440]) test('V1 guest quote refresh keeps stable confirmation rail at '+width,async({page,context})=>{
+  await page.setViewportSize({width,height:844});
+  const s=await fixture(page);
+  await enter(page,'v1',targets[0]!.origin);
+  await page.getByRole('radio',{name:/DOP giao hàng/}).check();
+  await page.locator('#guest-name').fill('Đồng nghiệp QA');
+  await page.locator('#guest-floor-14').check();
+  await page.locator('#guest-note').fill('Bàn A12');
+  await page.locator('#guest-note').blur();
+  const action=submit(page), rail=page.locator('.guest-confirm-rail');
+  const amount=width<768?rail.locator('strong'):page.locator('.guest-grand strong');
+  await expect(action).toBeEnabled();await expect(amount).toHaveText('24.000đ');
+  if(width<768)await expect(rail).toHaveCSS('position','fixed');
+  const before=await action.boundingBox();expect(before).not.toBeNull();
+  const samePosition=async()=>{
+    await expect(action).toHaveCount(1);
+    const current=await action.boundingBox();expect(current).not.toBeNull();
+    for(const key of ['x','y','width','height'] as const)expect(Math.abs(current![key]-before![key])).toBeLessThanOrEqual(1);
+    if(width<768)await expect(rail).toHaveCSS('position','fixed');
+  };
+  let fail=true, release!:()=>void, reads=0;
+  const gate=new Promise<void>(r=>release=r);
+  await page.route('**/api/commerce/guest/quote',async route=>{reads++;if(reads===1){await gate;if(fail)return route.fulfill({status:503,json:{message:'Chưa kết nối được để kiểm tra giá.'}});}return route.fallback();});
+  try{
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect.poll(()=>reads).toBe(1);await expect(action).toBeDisabled();
+    await expect(amount).toHaveText('—');await samePosition();
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    expect(reads).toBe(1);expect(s.posts).toHaveLength(0);
+  }finally{release();}
+  await expect(page.getByText('Chưa kết nối được để kiểm tra giá.',{exact:true})).toBeVisible();
+  await expect(action).toBeDisabled();await samePosition();
+  await context.setOffline(true);await expect(action).toBeDisabled();await samePosition();
+  fail=false;s.price=13000;
+  await context.setOffline(false);await expect(amount).toHaveText('26.000đ');
+  await expect(action).toBeEnabled();await samePosition();
+  await expect(page.locator('#guest-name')).toHaveValue('Đồng nghiệp QA');await expect(page.locator('#guest-floor-14')).toBeChecked();
+  await expect(page.locator('#guest-note')).toHaveValue('Bàn A12');expect(s.posts).toHaveLength(0);
+  await action.click();await expect(page.getByText('order-integrity-qa',{exact:true})).toBeVisible();
+  expect(s.posts).toHaveLength(1);
+  expect(s.posts[0]).toMatchObject({expectedTotal:26000,delivery:{method:'delivery',name:'Đồng nghiệp QA',floor:'14',note:'Bàn A12'}});
+});
+
+for(const width of [320,390,768,1440]) test('V1 guest keyboard Next and radio Enter never submit before explicit confirmation at '+width,async({page})=>{
+  await page.setViewportSize({width,height:width<768?844:900});
+  const s=await fixture(page);
+  await enter(page,'v1',targets[0]!.origin);
+  const pickup=page.getByRole('radio',{name:/Tự đến lấy hàng/});
+  const delivery=page.getByRole('radio',{name:/DOP giao hàng/});
+  const action=submit(page);
+  await expect(action).toBeEnabled();
+  // Pickup is already complete, but Enter on the method radio isn't consent.
+  await pickup.press('Enter');
+  await expect(pickup).toBeChecked();expect(s.posts).toHaveLength(0);
+  await pickup.press('ArrowRight');await expect(delivery).toBeChecked();
+  const name=page.locator('#guest-name'),phone=page.locator('#guest-phone');
+  const floor14=page.locator('#guest-floor-14'),floor20=page.locator('#guest-floor-20');
+  const note=page.locator('#guest-note');
+  await name.fill('Đồng nghiệp QA');await name.press('Enter');await expect(phone).toBeFocused();
+  // Blank phone remains optional; Next focuses the first unselected floor.
+  await phone.press('Enter');await expect(floor14).toBeFocused();
+  await expect(floor14).not.toBeChecked();await expect(action).toBeDisabled();
+  await floor14.press('Space');await expect(floor14).toBeChecked();
+  await floor14.press('ArrowRight');await expect(floor20).toBeChecked();
+  await expect(action).toBeEnabled();
+  // Reproduce the original defect: name and floor valid before phone Next.
+  await phone.fill('0912345678');await phone.press('Enter');await expect(floor20).toBeFocused();
+  await floor20.press('Enter');await expect(floor20).toBeFocused();
+  await delivery.press('Enter');await expect(delivery).toBeChecked();
+  await note.fill('Bàn A12');await note.press('Enter');await note.press('End');await note.press('B');
+  await expect(note).toHaveValue('Bàn A12\nB');
+  expect(s.posts).toHaveLength(0);
+  await expect(action).toBeEnabled();
+  // Intentional activation by keyboard or pointer still creates one order.
+  if(width===320)await action.press('Space');
+  else if(width===390)await action.press('Enter');
+  else await action.click();
+  await expect(page.getByText('order-integrity-qa',{exact:true})).toBeVisible();
+  expect(s.posts).toHaveLength(1);
+  expect(s.posts[0]).toMatchObject({expectedTotal:24000,delivery:{method:'delivery',name:'Đồng nghiệp QA',phone:'0912345678',floor:'20',note:'Bàn A12\nB'}});
+});

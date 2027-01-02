@@ -153,12 +153,16 @@ try{
  assert.notEqual(second.reviewToken,first.reviewToken);
  assert.deepEqual(snapshot(second),[[sku+':'+unit,2,12000],[other,1,12000]].sort());
  assert.ok(second.cartLines.every(row=>!('unitCostAtSale' in row)&&!('costPrice' in row)));
- const personal={key:randomUUID(),recipient:'Checkout QA',phone:'0900000000',address:'QA office',payment:'cod',expectedTotal:first.total,reviewToken:first.reviewToken};
+ const savedAddress=await ok('/commerce/addresses','POST',{recipient:'Checkout QA',phone:'(028) 1234 5678',address:'QA office'},token);
+ assert.equal(savedAddress.phone,'(028) 1234 5678');
+ const personal={key:randomUUID(),recipient:savedAddress.recipient,phone:'02812345678',address:savedAddress.address,payment:'cod',expectedTotal:first.total,reviewToken:first.reviewToken};
  assert.equal((await req('/commerce/checkout','POST',personal,token)).status,409);
  assert.equal(await db.order.count({where:{customerId:customer.id}}),0);
  assert.equal((await inventory()).reservedQuantity,0);
  const fresh=await ok('/commerce/checkout','POST',{...personal,reviewToken:second.reviewToken},token);
  assert.equal(fresh.total,36000);
+ assert.equal(fresh.phone,personal.phone);
+ assert.equal((await ok('/commerce/addresses','GET',undefined,token)).find(a=>a.id===savedAddress.id).phone,savedAddress.phone);
  assert.equal(fresh.items.find(row=>row.productId===sku).quantity,2);
  await ok('/admin/orders/'+fresh.id,'PATCH',{status:'cancelled',expectedStatus:'pending'},staff);
  assert.equal((await inventory()).reservedQuantity,0);

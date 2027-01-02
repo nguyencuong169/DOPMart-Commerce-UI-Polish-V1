@@ -60,10 +60,12 @@ import {
 } from "../utils/checkoutAttempt";
 import {
   validateDelivery,
+  normalizeCheckoutPhone,
   deliveryMatchesAddress,
   firstInvalidDeliveryField,
   type DeliveryErrors,
   type DeliveryFields,
+  preventCheckoutRadioSubmit,
 } from "../utils/checkoutValidation";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
@@ -170,7 +172,7 @@ const form = reactive({
   ward: "",
   save: false,
 });
-const deliveryStatus = computed(() => validateDelivery(form));
+const deliveryStatus = computed(() => validateDelivery(form,!v2));
 const deliveryProgress = computed(
   () => 3 - Object.keys(deliveryStatus.value).length,
 );
@@ -895,7 +897,7 @@ function retryQuote() {
 }
 function validateField(field: keyof DeliveryFields) {
   touched.add(field);
-  const error = validateDelivery(form)[field];
+  const error = validateDelivery(form,!v2)[field];
   if (error) fieldErrors.value[field] = error;
   else delete fieldErrors.value[field];
 }
@@ -912,7 +914,7 @@ function applyVoucherFromKeyboard(event: KeyboardEvent) {
   event.preventDefault();
   void applyVoucher();
 }
-async function focusDeliveryField(field = firstInvalidDeliveryField(form)) {
+async function focusDeliveryField(field = firstInvalidDeliveryField(form,!v2)) {
   if (!field) return;
   deliveryPanelOpen.value=true;
   validateField(field);
@@ -939,9 +941,9 @@ watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) =
 });
 async function submit() {
   if (!canOrder.value || !serverQuote.value || previousPayment.value !== null) return;
-  fieldErrors.value = validateDelivery(form);
+  fieldErrors.value = validateDelivery(form,!v2);
   failure.value = "";
-  const first = firstInvalidDeliveryField(form);
+  const first = firstInvalidDeliveryField(form,!v2);
   if (first) {
     for (const field of Object.keys(
       fieldErrors.value,
@@ -996,7 +998,7 @@ async function submit() {
       {
         key: attempt.key,
         recipient: form.name.trim(),
-        phone: form.phone.trim(),
+        phone: !v2 ? normalizeCheckoutPhone(form.phone)! : form.phone.trim(),
         address: form.street.trim(),
         payment: "cod",
         productIds: selected.value.map((i) => i.id),
@@ -1133,6 +1135,7 @@ async function submit() {
           class="purchase-column"
           :class="{'purchase-panel checkout-v1-workspace': !v2}"
           novalidate
+          @keydown.enter="!v2 && preventCheckoutRadioSubmit($event)"
           @submit.prevent="submit"
         >
           <section v-if="reviewSnapshot" class="purchase-panel v2-checkout-review" aria-labelledby="v2-checkout-review-heading">

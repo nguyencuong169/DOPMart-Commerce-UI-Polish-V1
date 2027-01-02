@@ -109,11 +109,16 @@ test('changed total requires a separate review before another confirmation', asy
   expect(state.orders).toHaveLength(1);
 });
 
-test('renewed automatic voucher at unchanged total survives a lost receipt and same-key retry', async ({page}) => {
+for(const width of [390,1440]) test('renewed automatic voucher at unchanged total survives a lost receipt and same-key retry '+width, async ({page}) => {
+  await page.setViewportSize({width,height:900});
   const state = await setup(page,'voucher');
   await page.goto('/checkout?ui=v1');
   await chooseFirstAddress(page);
   await confirm(page).click();
+  if (width<768) {
+    await expect(page.locator('#checkout-voucher-panel-toggle')).toContainText('NEW10 · Đã áp dụng');
+    await expandCheckoutPanel(page,'checkout-voucher-panel');
+  }
   await expect(page.getByText('Tự động áp dụng NEW10')).toBeVisible();
   await expect(confirm(page)).toHaveCount(0);
   await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
@@ -324,4 +329,55 @@ test('V1 Gift default respects a manual voucher and an explicit COD choice acros
   await page.reload();
   await expandCheckoutPanel(page,'checkout-payment-panel');
   await expect(cod).toBeChecked();await expect(gift).not.toBeChecked();
+});
+
+for(const width of [390,1440]) test('V1 checkout normalizes formatted saved address phone at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await setup(page);
+  const saved={...addresses[0],phone:'(028) 1234 5678'};
+  await page.route('**/api/commerce/addresses',route=>route.fulfill({json:[saved]}));
+  await page.goto('/checkout?ui=v1');
+  await chooseFirstAddress(page);
+  await expect(page.locator('#chk-phone')).toHaveValue(saved.phone);
+  await expect(confirm(page)).toBeEnabled();
+  await page.locator('#chk-phone').fill('090ABC123456');
+  await expect(confirm(page)).toHaveCount(0);
+  await page.getByRole('button',{name:'Bổ sung thông tin',exact:true}).click();
+  await expect(page.locator('#chk-phone')).toBeFocused();
+  expect(state.calls).toHaveLength(0);
+  await chooseFirstAddress(page);
+  await expect(page.locator('#chk-phone')).toHaveValue(saved.phone);
+  await confirm(page).click();
+  await expect(page.getByText('Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi', {exact:false}).first()).toBeVisible();
+  expect(state.calls[0]).toMatchObject({phone:'02812345678',recipient:saved.recipient,address:saved.address});
+  await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
+  await confirm(page).click();
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls[1]).toMatchObject({phone:'02812345678',recipient:saved.recipient,address:saved.address});
+  expect(state.orders).toHaveLength(1);
+});
+
+for(const width of [320,390,768,1440]) test('V1 checkout payment radio Enter never places an order at '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const state=await setup(page,'gift');
+  await page.goto('/checkout?ui=v1');
+  await chooseFirstAddress(page);
+  await expandCheckoutPanel(page,'checkout-payment-panel');
+  const gift=page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'});
+  const cod=page.getByRole('radio',{name:'COD và voucher',exact:true});
+  await expect(gift).toBeChecked();await expect(confirm(page)).toBeEnabled();
+  await gift.press('Enter');await expect(gift).toBeChecked();expect(state.calls).toHaveLength(0);
+  await gift.press('ArrowLeft');await expect(cod).toBeChecked();await expect(confirm(page)).toBeEnabled();
+  await cod.press('Enter');await expect(cod).toBeChecked();expect(state.calls).toHaveLength(0);
+  await cod.press('ArrowRight');await expect(gift).toBeChecked();await expect(confirm(page)).toBeEnabled();
+  await gift.press('Enter');expect(state.calls).toHaveLength(0);expect(state.orders).toHaveLength(0);
+  // Deliberate confirmation still works, including the existing total-review guard.
+  await confirm(page).press('Enter');
+  await expect(page.locator('#checkout-price-review')).toHaveText(/Tiền trừ thẻ đổi từ 50\.000đ thành 60\.000đ/);
+  expect(state.calls).toHaveLength(1);
+  await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
+  await confirm(page).press('Space');
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls).toHaveLength(2);expect(state.orders).toHaveLength(1);
+  expect(state.calls[1]).toMatchObject({expectedTotal:60000,expectedPrepaidAmount:60000,expectedAmountDue:0,usePrepaid:true});
 });
