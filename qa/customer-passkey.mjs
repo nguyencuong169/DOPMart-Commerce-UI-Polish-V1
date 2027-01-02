@@ -51,6 +51,20 @@ try{
  const fresh=await call(authBase+'/passkeys/login/options','POST');assert.ok(fresh.ok);assert.equal((await call(authBase+'/passkeys/login/verify','POST',{requestId:fresh.data.requestId,response:actualAssertion.response})).status,401);
  const expired=await call(authBase+'/passkeys/login/options','POST');await db.customerAuthChallenge.update({where:{id:digest(expired.data.requestId)},data:{expiresAt:new Date(Date.now()-1000)}});
  assert.equal((await call(authBase+'/passkeys/login/verify','POST',{requestId:expired.data.requestId,response:actualAssertion.response})).status,400);assert.equal(await db.customerSession.count({where:{customerId:a.id}}),before);return 'one-use and expiry, no extra session';});
+ await check('P04b','AUTH-01 Passkey returns to the V1 wallet, not the purchase showcase',async()=>{
+   const count=()=>db.prepaidPurchase.count({where:{buyerCustomerId:a.id}});
+   const before=await count();
+   await page.setViewportSize({width:1440,height:900});await logout();
+   await page.setViewportSize({width:390,height:844});
+   await page.goto(site+'/account/prepaid');
+   await page.getByRole('button',{name:'Đăng nhập bằng Passkey'}).click();
+   await page.waitForURL(u=>u.pathname==='/account/prepaid');
+   await page.locator('.prepaid-wallet').waitFor();
+   assert.equal(await page.locator('.prepaid-shop').count(),0);
+   assert.equal((await call('/commerce/profile','GET',undefined,await token())).data.id,a.id);
+   assert.equal(await count(),before);
+   return 'exact return at 390px, same account, no accidental purchase';
+ });
  await check('P06','Revoke by owner and recover password',async()=>{
  assert.equal((await call(authBase+'/passkeys/revoke','POST',{id:passkeyId,password:b.password},b.token)).status,404);
  assert.equal((await call(authBase+'/passkeys/revoke','POST',{id:passkeyId,password:'wrong-password'},a.token)).status,403);

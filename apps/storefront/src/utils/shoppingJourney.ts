@@ -15,9 +15,10 @@ export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to
   return origin&&['pdp','cart','checkout','orders','login','register'].includes(String(from.name))&&to.fullPath===origin.path?origin.top:null;
 }
 /** Explicit internal destinations only; never accept external or unknown redirect URLs. */
-export function isSafeJourneyRedirect(path:unknown):path is string{
+export function isSafeJourneyRedirect(path:unknown,v1=true):path is string{
   return typeof path==='string'&&(
     path==='/my-store' || sellerOrderNotificationId(path)!==null ||
+    (v1 && /^\/(?:account\/prepaid|partner-stores|community)(?:[?#]|$)/.test(path)) ||
     /^\/(?:products|product|deals|account|orders|checkout|cart|group-start|group-orders|prepaid|rao-vat)?(?:[?#]|$)/.test(path) ||
     /^\/group-order\/[A-Za-z0-9_-]{1,200}(?:[?#]|$)/.test(path)
   );

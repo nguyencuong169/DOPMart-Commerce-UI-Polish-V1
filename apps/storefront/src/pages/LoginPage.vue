@@ -33,7 +33,7 @@ import {
   saveGuestHandoff,
   readSharedGuestCheckout,
 } from "../utils/guestCheckout";
-import { readGuestCart, readGuestTransfer } from "../utils/guestCart";
+import { readGuestCart, readGuestClaim, readGuestTransfer } from "../utils/guestCart";
 import {
   Eye,
   EyeOff,
@@ -191,23 +191,30 @@ watch(
 );
 const router = useRouter();
 const redirectPath = computed(() =>
-  isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
+  isSafeJourneyRedirect(route.query.redirect, !v2) ? route.query.redirect : null,
 );
-const purchaseLogin = computed(() => redirectPath.value === "/checkout");
+// Classify only the already allowlisted internal path; keep the original query and
+// fragment for the eventual navigation.
+const destinationPathname = computed(() => redirectPath.value?.split(/[?#]/, 1)[0] ?? "");
+const purchaseLogin = computed(() => v2 ? redirectPath.value === "/checkout" : destinationPathname.value === "/checkout");
+const walletLogin = computed(() => !v2 && destinationPathname.value === "/account/prepaid");
 const actualRedirectPath = ref<string|null>(null);
 const redirectDestinationLabel=computed(()=>{
   const path=actualRedirectPath.value ?? redirectPath.value ?? '';
   if(/^\/checkout(?:[?#]|$)/.test(path))return 'Đang chuyển đến thanh toán…';
   if(/^\/deals(?:[?#]|$)/.test(path))return 'Đang chuyển đến ưu đãi…';
-  if(/^\/prepaid(?:[?#]|$)/.test(path))return 'Đang chuyển đến thẻ trả trước…';
+  if(/^\/(?:prepaid|account\/prepaid)(?:[?#]|$)/.test(path))return 'Đang chuyển đến thẻ trả trước…';
   if(/^\/rao-vat(?:[?#]|$)/.test(path))return 'Đang chuyển đến bảng tin…';
   if(/^\/cart(?:[?#]|$)/.test(path))return 'Đang chuyển đến giỏ hàng…';
-  if(/^\/products(?:[?#]|$)/.test(path))return 'Đang chuyển đến sản phẩm…';
+  if(!v2 && /^\/(?:partner-stores|community)(?:[?#]|$)/.test(path))return 'Đang chuyển đến gian hàng…';
+  if(!v2 && /^\/(?:orders|group-orders|group-order\/[^/?#]+)(?:[?#]|$)/.test(path))return 'Đang chuyển đến đơn hàng…';
+  if(/^\/products(?:[?#]|$)/.test(path)||(!v2 && /^\/product(?:[?#]|$)/.test(path)))return 'Đang chuyển đến sản phẩm…';
   return 'Đang chuyển đến tài khoản…';
 });
 
 const prepaidLogin = computed(
   () =>
+    (!v2 && (walletLogin.value || destinationPathname.value === "/prepaid")) ||
     (route.query.intent === "prepaid-claim" ||
       route.query.intent === "prepaid-purchase") &&
     !!redirectPath.value &&
@@ -302,6 +309,11 @@ async function completeAuthentication(stage?: { password: string } | null) {
     readGuestTransfer(sessionStorage) ||
     (!v2 && readSharedGuestCheckout(localStorage)),
   );
+  // A cart read can fail independently of authentication. Only a purchase
+  // journey or a pending guest transfer needs a cart-review diversion.
+  const hadGuestWork = !v2 && Boolean(
+    readGuestCart(localStorage).length || readGuestClaim(localStorage),
+  );
   const results = await Promise.allSettled([
     claimGuestCart(purchaseLogin.value),
     reloadRemoteWishlist(),
@@ -312,9 +324,14 @@ async function completeAuthentication(stage?: { password: string } | null) {
   ) {
     throw Object.assign(Error("Session unavailable"), { status: 401 });
   }
+  const cartSyncFailed = results[0].status === "rejected" || results[0].value === false;
+  const requiresCartReview = !prepaidLogin.value && cartSyncFailed && (
+    v2 || purchaseLogin.value || destinationPathname.value === "/cart" ||
+    hadGuestWork || Boolean(readGuestCart(localStorage).length || readGuestClaim(localStorage))
+  );
   if (
     !v2 &&
-    (results[0].status === "rejected" || results[0].value === false) &&
+    cartSyncFailed &&
     readGuestCart(localStorage).length &&
     !readGuestAttempt(sessionStorage) &&
     !readGuestHandoff(sessionStorage) &&
@@ -341,8 +358,9 @@ async function completeAuthentication(stage?: { password: string } | null) {
       "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
     );
   if (!v2) {
-    actualRedirectPath.value=guestRecovery && (!redirectPath.value || purchaseLogin.value) ? '/checkout' :
-      !guestRecovery && !prepaidLogin.value && (results[0].status==='rejected' || results[0].value===false) ? '/cart' : null;
+    actualRedirectPath.value = guestRecovery && (!redirectPath.value || purchaseLogin.value)
+      ? (redirectPath.value || '/checkout')
+      : !guestRecovery && requiresCartReview ? '/cart' : null;
     // A checkmark is shown only after the session and guest handoff have been confirmed.
     if (disposedPasskey || !["login", "register"].includes(String(route.name)))
       return;
@@ -377,15 +395,14 @@ async function completeAuthentication(stage?: { password: string } | null) {
       "Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.",
       "info",
     );
-    if (!redirectPath.value || purchaseLogin.value)
+    if (!v2 && purchaseLogin.value && redirectPath.value)
+      void router.replace(redirectPath.value);
+    else if (!redirectPath.value || purchaseLogin.value)
       void router.replace({ name: "checkout" });
     else finishLogin();
     return;
   }
-  if (
-    !prepaidLogin.value &&
-    (results[0].status === "rejected" || results[0].value === false)
-  ) {
+  if (requiresCartReview) {
     actions.showToast(
       "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
     );
@@ -1090,6 +1107,56 @@ function changeMode(register = !isReg.value) {
                         : failure
                     }}
                   </p>
+                  <div v-if="!v2" class="register-callout-box">
+                    <span>{{
+                      isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?"
+                    }}</span><button
+                      type="button"
+                      class="acc-action-link"
+                      :disabled="uiLocked"
+                      @click="changeMode()"
+                    >
+                      {{ isReg ? "Đăng nhập" : "Đăng ký" }}
+                    </button>
+                  </div>
+                  <RouterLink
+                    v-if="purchaseLogin"
+                    to="/cart"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại giỏ hàng</RouterLink
+                  ><RouterLink
+                    v-else-if="wishlistLogin && redirectPath"
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Tiếp tục xem sản phẩm</RouterLink
+                  ><RouterLink
+                    v-else-if="voucherLogin"
+                    to="/deals#deals-vouchers"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại ưu đãi</RouterLink
+                  ><RouterLink
+                    v-else-if="prepaidLogin && redirectPath"
+                    :to="walletLogin ? '/prepaid' : redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại thẻ trả trước</RouterLink
+                  ><RouterLink
+                    v-else-if="
+                      redirectPath && /^\/rao-vat(?:[?#]|$)/.test(redirectPath)
+                    "
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại bảng tin</RouterLink
+                  ><RouterLink
+                    v-else-if="
+                      redirectPath &&
+                      /^\/(?:partner-stores|community)(?:[?#]|$)/.test(
+                        redirectPath,
+                      )
+                    "
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại gian hàng</RouterLink
+                  >
                   <template v-if="passkeyEnabled && !isReg">
                     <div class="v1-passkey-divider" aria-hidden="true">
                       hoặc
@@ -1139,56 +1206,6 @@ function changeMode(register = !isReg.value) {
                       }}
                     </p>
                   </template>
-                  <div v-if="!v2" class="register-callout-box">
-                    <span>{{
-                      isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?"
-                    }}</span><button
-                      type="button"
-                      class="acc-action-link"
-                      :disabled="uiLocked"
-                      @click="changeMode()"
-                    >
-                      {{ isReg ? "Đăng nhập" : "Đăng ký" }}
-                    </button>
-                  </div>
-                  <RouterLink
-                    v-if="purchaseLogin"
-                    to="/cart"
-                    class="commerce234-login-back purchase-text-link"
-                    >Quay lại giỏ hàng</RouterLink
-                  ><RouterLink
-                    v-else-if="wishlistLogin && redirectPath"
-                    :to="redirectPath"
-                    class="commerce234-login-back purchase-text-link"
-                    >Tiếp tục xem sản phẩm</RouterLink
-                  ><RouterLink
-                    v-else-if="voucherLogin"
-                    to="/deals#deals-vouchers"
-                    class="commerce234-login-back purchase-text-link"
-                    >Quay lại ưu đãi</RouterLink
-                  ><RouterLink
-                    v-else-if="prepaidLogin && redirectPath"
-                    :to="redirectPath"
-                    class="commerce234-login-back purchase-text-link"
-                    >Quay lại thẻ trả trước</RouterLink
-                  ><RouterLink
-                    v-else-if="
-                      redirectPath && /^\/rao-vat(?:[?#]|$)/.test(redirectPath)
-                    "
-                    :to="redirectPath"
-                    class="commerce234-login-back purchase-text-link"
-                    >Quay lại bảng tin</RouterLink
-                  ><RouterLink
-                    v-else-if="
-                      redirectPath &&
-                      /^\/(?:partner-stores|community)(?:[?#]|$)/.test(
-                        redirectPath,
-                      )
-                    "
-                    :to="redirectPath"
-                    class="commerce234-login-back purchase-text-link"
-                    >Quay lại gian hàng</RouterLink
-                  >
                 </div>
               </div>
             </form>

@@ -608,6 +608,16 @@
   /* Reserve the full group symmetrically on desktop and tablet. */
   min-block-size: calc(482px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
 }
+/* Keep the tablet form's top anchor independent from optional methods arriving
+   after mount. The existing min-height is shared with registration; longer
+   content grows naturally without reserving an empty Passkey row. */
+@media (min-width:768px) and (max-width:959px) {
+  #login-view.commerce-login:not(.v2-login) .v1-login-card:not(.is-register) .v1-login-main {
+    box-sizing: border-box;
+    justify-content: flex-start;
+    padding-block-start: var(--space-6);
+  }
+}
 #login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
   /* Return instructions can wrap to a second line at 14px / 1.5. */
   --auth-extra-line: 21px;

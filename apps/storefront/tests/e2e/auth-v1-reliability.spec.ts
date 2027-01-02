@@ -283,3 +283,89 @@ test('V1 Passkey preparation and native chooser expose distinct state, cancel re
  await expect(key).toHaveText('Thử lại Passkey');await expect(key).toBeEnabled();await expect(primary).toBeEnabled();
  expect(options).toBe(1);
 });
+
+for(const [width,target] of [
+ [390,'/account/prepaid?card=auth-fixture'],
+ [1440,'/account/prepaid?card=auth-fixture'],
+ [390,'/partner-stores?shop=auth-fixture#offers'],
+ [1440,'/community?shop=auth-fixture'],
+ [390,'/checkout?source=auth-check'],
+] as const) test(`AUTH-01A exact V1 return ${width} ${target}`,async({page})=>{
+ const state=await fixture(page);
+ await page.setViewportSize({width,height:900});
+ const wallet=target.startsWith('/account/prepaid'),checkout=target.startsWith('/checkout');
+ if(wallet)await page.goto(target);
+ else await page.goto('/login?'+new URLSearchParams({redirect:target,...(!checkout?{intent:'wishlist'}:{})}));
+ await expect(page.locator('#auth-contact')).toBeVisible();
+ if(wallet){
+  await expect(form(page).locator('.login-description')).toContainText('thẻ trả trước');
+  await expect(form(page).getByRole('link',{name:'Quay lại thẻ trả trước'})).toHaveAttribute('href','/prepaid');
+ } else if(checkout){
+  await expect(form(page).locator('.login-description')).toContainText('tiếp tục thanh toán');
+  await expect(form(page).getByRole('link',{name:'Quay lại giỏ hàng'})).toHaveAttribute('href','/cart');
+ } else await expect(form(page).getByRole('link',{name:'Tiếp tục xem sản phẩm'})).toHaveAttribute('href',target);
+ // Switching mode must keep the exact query/hash before the eventual login.
+ await form(page).getByRole('button',{name:'Đăng ký',exact:true}).click();
+ await expect(page).toHaveURL(u=>u.pathname==='/register'&&u.searchParams.get('redirect')===target);
+ await form(page).locator('.register-callout-box button').click();
+ await expect(page).toHaveURL(u=>u.pathname==='/login'&&u.searchParams.get('redirect')===target);
+ await credentials(page);
+ await form(page).getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ const expected=new URL(target,'http://localhost');
+ await expect(page).toHaveURL(u=>u.pathname===expected.pathname&&u.search===expected.search&&u.hash===expected.hash);
+ expect(state.logins).toBe(1);expect(state.registrations).toBe(0);
+});
+
+for(const [target,guest,expected] of [
+ ['/orders',false,'/orders'],
+ ['/checkout?source=auth-check',false,'/cart'],
+ ['/orders',true,'/cart'],
+ ['/account/prepaid?card=auth-fixture',true,'/account/prepaid'],
+] as const) test(`AUTH-01B cart unavailable ${target} guest=${guest}`,async({page})=>{
+ const state=await fixture(page);
+ let reads=0,writes=0;
+ await page.route('**/api/commerce/cart',r=>{reads++;return r.fulfill({status:503,json:{}});});
+ await page.route('**/api/commerce/cart/**',r=>{if(r.request().method()!=='GET')writes++;return r.fulfill({status:503,json:{}});});
+ if(guest)await page.addInitScript(()=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify([{id:'red:u',productId:'red',unitId:'u',qty:2,stock:40,unitName:'Lon',unitPrice:12000,checked:true}])));
+ await page.goto('/login?'+new URLSearchParams({redirect:target}));
+ await credentials(page);await form(page).getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ await expect(page).toHaveURL(u=>u.pathname===expected);
+ if(expected==='/account/prepaid')await expect(page).toHaveURL(u=>u.searchParams.get('card')==='auth-fixture');
+ expect(state.logins).toBe(1);expect(reads).toBeGreaterThan(0);expect(writes).toBe(0);
+ expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-auth-token');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]')[0]?.qty??0)).toBe(guest?2:0);
+ if(guest&&expected==='/cart')await expect(page.getByRole('link',{name:'Kiểm tra giỏ khách'})).toBeVisible();
+});
+
+for(const width of [320,390,768,1440])test(`AUTH-01C asynchronous Passkey capability keeps existing control positions ${width}`,async({page})=>{
+ await fixture(page);await page.setViewportSize({width,height:900});
+ let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);
+ let requested=false;
+ await page.route('**/api/customer/auth-methods',async r=>{
+  requested=true;await gate;
+  await r.fulfill({json:{passkey:true,origin:new URL(r.request().url()).origin}});
+ });
+ try{
+  await page.goto('/login?ui=v1&redirect=%2Fcheckout');
+  await expect.poll(()=>requested).toBe(true);
+  await page.evaluate(()=>document.fonts.ready);
+  await credentials(page);
+  const f=form(page), passkey=f.locator('.v1-passkey-submit');
+  await expect(passkey).toHaveCount(0);
+  const selectors=['#v1-auth-heading','#auth-contact','#auth-pass','.commerce-auth-submit','.register-callout-box button','.commerce234-login-back'];
+  const geometry=async()=>f.evaluate((el,sels)=>sels.map(s=>{
+   const r=el.querySelector(s)!.getBoundingClientRect();return [r.x,r.y,r.width,r.height];
+  }),selectors);
+  const before=await geometry();
+  await expect(page.locator('#auth-pass')).toBeFocused();
+  release();await expect(passkey).toBeVisible();
+  const after=await geometry();
+  for(let i=0;i<selectors.length;i++)for(let k=0;k<4;k++)expect(Math.abs(before[i][k]-after[i][k]),selectors[i]).toBeLessThanOrEqual(1);
+  await expect(page.locator('#auth-pass')).toBeFocused();
+  await expect(f.getByRole('button',{name:'Đăng ký',exact:true})).toBeEnabled();
+  expect(await passkey.evaluate(e=>e.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await f.getByRole('button',{name:'Đăng ký',exact:true}).click();
+  await expect(f.locator('#auth-name')).toBeVisible();await expect(passkey).toHaveCount(0);
+ }finally{release();}
+});

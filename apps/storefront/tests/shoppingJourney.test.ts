@@ -28,4 +28,13 @@ describe('purchase continuity',()=>{
     for(const path of ['/',catalog.fullPath,pdp.fullPath,'/account?tab=wishlist','/checkout','/deals','/rao-vat','/rao-vat?xem=xu-huong','/rao-vat?muc=can-ban','/orders','/cart','/group-start','/group-orders','/group-order/Ab_cd-01'])expect(isSafeJourneyRedirect(path)).toBe(true);
     for(const path of ['//evil.test','https://evil.test','/\\evil.test','/login','/admin','/products/other','/rao-vat/evil','/group-order/','/group-order/%2F%2Fevil.test','/group-order/abc/extra','/unknown',null,['/checkout']])expect(isSafeJourneyRedirect(path)).toBe(false);
   });
+  it('retains V1 wallet and community routes without broadening legacy or external redirects',()=>{
+    for(const path of ['/account/prepaid','/account/prepaid?card=abc#history','/partner-stores?shop=abc','/community?shop=abc#offers']){
+      expect(isSafeJourneyRedirect(path)).toBe(true);
+      expect(isSafeJourneyRedirect(path,false)).toBe(false);
+    }
+    for(const path of ['/account/prepaid/other','/partner-stores/other','/community/other','//partner-stores','/account%2Fprepaid','/partner-stores\\external.test','/account/prepaid%2F..','/community%2F%2Fevil.test']){
+      expect(isSafeJourneyRedirect(path)).toBe(false);
+    }
+  });
 });
