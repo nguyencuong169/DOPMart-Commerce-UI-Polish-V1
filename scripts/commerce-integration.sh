@@ -222,4 +222,21 @@ if [[ "${DOP_V1_JOURNEY_QA:-}" == 1 ]]; then
   echo "Running real Gift purchase, claim, checkout and refund browser journey"
   timeout 180 node tests/prepaid-gift.browser.mjs
   stop_api
+
+  # GROUP-02: the two real room writers need their own stock and cart fixture.
+  guest_database DROP "$guest_db"
+  guest_db=
+  name=dopmart_qa_guest_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")
+  guest_database CREATE "$name"
+  guest_db=$name
+  export DATABASE_URL="${seller_url%/*}/$guest_db"
+  node tests/guest-checkout.fixture.mjs
+  API_HOST=127.0.0.1 PORT=3000 start_api
+  (cd ../storefront && DOP_DEV_LAN=0 exec ../../node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort) &
+  preview_pid=$!
+  curl --retry 12 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:5173/api/categories >/dev/null
+  kill -0 "$preview_pid"
+  echo "Running GROUP-02 shared stock and live peer invalidation"
+  timeout 120 node tests/group-shared-stock.browser.mjs
+  stop_api
 fi
